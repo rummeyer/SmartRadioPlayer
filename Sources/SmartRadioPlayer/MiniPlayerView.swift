@@ -29,7 +29,8 @@ struct MiniPlayerView: View {
             if let window { setButtonsVisible(h, in: window) }
         }
         .background(WindowAccessor { w in
-            if window !== w { window = w; configure(w) }
+            if window !== w { window = w }
+            configure(w)
         })
         .onChange(of: onTop) { _, _ in if let window { configure(window) } }
     }
@@ -134,6 +135,8 @@ struct MiniPlayerView: View {
         w.titlebarAppearsTransparent = true
         w.titleVisibility = .hidden
         w.isMovableByWindowBackground = true
+        // Musik-Cover sind quadratisch: das Fenster behält beim Ziehen dieses Seitenverhältnis.
+        if w.contentAspectRatio != NSSize(width: 1, height: 1) { w.contentAspectRatio = NSSize(width: 1, height: 1) }
         setButtonsVisible(hovering, in: w)
     }
 

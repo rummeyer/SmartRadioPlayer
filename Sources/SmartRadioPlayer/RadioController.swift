@@ -106,7 +106,9 @@ final class RadioController: ObservableObject {
         mode = savedMode
         startDelayMinutes = defaults.object(forKey: "startDelayMinutes") as? Double ?? 30
         shazamEnabled = defaults.object(forKey: "shazamEnabled") as? Bool ?? true
-        playWhenReady = defaults.object(forKey: SettingsKey.playOnLaunch) as? Bool ?? true
+        // Weiterspielen, wenn beim Beenden gespielt wurde – oder immer, falls so eingestellt.
+        playWhenReady = (defaults.object(forKey: SettingsKey.playOnLaunch) as? Bool ?? true)
+            || defaults.bool(forKey: Self.wasPlayingKey)
         volume = defaults.object(forKey: "volume") as? Double ?? 1
 
         (engine, recorder, player) = Self.makePipeline(for: station, mode: savedMode)
@@ -119,6 +121,9 @@ final class RadioController: ObservableObject {
             MainActor.assumeIsolated { self?.tick() }
         }
     }
+
+    private static let wasPlayingKey = "wasPlaying"
+
 
     private static func makePipeline(for station: StationProfile, mode: SkipMode)
         -> (TimeShiftEngine, StationRecorder, PlaybackOutput) {
@@ -382,6 +387,7 @@ final class RadioController: ObservableObject {
         do {
             try player.start(format: format)
             isPlaying = true
+            UserDefaults.standard.set(true, forKey: Self.wasPlayingKey)
             errorMessage = nil
         } catch {
             errorMessage = "Wiedergabe fehlgeschlagen: \(error)"
@@ -393,9 +399,11 @@ final class RadioController: ObservableObject {
         playWhenReady = false
         player.pause()
         isPlaying = false
+        UserDefaults.standard.set(false, forKey: Self.wasPlayingKey)
     }
 
     func stop() {
+        UserDefaults.standard.set(false, forKey: Self.wasPlayingKey)
         playWhenReady = false
         player.stop()
         engine.stopPlayback()
