@@ -20,6 +20,7 @@ struct HistoryView: View {
         if radio.history.isEmpty && upcoming.isEmpty {
             ContentUnavailableView("Noch nichts gehört", systemImage: "clock",
                                    description: Text("Gespielte Titel erscheinen hier – mit Shazam-Infos, sobald erkannt."))
+                .frame(maxWidth: .infinity, maxHeight: .infinity)
         } else {
             List {
                 if !upcoming.isEmpty && !layoutWidth.isFlat {

@@ -174,10 +174,12 @@ struct LibraryView: View {
         if favoritesOnly && items.isEmpty {
             ContentUnavailableView("Keine Favoriten", systemImage: "star",
                                    description: Text("Markiere den laufenden Sender mit dem Stern in der Player-Leiste."))
+                .frame(maxWidth: .infinity)
                 .padding(.top, 40)
         } else if folders.isEmpty && items.isEmpty {
             ContentUnavailableView("Ordner ist leer", systemImage: "folder",
                                    description: Text("Ziehe Sender auf „Startseite“ zurück oder sortiere sie über „Bearbeiten“ ein."))
+                .frame(maxWidth: .infinity)
                 .padding(.top, 40)
         } else if layout == .grid {
             LazyVGrid(columns: columns, alignment: .leading, spacing: 14) {
