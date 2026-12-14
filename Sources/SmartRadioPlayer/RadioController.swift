@@ -1,0 +1,565 @@
+import AppKit
+import Foundation
+import SmartRadioCore
+import SwiftUI
+
+/// Ein tatsächlich gehörter Titel (für den Wiedergabeverlauf).
+struct HistoryItem: Codable, Identifiable, Equatable {
+    var id = UUID()
+    var date: Date
+    var stationID: String
+    var stationName: String
+    var streamTitle: String
+    var eventTime: Double
+    var track: RecognizedTrack?
+
+    var title: String { track?.title ?? splitStreamTitle(streamTitle).main }
+    var subtitle: String {
+        if let artist = track?.artist { return artist }
+        return splitStreamTitle(streamTitle).secondary ?? stationName
+    }
+}
+
+struct NowPlaying {
+    var title: String
+    var subtitle: String
+    var artworkURL: URL?
+    var link: URL?
+    var isAd: Bool
+    var recognized: Bool
+}
+
+@MainActor
+final class RadioController: ObservableObject {
+    @Published private(set) var stations: [StationProfile]
+    @Published private(set) var folders: [String]
+    @Published private(set) var station: StationProfile
+    @Published private(set) var snapshot = EngineSnapshot()
+    @Published private(set) var connection: ICYStreamClient.State = .idle
+    @Published private(set) var isPlaying = false
+    @Published private(set) var recentEvents: [LoggedEvent] = []
+    @Published private(set) var history: [HistoryItem] = []
+    @Published private(set) var recognized: [Double: RecognizedTrack] = [:]
+    @Published private(set) var shazamStatus: String?
+    @Published private(set) var isRecognizing = false
+    @Published var errorMessage: String?
+
+    @Published var mode: SkipMode {
+        didSet {
+            engine.mode = mode
+            UserDefaults.standard.set(mode.rawValue, forKey: "mode")
+        }
+    }
+
+    /// Gewünschter Vorlauf beim Start der Wiedergabe (begrenzt durch das bereits Gepufferte).
+    @Published var startDelayMinutes: Double {
+        didSet { UserDefaults.standard.set(startDelayMinutes, forKey: "startDelayMinutes") }
+    }
+
+    @Published var shazamEnabled: Bool {
+        didSet {
+            UserDefaults.standard.set(shazamEnabled, forKey: "shazamEnabled")
+            if shazamEnabled { shazamRetryAfter = nil; shazamStatus = nil }
+        }
+    }
+
+    @Published var volume: Double {
+        didSet {
+            player.setVolume(Float(volume))
+            UserDefaults.standard.set(volume, forKey: "volume")
+        }
+    }
+
+    private(set) var engine: TimeShiftEngine
+    private var recorder: StationRecorder
+    private var player: PlaybackOutput
+    private let logger = EventLogger(stationID: "smartradio")
+    private let shazam = ShazamRecognizer()
+    private var timer: Timer?
+    private var attempts: [Double: Int] = [:]
+    /// Nach einem Fehler (z. B. HTTP 401 vom Shazam-Server) erst nach einer Pause erneut versuchen.
+    private var shazamRetryAfter: Date?
+    private var playWhenReady = false
+    private var lastHistoryEventTime: Double?
+
+    private static var historyURL: URL { StationProfile.supportDirectory.appendingPathComponent("history.json") }
+
+    init() {
+        let defaults = UserDefaults.standard
+        let library = StationProfile.loadLibrary()
+        let stations = library.stations.isEmpty ? StationProfile.defaultStations : library.stations
+        let station = stations.first { $0.id == defaults.string(forKey: "lastStationID") } ?? stations[0]
+        let savedMode = SkipMode(rawValue: defaults.string(forKey: "mode") ?? "") ?? .skip
+        self.stations = stations
+        self.folders = library.folders
+        self.station = station
+        mode = savedMode
+        startDelayMinutes = defaults.object(forKey: "startDelayMinutes") as? Double ?? 30
+        shazamEnabled = defaults.object(forKey: "shazamEnabled") as? Bool ?? true
+        playWhenReady = defaults.object(forKey: SettingsKey.playOnLaunch) as? Bool ?? true
+        volume = defaults.object(forKey: "volume") as? Double ?? 1
+
+        (engine, recorder, player) = Self.makePipeline(for: station, mode: savedMode)
+        player.setVolume(Float(volume))
+        history = Self.loadHistory()
+        attachRecorder()
+        recorder.start()
+
+        timer = Timer.scheduledTimer(withTimeInterval: 0.25, repeats: true) { [weak self] _ in
+            MainActor.assumeIsolated { self?.tick() }
+        }
+    }
+
+    private static func makePipeline(for station: StationProfile, mode: SkipMode)
+        -> (TimeShiftEngine, StationRecorder, PlaybackOutput) {
+        let engine = TimeShiftEngine(profile: station, mode: mode)
+        let recorder = StationRecorder(engine: engine)
+        let player = PlaybackOutput(engine: engine)
+        return (engine, recorder, player)
+    }
+
+    private func attachRecorder() {
+        recorder.client.onStateChange = { [weak self] state in
+            Task { @MainActor in self?.connection = state }
+        }
+    }
+
+    // MARK: Anzeige
+
+    var nowPlaying: NowPlaying {
+        guard let current = snapshot.currentTitle else {
+            let sub: String
+            switch connection {
+            case .streaming: sub = String(localized: "Puffert …")
+            case .connecting: sub = String(localized: "Verbinde …")
+            default: sub = isPlaying ? String(localized: "Verbinde …") : String(localized: "Angehalten")
+            }
+            return NowPlaying(title: station.name, subtitle: sub, artworkURL: nil, link: nil, isAd: false, recognized: false)
+        }
+        if current.isAd {
+            return NowPlaying(title: String(localized: "Werbung"), subtitle: station.name, artworkURL: nil, link: nil, isAd: true, recognized: false)
+        }
+        if let track = recognized[current.time] {
+            let preferShazam = UserDefaults.standard.string(forKey: SettingsKey.songLinkTarget) == SongLinkTarget.shazam.rawValue
+            let link = preferShazam ? (track.webURL ?? track.appleMusicURL) : (track.appleMusicURL ?? track.webURL)
+            return NowPlaying(title: track.title, subtitle: track.artist ?? station.name,
+                              artworkURL: track.artworkURL, link: link,
+                              isAd: false, recognized: true)
+        }
+        let parts = splitStreamTitle(current.title)
+        return NowPlaying(title: parts.main, subtitle: parts.secondary ?? station.name,
+                          artworkURL: nil, link: nil, isAd: false, recognized: false)
+    }
+
+    var isLive: Bool { (snapshot.delay ?? 0) < 5 }
+
+    // MARK: Takt
+
+    private func tick() {
+        snapshot = engine.snapshot()
+        let events = engine.drainEvents()
+        if !events.isEmpty {
+            logger.write(events)
+            recentEvents = Array((events.reversed() + recentEvents).prefix(300))
+        }
+        if playWhenReady, engine.format != nil {
+            playWhenReady = false
+            play()
+        }
+        updateHistory()
+        scheduleRecognition()
+    }
+
+    // MARK: Shazam
+
+    /// Erkennt jeden Musiktitel im Puffer einmal – bevorzugt den gerade gehörten, dann die,
+    /// die als Nächstes kommen. Zwei Versuche: 3 s und 45 s nach dem Titelwechsel.
+    private func scheduleRecognition(force: Bool = false) {
+        guard shazamEnabled, !isRecognizing else { return }
+        if let retry = shazamRetryAfter, Date() < retry, !force { return }
+        let s = snapshot
+        let reference = s.referenceTime
+        let events = s.titleEvents
+        func candidate(_ e: TitleInfo) -> (start: Double, attempt: Int)? {
+            guard !e.isAd, recognized[e.time] == nil else { return nil }
+            let attempt = attempts[e.time, default: 0]
+            guard attempt < 2 || force else { return nil }
+            let start = e.time + (attempt == 0 ? 3 : 45)
+            guard s.liveTime >= start + 11 else { return nil }
+            if let next = events.first(where: { $0.time > e.time }), next.time < start + 11 { return nil }
+            return (start, attempt)
+        }
+        let current = s.currentTitle
+        let ordered = (current.map { [$0] } ?? []) + events.filter { $0.time > reference }
+        guard let event = ordered.first(where: { candidate($0) != nil }), let c = candidate(event) else { return }
+
+        attempts[event.time] = c.attempt + 1
+        let frames = engine.audio(from: c.start, to: c.start + 11)
+        let eventTime = event.time
+        let streamTitle = event.title
+        isRecognizing = true
+        Task { [weak self] in
+            guard let self else { return }
+            do {
+                let track = try await shazam.recognize(frames: frames)
+                if let track {
+                    recognized[eventTime] = track
+                    for i in history.indices where history[i].eventTime == eventTime && history[i].stationID == station.id {
+                        history[i].track = track
+                    }
+                    saveHistory()
+                    engine.note("Shazam: \(track.title) – \(track.artist ?? "?") (\(streamTitle))")
+                }
+                shazamStatus = nil
+            } catch {
+                shazamStatus = String(localized: "Shazam nicht verfügbar: \(error.localizedDescription)")
+                shazamRetryAfter = Date().addingTimeInterval(120)
+                attempts[eventTime] = max(0, (attempts[eventTime] ?? 1) - 1)   // Fehlversuch nicht mitzählen
+                engine.note(shazamStatus!)
+            }
+            isRecognizing = false
+        }
+    }
+
+    /// Manuelle Erkennung des aktuellen Titels (auch nach erfolglosen Versuchen).
+    func recognizeNow() {
+        if !shazamEnabled { shazamEnabled = true }
+        shazamRetryAfter = nil
+        if let current = snapshot.currentTitle {
+            recognized[current.time] = nil
+            attempts[current.time] = 0
+        }
+        scheduleRecognition(force: true)
+    }
+
+    // MARK: Verlauf
+
+    private func updateHistory() {
+        guard isPlaying, let current = snapshot.currentTitle, !current.isAd,
+              current.time != lastHistoryEventTime else { return }
+        lastHistoryEventTime = current.time
+        history.insert(HistoryItem(date: Date(), stationID: station.id, stationName: station.name,
+                                   streamTitle: current.title, eventTime: current.time,
+                                   track: recognized[current.time]), at: 0)
+        if history.count > 500 { history.removeLast(history.count - 500) }
+        saveHistory()
+    }
+
+    private static func loadHistory() -> [HistoryItem] {
+        guard let data = try? Data(contentsOf: historyURL) else { return [] }
+        let decoder = JSONDecoder()
+        decoder.dateDecodingStrategy = .iso8601
+        return (try? decoder.decode([HistoryItem].self, from: data)) ?? []
+    }
+
+    private func saveHistory() {
+        let encoder = JSONEncoder()
+        encoder.dateEncodingStrategy = .iso8601
+        try? FileManager.default.createDirectory(at: StationProfile.supportDirectory, withIntermediateDirectories: true)
+        try? encoder.encode(history).write(to: Self.historyURL)
+    }
+
+    func clearHistory() {
+        history.removeAll()
+        saveHistory()
+    }
+
+    // MARK: Steuerung
+
+    func select(_ newStation: StationProfile) {
+        guard newStation != station else {
+            togglePlay()
+            return
+        }
+        player.stop()
+        recorder.stop()
+        station = newStation
+        UserDefaults.standard.set(newStation.id, forKey: "lastStationID")
+        (engine, recorder, player) = Self.makePipeline(for: newStation, mode: mode)
+        player.setVolume(Float(volume))
+        attachRecorder()
+        recorder.start()
+        recognized.removeAll()
+        attempts.removeAll()
+        lastHistoryEventTime = nil
+        snapshot = EngineSnapshot()
+        isPlaying = false
+        playWhenReady = true
+    }
+
+    func togglePlay() {
+        isPlaying ? pause() : play()
+    }
+
+    func play() {
+        guard let format = engine.format else {
+            playWhenReady = true
+            return
+        }
+        if !engine.isPlaybackActive {
+            engine.startPlayback(delay: startDelayMinutes * 60)
+        }
+        do {
+            try player.start(format: format)
+            isPlaying = true
+            errorMessage = nil
+        } catch {
+            errorMessage = "Wiedergabe fehlgeschlagen: \(error)"
+        }
+    }
+
+    /// Pause hält die Wiedergabe an, die Aufnahme läuft weiter – der Vorlauf wächst.
+    func pause() {
+        playWhenReady = false
+        player.pause()
+        isPlaying = false
+    }
+
+    func stop() {
+        playWhenReady = false
+        player.stop()
+        engine.stopPlayback()
+        isPlaying = false
+    }
+
+    func seek(_ seconds: Double) { reposition { $0.seek(by: seconds) } }
+    func seek(to time: Double) { reposition { $0.seek(to: time) } }
+    func goLive() { reposition { $0.goLive() } }
+
+    /// Sprünge: Bei AirPlay-Ausgabe erst das schon Ausgelieferte zurücknehmen, dann springen.
+    private func reposition(_ change: @escaping (TimeShiftEngine) -> Void) {
+        let engine = engine
+        if isPlaying { player.reposition { change(engine) } } else { change(engine) }
+    }
+
+    /// Nach Wechsel der Audioausgabe in den Einstellungen neu ansetzen.
+    func applyAudioOutput() {
+        guard isPlaying else { return }
+        player.pause()
+        player.stop()
+        isPlaying = false
+        play()
+    }
+
+    func restartWithDelay() {
+        let delay = startDelayMinutes * 60
+        reposition { $0.startPlayback(delay: delay) }
+        if !isPlaying { play() }
+    }
+
+    // MARK: Senderverwaltung
+
+    func stations(in folder: String?) -> [StationProfile] {
+        stations.filter { $0.folder == folder }
+    }
+
+    private func persistLibrary() {
+        StationProfile.saveLibrary(stations: stations, folders: folders)
+    }
+
+    func addStation(_ newStation: StationProfile) {
+        var s = newStation
+        if stations.contains(where: { $0.id == s.id }) { s.id = UUID().uuidString }
+        if let f = s.folder, !folders.contains(f) { folders.append(f) }
+        stations.append(s)
+        persistLibrary()
+    }
+
+    func updateStation(_ updated: StationProfile) {
+        guard let i = stations.firstIndex(where: { $0.id == updated.id }) else { return }
+        let old = stations[i]
+        stations[i] = updated
+        if let f = updated.folder, !folders.contains(f) { folders.append(f) }
+        persistLibrary()
+        if updated.id == station.id {
+            if old.streamURL != updated.streamURL || old.adTitlePatterns != updated.adTitlePatterns {
+                // Stream oder Regeln geändert: Aufnahme mit neuem Profil neu starten.
+                let wasPlaying = isPlaying
+                station = old
+                select(updated)
+                if !wasPlaying { playWhenReady = false }
+            } else {
+                station = updated
+            }
+        }
+    }
+
+    func deleteStation(_ id: String) {
+        guard stations.count > 1 else { return }
+        stations.removeAll { $0.id == id }
+        persistLibrary()
+        if id == station.id, let next = stations.first {
+            select(next)
+            pause()
+        }
+    }
+
+    func move(_ ids: [String], to folder: String?) {
+        for i in stations.indices where ids.contains(stations[i].id) {
+            stations[i].folder = folder
+        }
+        if let current = stations.first(where: { $0.id == station.id }) { station = current }
+        persistLibrary()
+    }
+
+    @discardableResult
+    func createFolder(_ rawName: String) -> Bool {
+        let name = rawName.trimmingCharacters(in: .whitespacesAndNewlines)
+        guard !name.isEmpty, !folders.contains(name) else { return false }
+        folders.append(name)
+        persistLibrary()
+        return true
+    }
+
+    @discardableResult
+    func renameFolder(_ old: String, to rawName: String) -> Bool {
+        let name = rawName.trimmingCharacters(in: .whitespacesAndNewlines)
+        guard !name.isEmpty, name != old, !folders.contains(name), let i = folders.firstIndex(of: old) else { return false }
+        folders[i] = name
+        for j in stations.indices where stations[j].folder == old { stations[j].folder = name }
+        if station.folder == old { station.folder = name }
+        persistLibrary()
+        return true
+    }
+
+    var isCurrentFavorite: Bool {
+        stations.first(where: { $0.id == station.id })?.isFavorite ?? false
+    }
+
+    func toggleFavorite(_ id: String? = nil) {
+        let target = id ?? station.id
+        guard let i = stations.firstIndex(where: { $0.id == target }) else { return }
+        stations[i].isFavorite.toggle()
+        if target == station.id { station = stations[i] }
+        persistLibrary()
+    }
+
+    var favoriteStations: [StationProfile] { stations.filter(\.isFavorite) }
+
+    /// Wie beim iPhone: Sender auf Sender gezogen → neuer Ordner mit beiden. Gibt den Ordnernamen zurück.
+    func makeFolder(dropping draggedID: String, onto targetID: String) -> String? {
+        guard draggedID != targetID,
+              stations.contains(where: { $0.id == draggedID }),
+              let target = stations.first(where: { $0.id == targetID }) else { return nil }
+        var name = "Neuer Ordner"
+        var n = 2
+        while folders.contains(name) {
+            name = "Neuer Ordner \(n)"
+            n += 1
+        }
+        folders.append(name)
+        // Ordner nimmt den Platz des Zielsenders ein: gezogenen Sender direkt hinter das Ziel setzen.
+        if let from = stations.firstIndex(where: { $0.id == draggedID }) {
+            var moved = stations.remove(at: from)
+            moved.folder = name
+            let to = (stations.firstIndex(where: { $0.id == target.id }) ?? stations.count - 1) + 1
+            stations.insert(moved, at: to)
+        }
+        for i in stations.indices where stations[i].id == targetID { stations[i].folder = name }
+        if let current = stations.first(where: { $0.id == station.id }) { station = current }
+        persistLibrary()
+        return name
+    }
+
+    /// Reihenfolge ändern: Sender vor den Zielsender setzen (gleiche Ebene wie das Ziel).
+    func reorder(_ draggedID: String, before targetID: String) {
+        guard draggedID != targetID, let from = stations.firstIndex(where: { $0.id == draggedID }),
+              let target = stations.first(where: { $0.id == targetID }) else { return }
+        var moved = stations.remove(at: from)
+        moved.folder = target.folder
+        let to = stations.firstIndex(where: { $0.id == targetID }) ?? stations.count
+        stations.insert(moved, at: to)
+        if let current = stations.first(where: { $0.id == station.id }) { station = current }
+        persistLibrary()
+    }
+
+    func statusText(for s: StationProfile) -> String {
+        guard s.id == station.id else { return s.streamURL.host ?? "" }
+        if let delay = snapshot.delay, isPlaying {
+            return delay < 5 ? String(localized: "Live") : "−\(formatDuration(delay))"
+        }
+        return String(localized: "\(formatDuration(snapshot.bufferedDuration)) gepuffert")
+    }
+
+    /// Löscht den Ordner; seine Sender wandern auf die oberste Ebene.
+    func deleteFolder(_ name: String) {
+        folders.removeAll { $0 == name }
+        for j in stations.indices where stations[j].folder == name { stations[j].folder = nil }
+        if station.folder == name { station.folder = nil }
+        persistLibrary()
+    }
+
+    func openLogFolder() { NSWorkspace.shared.open(logger.directory) }
+    func openStationsFile() { NSWorkspace.shared.open(StationProfile.stationsFileURL) }
+}
+
+
+/// Audioausgabe: AirPlay-fähig über AVPlayer (Standard) oder direkt über eine AudioQueue
+/// (geringste Verzögerung, aber ohne AirPlay-Auswahl in der App).
+@MainActor
+final class PlaybackOutput {
+    enum Kind: String, CaseIterable, Identifiable {
+        case airplay, direct
+        var id: String { rawValue }
+        var label: LocalizedStringKey {
+            switch self {
+            case .airplay: "AirPlay-fähig"
+            case .direct: "Direkt (geringste Verzögerung)"
+            }
+        }
+    }
+
+    private let engine: TimeShiftEngine
+    private let direct: AudioQueuePlayer
+    private let av: AVPlayerOutput
+    private(set) var active: Kind?
+
+    static var preferredKind: Kind {
+        Kind(rawValue: UserDefaults.standard.string(forKey: SettingsKey.audioOutput) ?? "") ?? .airplay
+    }
+
+    init(engine: TimeShiftEngine) {
+        self.engine = engine
+        direct = AudioQueuePlayer { maxBytes, maxPackets in engine.nextFrames(maxBytes: maxBytes, maxPackets: maxPackets) }
+        av = AVPlayerOutput { maxBytes, maxPackets in engine.nextFrames(maxBytes: maxBytes, maxPackets: maxPackets) }
+        av.server.onLog = { [weak engine] text in engine?.note(text) }
+        av.server.onDiscardedServe = { [weak engine] seconds in engine?.seek(by: -seconds) }
+    }
+
+    func start(format: MP3FrameHeader) throws {
+        let kind = Self.preferredKind
+        if let active, active != kind { stop() }
+        switch kind {
+        case .direct: try direct.start(format: format)
+        case .airplay: try av.start()
+        }
+        active = kind
+    }
+
+    func pause() {
+        switch active {
+        case .direct: direct.pause()
+        case .airplay: engine.seek(by: -av.interrupt())
+        case nil: break
+        }
+    }
+
+    func stop() {
+        direct.stop()
+        av.stop()
+        active = nil
+    }
+
+    func setVolume(_ value: Float) {
+        direct.setVolume(value)
+        av.setVolume(value)
+    }
+
+    /// Ausgabe kurz anhalten, Cursor auf das tatsächlich Gehörte zurücksetzen, Änderung anwenden, weiter.
+    func reposition(_ change: () -> Void) {
+        guard active == .airplay else { change(); return }
+        engine.seek(by: -av.interrupt())
+        change()
+        try? av.start()
+    }
+}

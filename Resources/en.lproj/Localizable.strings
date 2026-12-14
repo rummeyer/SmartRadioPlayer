@@ -1,0 +1,173 @@
+/* Smart Radio Player – English. Keys are the German source strings. */
+
+/* Reiter & Kopfzeilen */
+"Startseite" = "Home";
+"Sender hinzufügen" = "Add Station";
+"Wiedergabeverlauf" = "History";
+"Werbung" = "Ads";
+"Aus" = "Off";
+"Stumm" = "Mute";
+"Überspringen" = "Skip";
+"Was bei Werbung passiert" = "What happens during ads";
+"Meine Sender" = "My Stations";
+"Neuer Ordner" = "New Folder";
+"Kacheln" = "Tiles";
+"Liste" = "List";
+"Zurück – Sender hierher ziehen, um sie aus dem Ordner zu nehmen" = "Back – drop stations here to take them out of the folder";
+
+/* Kacheln, Ordner, Liste */
+"%lld Sender" = "%lld stations";
+"%lld" = "%lld";
+"Shazam" = "Shazam";
+"%@ hören" = "Listen to %@";
+"Wiedergabe starten/pausieren" = "Play/pause";
+"Ordner „%@“ öffnen – Sender hierher ziehen zum Einsortieren" = "Open folder “%@” – drop stations here to file them";
+"Ordner ist leer" = "Folder is empty";
+"Ziehe Sender auf „Startseite“ zurück oder sortiere sie über „Bearbeiten“ ein." = "Drag stations back to “Home” or file them via “Edit”.";
+"Öffnen" = "Open";
+"Abspielen" = "Play";
+"Pause" = "Pause";
+"Bearbeiten …" = "Edit…";
+"Umbenennen" = "Rename";
+"Umbenennen …" = "Rename…";
+"Verschieben nach" = "Move to";
+"Löschen" = "Delete";
+"Löschen …" = "Delete…";
+"Ordner löschen" = "Delete Folder";
+"Ordner löschen …" = "Delete Folder…";
+"Ordner umbenennen" = "Rename Folder";
+"Anlegen" = "Create";
+"Abbrechen" = "Cancel";
+"Name" = "Name";
+"„%@“ löschen?" = "Delete “%@”?";
+"Der Sender wird aus deiner Liste entfernt." = "The station will be removed from your list.";
+"Ordner „%@“ löschen?" = "Delete folder “%@”?";
+"Die Sender darin bleiben erhalten und wandern auf die Startseite." = "Its stations are kept and move to Home.";
+
+/* Sender bearbeiten / hinzufügen */
+"Sender bearbeiten" = "Edit Station";
+"Hinzufügen" = "Add";
+"Sichern" = "Save";
+"Stream-URL (MP3)" = "Stream URL (MP3)";
+"Cover-URL" = "Cover URL";
+"Cover-URL (optional)" = "Cover URL (optional)";
+"Ordner" = "Folder";
+"Werbeerkennung" = "Ad Detection";
+"Titel = Sendername (icy-name) gilt als Werbung" = "Title = station name (icy-name) counts as an ad";
+"Werbe-Titel als reguläre Ausdrücke, einer pro Zeile:" = "Ad titles as regular expressions, one per line:";
+"Suche" = "Search";
+"Manuell hinzufügen" = "Add Manually";
+"Einsortieren in" = "Add to";
+"Sender suchen (radio-browser.info)" = "Search stations (radio-browser.info)";
+"Letzte Suchanfragen" = "Recent Searches";
+"Letzte Suchanfragen löschen" = "Clear Recent Searches";
+"Keine Sender gefunden." = "No stations found.";
+"Suche fehlgeschlagen: %@" = "Search failed: %@";
+"nur MP3 unterstützt" = "MP3 only";
+"Schon in deiner Liste" = "Already in your list";
+"In „%@“ hinzufügen" = "Add to “%@”";
+"Zur Startseite hinzufügen" = "Add to Home";
+"Name des Senders" = "Station name";
+"Hinzufügen & abspielen" = "Add & Play";
+
+/* Player-Leiste */
+"Live" = "Live";
+"%@ gepuffert" = "%@ buffered";
+"Puffert …" = "Buffering…";
+"Verbinde …" = "Connecting…";
+"Angehalten" = "Paused";
+"30 s zurück" = "Back 30 s";
+"30 s vor" = "Forward 30 s";
+"Pause lässt die Aufnahme weiterlaufen und baut Vorlauf auf" = "Pausing keeps recording and builds up a head start";
+"Werbung – stumm, warte auf das Ende des Blocks" = "Ad – muted, waiting for the break to end";
+"Abstand zu Live – klicken springt zu Live" = "Distance to live – click to jump to live";
+"Von Shazam erkannt" = "Recognized by Shazam";
+"Mit Shazam erkennen" = "Recognize with Shazam";
+"Shazam nicht verfügbar: %@" = "Shazam unavailable: %@";
+"In Apple Music öffnen" = "Open in Apple Music";
+"Bei Werbung" = "During Ads";
+"Vorlauf beim Start" = "Head Start on Launch";
+"%lld min" = "%lld min";
+"Neu mit Vorlauf starten" = "Restart with Head Start";
+"Shazam-Erkennung" = "Shazam Recognition";
+"Einstellungen …" = "Settings…";
+"Puffer (rechts = Live). Rot: Werbung. Klicken zum Springen." = "Buffer (right = live). Red: ads. Click to jump.";
+
+/* Verlauf & Werbung */
+"Noch nichts gehört" = "Nothing played yet";
+"Gespielte Titel erscheinen hier – mit Shazam-Infos, sobald erkannt." = "Played tracks appear here – with Shazam info once recognized.";
+"Verlauf leeren" = "Clear History";
+"Hinter Live" = "Behind Live";
+"Gepuffert" = "Buffered";
+"Übersprungen" = "Skipped";
+"Erkannte Werbeblöcke (%lld)" = "Detected Ad Breaks (%lld)";
+"Noch keine" = "None yet";
+"Ereignisse" = "Events";
+"vor %@" = "%@ ago";
+"· %@" = "· %@";
+"läuft" = "running";
+"Getrennt" = "Disconnected";
+"Nimmt auf" = "Recording";
+"Neuverbindung in %lld s" = "Reconnecting in %lld s";
+"Fehler: %@" = "Error: %@";
+
+/* Menüs */
+"Wiedergabe" = "Playback";
+"Zu Live springen" = "Jump to Live";
+"Fenster öffnen" = "Open Window";
+"Beenden" = "Quit";
+"Sender" = "Stations";
+"%@ · %lld× übersprungen" = "%@ · %lld× skipped";
+"Smart Radio Player" = "Smart Radio Player";
+
+/* Einstellungen */
+"Einstellungen" = "Settings";
+"Info" = "About";
+"Darstellung" = "Appearance";
+"Farbmodus" = "Color Mode";
+"Automatisch" = "Automatic";
+"Hell" = "Light";
+"Dunkel" = "Dark";
+"Sprache" = "Language";
+"Systemsprache" = "System Language";
+"Deutsch" = "Deutsch";
+"English" = "English";
+"Die Sprache wird nach einem Neustart der App übernommen." = "The language takes effect after restarting the app.";
+"Jetzt neu starten" = "Restart Now";
+"Verhalten" = "Behavior";
+"App-Symbol im Dock ausblenden" = "Hide Dock Icon";
+"Die App bleibt über das Radio-Symbol in der Menüleiste erreichbar." = "The app stays available via the radio icon in the menu bar.";
+"Beim Start zuletzt gehörten Sender abspielen" = "Play last station on launch";
+"Schließen-Knopf" = "Close Button";
+"Fenster ausblenden" = "Hides the window";
+"Aufnahme und Puffer laufen weiter. Beenden über das Menü (⌘Q)." = "Recording and buffer keep running. Quit via the menu (⌘Q).";
+"Werbung & Vorlauf" = "Ads & Head Start";
+"Musik" = "Music";
+"Shazam-Liedererkennung" = "Shazam Song Recognition";
+"Öffne Lieder in …" = "Open Songs in…";
+"Apple Music" = "Apple Music";
+"Daten" = "Data";
+"Verlauf löschen" = "Clear History";
+"Senderliste (JSON)" = "Station List (JSON)";
+"Protokolle" = "Logs";
+"Wiedergabeverlauf löschen?" = "Clear playback history?";
+"Version %@" = "Version %@";
+"Internetradio mit Timeshift, das Werbung erkennt und überspringt. Titelerkennung per Shazam, Sender aus radio-browser.info." = "Internet radio with timeshift that detects and skips ads. Song recognition via Shazam, stations from radio-browser.info.";
+"© 2026 Rummeyer Consulting GmbH" = "© 2026 Rummeyer Consulting GmbH";
+
+/* Favoriten, Filter, AirPlay */
+"Als Favorit markieren" = "Add to Favorites";
+"Aus Favoriten entfernen" = "Remove from Favorites";
+"Favoriten" = "Favorites";
+"Keine Favoriten" = "No Favorites";
+"Markiere den laufenden Sender mit dem Stern in der Player-Leiste." = "Mark the playing station with the star in the player bar.";
+"Alle Sender" = "All Stations";
+"Nur Favoriten" = "Favorites Only";
+"Sortieroptionen" = "Sort Options";
+"Eigene Reihenfolge" = "Custom Order";
+"Filter und Sortierung" = "Filter and Sort";
+"AirPlay und Audioausgabe" = "AirPlay and Audio Output";
+"Audioausgabe" = "Audio Output";
+"AirPlay-fähig" = "AirPlay-capable";
+"Direkt (geringste Verzögerung)" = "Direct (lowest latency)";
+"AirPlay-fähig spielt über AVPlayer, damit der AirPlay-Knopf greift. Direkt reagiert schneller auf Sprünge, aber ohne AirPlay." = "AirPlay-capable plays through AVPlayer so the AirPlay button works. Direct reacts faster to skips, but without AirPlay.";

@@ -1,0 +1,96 @@
+import Foundation
+
+public struct TitleEvent: Equatable, Sendable {
+    public let time: Double
+    public let title: String
+}
+
+/// Ringpuffer der zuletzt empfangenen MP3-Frames. Zeiten sind "Streamzeit" in Sekunden
+/// seit Aufnahmebeginn, berechnet aus den Frame-Dauern (nicht aus der Uhr).
+/// Frames werden über einen absoluten, monoton steigenden Index adressiert.
+public struct TimeShiftBuffer {
+    public let capacity: TimeInterval
+    private var frames: [MP3Frame] = []
+    private var starts: [Double] = []
+    public private(set) var baseIndex = 0
+    public private(set) var liveTime: Double = 0
+    public private(set) var titles: [TitleEvent] = []
+
+    public init(capacity: TimeInterval) {
+        self.capacity = capacity
+    }
+
+    public var oldestTime: Double { starts.first ?? liveTime }
+    public var endIndex: Int { baseIndex + frames.count }
+    public var bufferedDuration: Double { liveTime - oldestTime }
+    public var format: MP3FrameHeader? { frames.last?.header }
+
+    public mutating func append(_ frame: MP3Frame) {
+        starts.append(liveTime)
+        frames.append(frame)
+        liveTime += frame.duration
+        evictIfNeeded()
+    }
+
+    public mutating func addTitle(_ title: String) {
+        titles.append(TitleEvent(time: liveTime, title: title))
+    }
+
+    public func frame(at index: Int) -> MP3Frame? {
+        let i = index - baseIndex
+        return frames.indices.contains(i) ? frames[i] : nil
+    }
+
+    public func time(at index: Int) -> Double? {
+        let i = index - baseIndex
+        if starts.indices.contains(i) { return starts[i] }
+        return i == frames.count ? liveTime : nil
+    }
+
+    /// Index des Frames, in dem `time` liegt (bzw. `endIndex` am Live-Ende).
+    public func index(containing time: Double) -> Int {
+        if time >= liveTime { return endIndex }
+        return baseIndex + max(0, upperBound(starts, time) - 1)
+    }
+
+    /// Erster Frame, der bei oder nach `time` beginnt.
+    public func index(atOrAfter time: Double) -> Int {
+        baseIndex + lowerBound(starts, time)
+    }
+
+    public func title(at time: Double) -> String? {
+        titles.last(where: { $0.time <= time })?.title
+    }
+
+    private mutating func evictIfNeeded() {
+        let cutoff = liveTime - capacity
+        guard let first = starts.first, first < cutoff else { return }
+        let drop = lowerBound(starts, cutoff)
+        guard drop >= 256 else { return }          // in Blöcken entfernen
+        frames.removeFirst(drop)
+        starts.removeFirst(drop)
+        baseIndex += drop
+        let oldest = oldestTime
+        if let keep = titles.lastIndex(where: { $0.time <= oldest }), keep > 0 {
+            titles.removeFirst(keep)
+        }
+    }
+}
+
+func lowerBound(_ a: [Double], _ x: Double) -> Int {
+    var lo = 0, hi = a.count
+    while lo < hi {
+        let mid = (lo + hi) / 2
+        if a[mid] < x { lo = mid + 1 } else { hi = mid }
+    }
+    return lo
+}
+
+func upperBound(_ a: [Double], _ x: Double) -> Int {
+    var lo = 0, hi = a.count
+    while lo < hi {
+        let mid = (lo + hi) / 2
+        if a[mid] <= x { lo = mid + 1 } else { hi = mid }
+    }
+    return lo
+}

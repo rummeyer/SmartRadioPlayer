@@ -1,0 +1,255 @@
+import XCTest
+@testable import SmartRadioCore
+
+/// MPEG-1 Layer III, 192 kbit/s, 44,1 kHz, Stereo
+private let header192: [UInt8] = [0xFF, 0xFB, 0xB0, 0x00]
+
+/// Frame mit Nutzdaten ≠ 0, damit sich Stummschaltung nachweisen lässt.
+private func loudFrame() -> MP3Frame {
+    let h = MP3FrameHeader(header192[0], header192[1], header192[2], header192[3])!
+    var bytes = [UInt8](repeating: 0x55, count: h.frameLength)
+    bytes[0..<4] = header192[0..<4]
+    return MP3Frame(header: h, data: Data(bytes))
+}
+
+private func testProfile() -> StationProfile {
+    var p = StationProfile.klassikRadio
+    p.startPadding = 0
+    p.endPadding = 0
+    p.minAdDuration = 5
+    p.maxAdDuration = 300
+    p.safetyMargin = 1
+    return p
+}
+
+final class ICYParserTests: XCTestCase {
+    func testSplitsAudioAndMetadataEvenByteByByte() {
+        var meta = Data("StreamTitle='A - B';".utf8)
+        meta.append(Data(repeating: 0, count: 32 - meta.count))
+        var stream = Data([1, 2, 3, 4])
+        stream.append(2)
+        stream.append(meta)
+        stream.append(contentsOf: [5, 6, 7, 8])
+        stream.append(0)
+        stream.append(contentsOf: [9, 10])
+
+        var parser = ICYParser(metaInt: 4)
+        var events: [ICYParser.Event] = []
+        for byte in stream { events += parser.feed(Data([byte])) }
+
+        let audio = events.reduce(into: Data()) { acc, e in if case .audio(let d) = e { acc.append(d) } }
+        let metas = events.compactMap { e -> String? in if case .metadata(let m) = e { return m } else { return nil } }
+        XCTAssertEqual(audio, Data([1, 2, 3, 4, 5, 6, 7, 8, 9, 10]))
+        XCTAssertEqual(metas, ["StreamTitle='A - B';"])
+    }
+
+    func testStreamTitleExtraction() {
+        XCTAssertEqual(ICYParser.streamTitle(in: "StreamTitle='Mozart - Sinfonie Nr.41';StreamUrl='';"),
+                       "Mozart - Sinfonie Nr.41")
+        XCTAssertEqual(ICYParser.streamTitle(in: "StreamTitle='Rock 'n' Roll';"), "Rock 'n' Roll")
+        XCTAssertNil(ICYParser.streamTitle(in: "foo"))
+    }
+}
+
+final class MP3Tests: XCTestCase {
+    func testHeader() throws {
+        let h = try XCTUnwrap(MP3FrameHeader(0xFF, 0xFB, 0xB0, 0x00))
+        XCTAssertEqual(h.frameLength, 626)
+        XCTAssertEqual(h.sampleRate, 44100)
+        XCTAssertEqual(h.channels, 2)
+        XCTAssertEqual(h.duration, 1152.0 / 44100, accuracy: 1e-12)
+        XCTAssertEqual(MP3FrameHeader(0xFF, 0xFB, 0xB2, 0x00)?.frameLength, 627)   // Padding
+        XCTAssertNil(MP3FrameHeader(0xFF, 0xFB, 0xF0, 0x00))                      // ungültige Bitrate
+    }
+
+    func testParserResyncsAndHandlesChunkBoundaries() {
+        let frame = loudFrame()
+        var stream = Data([0x00, 0x12, 0xFF, 0x00])         // Müll vor dem ersten Sync
+        for _ in 0..<5 { stream.append(frame.data) }
+        var parser = MP3FrameParser()
+        var frames: [MP3Frame] = []
+        var i = 0
+        while i < stream.count {
+            let end = min(i + 100, stream.count)
+            frames += parser.feed(stream.subdata(in: i..<end))
+            i = end
+        }
+        XCTAssertEqual(frames.count, 4)                       // letzter Frame wartet auf den nächsten Sync
+        XCTAssertTrue(frames.allSatisfy { $0.data == frame.data })
+    }
+
+    func testSilencedFrameKeepsLength() {
+        let s = loudFrame().silenced()
+        XCTAssertEqual(s.data.count, 626)
+        XCTAssertTrue(s.data.dropFirst(4).allSatisfy { $0 == 0 })
+    }
+}
+
+final class DetectionTests: XCTestCase {
+    func testTrackerOpensClosesAndDiscardsShortBlocks() {
+        var t = AdSegmentTracker(profile: testProfile())
+        _ = t.titleChanged("Wolfgang Amadeus Mozart - Jupiter", at: 0)
+        XCTAssertEqual(t.titleChanged("Klassik Radio - Deutschland national", at: 100).count, 1)
+        XCTAssertEqual(t.titleChanged("Klassik Radio - Deutschland national", at: 110).count, 0)
+        _ = t.titleChanged("Johann Sebastian Bach - Air", at: 220)
+        XCTAssertEqual(t.segments.count, 1)
+        XCTAssertEqual(t.segments[0].start, 100)
+        XCTAssertEqual(t.segments[0].end, 220)
+
+        _ = t.titleChanged("Werbung", at: 300)
+        _ = t.titleChanged("Haydn - Sonate", at: 302)           // 2 s → verworfen
+        XCTAssertEqual(t.segments.count, 1)
+    }
+
+    func testShowTitleIsNotAd() {
+        let c = TitleClassifier(patterns: StationProfile.klassikRadio.adTitlePatterns, emptyTitleIsAd: false)
+        XCTAssertTrue(c.isAd("Klassik Radio - Deutschland national"))
+        XCTAssertFalse(c.isAd("Klassik Radio - Musik zum Entspannen und Geniessen"))
+        XCTAssertFalse(c.isAd("Wolfgang Amadeus Mozart - Sinfonie Nr.41"))
+    }
+
+    func testTrackerDiscardsOverlongOpenBlock() {
+        var t = AdSegmentTracker(profile: testProfile())
+        _ = t.titleChanged("Werbung", at: 0)
+        XCTAssertEqual(t.update(liveTime: 301).count, 1)
+        XCTAssertTrue(t.segments.isEmpty)
+        _ = t.titleChanged("Werbung", at: 302)                  // unterdrückt bis Nicht-Werbetitel
+        XCTAssertTrue(t.segments.isEmpty)
+    }
+
+    func testSkipPolicy() {
+        let segments = [
+            AdSegment(id: 1, start: 100, end: 200, title: "x", detectedAt: 100),
+            AdSegment(id: 2, start: 500, end: nil, title: "x", detectedAt: 500),
+        ]
+        func d(_ t: Double, live: Double = 1000, _ m: SkipMode = .skip) -> PlaybackDecision {
+            SkipPolicy.decide(time: t, segments: segments, liveTime: live, mode: m, safetyMargin: 1)
+        }
+        XCTAssertEqual(d(50), .play)
+        XCTAssertEqual(d(150), .jump(to: 200))
+        XCTAssertEqual(d(150, .mute), .mute)
+        XCTAssertEqual(d(150, .off), .play)
+        XCTAssertEqual(d(150, live: 200.5), .mute)              // Ende noch nicht sicher gepuffert
+        XCTAssertEqual(d(600), .mute)                            // Block läuft noch
+    }
+}
+
+final class EngineTests: XCTestCase {
+    private func makeEngine(_ mode: SkipMode) -> TimeShiftEngine {
+        let engine = TimeShiftEngine(profile: testProfile(), mode: mode)
+        let frame = loudFrame()                                  // ≈ 26 ms
+        engine.ingest(title: "Wolfgang Amadeus Mozart - Jupiter")
+        engine.ingest(frames: Array(repeating: frame, count: 400))
+        engine.ingest(title: "Klassik Radio - Deutschland national")
+        engine.ingest(frames: Array(repeating: frame, count: 400))
+        engine.ingest(title: "Johann Sebastian Bach - Air")
+        engine.ingest(frames: Array(repeating: frame, count: 400))
+        return engine
+    }
+
+    private func drain(_ engine: TimeShiftEngine) -> [MP3Frame] {
+        var all: [MP3Frame] = []
+        while true {
+            let f = engine.nextFrames(maxBytes: 8192, maxPackets: 64)
+            if f.isEmpty { break }
+            all += f
+        }
+        return all
+    }
+
+    func testSkipJumpsOverBufferedAdBlock() {
+        let engine = makeEngine(.skip)
+        engine.startPlayback(delay: 10_000)
+        let frames = drain(engine)
+        XCTAssertEqual(frames.count, 800)
+        XCTAssertTrue(frames.allSatisfy { $0.data[10] == 0x55 })   // nichts stumm
+        XCTAssertEqual(engine.snapshot().skippedCount, 1)
+        XCTAssertEqual(engine.snapshot().skippedSeconds, 400 * 1152.0 / 44100, accuracy: 0.01)
+    }
+
+    func testMuteSilencesAdBlock() {
+        let engine = makeEngine(.mute)
+        engine.startPlayback(delay: 10_000)
+        let frames = drain(engine)
+        XCTAssertEqual(frames.count, 1200)
+        XCTAssertEqual(frames.filter { $0.data[10] == 0 }.count, 400)
+    }
+
+    func testIcyNameCountsAsAd() {
+        let engine = TimeShiftEngine(profile: testProfile(), mode: .skip)
+        engine.addExactAdTitle("Games Music")
+        engine.ingest(title: "Games Music")
+        engine.ingest(frames: Array(repeating: loudFrame(), count: 400))
+        engine.ingest(title: "Danny Elfman - Fable Theme")
+        let s = engine.snapshot()
+        XCTAssertEqual(s.segments.count, 1)
+        XCTAssertEqual(s.titleEvents.map(\.isAd), [true, false])
+    }
+
+    func testAudioRangeDoesNotMoveCursor() {
+        let engine = makeEngine(.off)
+        let d = 1152.0 / 44100
+        XCTAssertEqual(engine.audio(from: 0, to: 99.5 * d).count, 100)
+        XCTAssertNil(engine.snapshot().playTime)
+    }
+
+    func testSplitStreamTitle() {
+        XCTAssertEqual(splitStreamTitle("Claude Debussy - Clair de lune").main, "Clair de lune")
+        XCTAssertEqual(splitStreamTitle("Claude Debussy - Clair de lune").secondary, "Claude Debussy")
+        XCTAssertNil(splitStreamTitle("Games Music").secondary)
+    }
+
+    func testStationProfileDecodesWithMissingFields() throws {
+        let json = #"[{"id":"x","name":"X","streamURL":"https://example.com/s"}]"#
+        let p = try JSONDecoder().decode([StationProfile].self, from: Data(json.utf8))
+        XCTAssertEqual(p[0].bufferCapacity, 7500)
+        XCTAssertTrue(p[0].icyNameIsAd)
+    }
+
+    func testEventsAreRecorded() {
+        let engine = makeEngine(.skip)
+        let kinds = engine.drainEvents().map(\.event.kind)
+        XCTAssertEqual(kinds, ["TITEL", "TITEL", "WERBUNG_START", "TITEL", "WERBUNG_ENDE"])
+        XCTAssertTrue(engine.drainEvents().isEmpty)
+    }
+}
+
+final class StationListTests: XCTestCase {
+    func testDefaultStationsAreUniqueAndValid() {
+        let stations = StationProfile.defaultStations
+        XCTAssertEqual(stations.count, 32)
+        XCTAssertEqual(Set(stations.map(\.id)).count, stations.count)
+        XCTAssertEqual(Set(stations.map(\.streamURL)).count, stations.count)
+        XCTAssertEqual(stations[3].streamURL.absoluteString, "https://stream.klassikradio.de/mozart/mp3-192/www.klassikradio.de/")
+        XCTAssertNil(stations[0].folder)
+        XCTAssertEqual(stations[3].folder, "Komponisten")
+    }
+
+    func testFolderMigrationKeepsTopLevelStations() {
+        // Bestand ohne Ordner (wie die bisherige stations.json)
+        let old = StationProfile.defaultStations.map { s -> StationProfile in var c = s; c.folder = nil; return c }
+        let (stations, folders) = StationProfile.applyDefaultFolders(to: old)
+        XCTAssertEqual(folders, StationProfile.defaultFolders)
+        XCTAssertEqual(stations.filter { $0.folder == nil }.map(\.id),
+                       ["klassikradio-live", "klassikradio-movie", "klassikradio-games"])
+        XCTAssertEqual(stations.filter { $0.folder == "Komponisten" }.count, 6)
+        XCTAssertEqual(stations.filter { $0.folder == "Rock, Jazz & mehr" }.count, 7)
+    }
+
+    func testFavoriteDefaultsToFalseAndRoundTrips() throws {
+        let old = try JSONDecoder().decode([StationProfile].self,
+                                           from: Data(#"[{"id":"x","name":"X","streamURL":"https://example.com/s"}]"#.utf8))
+        XCTAssertFalse(old[0].isFavorite)
+        var s = StationProfile.klassikRadio
+        s.isFavorite = true
+        let back = try JSONDecoder().decode([StationProfile].self, from: JSONEncoder().encode([s]))
+        XCTAssertTrue(back[0].isFavorite)
+    }
+
+    func testFolderRoundTrip() throws {
+        var s = StationProfile.klassikRadio
+        s.folder = "Favoriten"
+        let data = try JSONEncoder().encode([s])
+        XCTAssertEqual(try JSONDecoder().decode([StationProfile].self, from: data)[0].folder, "Favoriten")
+    }
+}

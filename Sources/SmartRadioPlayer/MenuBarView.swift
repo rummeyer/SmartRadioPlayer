@@ -1,0 +1,40 @@
+import AppKit
+import SmartRadioCore
+import SwiftUI
+
+struct MenuBarView: View {
+    @EnvironmentObject private var radio: RadioController
+    @Environment(\.openWindow) private var openWindow
+
+    var body: some View {
+        let now = radio.nowPlaying
+        Text(now.title)
+        Text(now.subtitle)
+        if let delay = radio.snapshot.delay {
+            Text("\(delay < 5 ? "Live" : "−" + formatDuration(delay)) · \(radio.snapshot.skippedCount)× übersprungen")
+        } else {
+            Text("\(formatDuration(radio.snapshot.bufferedDuration)) gepuffert")
+        }
+        Divider()
+        Button(radio.isPlaying ? LocalizedStringKey("Pause") : LocalizedStringKey("Abspielen")) { radio.togglePlay() }
+        Button("30 s zurück") { radio.seek(-30) }
+        Button("Zu Live springen") { radio.goLive() }
+        Button(radio.isCurrentFavorite ? LocalizedStringKey("Aus Favoriten entfernen") : LocalizedStringKey("Als Favorit markieren")) {
+            radio.toggleFavorite()
+        }
+        Menu("Sender") {
+            ForEach(radio.stations) { station in
+                Button((station.id == radio.station.id ? "✓ " : "") + station.name) { radio.select(station) }
+            }
+        }
+        Picker("Werbung", selection: $radio.mode) {
+            ForEach(SkipMode.allCases) { Text($0.label).tag($0) }
+        }
+        Button("Mit Shazam erkennen") { radio.recognizeNow() }
+        Divider()
+        Button("Fenster öffnen") { AppControl.showMainWindow() }
+        SettingsLink { Text("Einstellungen …") }
+        Button("Beenden") { NSApp.terminate(nil) }
+            .keyboardShortcut("q")
+    }
+}

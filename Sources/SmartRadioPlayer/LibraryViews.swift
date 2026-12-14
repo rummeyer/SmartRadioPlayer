@@ -1,0 +1,853 @@
+import SmartRadioCore
+import SwiftUI
+
+enum LibraryLayout: String {
+    case grid, list
+}
+
+enum LibraryFilter: String {
+    case all, favorites
+}
+
+enum LibrarySort: String {
+    case custom, name
+}
+
+/// Startseite: Ordner und Sender als Kacheln oder Liste.
+/// Ordner wie auf dem iPhone: Sender auf Sender ziehen legt einen Ordner an,
+/// Sender auf Ordner ziehen sortiert ein, im Ordner ändert Ziehen die Reihenfolge.
+struct LibraryView: View {
+    @EnvironmentObject private var radio: RadioController
+    @AppStorage("libraryLayout") private var layout: LibraryLayout = .grid
+    @AppStorage("libraryFilter") private var filter: LibraryFilter = .all
+    @AppStorage("librarySort") private var sort: LibrarySort = .custom
+    @State private var openFolder: String?
+    @State private var editing: StationProfile?
+    @State private var deleting: StationProfile?
+    @State private var folderToDelete: String?
+    @State private var showFolderAlert = false
+    @State private var renamingFolder: String?
+    @State private var folderName = ""
+
+    private let columns = [GridItem(.adaptive(minimum: 100, maximum: 110), spacing: 14, alignment: .top)]
+
+    var body: some View {
+        VStack(spacing: 0) {
+            header
+            ScrollView { content }
+        }
+        .sheet(item: $editing) { StationEditor(station: $0, isNew: false) }
+        .confirmationDialog("„\(deleting?.name ?? "")“ löschen?", isPresented: Binding(
+            get: { deleting != nil }, set: { if !$0 { deleting = nil } }), titleVisibility: .visible) {
+            Button("Löschen", role: .destructive) {
+                if let s = deleting { radio.deleteStation(s.id) }
+                deleting = nil
+            }
+        } message: {
+            Text("Der Sender wird aus deiner Liste entfernt.")
+        }
+        .confirmationDialog("Ordner „\(folderToDelete ?? "")“ löschen?", isPresented: Binding(
+            get: { folderToDelete != nil }, set: { if !$0 { folderToDelete = nil } }), titleVisibility: .visible) {
+            Button("Ordner löschen", role: .destructive) {
+                if let f = folderToDelete { radio.deleteFolder(f) }
+                if openFolder == folderToDelete { openFolder = nil }
+                folderToDelete = nil
+            }
+        } message: {
+            Text("Die Sender darin bleiben erhalten und wandern auf die Startseite.")
+        }
+        .alert(renamingFolder == nil ? LocalizedStringKey("Neuer Ordner") : LocalizedStringKey("Ordner umbenennen"), isPresented: $showFolderAlert) {
+            TextField("Name", text: $folderName)
+            Button(renamingFolder == nil ? LocalizedStringKey("Anlegen") : LocalizedStringKey("Umbenennen")) {
+                if let old = renamingFolder {
+                    if radio.renameFolder(old, to: folderName), openFolder == old { openFolder = folderName }
+                } else {
+                    radio.createFolder(folderName)
+                }
+            }
+            Button("Abbrechen", role: .cancel) {}
+        }
+        .onChange(of: radio.folders) { _, folders in
+            if let f = openFolder, !folders.contains(f) { openFolder = nil }
+        }
+    }
+
+    private func promptNewFolder() {
+        renamingFolder = nil
+        folderName = ""
+        showFolderAlert = true
+    }
+
+    private func promptRename(_ folder: String) {
+        renamingFolder = folder
+        folderName = folder
+        showFolderAlert = true
+    }
+
+    // MARK: Kopfzeile
+
+    private var header: some View {
+        HStack(spacing: 10) {
+            if let folder = openFolder {
+                Button { openFolder = nil } label: {
+                    Label("Startseite", systemImage: "chevron.left")
+                }
+                .buttonStyle(.plain)
+                .foregroundStyle(.secondary)
+                .dropDestination(for: String.self) { ids, _ in
+                    radio.move(ids, to: nil)
+                    return true
+                }
+                .help("Zurück – Sender hierher ziehen, um sie aus dem Ordner zu nehmen")
+                Text(folder).font(.headline)
+                Button { promptRename(folder) } label: { Image(systemName: "pencil") }
+                    .buttonStyle(.plain)
+                    .foregroundStyle(.secondary)
+                    .help("Ordner umbenennen")
+            } else if filter == .favorites {
+                Text("Favoriten").font(.headline)
+                Text("\(radio.favoriteStations.count)").foregroundStyle(.secondary)
+            } else {
+                Text("Meine Sender").font(.headline)
+                Text("\(radio.stations.count)").foregroundStyle(.secondary)
+            }
+            Spacer()
+            if openFolder == nil && filter == .all {
+                Button(action: promptNewFolder) {
+                    Label("Neuer Ordner", systemImage: "folder.badge.plus")
+                }
+                .buttonStyle(.plain)
+                .foregroundStyle(.secondary)
+            }
+            LibraryFilterMenu(filter: $filter, sort: $sort, layout: $layout)
+            PillGroup {
+                PillButton(title: "", icon: "square.grid.2x2", selected: layout == .grid) { layout = .grid }
+                    .help("Kacheln")
+                PillButton(title: "", icon: "list.bullet", selected: layout == .list) { layout = .list }
+                    .help("Liste")
+            }
+        }
+        .font(.system(size: 12))
+        .padding(.horizontal, 22)
+        .padding(.top, 14)
+        .padding(.bottom, 6)
+    }
+
+    // MARK: Inhalt
+
+    @ViewBuilder
+    private var content: some View {
+        let favoritesOnly = filter == .favorites
+        let byName: (String, String) -> Bool = { $0.localizedStandardCompare($1) == .orderedAscending }
+        let folders = (openFolder == nil && !favoritesOnly)
+            ? (sort == .name ? radio.folders.sorted(by: byName) : radio.folders) : []
+        let base = favoritesOnly
+            ? (openFolder == nil ? radio.favoriteStations : radio.stations(in: openFolder).filter(\.isFavorite))
+            : radio.stations(in: openFolder)
+        let items = sort == .name ? base.sorted { byName($0.name, $1.name) } : base
+        let actions = StationActions(
+            edit: { editing = $0 },
+            delete: { deleting = $0 },
+            dropOnStation: { dragged, target in
+                guard !favoritesOnly else { return }   // in der Favoritenansicht keine Ordner/Umsortierung
+                if openFolder == nil {
+                    if let name = radio.makeFolder(dropping: dragged, onto: target.id) { promptRename(name) }
+                } else {
+                    radio.reorder(dragged, before: target.id)
+                }
+            })
+
+        if favoritesOnly && items.isEmpty {
+            ContentUnavailableView("Keine Favoriten", systemImage: "star",
+                                   description: Text("Markiere den laufenden Sender mit dem Stern in der Player-Leiste."))
+                .padding(.top, 40)
+        } else if folders.isEmpty && items.isEmpty {
+            ContentUnavailableView("Ordner ist leer", systemImage: "folder",
+                                   description: Text("Ziehe Sender auf „Startseite“ zurück oder sortiere sie über „Bearbeiten“ ein."))
+                .padding(.top, 40)
+        } else if layout == .grid {
+            LazyVGrid(columns: columns, alignment: .leading, spacing: 14) {
+                ForEach(folders, id: \.self) { folder in
+                    FolderTile(name: folder, stations: radio.stations(in: folder),
+                               open: { openFolder = folder },
+                               rename: { promptRename(folder) },
+                               delete: { folderToDelete = folder })
+                }
+                ForEach(items) { station in
+                    StationTile(station: station, actions: actions)
+                }
+            }
+            .padding(.horizontal, 22)
+            .padding(.top, 8)
+            .padding(.bottom, 16)
+        } else {
+            LazyVStack(spacing: 2) {
+                ForEach(folders, id: \.self) { folder in
+                    FolderRow(name: folder, stations: radio.stations(in: folder),
+                              open: { openFolder = folder },
+                              rename: { promptRename(folder) },
+                              delete: { folderToDelete = folder })
+                }
+                ForEach(items) { station in
+                    StationRow(station: station, actions: actions)
+                }
+            }
+            .padding(.horizontal, 16)
+            .padding(.top, 4)
+            .padding(.bottom, 16)
+        }
+    }
+}
+
+struct StationActions {
+    var edit: (StationProfile) -> Void
+    var delete: (StationProfile) -> Void
+    var dropOnStation: (_ draggedID: String, _ target: StationProfile) -> Void
+}
+
+// MARK: - Kacheln
+
+struct StationTile: View {
+    @EnvironmentObject private var radio: RadioController
+    let station: StationProfile
+    let actions: StationActions
+    @State private var hovering = false
+    @State private var targeted = false
+
+    private var isCurrent: Bool { station.id == radio.station.id }
+
+    var body: some View {
+        Button { radio.select(station) } label: {
+            VStack(alignment: .leading, spacing: 6) {
+                ArtworkView(url: station.artworkURL, size: 80, placeholder: "radio")
+                    .overlay(alignment: .topLeading) { if station.isFavorite { FavoriteBadge().padding(4) } }
+                Text(station.name)
+                    .font(.system(size: 11, weight: .semibold))
+                    .lineLimit(2)
+                    .frame(height: 28, alignment: .topLeading)
+                HStack(spacing: 3) {
+                    Image(systemName: isCurrent && radio.isPlaying ? "waveform" : "shazam.logo.fill")
+                    Text(isCurrent ? radio.statusText(for: station) : "Shazam").lineLimit(1)
+                }
+                .font(.system(size: 9))
+                .foregroundStyle(.secondary)
+            }
+            .padding(8)
+            .frame(width: 98, alignment: .leading)
+            .background(RoundedRectangle(cornerRadius: 10, style: .continuous).fill(Color.barSurface))
+            .overlay(
+                RoundedRectangle(cornerRadius: 10, style: .continuous)
+                    .strokeBorder(targeted ? Color.accentColor : (isCurrent ? Color.red.opacity(0.65) : .clear),
+                                  lineWidth: 2)
+            )
+            .scaleEffect(targeted ? 1.06 : 1)
+            .animation(.easeOut(duration: 0.15), value: targeted)
+            .contentShape(Rectangle())
+        }
+        .buttonStyle(.plain)
+        .overlay(alignment: .topTrailing) {
+            if hovering && !targeted {
+                HStack(spacing: 4) {
+                    CircleIconButton(symbol: "pencil", help: "Bearbeiten") { actions.edit(station) }
+                    CircleIconButton(symbol: "trash", help: "Löschen", tint: .red) { actions.delete(station) }
+                }
+                .padding(5)
+            }
+        }
+        .onHover { hovering = $0 }
+        .contextMenu { StationContextMenu(station: station, actions: actions) }
+        .draggable(station.id) { ArtworkView(url: station.artworkURL, size: 56, placeholder: "radio") }
+        .dropDestination(for: String.self) { ids, _ in
+            guard let dragged = ids.first, dragged != station.id else { return false }
+            actions.dropOnStation(dragged, station)
+            return true
+        } isTargeted: { targeted = $0 }
+        .help(isCurrent ? Text("Wiedergabe starten/pausieren") : Text("\(station.name) hören"))
+    }
+}
+
+struct FolderTile: View {
+    @EnvironmentObject private var radio: RadioController
+    let name: String
+    let stations: [StationProfile]
+    let open: () -> Void
+    let rename: () -> Void
+    let delete: () -> Void
+    @State private var hovering = false
+    @State private var targeted = false
+
+    private var containsCurrent: Bool { stations.contains { $0.id == radio.station.id } }
+
+    var body: some View {
+        Button(action: open) {
+            VStack(alignment: .leading, spacing: 6) {
+                FolderArtwork(stations: stations, size: 80)
+                Text(name)
+                    .font(.system(size: 11, weight: .semibold))
+                    .lineLimit(2)
+                    .frame(height: 28, alignment: .topLeading)
+                HStack(spacing: 3) {
+                    Image(systemName: containsCurrent && radio.isPlaying ? "waveform" : "folder.fill")
+                    Text("\(stations.count) Sender")
+                }
+                .font(.system(size: 9))
+                .foregroundStyle(.secondary)
+            }
+            .padding(8)
+            .frame(width: 98, alignment: .leading)
+            .background(RoundedRectangle(cornerRadius: 10, style: .continuous).fill(Color.barSurface))
+            .overlay(
+                RoundedRectangle(cornerRadius: 10, style: .continuous)
+                    .strokeBorder(targeted ? Color.accentColor : (containsCurrent ? Color.red.opacity(0.35) : .clear),
+                                  lineWidth: 2)
+            )
+            .scaleEffect(targeted ? 1.06 : 1)
+            .animation(.easeOut(duration: 0.15), value: targeted)
+            .contentShape(Rectangle())
+        }
+        .buttonStyle(.plain)
+        .overlay(alignment: .topTrailing) {
+            if hovering && !targeted {
+                HStack(spacing: 4) {
+                    CircleIconButton(symbol: "pencil", help: "Umbenennen", action: rename)
+                    CircleIconButton(symbol: "trash", help: "Ordner löschen", tint: .red, action: delete)
+                }
+                .padding(5)
+            }
+        }
+        .onHover { hovering = $0 }
+        .contextMenu {
+            Button("Öffnen", action: open)
+            Button("Umbenennen …", action: rename)
+            Divider()
+            Button("Ordner löschen …", role: .destructive, action: delete)
+        }
+        .dropDestination(for: String.self) { ids, _ in
+            radio.move(ids, to: name)
+            return true
+        } isTargeted: { targeted = $0 }
+        .help("Ordner „\(name)“ öffnen – Sender hierher ziehen zum Einsortieren")
+    }
+}
+
+/// Ordnersymbol wie auf dem iPhone: bis zu vier Mini-Cover im Raster.
+struct FolderArtwork: View {
+    let stations: [StationProfile]
+    let size: CGFloat
+
+    var body: some View {
+        let mini = (size - 14) / 2
+        ZStack {
+            RoundedRectangle(cornerRadius: size * 0.18, style: .continuous)
+                .fill(Color.primary.opacity(0.08))
+            if stations.isEmpty {
+                Image(systemName: "folder")
+                    .font(.system(size: size * 0.36))
+                    .foregroundStyle(.tertiary)
+            } else {
+                LazyVGrid(columns: [GridItem(.fixed(mini), spacing: 4), GridItem(.fixed(mini), spacing: 4)], spacing: 4) {
+                    ForEach(stations.prefix(4)) { s in
+                        ArtworkView(url: s.artworkURL, size: mini, placeholder: "radio")
+                    }
+                }
+                .frame(width: size - 10, height: size - 10, alignment: .topLeading)
+            }
+        }
+        .frame(width: size, height: size)
+    }
+}
+
+struct CircleIconButton: View {
+    let symbol: String
+    let help: String
+    var tint: Color = .primary
+    let action: () -> Void
+
+    var body: some View {
+        Button(action: action) {
+            Image(systemName: symbol)
+                .font(.system(size: 9, weight: .semibold))
+                .foregroundStyle(tint)
+                .frame(width: 20, height: 20)
+                .background(Circle().fill(.regularMaterial))
+                .overlay(Circle().strokeBorder(Color.primary.opacity(0.1)))
+        }
+        .buttonStyle(.plain)
+        .help(help)
+    }
+}
+
+struct StationContextMenu: View {
+    @EnvironmentObject private var radio: RadioController
+    let station: StationProfile
+    let actions: StationActions
+
+    var body: some View {
+        Button("Abspielen") { radio.select(station) }
+        Button(station.isFavorite ? LocalizedStringKey("Aus Favoriten entfernen") : LocalizedStringKey("Als Favorit markieren")) {
+            radio.toggleFavorite(station.id)
+        }
+        Button("Bearbeiten …") { actions.edit(station) }
+        Menu("Verschieben nach") {
+            Button("Startseite") { radio.move([station.id], to: nil) }
+                .disabled(station.folder == nil)
+            if !radio.folders.isEmpty { Divider() }
+            ForEach(radio.folders, id: \.self) { folder in
+                Button(folder) { radio.move([station.id], to: folder) }
+                    .disabled(station.folder == folder)
+            }
+        }
+        Divider()
+        Button("Löschen …", role: .destructive) { actions.delete(station) }
+    }
+}
+
+// MARK: - Liste
+
+struct StationRow: View {
+    @EnvironmentObject private var radio: RadioController
+    let station: StationProfile
+    let actions: StationActions
+    @State private var hovering = false
+    @State private var targeted = false
+
+    private var isCurrent: Bool { station.id == radio.station.id }
+
+    var body: some View {
+        HStack(spacing: 12) {
+            ArtworkView(url: station.artworkURL, size: 34, placeholder: "radio")
+            VStack(alignment: .leading, spacing: 2) {
+                HStack(spacing: 5) {
+                    Text(station.name).font(.system(size: 13, weight: .medium)).lineLimit(1)
+                    if station.isFavorite {
+                        Image(systemName: "star.fill").font(.system(size: 9)).foregroundStyle(.yellow)
+                    }
+                }
+                Text(radio.statusText(for: station))
+                    .font(.system(size: 11))
+                    .foregroundStyle(.secondary)
+                    .lineLimit(1)
+            }
+            Spacer()
+            if isCurrent && radio.isPlaying {
+                Image(systemName: "waveform").foregroundStyle(.red)
+            }
+            if hovering {
+                CircleIconButton(symbol: "pencil", help: "Bearbeiten") { actions.edit(station) }
+                CircleIconButton(symbol: "trash", help: "Löschen", tint: .red) { actions.delete(station) }
+            }
+        }
+        .padding(.vertical, 6)
+        .padding(.horizontal, 10)
+        .background(
+            RoundedRectangle(cornerRadius: 8, style: .continuous)
+                .fill(targeted ? Color.accentColor.opacity(0.15)
+                      : isCurrent ? Color.red.opacity(0.08)
+                      : hovering ? Color.primary.opacity(0.04) : .clear)
+        )
+        .contentShape(Rectangle())
+        .onTapGesture { radio.select(station) }
+        .onHover { hovering = $0 }
+        .contextMenu { StationContextMenu(station: station, actions: actions) }
+        .draggable(station.id) { ArtworkView(url: station.artworkURL, size: 40, placeholder: "radio") }
+        .dropDestination(for: String.self) { ids, _ in
+            guard let dragged = ids.first, dragged != station.id else { return false }
+            actions.dropOnStation(dragged, station)
+            return true
+        } isTargeted: { targeted = $0 }
+    }
+}
+
+struct FolderRow: View {
+    @EnvironmentObject private var radio: RadioController
+    let name: String
+    let stations: [StationProfile]
+    let open: () -> Void
+    let rename: () -> Void
+    let delete: () -> Void
+    @State private var hovering = false
+    @State private var targeted = false
+
+    var body: some View {
+        HStack(spacing: 12) {
+            FolderArtwork(stations: stations, size: 34)
+            VStack(alignment: .leading, spacing: 2) {
+                Text(name).font(.system(size: 13, weight: .medium))
+                Text("\(stations.count) Sender").font(.system(size: 11)).foregroundStyle(.secondary)
+            }
+            Spacer()
+            if hovering {
+                CircleIconButton(symbol: "pencil", help: "Umbenennen", action: rename)
+                CircleIconButton(symbol: "trash", help: "Ordner löschen", tint: .red, action: delete)
+            }
+            Image(systemName: "chevron.right").foregroundStyle(.tertiary)
+        }
+        .padding(.vertical, 6)
+        .padding(.horizontal, 10)
+        .background(
+            RoundedRectangle(cornerRadius: 8, style: .continuous)
+                .fill(targeted ? Color.accentColor.opacity(0.15) : hovering ? Color.primary.opacity(0.04) : .clear)
+        )
+        .contentShape(Rectangle())
+        .onTapGesture(perform: open)
+        .onHover { hovering = $0 }
+        .contextMenu {
+            Button("Öffnen", action: open)
+            Button("Umbenennen …", action: rename)
+            Divider()
+            Button("Ordner löschen …", role: .destructive, action: delete)
+        }
+        .dropDestination(for: String.self) { ids, _ in
+            radio.move(ids, to: name)
+            return true
+        } isTargeted: { targeted = $0 }
+    }
+}
+
+// MARK: - Bearbeiten
+
+struct StationEditor: View {
+    @EnvironmentObject private var radio: RadioController
+    @Environment(\.dismiss) private var dismiss
+    let isNew: Bool
+    @State private var draft: StationProfile
+    @State private var urlText: String
+    @State private var artworkText: String
+    @State private var patternsText: String
+
+    init(station: StationProfile, isNew: Bool) {
+        self.isNew = isNew
+        _draft = State(initialValue: station)
+        _urlText = State(initialValue: isNew ? "" : station.streamURL.absoluteString)
+        _artworkText = State(initialValue: station.artworkURL?.absoluteString ?? "")
+        _patternsText = State(initialValue: station.adTitlePatterns.joined(separator: "\n"))
+    }
+
+    private var streamURL: URL? {
+        guard let url = URL(string: urlText.trimmingCharacters(in: .whitespaces)),
+              ["http", "https"].contains(url.scheme?.lowercased() ?? "") else { return nil }
+        return url
+    }
+
+    private var isValid: Bool {
+        !draft.name.trimmingCharacters(in: .whitespaces).isEmpty && streamURL != nil
+    }
+
+    var body: some View {
+        VStack(alignment: .leading, spacing: 16) {
+            Text(isNew ? LocalizedStringKey("Sender hinzufügen") : LocalizedStringKey("Sender bearbeiten")).font(.title3.bold())
+            HStack(alignment: .top, spacing: 16) {
+                ArtworkView(url: URL(string: artworkText), size: 80, placeholder: "radio")
+                Form {
+                    TextField("Name", text: $draft.name)
+                    TextField("Stream-URL (MP3)", text: $urlText)
+                    TextField("Cover-URL", text: $artworkText)
+                    Picker("Ordner", selection: $draft.folder) {
+                        Text("Startseite").tag(String?.none)
+                        ForEach(radio.folders, id: \.self) { Text($0).tag(String?.some($0)) }
+                    }
+                }
+            }
+            DisclosureGroup("Werbeerkennung") {
+                VStack(alignment: .leading, spacing: 8) {
+                    Toggle("Titel = Sendername (icy-name) gilt als Werbung", isOn: $draft.icyNameIsAd)
+                    Text("Werbe-Titel als reguläre Ausdrücke, einer pro Zeile:")
+                        .font(.caption).foregroundStyle(.secondary)
+                    TextEditor(text: $patternsText)
+                        .font(.system(.caption, design: .monospaced))
+                        .frame(height: 60)
+                        .overlay(RoundedRectangle(cornerRadius: 4).strokeBorder(Color.primary.opacity(0.15)))
+                }
+                .padding(.top, 6)
+            }
+            HStack {
+                Spacer()
+                Button("Abbrechen", role: .cancel) { dismiss() }
+                    .keyboardShortcut(.cancelAction)
+                Button(isNew ? LocalizedStringKey("Hinzufügen") : LocalizedStringKey("Sichern"), action: save)
+                    .keyboardShortcut(.defaultAction)
+                    .disabled(!isValid)
+            }
+        }
+        .padding(22)
+        .frame(width: 540)
+    }
+
+    private func save() {
+        guard let url = streamURL else { return }
+        draft.name = draft.name.trimmingCharacters(in: .whitespaces)
+        draft.streamURL = url
+        let art = artworkText.trimmingCharacters(in: .whitespaces)
+        draft.artworkURL = art.isEmpty ? nil : URL(string: art)
+        draft.adTitlePatterns = patternsText.split(separator: "\n").map {
+            $0.trimmingCharacters(in: .whitespaces)
+        }.filter { !$0.isEmpty }
+        if isNew { radio.addStation(draft) } else { radio.updateStation(draft) }
+        dismiss()
+    }
+}
+
+// MARK: - Sender hinzufügen (wie Eter: Suche | Manuell)
+
+struct AddStationView: View {
+    @EnvironmentObject private var radio: RadioController
+    private enum Mode { case search, manual }
+    @State private var mode: Mode = .search
+    @State private var query = ""
+    @State private var results: [RadioBrowserStation] = []
+    @State private var searching = false
+    @State private var errorText: String?
+    @State private var targetFolder: String?
+    @AppStorage("recentSearches") private var recentRaw = ""
+
+    private var recent: [String] { recentRaw.split(separator: "\n").map(String.init) }
+
+    var body: some View {
+        VStack(spacing: 14) {
+            HStack {
+                Picker("Einsortieren in", selection: $targetFolder) {
+                    Text("Startseite").tag(String?.none)
+                    ForEach(radio.folders, id: \.self) { Text($0).tag(String?.some($0)) }
+                }
+                .frame(width: 260)
+                Spacer()
+                PillGroup {
+                    PillButton(title: "Suche", icon: "magnifyingglass", selected: mode == .search) { mode = .search }
+                    PillButton(title: "Manuell hinzufügen", icon: "plus", selected: mode == .manual) { mode = .manual }
+                }
+            }
+            .font(.system(size: 12))
+            .padding(.horizontal, 22)
+            .padding(.top, 14)
+
+            if mode == .search { searchView } else { ManualAddForm(folder: targetFolder) }
+        }
+    }
+
+    private var searchView: some View {
+        VStack(spacing: 12) {
+            HStack(spacing: 8) {
+                Image(systemName: "magnifyingglass").foregroundStyle(.secondary)
+                TextField("Sender suchen (radio-browser.info)", text: $query)
+                    .textFieldStyle(.plain)
+                    .onSubmit(search)
+                if searching { ProgressView().controlSize(.small) }
+            }
+            .padding(.horizontal, 14)
+            .padding(.vertical, 9)
+            .background(Capsule().fill(Color.barSurface))
+            .frame(maxWidth: 480)
+
+            if let errorText {
+                Text(errorText).font(.caption).foregroundStyle(.red)
+            }
+
+            if results.isEmpty && !recent.isEmpty {
+                VStack(spacing: 10) {
+                    Text("Letzte Suchanfragen").font(.caption).foregroundStyle(.secondary)
+                    HStack(spacing: 8) {
+                        ForEach(recent, id: \.self) { term in
+                            Button(term) { query = term; search() }
+                                .buttonStyle(.plain)
+                                .font(.system(size: 12))
+                                .padding(.horizontal, 12)
+                                .padding(.vertical, 6)
+                                .background(Capsule().fill(Color.barSurface))
+                        }
+                    }
+                    Button("Letzte Suchanfragen löschen") { recentRaw = "" }
+                        .buttonStyle(.plain)
+                        .font(.caption)
+                        .foregroundStyle(.red)
+                }
+                .padding(.top, 10)
+            }
+
+            List(results) { result in
+                SearchResultRow(result: result, folder: targetFolder)
+            }
+            .scrollContentBackground(.hidden)
+            .opacity(results.isEmpty ? 0 : 1)
+        }
+        .padding(.horizontal, 12)
+    }
+
+    private func search() {
+        let term = query.trimmingCharacters(in: .whitespaces)
+        guard !term.isEmpty else { return }
+        searching = true
+        errorText = nil
+        var terms = recent.filter { $0.caseInsensitiveCompare(term) != .orderedSame }
+        terms.insert(term, at: 0)
+        recentRaw = terms.prefix(7).joined(separator: "\n")
+        Task {
+            do {
+                results = try await RadioBrowser.search(term)
+                if results.isEmpty { errorText = String(localized: "Keine Sender gefunden.") }
+            } catch {
+                errorText = String(localized: "Suche fehlgeschlagen: \(error.localizedDescription)")
+            }
+            searching = false
+        }
+    }
+}
+
+struct SearchResultRow: View {
+    @EnvironmentObject private var radio: RadioController
+    let result: RadioBrowserStation
+    let folder: String?
+
+    private var alreadyAdded: Bool {
+        radio.stations.contains { $0.streamURL == result.streamURL || $0.id == "rb-\(result.stationuuid)" }
+    }
+
+    var body: some View {
+        HStack(spacing: 12) {
+            ArtworkView(url: result.artworkURL, size: 34, placeholder: "radio")
+            VStack(alignment: .leading, spacing: 2) {
+                Text(result.name).font(.system(size: 13, weight: .medium)).lineLimit(1)
+                Text(result.details).font(.system(size: 11)).foregroundStyle(.secondary)
+            }
+            Spacer()
+            if !result.isSupported {
+                Text("nur MP3 unterstützt").font(.caption).foregroundStyle(.secondary)
+            } else if alreadyAdded {
+                Image(systemName: "checkmark.circle.fill").foregroundStyle(.green).help("Schon in deiner Liste")
+            } else {
+                Button {
+                    if let profile = result.makeProfile(folder: folder) { radio.addStation(profile) }
+                } label: {
+                    Image(systemName: "plus.circle.fill").font(.system(size: 18))
+                }
+                .buttonStyle(.plain)
+                .foregroundStyle(Color.accentColor)
+                .help(folder.map { Text("In „\($0)“ hinzufügen") } ?? Text("Zur Startseite hinzufügen"))
+            }
+        }
+        .padding(.vertical, 3)
+    }
+}
+
+/// Formular wie bei Eter: Name, Stream-URL, Cover – dann hinzufügen und abspielen.
+struct ManualAddForm: View {
+    @EnvironmentObject private var radio: RadioController
+    let folder: String?
+    @State private var name = ""
+    @State private var urlText = ""
+    @State private var artworkText = ""
+
+    private var streamURL: URL? {
+        guard let url = URL(string: urlText.trimmingCharacters(in: .whitespaces)),
+              ["http", "https"].contains(url.scheme?.lowercased() ?? "") else { return nil }
+        return url
+    }
+
+    var body: some View {
+        VStack(spacing: 14) {
+            ArtworkView(url: URL(string: artworkText), size: 72, placeholder: "radio")
+            field("Name des Senders", text: $name, icon: "radio")
+            field("Stream-URL (MP3)", text: $urlText, icon: "link")
+            field("Cover-URL (optional)", text: $artworkText, icon: "photo")
+            Button {
+                guard let url = streamURL else { return }
+                let art = artworkText.trimmingCharacters(in: .whitespaces)
+                let station = StationProfile(id: UUID().uuidString, name: name.trimmingCharacters(in: .whitespaces),
+                                             streamURL: url, artworkURL: art.isEmpty ? nil : URL(string: art),
+                                             folder: folder)
+                radio.addStation(station)
+                if let added = radio.stations.last { radio.select(added) }
+                name = ""; urlText = ""; artworkText = ""
+            } label: {
+                Text("Hinzufügen & abspielen")
+                    .font(.system(size: 13, weight: .semibold))
+                    .frame(maxWidth: .infinity)
+                    .padding(.vertical, 12)
+                    .background(RoundedRectangle(cornerRadius: 12, style: .continuous)
+                        .fill(streamURL != nil && !name.isEmpty ? Color.accentColor : Color.primary.opacity(0.1)))
+                    .foregroundStyle(streamURL != nil && !name.isEmpty ? Color.white : Color.secondary)
+            }
+            .buttonStyle(.plain)
+            .disabled(streamURL == nil || name.trimmingCharacters(in: .whitespaces).isEmpty)
+        }
+        .padding(24)
+        .frame(width: 380)
+        .background(RoundedRectangle(cornerRadius: 18, style: .continuous).fill(Color.barSurface))
+        .padding(.top, 6)
+    }
+
+    private func field(_ placeholder: LocalizedStringKey, text: Binding<String>, icon: String) -> some View {
+        HStack(spacing: 8) {
+            Image(systemName: icon).foregroundStyle(.secondary).frame(width: 16)
+            TextField(placeholder, text: text).textFieldStyle(.plain)
+        }
+        .padding(.horizontal, 12)
+        .padding(.vertical, 9)
+        .background(RoundedRectangle(cornerRadius: 9, style: .continuous).fill(Color.windowSurface))
+    }
+}
+
+
+// MARK: - Favoriten & Filter
+
+struct FavoriteBadge: View {
+    var body: some View {
+        Image(systemName: "star.fill")
+            .font(.system(size: 8, weight: .bold))
+            .foregroundStyle(.yellow)
+            .frame(width: 16, height: 16)
+            .background(Circle().fill(.regularMaterial))
+    }
+}
+
+/// Filter-Knopf wie in Apple Music: rund, gefüllt, sobald ein Filter aktiv ist.
+struct LibraryFilterMenu: View {
+    @Environment(\.colorScheme) private var colorScheme
+    @Binding var filter: LibraryFilter
+    @Binding var sort: LibrarySort
+    @Binding var layout: LibraryLayout
+
+    private var isActive: Bool { filter != .all }
+
+    var body: some View {
+        Menu {
+            Picker(selection: $filter) {
+                Text("Alle Sender").tag(LibraryFilter.all)
+                Text("Nur Favoriten").tag(LibraryFilter.favorites)
+            } label: { EmptyView() }
+            .pickerStyle(.inline)
+            .labelsHidden()
+
+            Divider()
+
+            Menu("Sortieroptionen") {
+                Picker(selection: $sort) {
+                    Text("Eigene Reihenfolge").tag(LibrarySort.custom)
+                    Text("Name").tag(LibrarySort.name)
+                } label: { EmptyView() }
+                .pickerStyle(.inline)
+                .labelsHidden()
+            }
+
+            Menu("Darstellung") {
+                Picker(selection: $layout) {
+                    Text("Kacheln").tag(LibraryLayout.grid)
+                    Text("Liste").tag(LibraryLayout.list)
+                } label: { EmptyView() }
+                .pickerStyle(.inline)
+                .labelsHidden()
+            }
+        } label: {
+            Image(systemName: "line.3.horizontal.decrease")
+        }
+        .menuStyle(.borderlessButton)
+        .menuIndicator(.hidden)
+        .fixedSize()
+        .tint(isActive ? .white : .primary)
+        .colorScheme(isActive ? .dark : colorScheme)   // weißes Symbol auf dunklem Kreis, wenn aktiv
+        .frame(width: 30, height: 30)
+        .background(Circle().fill(isActive ? Color.black.opacity(0.85) : Color.barSurface))
+        .overlay(Circle().strokeBorder(Color.primary.opacity(isActive ? 0 : 0.1)).allowsHitTesting(false))
+        .contentShape(Circle())
+        .help("Filter und Sortierung")
+    }
+}

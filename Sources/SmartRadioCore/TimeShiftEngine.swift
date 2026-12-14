@@ -1,0 +1,277 @@
+import Foundation
+
+public enum EngineEvent: Sendable {
+    case title(String, streamTime: Double)
+    case segment(TrackerChange)
+    case skipped(from: Double, to: Double, title: String)
+    case note(String, streamTime: Double)
+
+    public var kind: String {
+        switch self {
+        case .note: "INFO"
+        case .title: "TITEL"
+        case .segment(.opened): "WERBUNG_START"
+        case .segment(.closed): "WERBUNG_ENDE"
+        case .segment(.discarded): "VERWORFEN"
+        case .skipped: "SPRUNG"
+        }
+    }
+
+    public var streamTime: Double {
+        switch self {
+        case .note(_, let t): t
+        case .title(_, let t): t
+        case .segment(.opened(let s)), .segment(.discarded(let s, _)): s.detectedAt
+        case .segment(.closed(let s)): s.end ?? s.detectedAt
+        case .skipped(let from, _, _): from
+        }
+    }
+
+    public var detail: String {
+        switch self {
+        case .note(let text, _):
+            text
+        case .title(let title, _):
+            title
+        case .segment(.opened(let s)):
+            "#\(s.id) \(s.title)"
+        case .segment(.closed(let s)):
+            "#\(s.id) Dauer \(formatDuration(s.duration(liveTime: s.end ?? s.start)))"
+        case .segment(.discarded(let s, let reason)):
+            "#\(s.id) \(reason)"
+        case .skipped(let from, let to, let title):
+            "\(formatDuration(to - from)) übersprungen (\(title))"
+        }
+    }
+}
+
+public struct LoggedEvent: Identifiable, Sendable {
+    public let id = UUID()
+    public let date: Date
+    public let event: EngineEvent
+}
+
+/// Ein Titelwechsel im Puffer, wie ihn die Oberfläche braucht.
+public struct TitleInfo: Equatable, Identifiable, Sendable {
+    public let time: Double
+    public let title: String
+    public let isAd: Bool
+    public var id: Double { time }
+}
+
+public struct EngineSnapshot: Sendable {
+    public var titleEvents: [TitleInfo] = []
+    public var liveTime = 0.0
+    public var oldestTime = 0.0
+    public var capacity = 0.0
+    public var playTime: Double?
+    public var isMuted = false
+    public var liveTitle: String?
+    public var playTitle: String?
+    public var segments: [AdSegment] = []
+    public var skippedCount = 0
+    public var skippedSeconds = 0.0
+
+    public init() {}
+
+    /// Abstand der Wiedergabe zum Live-Ende.
+    public var delay: Double? { playTime.map { liveTime - $0 } }
+    public var bufferedDuration: Double { liveTime - oldestTime }
+
+    /// Bezugspunkt für "was gerade läuft": Wiedergabeposition, sonst Live.
+    public var referenceTime: Double { playTime ?? liveTime }
+
+    public var currentTitle: TitleInfo? {
+        let t = referenceTime
+        return titleEvents.last(where: { $0.time <= t })
+    }
+}
+
+/// Herzstück: nimmt Frames und Titel vom Stream entgegen, verwaltet den Wiedergabecursor
+/// und liefert dem Player die nächsten Frames – mit übersprungener oder stummgeschalteter Werbung.
+/// Thread-sicher: Netzwerk-, Audio- und UI-Thread greifen gleichzeitig zu.
+public final class TimeShiftEngine: @unchecked Sendable {
+    public let profile: StationProfile
+    private let lock = NSLock()
+    private var buffer: TimeShiftBuffer
+    private var tracker: AdSegmentTracker
+    private var cursor: Int?
+    private var muted = false
+    private var modeValue: SkipMode
+    private var skippedCount = 0
+    private var skippedSeconds = 0.0
+    private var pendingEvents: [LoggedEvent] = []
+
+    public init(profile: StationProfile, mode: SkipMode = .skip) {
+        self.profile = profile
+        self.modeValue = mode
+        buffer = TimeShiftBuffer(capacity: profile.bufferCapacity)
+        tracker = AdSegmentTracker(profile: profile)
+    }
+
+    public var mode: SkipMode {
+        get { lock.withLock { modeValue } }
+        set { lock.withLock { modeValue = newValue } }
+    }
+
+    public var format: MP3FrameHeader? { lock.withLock { buffer.format } }
+    public var isPlaybackActive: Bool { lock.withLock { cursor != nil } }
+
+    // MARK: Eingang (Netzwerk-Thread)
+
+    public func ingest(frames: [MP3Frame]) {
+        guard !frames.isEmpty else { return }
+        lock.withLock {
+            for frame in frames { buffer.append(frame) }
+            record(tracker.update(liveTime: buffer.liveTime).map(EngineEvent.segment))
+            tracker.prune(before: buffer.oldestTime)
+            if let c = cursor, c < buffer.baseIndex { cursor = buffer.baseIndex }
+        }
+    }
+
+    public func ingest(title: String) {
+        lock.withLock {
+            let t = buffer.liveTime
+            buffer.addTitle(title)
+            record([.title(title, streamTime: t)] + tracker.titleChanged(title, at: t).map(EngineEvent.segment))
+        }
+    }
+
+    /// Exakter Titel, der ab jetzt als Werbung gilt (z. B. `icy-name`).
+    public func addExactAdTitle(_ title: String) {
+        let t = title.trimmingCharacters(in: .whitespacesAndNewlines)
+        guard !t.isEmpty else { return }
+        lock.withLock { _ = tracker.exactAdTitles.insert(t) }
+    }
+
+    public func note(_ text: String) {
+        lock.withLock { record([.note(text, streamTime: buffer.liveTime)]) }
+    }
+
+    /// Kopie der Frames zwischen zwei Streamzeiten (für Shazam), ohne den Cursor zu bewegen.
+    public func audio(from start: Double, to end: Double) -> [MP3Frame] {
+        lock.withLock { () -> [MP3Frame] in
+            let a = buffer.index(atOrAfter: start)
+            let b = buffer.index(atOrAfter: end)
+            guard a < b else { return [] }
+            return (a..<b).compactMap { buffer.frame(at: $0) }
+        }
+    }
+
+    // MARK: Steuerung (UI)
+
+    public func seek(to time: Double) {
+        lock.withLock {
+            guard cursor != nil else { return }
+            let target = min(max(buffer.oldestTime, time), buffer.liveTime)
+            cursor = buffer.index(containing: target)
+        }
+    }
+
+    public func startPlayback(delay: TimeInterval) {
+        lock.withLock {
+            cursor = buffer.index(containing: max(buffer.oldestTime, buffer.liveTime - delay))
+        }
+    }
+
+    public func stopPlayback() {
+        lock.withLock {
+            cursor = nil
+            muted = false
+        }
+    }
+
+    public func seek(by delta: TimeInterval) {
+        lock.withLock {
+            guard let c = cursor, let t = buffer.time(at: c) else { return }
+            let target = min(max(buffer.oldestTime, t + delta), buffer.liveTime)
+            cursor = buffer.index(containing: target)
+        }
+    }
+
+    public func goLive(margin: TimeInterval = 2) {
+        lock.withLock {
+            guard cursor != nil else { return }
+            cursor = buffer.index(containing: max(buffer.oldestTime, buffer.liveTime - margin))
+        }
+    }
+
+    // MARK: Ausgang (Audio-Thread)
+
+    public func nextFrames(maxBytes: Int, maxPackets: Int) -> [MP3Frame] {
+        lock.withLock { () -> [MP3Frame] in
+            guard var c = cursor else { return [] }
+            var out: [MP3Frame] = []
+            var bytes = 0
+            var jumps = 0
+            while out.count < maxPackets, let frame = buffer.frame(at: c), let t = buffer.time(at: c) {
+                if bytes + frame.data.count > maxBytes { break }
+                let decision = SkipPolicy.decide(time: t, segments: tracker.segments, liveTime: buffer.liveTime,
+                                                 mode: modeValue, safetyMargin: profile.safetyMargin)
+                if case .jump(let target) = decision, jumps < 8 {
+                    let next = buffer.index(atOrAfter: target)
+                    if next > c, next < buffer.endIndex {
+                        jumps += 1
+                        skippedCount += 1
+                        skippedSeconds += (buffer.time(at: next) ?? target) - t
+                        record([.skipped(from: t, to: target, title: buffer.title(at: t) ?? "")])
+                        c = next
+                        continue
+                    }
+                }
+                if decision == .play {
+                    out.append(frame)
+                    muted = false
+                } else {
+                    out.append(frame.silenced())
+                    muted = true
+                }
+                bytes += frame.data.count
+                c += 1
+            }
+            cursor = c
+            return out
+        }
+    }
+
+    // MARK: Zustand
+
+    public func snapshot() -> EngineSnapshot {
+        lock.withLock { () -> EngineSnapshot in
+            var s = EngineSnapshot()
+            s.liveTime = buffer.liveTime
+            s.oldestTime = buffer.oldestTime
+            s.capacity = buffer.capacity
+            if let c = cursor {
+                let t = buffer.time(at: c) ?? buffer.liveTime
+                s.playTime = t
+                s.playTitle = buffer.title(at: t)
+            }
+            s.liveTitle = buffer.titles.last?.title
+            s.titleEvents = buffer.titles.map { TitleInfo(time: $0.time, title: $0.title, isAd: tracker.isAdTitle($0.title)) }
+            s.isMuted = muted && cursor != nil
+            s.segments = tracker.segments
+            s.skippedCount = skippedCount
+            s.skippedSeconds = skippedSeconds
+            return s
+        }
+    }
+
+    public func drainEvents() -> [LoggedEvent] {
+        lock.withLock { () -> [LoggedEvent] in
+            defer { pendingEvents.removeAll() }
+            return pendingEvents
+        }
+    }
+
+    private func record(_ events: [EngineEvent]) {
+        let now = Date()
+        pendingEvents += events.map { LoggedEvent(date: now, event: $0) }
+    }
+}
+
+public func formatDuration(_ seconds: Double) -> String {
+    let s = Int(max(0, seconds).rounded())
+    if s >= 3600 { return String(format: "%d:%02d:%02d", s / 3600, (s / 60) % 60, s % 60) }
+    return String(format: "%d:%02d", s / 60, s % 60)
+}

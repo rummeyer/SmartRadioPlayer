@@ -1,0 +1,50 @@
+import Foundation
+
+/// Ein Treffer aus der offenen Senderdatenbank radio-browser.info (die nutzt auch Eter).
+public struct RadioBrowserStation: Decodable, Identifiable, Hashable, Sendable {
+    public let stationuuid: String
+    public let name: String
+    public let url_resolved: String
+    public let codec: String
+    public let bitrate: Int
+    public let favicon: String
+    public let country: String
+    public let votes: Int
+
+    public var id: String { stationuuid }
+    public var streamURL: URL? { URL(string: url_resolved) }
+    public var artworkURL: URL? { favicon.isEmpty ? nil : URL(string: favicon.replacingOccurrences(of: "http://", with: "https://")) }
+
+    /// Der Player dekodiert derzeit nur MP3.
+    public var isSupported: Bool { codec.uppercased() == "MP3" && streamURL != nil }
+
+    public var details: String {
+        var parts = [codec.isEmpty ? "?" : codec]
+        if bitrate > 0 { parts.append("\(bitrate) kbit/s") }
+        if !country.isEmpty { parts.append(country) }
+        return parts.joined(separator: " · ")
+    }
+
+    public func makeProfile(folder: String?) -> StationProfile? {
+        guard let url = streamURL else { return nil }
+        return StationProfile(id: "rb-\(stationuuid)", name: name.trimmingCharacters(in: .whitespaces),
+                              streamURL: url, artworkURL: artworkURL, folder: folder)
+    }
+}
+
+public enum RadioBrowser {
+    public static func search(_ query: String, limit: Int = 60) async throws -> [RadioBrowserStation] {
+        var components = URLComponents(string: "https://de1.api.radio-browser.info/json/stations/search")!
+        components.queryItems = [
+            URLQueryItem(name: "name", value: query),
+            URLQueryItem(name: "limit", value: String(limit)),
+            URLQueryItem(name: "hidebroken", value: "true"),
+            URLQueryItem(name: "order", value: "votes"),
+            URLQueryItem(name: "reverse", value: "true"),
+        ]
+        var request = URLRequest(url: components.url!)
+        request.setValue("SmartRadioPlayer/0.3", forHTTPHeaderField: "User-Agent")
+        let (data, _) = try await URLSession.shared.data(for: request)
+        return try JSONDecoder().decode([RadioBrowserStation].self, from: data)
+    }
+}
