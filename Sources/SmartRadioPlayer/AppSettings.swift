@@ -34,6 +34,22 @@ enum LanguageChoice: String, CaseIterable, Identifiable {
         }
     }
 
+    /// Sprache, in der die App gerade tatsächlich läuft.
+    static var running: String { Bundle.main.preferredLocalizations.first ?? "de" }
+
+    /// Passt die laufende Sprache zur Auswahl? (Sonst ist ein Neustart nötig.)
+    var matchesRunningLanguage: Bool {
+        switch self {
+        case .system:
+            let system = UserDefaults.standard.persistentDomain(forName: UserDefaults.globalDomain)?["AppleLanguages"] as? [String]
+                ?? Locale.preferredLanguages
+            let wanted = Bundle.preferredLocalizations(from: Bundle.main.localizations, forPreferences: system).first
+            return wanted == nil || wanted == Self.running
+        case .de, .en:
+            return Self.running == rawValue
+        }
+    }
+
     /// Sprache der App (wirkt auch auf die macOS-Menüs) – greift nach einem Neustart der App.
     func apply() {
         switch self {

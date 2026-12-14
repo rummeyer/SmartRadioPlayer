@@ -45,12 +45,15 @@ private struct GeneralSettings: View {
                     choice.apply()
                     languageChanged = true
                 }
-                if languageChanged {
+                if languageChanged || !language.matchesRunningLanguage {
                     HStack {
                         Text("Die Sprache wird nach einem Neustart der App übernommen.")
                             .font(.caption).foregroundStyle(.secondary)
                         Spacer()
-                        Button("Jetzt neu starten") { AppControl.relaunch() }
+                        Button("Jetzt neu starten") {
+                            language.apply()
+                            AppControl.relaunch()
+                        }
                     }
                 }
             }

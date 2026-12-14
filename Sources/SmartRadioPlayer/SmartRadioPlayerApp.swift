@@ -72,6 +72,8 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
         let defaults = UserDefaults.standard
         AppearanceMode(rawValue: defaults.string(forKey: SettingsKey.appearance) ?? "")?.apply()
         AppControl.applyDockIcon(hidden: defaults.bool(forKey: SettingsKey.hideDockIcon))
+        // Gewählte Sprache für den nächsten Start festschreiben (überschreibt fremde Einträge).
+        LanguageChoice(rawValue: defaults.string(forKey: SettingsKey.language) ?? "")?.apply()
     }
 
     /// Schließen blendet nur aus – die App läuft mit Aufnahme weiter, bis sie über das Menü beendet wird.

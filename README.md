@@ -18,10 +18,7 @@
 </p>
 
 <p align="center">
-  <picture>
-    <source media="(prefers-color-scheme: dark)" srcset="docs/screenshot-home-dark.png">
-    <img src="docs/screenshot-home-light.png" alt="Home: the station tiles, Klassik Radio Live selected and buffering; below, the floating player bar with a track recognized by Shazam, its cover, the LIVE badge and the buffer timeline" width="780">
-  </picture>
+  <img src="docs/screenshot-home-light.png" alt="Home: the station tiles with favorites starred and Klassik Radio Games playing; below, the floating player bar with the LIVE badge, the favorite star, Shazam, settings, AirPlay, volume and the buffer timeline" width="780">
 </p>
 
 ---
@@ -29,8 +26,6 @@
 ## Why
 
 Private radio stations play ads, and a radio has no fast-forward. A stream does, though, once something keeps recording it: Smart Radio Player records the station from the moment it starts, plays it back from that recording, and knows where the ad breaks are. If the end of a break has already been recorded, it jumps there; if not, it stays quiet until the break is over. It is built first of all for [Klassik Radio](https://www.klassikradio.de), and works with other MP3 streams too.
-
-Its look follows [Eter](https://apps.apple.com/app/id1523221566), a radio app for the Mac and iPhone I like: tiles for the stations, pill-shaped tabs and a floating player bar.
 
 ## What it does
 
@@ -44,11 +39,11 @@ Its look follows [Eter](https://apps.apple.com/app/id1523221566), a radio app fo
 
 **Your stations, in folders.** Station tiles or a list, and folders as on the iPhone: drop one station on another and they share a new folder, drop a station on a folder to file it, and within a folder dragging changes the order. Pencil and bin on every tile when you point at it, and *Move to* in its context menu. The 32 free channels of Klassik Radio come along — Live, Movie and Games on Home, and the theme channels in six folders by theme: composers, piano and new classics, mood, relax and lounge, film and stage, rock and jazz.
 
-**Adding stations.** **Add Station**, as in Eter: **Search** finds stations in [radio-browser.info](https://www.radio-browser.info), the open directory Eter uses too; **Add Manually** takes a name, a stream URL and a cover. Each station can be edited later, ad rules included.
+**Adding stations.** **Add Station**: **Search** finds stations in [radio-browser.info](https://www.radio-browser.info), the open station directory; **Add Manually** takes a name, a stream URL and a cover. Each station can be edited later, ad rules included.
 
 **Favorites.** The star in the player bar marks the station playing, and the filter button on the top right of Home — as in Apple Music — shows all stations or only your favorites, sorted your own way or by name.
 
-**AirPlay.** The AirPlay button in the player bar, as in Eter and Apple Music, picks where the sound goes — a HomePod, say. On the Mac, AirPlay follows only `AVPlayer`, so by default the app plays through one: a small server on `127.0.0.1` hands it the stream with the ads already skipped or muted, a few seconds ahead of real time. Settings → Audio Output → *Direct* plays through an `AudioQueue` instead: it reacts faster to skips, but without AirPlay.
+**AirPlay.** The AirPlay button in the player bar, as in Apple Music, picks where the sound goes — a HomePod, say. On the Mac, AirPlay follows only `AVPlayer`, so by default the app plays through one: a small server on `127.0.0.1` hands it the stream with the ads already skipped or muted, a few seconds ahead of real time. Settings → Audio Output → *Direct* plays through an `AudioQueue` instead: it reacts faster to skips, but without AirPlay.
 
 **History.** What you actually heard, with the time, the station and — once recognized — the cover and a link to the track.
 
@@ -114,4 +109,4 @@ All in Swift, with no dependencies. `SmartRadioCore` holds the stream client, th
 
 ## License
 
-MIT, see [LICENSE](LICENSE). Station names, logos and streams belong to their owners. This app is not made by, or affiliated with, Klassik Radio, Shazam, Apple or the makers of Eter.
+MIT, see [LICENSE](LICENSE). Station names, logos and streams belong to their owners. This app is not made by, or affiliated with, Klassik Radio, Shazam or Apple.
