@@ -234,7 +234,7 @@ final class RadioController: ObservableObject {
                 let track = try await shazam.recognize(frames: frames)
                 if let track {
                     recognized[eventTime] = track
-                    for i in history.indices where history[i].eventTime == eventTime && history[i].stationID == station.id {
+                    for i in history.indices where history[i].eventTime == eventTime && history[i].session == sessionID {
                         history[i].track = track
                     }
                     saveHistory()
@@ -270,7 +270,7 @@ final class RadioController: ObservableObject {
             guard let self else { return }
             if let track = try? await shazam.recognize(frames: frames) {
                 engine.endOpenAdSegment(at: start)
-                engine.note("Shazam erkennt Musik – Abschnitt ohne Musik beendet: \(track.title) – \(track.artist ?? "?")")
+                engine.note(String(localized: "Shazam erkennt Musik, Abschnitt beendet: \(track.title) – \(track.artist ?? "?")"))
             }
             isRecognizing = false
         }
@@ -307,10 +307,10 @@ final class RadioController: ObservableObject {
                     } else if openAd != nil {
                         // Musik, obwohl der Sender noch den Werbetitel zeigt → Block beenden.
                         engine.endOpenAdSegment(at: start)
-                        engine.note("Shazam erkennt Musik – Abschnitt ohne Musik beendet: \(track.title) – \(track.artist ?? "?")")
+                        engine.note(String(localized: "Shazam erkennt Musik, Abschnitt beendet: \(track.title) – \(track.artist ?? "?")"))
                     }
                 } else {
-                    engine.note("Shazam: kein Treffer für die letzten Sekunden")
+                    engine.note(String(localized: "Shazam: kein Treffer für die letzten Sekunden"))
                 }
                 shazamStatus = nil
             } catch {
@@ -324,7 +324,7 @@ final class RadioController: ObservableObject {
 
     private func store(_ track: RecognizedTrack, for event: TitleInfo) {
         recognized[event.time] = track
-        for i in history.indices where history[i].eventTime == event.time && history[i].stationID == station.id {
+        for i in history.indices where history[i].eventTime == event.time && history[i].session == sessionID {
             history[i].track = track
         }
         saveHistory()
@@ -421,7 +421,10 @@ final class RadioController: ObservableObject {
         let items = (try? decoder.decode([HistoryItem].self, from: data)) ?? []
         // Doppelte Einträge (gleicher Titel kurz hintereinander, etwa durch Neustarts) zusammenfassen.
         var result: [HistoryItem] = []
-        for item in items {
+        for var item in items {
+            // Reparatur: Früher konnte ein Shazam-Treffer nach einem Neustart auf ältere Einträge mit
+            // gleicher Streamzeit rutschen. Treffer, die nicht zum Sendertitel passen, verwerfen.
+            if let track = item.track, !Self.track(track, matches: item.streamTitle) { item.track = nil }
             if let last = result.last, last.stationID == item.stationID, last.streamTitle == item.streamTitle,
                abs(last.date.timeIntervalSince(item.date)) < 15 * 60 {
                 if result[result.count - 1].track == nil { result[result.count - 1].track = item.track }
@@ -430,6 +433,13 @@ final class RadioController: ObservableObject {
             result.append(item)
         }
         return result
+    }
+
+    /// Passt der Shazam-Titel grob zum Titel des Senders?
+    private static func track(_ track: RecognizedTrack, matches streamTitle: String) -> Bool {
+        let core = track.title.components(separatedBy: " (").first?.lowercased() ?? ""
+        let key = String(core.prefix(12)).trimmingCharacters(in: .whitespaces)
+        return key.isEmpty || streamTitle.lowercased().contains(key)
     }
 
     private func saveHistory() {

@@ -239,10 +239,10 @@ struct AdsView: View {
                             Text(entry.date.formatted(date: .omitted, time: .standard))
                                 .monospacedDigit()
                                 .foregroundStyle(.secondary)
-                            Text(entry.event.kind)
+                            Text(entry.event.displayKind)
                                 .font(.caption.bold())
                                 .frame(width: 110, alignment: .leading)
-                            Text(entry.event.detail).lineLimit(1)
+                            Text(entry.event.displayDetail).lineLimit(1)
                         }
                     }
                 }
@@ -306,6 +306,37 @@ struct ConnectionBadge: View {
         case .streaming: .green
         case .connecting, .reconnecting: .orange
         case .idle, .failed: .red
+        }
+    }
+}
+
+/// Ereignisse in der Sprache der Oberfläche (die Protokolldatei bleibt bei den festen Kürzeln).
+extension EngineEvent {
+    var displayKind: String {
+        switch self {
+        case .note: String(localized: "Hinweis")
+        case .title: String(localized: "Titel")
+        case .segment(.opened): String(localized: "Keine Musik")
+        case .segment(.closed): String(localized: "Musik")
+        case .segment(.discarded): String(localized: "Verworfen")
+        case .skipped: String(localized: "Übersprungen")
+        }
+    }
+
+    var displayDetail: String {
+        switch self {
+        case .note(let text, _):
+            text
+        case .title(let title, _):
+            title
+        case .segment(.opened(let s)):
+            s.title == "Sprache" ? String(localized: "Sprache erkannt") : s.title
+        case .segment(.closed(let s)):
+            String(localized: "nach \(formatDuration(s.duration(liveTime: s.end ?? s.start)))")
+        case .segment(.discarded(_, let reason)):
+            reason
+        case .skipped(let from, let to, let title):
+            title.isEmpty ? formatDuration(to - from) : "\(formatDuration(to - from)) · \(title)"
         }
     }
 }

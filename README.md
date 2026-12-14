@@ -11,66 +11,170 @@
   <img src="https://img.shields.io/badge/macOS-14%2B-black?logo=apple" alt="macOS 14+">
   <img src="https://img.shields.io/badge/Swift-5.10-f05138?logo=swift&logoColor=white" alt="Swift 5.10">
   <img src="https://img.shields.io/badge/Shazam-song%20recognition-0088ff?logo=shazam&logoColor=white" alt="Shazam song recognition">
+  <img src="https://img.shields.io/badge/notarized-Developer%20ID-success?logo=apple" alt="Notarized">
 </p>
 
 <p align="center">
-  Internet radio for the Mac that <b>records ahead and skips the ads</b>:<br>
-  listen a little behind live, and when an ad break comes, jump straight to its end — without a gap.
+  Internet radio for the Mac that <b>records ahead and skips everything that isn't music</b>:<br>
+  listen a little behind live, and when ads, jingles or talk come along, jump straight past them — without a gap.
 </p>
 
 <p align="center">
-  <img src="docs/screenshot-home-light.png" alt="Home: the station tiles with favorites starred and Klassik Radio Games playing; below, the floating player bar with the LIVE badge, the favorite star, Shazam, settings, AirPlay, volume and the buffer timeline" width="780">
+  <img src="docs/screenshot-home.png" alt="Home: six station tiles, three of them starred as favorites, Klassik Radio Games highlighted as playing; below, the floating player bar with previous track, 30 seconds back, play, 30 seconds forward, next track, the cover, the title, the delay badge, favorite star, Shazam, Apple Music link, settings, AirPlay, volume and the buffer timeline" width="780">
 </p>
 
 ---
 
+## Contents
+
+- [Why](#why)
+- [Download](#download)
+- [A tour of the window](#a-tour-of-the-window) — [player bar](#the-player-bar) · [Home](#home) · [Add Station](#add-station) · [History](#history) · [No Music](#no-music) · [Mini player](#mini-player) · [Compact window](#compact-window) · [Menu bar and keys](#menu-bar-and-keys) · [Settings](#settings)
+- [How it decides what is music](#how-it-decides-what-is-music)
+- [Building](#building)
+- [Stations and rules](#stations-and-rules)
+- [How it works](#how-it-works)
+- [Limits](#limits)
+
 ## Why
 
-Private radio stations play ads, and a radio has no fast-forward. A stream does, though, once something keeps recording it: Smart Radio Player records the station from the moment it starts, plays it back from that recording, and knows where the ad breaks are. If the end of a break has already been recorded, it jumps there; if not, it stays quiet until the break is over. It is built first of all for [Klassik Radio](https://www.klassikradio.de), and works with other MP3 streams too.
-
-## What it does
-
-**Records ahead.** From the moment the app starts, it records the station into a buffer of two hours in memory. Playback runs from that buffer: start up to two hours behind live, or pause — recording goes on, and the head start grows. ⏪ and ⏩ move 30 seconds, the **LIVE** badge shows how far behind live you are and takes you there, and a click on the timeline jumps to that point.
-
-**Finds the ads.** Shoutcast and Icecast streams send the current title with the audio. Music comes as *composer – work*; during the pre-roll and the ad breaks, Klassik Radio sends only the station's own name. The app turns that into ad breaks — red on the timeline, listed under **Ads** — with rules per station: the stream's own name (`icy-name`) as a title counts as an ad, as do titles matching regular expressions you set. Breaks shorter than a few seconds are dropped, and so are ones too long to be ads.
-
-**Skips or mutes.** In the settings menu of the player bar (or the Playback menu): **Off**, **Mute** or **Skip**. *Skip* jumps to the end of a break once its end is in the buffer, and mutes until then if it is not — when you listen live, say. *Mute* stays on the break and plays silence instead, frame by frame. You can skip at most as much as you are behind live: with about ten minutes of ads an hour, half an hour of head start lasts some three hours.
-
-**Knows the song.** With [Shazam](https://developer.apple.com/shazamkit/), the app recognizes each track — not through the microphone, but from the recorded audio itself. As the buffer runs ahead of what you hear, a track is often known before it plays: the cover, the performers and a link to Apple Music or Shazam appear in the player bar and the history. Clicking the Shazam button (⌘I) recognizes what you are hearing right now, from the last 11 seconds played; during an ad break whose title the station forgot to reset, a match ends the break.
-
-Previous and next track (⌥⌘← / ⌥⌘→) jump between songs inside the buffer; next works once the following song is already buffered ahead. The history shows songs buffered ahead and lets you jump to any entry that is still buffered. Behind the play position the buffer keeps as much as it can hold ahead, so you can go back as far as forward.
-
-Besides the titles, the app listens: Apple's on-device sound classifier (SoundAnalysis) checks the buffer just behind live in 3-second windows and marks talk, news and ads as non-music, even when the station leaves the song title showing. Short music stings inside talk are bridged; sections under 9 seconds are ignored. It can be turned off in Settings.
-
-A mini player (⌥⌘M, or click the artwork in the player bar) shows the cover large in a small square window, with controls on hover; it can stay on top of other windows.
-
-**Your stations, in folders.** Station tiles or a list, and folders as on the iPhone: drop one station on another and they share a new folder, drop a station on a folder to file it, and within a folder dragging changes the order. Pencil and bin on every tile when you point at it, and *Move to* in its context menu. The 32 free channels of Klassik Radio come along — Live, Movie and Games on Home, and the theme channels in six folders by theme: composers, piano and new classics, mood, relax and lounge, film and stage, rock and jazz.
-
-**Adding stations.** **Add Station**: **Search** finds stations in [radio-browser.info](https://www.radio-browser.info), the open station directory; **Add Manually** takes a name, a stream URL and a cover. Each station can be edited later, ad rules included.
-
-**Favorites.** The star in the player bar marks the station playing, and the filter button on the top right of Home — as in Apple Music — shows all stations or only your favorites, sorted your own way or by name.
-
-**AirPlay.** The AirPlay button in the player bar, as in Apple Music, picks where the sound goes — a HomePod, say. On the Mac, AirPlay follows only `AVPlayer`, so by default the app plays through one: a small server on `127.0.0.1` hands it the stream with the ads already skipped or muted, a few seconds ahead of real time. Settings → Audio Output → *Direct* plays through an `AudioQueue` instead: it reacts faster to skips, but without AirPlay.
-
-**History.** What you actually heard, with the time, the station and — once recognized — the cover and a link to the track.
-
-**Out of the way.** Closing the window only hides it: recording and buffer go on, the radio icon in the menu bar keeps the main controls, and the Dock icon, ⌘0 or *Open Window* bring the window back. The app quits only from its menu (⌘Q). The **Playback** menu has the keys: ⌘P play and pause, ⌘← and ⌘→ 30 seconds, ⌘L live, ⌘D favorite, ⌘I Shazam.
-
-**Settings** (⌘,): light, dark or automatic; the language; the Dock icon; playing the last station on launch; what to do with ads and how much head start to take; Shazam and where songs open; clearing the history.
-
-**In your language.** English and German, as the Mac is set — or for this app alone under Settings → Language.
-
-## What you need
-
-- A Mac with **macOS 14** or later.
-- **Xcode** (or the Swift toolchain, 5.10 or later) to build it. The app is not on the App Store.
-- For **Shazam**: an Apple Developer team with an App ID for the app's bundle identifier and the **ShazamKit** App Service switched on (below). Without it, everything else works, and the app shows the titles the station sends.
+A radio has no fast-forward. A stream does, once something keeps recording it. Smart Radio Player records the station from the moment it starts and plays it back from that recording. It knows where the ads, jingles, station slogans, news and talk are. If the end of such a section has already been recorded, it jumps there; if not, it stays quiet until the music is back. It is built first of all for [Klassik Radio](https://www.klassikradio.de), and works with other MP3 streams too.
 
 ## Download
 
-A ready-built, notarized app is attached to each [release](https://github.com/rummeyer/SmartRadioPlayer/releases/latest). Unzip it and move *SmartRadioPlayer.app* to *Applications*. Requires macOS 14 or later on Apple silicon.
+The latest [release](https://github.com/rummeyer/SmartRadioPlayer/releases/latest) has a ready-built app, signed with Developer ID and notarized by Apple. Unzip it and move *SmartRadioPlayer.app* to *Applications*. Requires macOS 14 or later on Apple silicon.
+
+## A tour of the window
+
+### The player bar
+
+The bar at the bottom is always there, whichever tab is open.
+
+| Control | What it does |
+|---|---|
+| ⏮ / ⏭ | **Previous / next track.** Back goes to the start of the current song, or to the previous one in its first three seconds. Next only works when the next song is already in the buffer, otherwise it is greyed out. Sections without music are skipped either way. |
+| ↺30 / ↻30 | 30 seconds back or forward. |
+| ▶︎ / ❚❚ | Play and pause. Pausing never stops the recording, so the head start grows while you are away. |
+| Cover | The song's cover from Shazam, or the station logo. A click opens the [mini player](#mini-player). |
+| Title | What is playing now, as Shazam knows it or as the station sends it. While there is no music it shows the station name and *Buffering…* |
+| **LIVE** / **−12:30** | How far behind live you are. Red **LIVE** means you are at the live edge. A click jumps there. |
+| ★ | Marks the station as a favorite. |
+| Shazam | Recognizes the last 11 seconds you actually heard. **Blue**: the song is recognized. **Red**: not (yet). **Grey**: Shazam is off or its server refused the request. |
+| ♫ | Opens the song in Apple Music (or Shazam, see Settings). |
+| Sliders | Quick settings: what to do when there's no music (Off, Mute, Skip), the head start, *Restart with Head Start*, Shazam on or off, and the way to Settings. |
+| AirPlay | Picks where the sound goes, a HomePod for example. |
+| 🔈 and slider | Volume. A click on the speaker mutes and unmutes. |
+| Timeline | The whole buffer, live at the right. Red sections contain no music. A click jumps to that point. |
+
+### Home
+
+Your stations as tiles or as a list (the two buttons on the top right). Point at a tile to get a pencil and a bin; its context menu also has *Move to* and the favorite star.
+
+- **Folders work as on the iPhone.** Drop one station on another and they share a new folder. Drop a station on a folder to file it, and drag within a folder to change the order. *New Folder* makes an empty one.
+- **The filter button** (top right, as in Apple Music) shows all stations or only your favorites, sorted your own way or by name.
+- The free channels of Klassik Radio come with the app: Live, Movie and Games on Home, the theme channels in folders.
+
+### Add Station
+
+<p align="center">
+  <img src="docs/screenshot-add-station.png" alt="Add Station: a search for 'classical' in the radio-browser.info directory, with results showing name, format, bitrate and country, each with a plus button" width="780">
+</p>
+
+**Search** looks the station up in [radio-browser.info](https://www.radio-browser.info), the open station directory, and the ⊕ adds it. **Add Manually** takes a name, a stream URL and a cover. *Add to* picks the folder. Each station can be edited later, its rules included.
+
+### History
+
+<p align="center">
+  <img src="docs/screenshot-history.png" alt="History: the songs played, each with cover, title, performer, Shazam mark, time, station and length; the song being recorded right now has a small red dot" width="780">
+</p>
+
+Everything you actually heard, with the time, the station, the length and, once recognized, the cover and a link to the song.
+
+- **Buffered Ahead.** When you listen behind live, the songs already recorded but not yet heard are listed on top, with how soon they come.
+- **Jump.** A click on any song that is still in the buffer plays it from its start. Songs that are no longer in the buffer are dimmed.
+- **Recording.** A small pulsing red dot marks the song being recorded right now.
+- **Save as MP3…** The context menu of a song that is completely in the buffer saves it as an MP3 file, with title, artist and station as tags. For your own listening; see [Limits](#limits).
+
+### No Music
+
+<p align="center">
+  <img src="docs/screenshot-no-music.png" alt="No Music tab: how far behind live, how much is buffered and how much was skipped; the detected sections without music; and a list of events: titles, sections, skips and Shazam results" width="780">
+</p>
+
+What the app found and did: how far you are behind live, how much is buffered, how often and how long it skipped. Below that, the sections without music it detected, and a log of events: title changes, sections, skips, Shazam results. Handy to see what a station sends.
+
+### Mini player
+
+<p align="center">
+  <img src="docs/screenshot-mini-player.png" alt="Mini player: a square window filled by the song's cover, with title and performer at the bottom" width="240">
+</p>
+
+⌥⌘M, the cover in the player bar, or *Window → Mini Player* switch to a small square window filled by the cover, like the mini player of Apple Music. Title and buffer bar stay visible. Point at it for the controls: previous and next track, ±30 seconds, play, favorite, Shazam, volume. The pin keeps it on top of other windows, and the arrows return to the full window. It resizes freely and always stays square.
+
+### Compact window
+
+<p align="center">
+  <img src="docs/screenshot-compact.png" alt="The main window at its smallest: icon-only tabs, only the current station, and the full player bar" width="540">
+</p>
+
+The main window scales down to 540 × 234 points. When narrow, the tabs and buttons show only their icons and the volume slider steps aside. When low, Home shows only the station that is playing.
+
+### Menu bar and keys
+
+Closing the window only hides it: recording and buffer go on. The radio icon in the menu bar has the main controls, and the Dock icon, ⌘0 or *Open Window* bring the window back. The app quits only from its menu (⌘Q).
+
+| Key | Action |
+|---|---|
+| Space or ⌘P | Play and pause |
+| ⌘← / ⌘→ | 30 seconds back / forward |
+| ⌥⌘← / ⌥⌘→ | Previous / next track |
+| ⌘L | Jump to live |
+| ⌘D | Favorite |
+| ⌘I | Recognize with Shazam |
+| ⌥⌘M | Mini player |
+| ⌘0 | Main window |
+| ⌘, | Settings |
+
+### Settings
+
+<p align="center">
+  <img src="docs/screenshot-settings.png" alt="Settings: Behavior with Hide Dock Icon, Play last station on launch and Close Button; Skipping and Head Start with When There's No Music (Off, Mute, Skip), Detect talk and news by sound, and Head Start on Launch" width="520">
+</p>
+
+- **Appearance**: light, dark or automatic; English or German, as the Mac is set or for this app alone.
+- **Behavior**: hide the Dock icon; play the last station on launch. If something was playing when you quit, it plays again on the next launch anyway.
+- **Skipping & Head Start**:
+  - **Off** plays everything.
+  - **Mute** plays silence instead.
+  - **Skip** jumps to the end of the section once it is in the buffer, and mutes until then.
+  - **Detect talk and news by sound** turns the sound analysis on or off.
+  - **Head Start on Launch** sets how far behind live playback starts.
+- **Audio Output**: *AirPlay-capable* (default) or *Direct*, which reacts faster to skips but has no AirPlay.
+- **Music**: Shazam on or off, and whether songs open in Apple Music or Shazam.
+- **Data**: open the station list, clear the history.
+
+You can skip at most as much as you are behind live. With about ten minutes of non-music an hour, half an hour of head start lasts some three hours.
+
+## How it decides what is music
+
+The app combines three sources:
+
+1. **The titles the station sends.** Shoutcast and Icecast streams send the current title with the audio. A title counts as *no music* when it:
+   - is the stream's own name (`icy-name`), the way Klassik Radio marks its ad breaks;
+   - names the station, such as *Klassik Radio – Musik zum Entspannen* or *Einfach gute Musik. Einfach SWR3*;
+   - starts with `*` or says *Jingle*, *News*, *Traffic* or *Weather*;
+   - is empty, once the station has sent real song titles;
+   - matches one of the station's own rules.
+2. **The sound itself.** Apple's on-device sound classifier ([SoundAnalysis](https://developer.apple.com/documentation/soundanalysis)) checks the buffer just behind live in 3-second windows. Clear speech, even over a music bed, marks a section as talk. This catches presenters who talk over a song's intro, and news or ads that leave the last song title showing. Short music stings inside talk are bridged; sections under 9 seconds are ignored. Measured on Klassik Radio and SWR3, songs (sung ones too), film music and choirs stay well below the threshold.
+3. **Shazam as a safety net.** If Shazam recognizes a song inside a section marked as no music, that section ends right there.
+
+All of it runs ahead of what you hear, so the decision is made long before playback gets there.
+
+**Shazam** recognizes each song from the recorded audio, not through the microphone. As the buffer runs ahead, a song is often known before it plays.
 
 ## Building
+
+You need a Mac with **macOS 14** or later and **Xcode** (or the Swift toolchain, 5.10 or later).
 
 ```sh
 swift build                 # build
@@ -82,43 +186,61 @@ scripts/release.sh          # Developer ID signed, notarized zip in build/releas
 
 `make-app.sh` builds a release, makes the app icon from `Resources/AppIcon.png`, copies the languages and signs the app with the *Apple Development* certificate of the team in `TEAM_ID`. Set `TEAM_ID` to your own team, or `SIGN_IDENTITY` to a certificate by name.
 
+`release.sh` builds an archive and lets Xcode export it with *Developer ID* (Xcode's cloud-managed certificate is enough). It then notarizes, staples and zips the app. It needs a notarytool profile in the keychain once:
+
+```sh
+xcrun notarytool store-credentials SmartRadioPlayer --apple-id <your Apple ID> --team-id <team>
+```
+
 ### Shazam
 
-Shazam answers only apps it knows. In the [Apple Developer portal](https://developer.apple.com/account/resources/identifiers/list), under **Identifiers**, add an App ID with the bundle identifier the app is built with (`com.rummeyer.SmartRadioPlayer`, or your own), and tick **ShazamKit** under **App Services**. The app has to be signed by the same team: with another team, Shazam's server answers *401 – Missing entitlements*, and the app shows *ShazamCore error 102*. Right after switching the service on, Apple may take a while to know it everywhere; until then, some requests go through and some don't, and the app simply tries again two minutes later.
+Shazam answers only apps it knows.
 
-## Stations and ad rules
+1. In the [Apple Developer portal](https://developer.apple.com/account/resources/identifiers/list), under **Identifiers**, add an App ID with the app's bundle identifier (`com.rummeyer.SmartRadioPlayer`, or your own).
+2. Tick **ShazamKit** under **App Services**.
+3. Sign the app with the same team. With another team, Shazam's server answers *401 – Missing entitlements*, and the app shows *ShazamCore error 102*.
 
-The stations are kept in `~/Library/Application Support/SmartRadioPlayer/stations.json`, the folders in `folders.json` next to it — readable JSON, and Settings → Data opens it. Per station:
+Right after switching the service on, Apple may take a while to know it everywhere. Until then some requests fail, and the app tries again two minutes later. Without Shazam, everything else works and the app shows the titles the station sends.
+
+## Stations and rules
+
+The stations are kept in `~/Library/Application Support/SmartRadioPlayer/stations.json`, the folders in `folders.json` next to it. Both are readable JSON, and Settings → Data opens the folder. Per station:
 
 | Field | What it does |
 |---|---|
 | `streamURL` | The MP3 stream. |
 | `folder` | The folder it is in, or none for Home. |
-| `icyNameIsAd` | A title equal to the stream's own name (`icy-name`) counts as an ad. |
-| `adTitlePatterns` | Regular expressions: a title that matches counts as an ad. |
-| `minAdDuration` / `maxAdDuration` | Shorter breaks are dropped; longer ones are taken for a mistake. |
-| `startPadding` / `endPadding` | Seconds added before and after a break, as the titles and the audio don't change in exactly the same moment. |
-| `bufferCapacity` | The size of the buffer, in seconds. |
+| `icyNameIsAd` | A title equal to the stream's own name (`icy-name`) counts as no music. |
+| `adTitlePatterns` | Regular expressions: a title that matches counts as no music. |
+| `minAdDuration` / `maxAdDuration` | Shorter sections are dropped; longer ones are taken for a mistake. |
+| `startPadding` / `endPadding` | Seconds added before and after a section, as the titles and the audio don't change in exactly the same moment. |
+| `bufferCapacity` | How many seconds the buffer keeps behind the play position, and the most it records ahead. |
 
-Every title, ad break and skip is written to `~/Library/Logs/SmartRadioPlayer/` as a tab-separated file, to see what a station sends and to tune its rules. `research/icy_logger.py` logs a stream's titles without the app.
+Every title, section and skip is written to `~/Library/Logs/SmartRadioPlayer/` as a tab-separated file. `research/icy_logger.py` logs a stream's titles without the app.
 
 ## How it works
 
 ```
-stream ─► ICY parser ─► MP3 frames ─► time-shift buffer (2 h) ◄─ cursor ─► AudioQueue player
-             │                              ▲
-             └─ StreamTitle ─► ad tracker ──┘  (ad breaks in stream time)
+stream ─► ICY parser ─► MP3 frames ─► time-shift buffer ◄─ cursor ─► AVPlayer (AirPlay) / AudioQueue
+             │                              ▲      │
+             └─ StreamTitle ─► title rules ─┤      └─► SoundAnalysis (speech) ─┐
+                                            └──────── sections without music ◄─┘
 ```
 
-All in Swift, with no dependencies. `SmartRadioCore` holds the stream client, the MP3 frame parser, the buffer, the ad detection and the player; `SmartRadioPlayer` is the SwiftUI app. The cleaned-up MP3 frames go either to an `AVPlayer` through a loopback HTTP server (the default, for AirPlay) or straight to macOS's decoder through an `AudioQueue`. Skipping moves the cursor in the buffer, and muting swaps frames for silent ones of the same length, so playback never stops.
+All in Swift, with no dependencies.
+
+- **`SmartRadioCore`** holds the stream client, the MP3 frame parser, the buffer, the detection and the outputs. **`SmartRadioPlayer`** is the SwiftUI app.
+- **Playback.** The cleaned-up MP3 frames go either to an `AVPlayer` through a small HTTP server on `127.0.0.1` (the default, so AirPlay works) or straight to macOS's decoder through an `AudioQueue`.
+- **Skipping and muting.** Skipping moves the cursor in the buffer. Muting swaps frames for silent ones of the same length, so playback never stops.
+- **Buffer size.** Behind the play position the buffer keeps as much as it can hold ahead, so you can go back as far as forward. At most that is about four hours in all.
 
 ## Limits
 
 - **MP3 streams only.** AAC streams show up in the search but can't be added yet.
-- The buffer lives in memory: two hours at 192 kbit/s take about 180 MB. Switching stations starts a new buffer.
-- Ad detection relies on what the station sends. For Klassik Radio, its own name during the breaks; other stations may need rules of their own.
-- For your own listening. Recording or passing on a station's program may be restricted by its terms.
+- **The buffer lives in memory.** Four hours at 192 kbit/s take about 350 MB. Switching stations or quitting starts a new buffer.
+- **Detection depends on the station.** It relies on what the station sends and on how it sounds. Other stations may need rules of their own, and a rap song might be taken for talk.
+- **For your own listening.** Recording, saving or passing on a station's program may be restricted by copyright and by the station's terms.
 
 ## License
 
-MIT, see [LICENSE](LICENSE). Station names, logos and streams belong to their owners. This app is not made by, or affiliated with, Klassik Radio, Shazam or Apple.
+MIT, see [LICENSE](LICENSE). Station names, logos and streams belong to their owners. This app is not made by, or affiliated with, Klassik Radio, SWR, Shazam or Apple.

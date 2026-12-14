@@ -188,6 +188,12 @@
 "Keine Musik" = "No Music";
 "Moderation und Nachrichten am Klang erkennen" = "Detect talk and news by sound";
 "Erkennt Sprache direkt auf dem Mac, auch wenn der Sender den Songtitel stehen lässt." = "Detects speech right on your Mac, even when the station leaves the song title showing.";
-"Nimmt auf" = "Recording";
 "Wird gerade aufgenommen" = "Being recorded right now";
 "Als MP3 sichern …" = "Save as MP3…";
+"Titel" = "Title";
+"Verworfen" = "Discarded";
+"Sprache erkannt" = "Speech detected";
+"nach %@" = "after %@";
+"Shazam: kein Treffer für die letzten Sekunden" = "Shazam: no match for the last seconds";
+"Shazam erkennt Musik, Abschnitt beendet: %@ – %@" = "Shazam hears music, section ended: %@ – %@";
+"Hinweis" = "Note";
