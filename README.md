@@ -5,6 +5,7 @@
 <h1 align="center">Smart Radio Player</h1>
 
 <p align="center">
+  <a href="https://github.com/rummeyer/SmartRadioPlayer/releases/latest"><img src="https://img.shields.io/github/v/release/rummeyer/SmartRadioPlayer" alt="Latest release"></a>
   <a href="LICENSE"><img src="https://img.shields.io/badge/license-MIT-blue" alt="License: MIT"></a>
   <a href="https://buymeacoffee.com/rummeyer"><img src="https://img.shields.io/badge/Buy%20Me%20a%20Coffee-ffdd00?logo=buymeacoffee&logoColor=000" alt="Buy Me a Coffee"></a>
   <img src="https://img.shields.io/badge/macOS-14%2B-black?logo=apple" alt="macOS 14+">
@@ -64,6 +65,10 @@ A mini player (⌥⌘M, or click the artwork in the player bar) shows the cover 
 - A Mac with **macOS 14** or later.
 - **Xcode** (or the Swift toolchain, 5.10 or later) to build it. The app is not on the App Store.
 - For **Shazam**: an Apple Developer team with an App ID for the app's bundle identifier and the **ShazamKit** App Service switched on (below). Without it, everything else works, and the app shows the titles the station sends.
+
+## Download
+
+A ready-built app is attached to each [release](https://github.com/rummeyer/SmartRadioPlayer/releases/latest). Unzip it and move *SmartRadioPlayer.app* to *Applications*. The app is signed with a development certificate but not notarized, so on first launch macOS asks for confirmation: open it with right-click → *Open*, or allow it under *System Settings → Privacy & Security*.
 
 ## Building
 
