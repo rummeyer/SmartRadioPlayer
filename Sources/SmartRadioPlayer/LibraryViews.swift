@@ -18,6 +18,7 @@ enum LibrarySort: String {
 /// Sender auf Ordner ziehen sortiert ein, im Ordner ändert Ziehen die Reihenfolge.
 struct LibraryView: View {
     @EnvironmentObject private var radio: RadioController
+    @Environment(\.layoutWidth) private var layoutWidth
     @AppStorage("libraryLayout") private var layout: LibraryLayout = .grid
     @AppStorage("libraryFilter") private var filter: LibraryFilter = .all
     @AppStorage("librarySort") private var sort: LibrarySort = .custom
@@ -114,8 +115,13 @@ struct LibraryView: View {
             Spacer()
             if openFolder == nil && filter == .all {
                 Button(action: promptNewFolder) {
-                    Label("Neuer Ordner", systemImage: "folder.badge.plus")
+                    if layoutWidth.isCompact {
+                        Image(systemName: "folder.badge.plus")
+                    } else {
+                        Label("Neuer Ordner", systemImage: "folder.badge.plus")
+                    }
                 }
+                .help("Neuer Ordner")
                 .buttonStyle(.plain)
                 .foregroundStyle(.secondary)
             }

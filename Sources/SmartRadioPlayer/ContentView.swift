@@ -27,6 +27,19 @@ struct ContentView: View {
     @State private var tab: MainTab = .home
 
     var body: some View {
+        GeometryReader { geo in
+            let width = LayoutWidth(geo.size.width)
+            main
+                .environment(\.layoutWidth, width)
+        }
+        .frame(minWidth: 480, minHeight: 380)
+        .background(Color.windowSurface)
+        .background(WindowAccessor { MainWindowTracker.shared.attach($0) })
+        .onAppear { MainWindowTracker.shared.openWindow = { openWindow(id: "main") } }
+        .ignoresSafeArea()
+    }
+
+    private var main: some View {
         ZStack(alignment: .bottom) {
             VStack(spacing: 0) {
                 TopBar(tab: $tab)
@@ -47,11 +60,27 @@ struct ContentView: View {
                 .padding(.horizontal, 22)
                 .padding(.bottom, 18)
         }
-        .frame(minWidth: 780, minHeight: 500)
-        .background(Color.windowSurface)
-        .background(WindowAccessor { MainWindowTracker.shared.attach($0) })
-        .onAppear { MainWindowTracker.shared.openWindow = { openWindow(id: "main") } }
-        .ignoresSafeArea()
+    }
+}
+
+/// Wie viel Platz das Fenster bietet – kleinere Fenster blenden Texte und Nebensächliches aus.
+struct LayoutWidth: Equatable {
+    let value: CGFloat
+    init(_ value: CGFloat) { self.value = value }
+    /// Unter ~760 pt: Icons ohne Beschriftung, Lautstärkeregler ausgeblendet.
+    var isCompact: Bool { value < 760 }
+    /// Unter ~600 pt: auch ±30 s und Nebenknöpfe ausgeblendet.
+    var isNarrow: Bool { value < 600 }
+}
+
+private struct LayoutWidthKey: EnvironmentKey {
+    static let defaultValue = LayoutWidth(1000)
+}
+
+extension EnvironmentValues {
+    var layoutWidth: LayoutWidth {
+        get { self[LayoutWidthKey.self] }
+        set { self[LayoutWidthKey.self] = newValue }
     }
 }
 
@@ -59,13 +88,17 @@ struct ContentView: View {
 
 struct TopBar: View {
     @EnvironmentObject private var radio: RadioController
+    @Environment(\.layoutWidth) private var layoutWidth
     @Binding var tab: MainTab
 
     var body: some View {
         HStack {
             PillGroup {
                 ForEach(MainTab.allCases) { t in
-                    PillButton(title: t.rawValue, icon: t.icon, selected: tab == t) { tab = t }
+                    // Im kleinen Fenster nur Symbole; der Name steht dann im Tooltip.
+                    PillButton(title: layoutWidth.isCompact ? "" : t.rawValue, icon: t.icon, selected: tab == t) { tab = t }
+                        .help(LocalizedStringKey(t.rawValue))
+                        .accessibilityLabel(Text(LocalizedStringKey(t.rawValue)))
                 }
             }
             Spacer()
@@ -138,18 +171,21 @@ struct ArtworkView: View {
 
 struct PlayerBar: View {
     @EnvironmentObject private var radio: RadioController
+    @Environment(\.layoutWidth) private var layoutWidth
     @Environment(\.openWindow) private var openWindow
     @AppStorage(SettingsKey.audioOutput) private var audioOutput = PlaybackOutput.Kind.airplay.rawValue
 
     var body: some View {
         let now = radio.nowPlaying
         VStack(spacing: 6) {
-            HStack(spacing: 16) {
+            HStack(spacing: layoutWidth.isNarrow ? 12 : 16) {
                 Button { radio.previousTrack() } label: { Image(systemName: "backward.end.fill").accessibilityLabel(Text("Vorheriger Titel")) }
                     .disabled(radio.previousTrackStart == nil)
                     .help("Vorheriger Titel")
-                Button { radio.seek(-30) } label: { Image(systemName: "gobackward.30") }
-                    .help("30 s zurück")
+                if !layoutWidth.isNarrow {
+                    Button { radio.seek(-30) } label: { Image(systemName: "gobackward.30") }
+                        .help("30 s zurück")
+                }
                 Button { radio.togglePlay() } label: {
                     Image(systemName: radio.isPlaying ? "pause.fill" : "play.fill")
                         .font(.system(size: 20))
@@ -157,8 +193,10 @@ struct PlayerBar: View {
                 }
                 .keyboardShortcut(.space, modifiers: [])
                 .help("Pause lässt die Aufnahme weiterlaufen und baut Vorlauf auf")
-                Button { radio.seek(30) } label: { Image(systemName: "goforward.30") }
-                    .help("30 s vor")
+                if !layoutWidth.isNarrow {
+                    Button { radio.seek(30) } label: { Image(systemName: "goforward.30") }
+                        .help("30 s vor")
+                }
                 Button { radio.nextTrack() } label: { Image(systemName: "forward.end.fill").accessibilityLabel(Text("Nächster Titel")) }
                     .disabled(radio.nextTrackStart == nil)
                     .help("Nächster Titel – nur, wenn er schon im Vorlauf liegt")
@@ -202,7 +240,7 @@ struct PlayerBar: View {
                 }
                 .help(radio.shazamStatus.map { Text($0) } ?? (now.recognized ? Text("Von Shazam erkannt") : Text("Mit Shazam erkennen")))
 
-                if let link = now.link {
+                if let link = now.link, !layoutWidth.isNarrow {
                     Link(destination: link) { Image(systemName: "music.note.list") }
                         .help("In Apple Music öffnen")
                 }
@@ -223,10 +261,12 @@ struct PlayerBar: View {
                             .contentTransition(.symbolEffect(.replace))
                     }
                     .help(radio.isMuted ? Text("Ton einschalten") : Text("Stummschalten"))
-                    Slider(value: $radio.volume, in: 0...1)
-                        .controlSize(.mini)
-                        .frame(width: 70)
-                        .opacity(radio.isMuted ? 0.4 : 1)
+                    if !layoutWidth.isCompact {
+                        Slider(value: $radio.volume, in: 0...1)
+                            .controlSize(.mini)
+                            .frame(width: 70)
+                            .opacity(radio.isMuted ? 0.4 : 1)
+                    }
                 }
             }
             .buttonStyle(.plain)

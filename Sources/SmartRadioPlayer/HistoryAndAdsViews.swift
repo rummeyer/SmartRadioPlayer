@@ -167,14 +167,24 @@ private struct HistoryRow: View {
 struct AdsView: View {
     @EnvironmentObject private var radio: RadioController
 
+    private func stats(spacing: CGFloat) -> some View {
+        HStack(spacing: spacing) {
+            Stat(label: "Hinter Live", value: radio.snapshot.delay.map(formatDuration) ?? "—")
+            Stat(label: "Gepuffert", value: formatDuration(radio.snapshot.bufferedDuration))
+            Stat(label: "Übersprungen",
+                 value: "\(radio.snapshot.skippedCount)× · \(formatDuration(radio.snapshot.skippedSeconds))")
+        }
+    }
+
     var body: some View {
         VStack(alignment: .leading, spacing: 12) {
-            HStack(spacing: 32) {
-                Stat(label: "Hinter Live", value: radio.snapshot.delay.map(formatDuration) ?? "—")
-                Stat(label: "Gepuffert", value: formatDuration(radio.snapshot.bufferedDuration))
-                Stat(label: "Übersprungen",
-                     value: "\(radio.snapshot.skippedCount)× · \(formatDuration(radio.snapshot.skippedSeconds))")
-                Spacer()
+            HStack(spacing: 0) {
+                // Passt nicht alles nebeneinander, rückt der Abstand zusammen.
+                ViewThatFits(in: .horizontal) {
+                    stats(spacing: 32)
+                    stats(spacing: 16)
+                }
+                Spacer(minLength: 8)
                 ConnectionBadge(state: radio.connection)
             }
             .padding(.horizontal, 22)
