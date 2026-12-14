@@ -147,7 +147,7 @@ final class RadioController: ObservableObject {
             return NowPlaying(title: station.name, subtitle: sub, artworkURL: nil, link: nil, isAd: false, recognized: false)
         }
         if current.isAd {
-            return NowPlaying(title: station.name, subtitle: String(localized: "Werbung"), artworkURL: nil, link: nil, isAd: true, recognized: false)
+            return NowPlaying(title: station.name, subtitle: String(localized: "Puffert …"), artworkURL: nil, link: nil, isAd: true, recognized: false)
         }
         if let track = recognized[current.time] {
             let preferShazam = UserDefaults.standard.string(forKey: SettingsKey.songLinkTarget) == SongLinkTarget.shazam.rawValue
