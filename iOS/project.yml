@@ -21,13 +21,18 @@ targets:
     dependencies:
       - package: SmartRadio
         product: SmartRadioCore
+    entitlements:
+      path: SmartRadioPlayer.entitlements
+      properties:
+        # iCloud-Key-Value-Store, geteilt mit der Mac-App (gleiche Bundle-ID): Sender und Ordner abgleichen.
+        com.apple.developer.ubiquity-kvstore-identifier: $(TeamIdentifierPrefix)$(CFBundleIdentifier)
     info:
       path: Info.plist
       properties:
         CFBundleDisplayName: Smart Radio
         CFBundleName: Smart Radio
         CFBundleShortVersionString: "1.1.0"
-        CFBundleVersion: "7"
+        CFBundleVersion: "8"
         CFBundleDevelopmentRegion: de
         CFBundleLocalizations: [de, en]
         UIBackgroundModes: [audio]

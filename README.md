@@ -229,9 +229,12 @@ swift test                  # unit tests
 swift run SmartRadioPlayer  # run from the terminal
 scripts/make-app.sh         # build/SmartRadioPlayer.app, signed, with icon and languages
 scripts/release.sh          # Developer ID signed, notarized zip in build/release
+scripts/testflight.sh       # iPhone app archived and uploaded to TestFlight
 ```
 
 `make-app.sh` builds a release, makes the app icon from `Resources/AppIcon.png`, copies the languages and signs the app with the *Apple Development* certificate of the team in `TEAM_ID`. Set `TEAM_ID` to your own team, or `SIGN_IDENTITY` to a certificate by name.
+
+For iCloud sync of the stations, the Mac app also needs an embedded provisioning profile. Since the app is built with SwiftPM rather than Xcode, `scripts/mac-profile.sh` builds an empty helper app with the same bundle identifier and lets Xcode sign it: Xcode turns on iCloud for the App ID, registers this Mac and creates the profile, which the script keeps in `build/`. `make-app.sh` calls it when the profile is missing or has expired. Without a profile (or with `SIGN_IDENTITY`) the app is signed without iCloud and keeps its stations locally.
 
 `release.sh` builds an archive and lets Xcode export it with *Developer ID* (Xcode's cloud-managed certificate is enough). It then notarizes, staples and zips the app. It needs a notarytool profile in the keychain once:
 
@@ -250,6 +253,8 @@ Shazam answers only apps it knows.
 Right after switching the service on, Apple may take a while to know it everywhere. Until then some requests fail, and the app tries again two minutes later. Without Shazam, everything else works and the app shows the titles the station sends.
 
 ## Stations and rules
+
+Stations, folders and favourites sync between the Mac and the iPhone through iCloud (the key-value store of the iCloud account both devices are signed in to). The newest change wins; when a device syncs for the first time, its stations are added to those already in iCloud. Edits made directly in the JSON files are synced with the next change in the app. History, the last station and the volume stay on each device.
 
 The stations are kept in `~/Library/Application Support/SmartRadioPlayer/stations.json`, the folders in `folders.json` next to it. Both are readable JSON, and Settings → Data opens the folder. Per station:
 

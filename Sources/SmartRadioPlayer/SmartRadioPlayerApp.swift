@@ -47,9 +47,14 @@ struct SmartRadioPlayerApp: App {
 /// Menü „Wiedergabe“ in der Menüleiste.
 struct PlaybackCommands: Commands {
     @ObservedObject var radio: RadioController
+    @ObservedObject private var updater = Updater.shared
     @Environment(\.openWindow) private var openWindow
 
     var body: some Commands {
+        CommandGroup(after: .appInfo) {
+            Button("Nach Updates suchen …") { Task { await updater.check() } }
+                .disabled(updater.busy)
+        }
         CommandMenu("Wiedergabe") {
             Button(radio.isPlaying ? LocalizedStringKey("Pause") : LocalizedStringKey("Abspielen")) { radio.togglePlay() }
                 .keyboardShortcut("p", modifiers: .command)
@@ -92,6 +97,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
         AppControl.applyDockIcon(hidden: defaults.bool(forKey: SettingsKey.hideDockIcon))
         // Gewählte Sprache für den nächsten Start festschreiben (überschreibt fremde Einträge).
         LanguageChoice(rawValue: defaults.string(forKey: SettingsKey.language) ?? "")?.apply()
+        Task { @MainActor in Updater.shared.launchCheck() }
     }
 
     /// Schließen blendet nur aus – die App läuft mit Aufnahme weiter, bis sie über das Menü beendet wird.

@@ -1,6 +1,7 @@
 #!/bin/bash
 # Baut build/SmartRadioPlayer.app inkl. App-Icon.
 # Signiert mit der "Apple Development"-Identität des Teams TEAM_ID (für Shazam nötig), sonst ad hoc.
+# Mit Profil (scripts/mac-profile.sh, wird bei Bedarf automatisch geholt) zusätzlich mit iCloud-Entitlement.
 # Andere Identität: SIGN_IDENTITY="Apple Development: …" scripts/make-app.sh
 set -euo pipefail
 cd "$(dirname "$0")/.."
@@ -28,9 +29,11 @@ if [ -f Resources/AppIcon.png ]; then
         IMAGES="$IMAGES{\"idiom\":\"mac\",\"size\":\"${size}x${size}\",\"scale\":\"2x\",\"filename\":\"icon_${size}@2x.png\"},"
     done
     printf '{"images":[%s],"info":{"author":"xcode","version":1}}' "${IMAGES%,}" > "$SET/Contents.json"
-    xcrun actool "$XCASSETS" --compile "$APP/Contents/Resources" --platform macosx \
+    # Absolute Pfade: actool arbeitet über einen Hintergrunddienst, der relative Pfade gegen sein
+    # eigenes Startverzeichnis auflöst (z. B. iOS/ nach einem iPhone-Build).
+    xcrun actool "$PWD/$XCASSETS" --compile "$PWD/$APP/Contents/Resources" --platform macosx \
         --minimum-deployment-target 14.0 --app-icon AppIcon \
-        --output-partial-info-plist build/assets-info.plist >/dev/null
+        --output-partial-info-plist "$PWD/build/assets-info.plist" >/dev/null
     rm -rf "$XCASSETS"
 fi
 
@@ -54,7 +57,7 @@ cat > "$APP/Contents/Info.plist" <<'PLIST'
     <key>CFBundleIconName</key><string>AppIcon</string>
     <key>CFBundlePackageType</key><string>APPL</string>
     <key>CFBundleShortVersionString</key><string>1.1.0</string>
-    <key>CFBundleVersion</key><string>7</string>
+    <key>CFBundleVersion</key><string>8</string>
     <key>LSMinimumSystemVersion</key><string>14.0</string>
     <key>LSApplicationCategoryType</key><string>public.app-category.music</string>
     <key>NSHighResolutionCapable</key><true/>
@@ -72,10 +75,29 @@ team_identity() {
         [ "$ou" = "$TEAM_ID" ] && { echo "$id"; break; }
     done
 }
-IDENTITY="${SIGN_IDENTITY:-$(team_identity)}"
-[ -z "$IDENTITY" ] && echo "Warnung: keine Identität für Team $TEAM_ID gefunden – Shazam wird nicht funktionieren." >&2
-codesign --force --sign "${IDENTITY:--}" "$APP"
-echo "Signiert mit: ${IDENTITY:-ad hoc}"
+
+# iCloud-Abgleich der Sender braucht ein eingebettetes Profil; scripts/mac-profile.sh holt es über Xcode.
+PROFILE="build/SmartRadioPlayer.provisionprofile"
+profile_valid() {
+    [ -f "$PROFILE" ] || return 1
+    local expires
+    expires=$(security cms -D -i "$PROFILE" 2>/dev/null | plutil -extract ExpirationDate raw -o - - 2>/dev/null) || return 1
+    [[ "$(date -u +%Y-%m-%dT%H:%M:%SZ)" < "$expires" ]]
+}
+if [ -z "${SIGN_IDENTITY:-}" ] && ! profile_valid; then
+    scripts/mac-profile.sh || echo "Warnung: kein Profil – ohne iCloud-Abgleich der Sender." >&2
+fi
+if [ -z "${SIGN_IDENTITY:-}" ] && profile_valid && [ -s build/SmartRadioPlayer.identity ]; then
+    IDENTITY=$(cat build/SmartRadioPlayer.identity)
+    cp "$PROFILE" "$APP/Contents/embedded.provisionprofile"
+    codesign --force --sign "$IDENTITY" --entitlements Resources/SmartRadioPlayer.entitlements "$APP"
+    echo "Signiert mit: $IDENTITY (mit iCloud)"
+else
+    IDENTITY="${SIGN_IDENTITY:-$(team_identity)}"
+    [ -z "$IDENTITY" ] && echo "Warnung: keine Identität für Team $TEAM_ID gefunden – Shazam wird nicht funktionieren." >&2
+    codesign --force --sign "${IDENTITY:--}" "$APP"
+    echo "Signiert mit: ${IDENTITY:-ad hoc} (ohne iCloud)"
+fi
 # Bundle bei LaunchServices neu registrieren, damit kein altes (icon-loses) Bundle im Cache bleibt.
 touch "$APP"
 /System/Library/Frameworks/CoreServices.framework/Frameworks/LaunchServices.framework/Support/lsregister -f "$APP"

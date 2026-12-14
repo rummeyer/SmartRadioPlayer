@@ -27,7 +27,9 @@ echo "== Build"
 ./scripts/make-app.sh
 APP_SRC="$ROOT/build/SmartRadioPlayer.app"
 # Hardened Runtime schon beim Archiv setzen; der Export übernimmt die Signatur-Optionen.
-codesign --force --options runtime --timestamp=none \
+# Die Entitlements (iCloud-Abgleich der Sender) müssen dabei erhalten bleiben: Xcode legt beim Export
+# passend dazu ein Developer-ID-Profil an.
+codesign --force --options runtime --timestamp=none --entitlements Resources/SmartRadioPlayer.entitlements \
   --sign "$(codesign -dvv "$APP_SRC" 2>&1 | sed -n 's/^Authority=\(Apple Development.*\)/\1/p' | head -1)" "$APP_SRC"
 
 echo "== Archive"
@@ -76,6 +78,8 @@ APP="$OUT/SmartRadioPlayer.app"
 VERSION=$(/usr/libexec/PlistBuddy -c 'Print :CFBundleShortVersionString' "$APP/Contents/Info.plist")
 ZIP="$OUT/SmartRadioPlayer-$VERSION.zip"
 codesign -dvv "$APP" 2>&1 | grep -E '^Authority=Developer ID|^Runtime|^TeamIdentifier'
+codesign -d --entitlements - "$APP" 2>/dev/null | grep -q ubiquity-kvstore-identifier \
+  || { echo "Fehler: iCloud-Entitlement fehlt in der exportierten App." >&2; exit 1; }
 
 echo "== Notarize"
 ditto -c -k --keepParent "$APP" "$OUT/notarize.zip"

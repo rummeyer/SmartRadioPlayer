@@ -214,3 +214,24 @@
 "Alle" = "All";
 "Anzeigen" = "Show";
 "Wische einen Sender nach rechts oder tippe im Player auf den Stern." = "Swipe a station to the right or tap the star in the player.";
+
+/* Updates */
+"Nach Updates suchen …" = "Check for Updates…";
+"Automatisch nach Updates suchen" = "Check for Updates Automatically";
+"Einmal am Tag beim Start auf GitHub. Von Hand: Smart Radio Player → Nach Updates suchen …" = "Once a day at launch, on GitHub. By hand: Smart Radio Player → Check for Updates…";
+"Smart Radio Player ist aktuell." = "Smart Radio Player is up to date.";
+"Version %@ ist die neueste." = "Version %@ is the newest.";
+"Smart Radio Player %@ ist verfügbar." = "Smart Radio Player %@ is available.";
+"Installiert ist %@. Jetzt installieren? Die App wird beendet und neu gestartet; der Puffer geht dabei verloren." = "You have %@. Install it now? The app quits and starts again; the buffer is lost.";
+"Installieren und neu starten" = "Install and Relaunch";
+"Versionshinweise" = "Release Notes";
+"Später" = "Later";
+"Das Update hat nicht geklappt." = "The update did not work.";
+"Release-Seite öffnen" = "Open Releases Page";
+"GitHub antwortete mit Status %lld." = "GitHub answered with status %lld.";
+"Der Download ist kein Zip mit der App." = "The download is not a zip with the app in it.";
+"Der Download ist nicht Smart Radio Player." = "The download is not Smart Radio Player.";
+"Der Download hat eine andere Version als angekündigt." = "The download has a different version than announced.";
+"Diese App ist nicht signiert und kann das Update nicht prüfen. Bitte von Hand installieren." = "This copy is not signed, so it cannot check the update. Install it by hand.";
+"Der Download ist nicht von Rummeyer Consulting GmbH signiert." = "The download is not signed by Rummeyer Consulting GmbH.";
+"Die App kann nicht nach %@ schreiben. Bitte das Update von Hand installieren." = "The app cannot write to %@. Install the update by hand.";

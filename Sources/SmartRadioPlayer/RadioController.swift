@@ -106,6 +106,9 @@ final class RadioController: ObservableObject {
     /// Wechselt mit jeder neuen Aufnahme (Senderwechsel, Neustart) – Streamzeiten gelten nur innerhalb einer Sitzung.
     private(set) var sessionID = UUID()
 
+    /// Gleicht Sender und Ordner per iCloud mit den anderen Geräten ab.
+    private var librarySync: LibrarySync?
+
     private static var historyURL: URL { StationProfile.supportDirectory.appendingPathComponent("history.json") }
 
     /// Falsch, solange noch kein Sender angelegt ist (dann ist `station` nur ein Platzhalter).
@@ -138,6 +141,9 @@ final class RadioController: ObservableObject {
         timer = Timer.scheduledTimer(withTimeInterval: 0.25, repeats: true) { [weak self] _ in
             MainActor.assumeIsolated { self?.tick() }
         }
+
+        librarySync = LibrarySync { [weak self] library in self?.adoptLibrary(library) }
+        librarySync?.start()
     }
 
     private static let wasPlayingKey = "wasPlaying"
@@ -687,6 +693,32 @@ final class RadioController: ObservableObject {
 
     private func persistLibrary() {
         StationProfile.saveLibrary(stations: stations, folders: folders)
+        librarySync?.libraryDidChange(stations: stations, folders: folders)
+    }
+
+    /// Bibliothek von einem anderen Gerät übernehmen (lokal schon gespeichert).
+    private func adoptLibrary(_ library: SyncedLibrary) {
+        guard library.stations != stations || library.folders != folders else { return }
+        stations = library.stations
+        folders = library.folders
+        if let updated = stations.first(where: { $0.id == station.id }) {
+            if updated.streamURL != station.streamURL || updated.adTitlePatterns != station.adTitlePatterns {
+                // Stream oder Regeln anderswo geändert: Aufnahme mit neuem Profil neu starten.
+                let wasPlaying = isPlaying
+                select(updated)
+                if !wasPlaying { playWhenReady = false }
+            } else {
+                station = updated
+            }
+        } else if let first = stations.first {
+            // Aktueller Sender anderswo gelöscht, oder bisher gar keiner: ersten auswählen, nicht abspielen.
+            select(first)
+            pause()
+        } else if hasStation {
+            pause()
+            select(.none)
+            UserDefaults.standard.removeObject(forKey: "lastStationID")
+        }
     }
 
     func addStation(_ newStation: StationProfile) {

@@ -20,6 +20,7 @@ private struct GeneralSettings: View {
     @AppStorage(SettingsKey.language) private var language: LanguageChoice = .system
     @AppStorage(SettingsKey.hideDockIcon) private var hideDockIcon = false
     @AppStorage(SettingsKey.playOnLaunch) private var playOnLaunch = true
+    @AppStorage(Updater.automaticKey) private var checkForUpdates = true
     @AppStorage(SettingsKey.detectSpeech) private var detectSpeech = true
     @AppStorage(SettingsKey.songLinkTarget) private var songLinkTarget: SongLinkTarget = .appleMusic
     @AppStorage(SettingsKey.audioOutput) private var audioOutput = PlaybackOutput.Kind.airplay.rawValue
@@ -73,6 +74,16 @@ private struct GeneralSettings: View {
 
                 Toggle(isOn: $playOnLaunch) {
                     Label("Beim Start zuletzt gehörten Sender abspielen", systemImage: "play.circle")
+                }
+
+                Toggle(isOn: $checkForUpdates) {
+                    Label {
+                        VStack(alignment: .leading, spacing: 2) {
+                            Text("Automatisch nach Updates suchen")
+                            Text("Einmal am Tag beim Start auf GitHub. Von Hand: Smart Radio Player → Nach Updates suchen …")
+                                .font(.caption).foregroundStyle(.secondary)
+                        }
+                    } icon: { Image(systemName: "arrow.down.circle") }
                 }
 
                 LabeledContent {

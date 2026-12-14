@@ -332,3 +332,93 @@ final class StationListTests: XCTestCase {
         XCTAssertEqual(try JSONDecoder().decode([StationProfile].self, from: data)[0].folder, "Favoriten")
     }
 }
+
+// MARK: iCloud-Abgleich der Bibliothek
+
+@MainActor
+final class LibrarySyncTests: XCTestCase {
+    private func station(_ id: String, _ url: String) -> StationProfile {
+        StationProfile(id: id, name: id, streamURL: URL(string: url)!)
+    }
+    private let t0 = Date(timeIntervalSince1970: 1_000)
+    private let t1 = Date(timeIntervalSince1970: 2_000)
+
+    func testEmptyEverywhereDoesNothing() {
+        XCTAssertEqual(LibrarySync.decide(local: ([], []), localModified: nil, cloud: nil, now: t1), .keep)
+    }
+
+    func testFirstDeviceUploads() {
+        let a = station("a", "http://a")
+        XCTAssertEqual(LibrarySync.decide(local: ([a], []), localModified: nil, cloud: nil, now: t1),
+                       .push(SyncedLibrary(stations: [a], folders: [], modified: t1)))
+    }
+
+    func testNewDeviceAdoptsCloud() {
+        let cloud = SyncedLibrary(stations: [station("a", "http://a")], folders: ["F"], modified: t0)
+        XCTAssertEqual(LibrarySync.decide(local: ([], []), localModified: nil, cloud: cloud, now: t1), .adopt(cloud))
+    }
+
+    func testFirstSyncMergesWithoutDuplicates() {
+        let a = station("a", "http://a"), b = station("b", "http://b")
+        let sameStreamOtherID = station("x", "http://a")
+        let cloud = SyncedLibrary(stations: [a], folders: ["F"], modified: t0)
+        let decision = LibrarySync.decide(local: ([sameStreamOtherID, b], ["G"]), localModified: nil, cloud: cloud, now: t1)
+        XCTAssertEqual(decision, .merge(SyncedLibrary(stations: [a, b], folders: ["F", "G"], modified: t1)))
+    }
+
+    func testNewerSideWins() {
+        let a = station("a", "http://a"), b = station("b", "http://b")
+        let cloud = SyncedLibrary(stations: [a], folders: [], modified: t1)
+        XCTAssertEqual(LibrarySync.decide(local: ([b], []), localModified: t0, cloud: cloud, now: t1), .adopt(cloud))
+        let older = SyncedLibrary(stations: [a], folders: [], modified: t0)
+        XCTAssertEqual(LibrarySync.decide(local: ([b], []), localModified: t1, cloud: older, now: t1),
+                       .push(SyncedLibrary(stations: [b], folders: [], modified: t1)))
+        XCTAssertEqual(LibrarySync.decide(local: ([a], []), localModified: t1, cloud: cloud, now: t1), .keep)
+    }
+}
+
+// MARK: Updates von GitHub
+
+final class UpdatesTests: XCTestCase {
+    private func release(_ tag: String, assets: [String], prerelease: Bool = false) -> Data {
+        let list = assets.map { #"{"name":"\#($0)","browser_download_url":"https://example.com/\#($0)"}"# }
+        return Data(#"{"tag_name":"\#(tag)","html_url":"https://example.com/r","body":"notes","prerelease":\#(prerelease),"assets":[\#(list.joined(separator: ","))]}"#.utf8)
+    }
+
+    func testVersionsCompare() {
+        XCTAssertLessThan(AppVersion("1.0.2")!, AppVersion("v1.1")!)
+        XCTAssertEqual(AppVersion("1.1")!, AppVersion("1.1.0")!)
+        XCTAssertNil(AppVersion("1.x"))
+    }
+
+    func testNewerReleaseWithZipIsOffered() throws {
+        let u = try Updates.available(in: release("v1.2.0", assets: ["SmartRadioPlayer-1.2.0.zip"]), current: AppVersion("1.1.0")!)
+        XCTAssertEqual(u?.version, AppVersion("1.2.0"))
+        XCTAssertEqual(u?.download.lastPathComponent, "SmartRadioPlayer-1.2.0.zip")
+    }
+
+    func testSameOlderPrereleaseOrWithoutZipIsIgnored() throws {
+        let current = AppVersion("1.1.0")!
+        XCTAssertNil(try Updates.available(in: release("v1.1.0", assets: ["SmartRadioPlayer-1.1.0.zip"]), current: current))
+        XCTAssertNil(try Updates.available(in: release("v1.0.2", assets: ["SmartRadioPlayer-1.0.2.zip"]), current: current))
+        XCTAssertNil(try Updates.available(in: release("v1.2.0", assets: ["SmartRadioPlayer-1.2.0.zip"], prerelease: true), current: current))
+        XCTAssertNil(try Updates.available(in: release("v1.2.0", assets: ["Source.tar.gz"]), current: current))
+    }
+
+    func testSwapScriptReplacesTheApp() throws {
+        let dir = FileManager.default.temporaryDirectory.appendingPathComponent("SRPUpdateTest-\(UUID().uuidString)")
+        defer { try? FileManager.default.removeItem(at: dir) }
+        let old = dir.appendingPathComponent("Applications/Smart Radio's.app")
+        let new = dir.appendingPathComponent("download/New.app")
+        for (app, text) in [(old, "old"), (new, "new")] {
+            try FileManager.default.createDirectory(at: app, withIntermediateDirectories: true)
+            try text.write(to: app.appendingPathComponent("v"), atomically: true, encoding: .utf8)
+        }
+        let p = try Updates.startSwap(old: old, new: new, pid: 999_999, cleanup: dir.appendingPathComponent("download"),
+                                      relaunch: false)
+        p.waitUntilExit()
+        XCTAssertEqual(try String(contentsOf: old.appendingPathComponent("v"), encoding: .utf8), "new")
+        XCTAssertFalse(FileManager.default.fileExists(atPath: dir.appendingPathComponent("download").path))
+        XCTAssertEqual(try FileManager.default.contentsOfDirectory(atPath: old.deletingLastPathComponent().path), [old.lastPathComponent])
+    }
+}
