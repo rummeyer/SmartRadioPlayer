@@ -20,8 +20,8 @@ struct MiniPlayerView: View {
             if hovering { overlay(now).transition(.opacity) }
             infoStrip(now)
         }
-        .aspectRatio(1, contentMode: .fit)
-        .frame(minWidth: 220, idealWidth: 320, maxWidth: 900, minHeight: 220, idealHeight: 320, maxHeight: 900)
+        .frame(minWidth: 220, idealWidth: 320, maxWidth: .infinity, minHeight: 220, idealHeight: 320, maxHeight: .infinity)
+        .clipped()
         .background(Color.black)
         .ignoresSafeArea()
         .onHover { h in
@@ -134,7 +134,6 @@ struct MiniPlayerView: View {
         w.titlebarAppearsTransparent = true
         w.titleVisibility = .hidden
         w.isMovableByWindowBackground = true
-        w.contentAspectRatio = NSSize(width: 1, height: 1)
         setButtonsVisible(hovering, in: w)
     }
 
@@ -206,3 +205,4 @@ enum MiniPlayer {
         NSApp.activate(ignoringOtherApps: true)
     }
 }
+

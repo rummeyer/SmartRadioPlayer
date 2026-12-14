@@ -21,7 +21,7 @@ struct SmartRadioPlayerApp: App {
                 .environmentObject(radio)
         }
         .windowStyle(.hiddenTitleBar)
-        .windowResizability(.contentSize)
+        .windowResizability(.contentMinSize)
         .defaultSize(width: 320, height: 320)
         .commandsRemoved()
 
