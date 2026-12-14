@@ -14,6 +14,8 @@
   <img src="https://img.shields.io/badge/notarized-Developer%20ID-success?logo=apple" alt="Notarized">
 </p>
 
+<p align="center"><a href="https://rummeyer.github.io/SmartRadioPlayer/">Product page</a></p>
+
 <p align="center">
   Internet radio for the Mac that <b>records ahead and skips everything that isn't music</b>:<br>
   listen a little behind live, and when ads, jingles or talk come along, jump straight past them — without a gap.
@@ -158,7 +160,7 @@ You can skip at most as much as you are behind live. With about ten minutes of n
 
 ## iPhone
 
-The same radio also runs on the iPhone (iOS 17 or later), built from the same core: recording ahead, skipping what isn't music, sound analysis, Shazam and the station search. Like the Mac app it starts empty; the stations you add live on the phone.
+The same radio also runs on the iPhone (iOS 17 or later), built from the same core: recording ahead, skipping what isn't music, sound analysis, Shazam and the station search. Like the Mac app it starts empty; the stations sync with the Mac through iCloud (see [Stations and rules](#stations-and-rules)).
 
 <p align="center">
   <img src="docs/screenshot-iphone-stations.png" alt="iPhone, Stations: the All/Favorites switch, My Stations with Klassik Radio Live, Movie and Games starred and SWR3, a folder below; the mini player and the tab bar at the bottom" width="200">

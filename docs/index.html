@@ -1,0 +1,315 @@
+<!DOCTYPE html>
+<html lang="de" data-lang="de">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Smart Radio Player – Internetradio ohne Werbung dazwischen</title>
+<meta name="description" content="Smart Radio Player für Mac und iPhone: nimmt den Sender voraus auf und springt über Werbung, Jingles und Moderation – ohne Lücke. Mit Shazam, Verlauf und iCloud-Abgleich.">
+<meta property="og:title" content="Smart Radio Player">
+<meta property="og:description" content="Internet radio for the Mac and iPhone that records ahead and skips everything that isn't music.">
+<meta property="og:image" content="https://rummeyer.github.io/SmartRadioPlayer/screenshot-home.png">
+<meta property="og:type" content="website">
+<link rel="icon" href="icon.png">
+<link rel="apple-touch-icon" href="icon.png">
+<style>
+  :root {
+    --paper: #fbf9f5; --page: #efebe4; --ink: #1d1a17; --soft: #6b625a; --line: #ddd5c9; --card: #fff;
+    --wood: #8a3b1c; --wood-dark: #5e2611; --brass: #d9b779; --cream: #f4e6c8;
+    --mono: ui-monospace, 'SF Mono', Menlo, Consolas, monospace;
+    --sans: -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, 'Helvetica Neue', Arial, sans-serif;
+  }
+  * { box-sizing: border-box; }
+  html { scroll-behavior: smooth; }
+  body { margin: 0; background: var(--page); color: var(--ink); font: 17px/1.6 var(--sans); }
+  html[data-lang="de"] [lang="en"], html[data-lang="en"] [lang="de"] { display: none !important; }
+  a { color: inherit; }
+  .wrap { max-width: 1080px; margin: 0 auto; padding: 0 24px; }
+  .sheet { background: var(--paper); box-shadow: 0 1px 3px rgba(0,0,0,.08); }
+
+  header.top { position: sticky; top: 0; z-index: 10; background: rgba(251,249,245,.92); backdrop-filter: blur(8px); border-bottom: 1px solid var(--line); }
+  header.top .wrap { display: flex; align-items: center; gap: 28px; height: 60px; }
+  .brand { font: 600 14px var(--mono); letter-spacing: .12em; text-transform: uppercase; text-decoration: none; display: inline-flex; align-items: center; gap: 10px; white-space: nowrap; }
+  .brand img { width: 28px; height: 28px; flex: none; }
+  nav.links { display: flex; gap: 22px; margin-left: auto; }
+  nav.links a { font: 12px var(--mono); letter-spacing: .14em; text-transform: uppercase; text-decoration: none; color: var(--soft); }
+  nav.links a:hover { color: var(--ink); }
+  @media (max-width: 760px) { nav.links { display: none; } .langs { margin-left: auto; } }
+  .langs { font: 12px var(--mono); letter-spacing: .12em; color: var(--soft); white-space: nowrap; }
+  .langs button { background: none; border: 0; font: inherit; letter-spacing: inherit; color: inherit; cursor: pointer; padding: 4px; }
+  .langs button[aria-pressed="true"] { color: var(--ink); font-weight: 700; }
+
+  .hero { text-align: center; padding: 56px 0 64px; }
+  .hero .logo { width: 120px; height: 120px; filter: drop-shadow(0 8px 18px rgba(94,38,17,.25)); }
+  .kicker { font: 12px var(--mono); letter-spacing: .32em; text-transform: uppercase; color: var(--soft); margin: 18px 0 8px; }
+  h1 { font-size: clamp(34px, 5.2vw, 56px); line-height: 1.08; letter-spacing: -.02em; margin: 6px auto 18px; max-width: 18ch; }
+  .lead { font-size: clamp(17px, 2vw, 20px); color: #3d3631; max-width: 46rem; margin: 0 auto 30px; }
+  .cta { display: flex; gap: 14px; justify-content: center; flex-wrap: wrap; }
+  .btn { display: inline-block; font: 600 13px var(--mono); letter-spacing: .14em; text-transform: uppercase; text-decoration: none; padding: 14px 22px; border: 1px solid var(--wood-dark); }
+  .btn.dark { background: var(--wood); color: #fff; box-shadow: 3px 3px 0 var(--brass); }
+  .btn.dark:hover { transform: translate(1px,1px); box-shadow: 2px 2px 0 var(--brass); }
+  .btn.light:hover { background: #fff; }
+  .chips { display: flex; gap: 8px; justify-content: center; flex-wrap: wrap; margin-top: 28px; }
+  .chip { font: 11px var(--mono); letter-spacing: .1em; text-transform: uppercase; padding: 5px 10px; border: 1px dashed #c4b8a6; color: var(--soft); }
+  .shot { margin: 44px auto 0; max-width: 1000px; }
+  .shot img, .show img { width: 100%; height: auto; border: 1px solid var(--line); border-radius: 10px; box-shadow: 0 10px 30px rgba(40,24,12,.14); background: #fff; }
+
+  section { padding: 76px 0; }
+  section + section { border-top: 1px dotted var(--line); }
+  h2 { font: 600 13px var(--mono); letter-spacing: .3em; text-transform: uppercase; color: var(--wood); margin: 0 0 10px; }
+  h3.big { font-size: clamp(26px, 3.4vw, 36px); line-height: 1.18; letter-spacing: -.01em; margin: 0 0 18px; max-width: 26ch; }
+  p.intro { color: #3d3631; max-width: 44rem; margin: 0 0 34px; }
+
+  .steps { display: grid; grid-template-columns: repeat(auto-fit, minmax(220px, 1fr)); gap: 18px; counter-reset: step; }
+  .step { background: var(--card); border: 1px solid var(--line); padding: 22px; position: relative; }
+  .step::before { counter-increment: step; content: counter(step); font: 700 13px var(--mono); color: var(--wood-dark);
+                  background: var(--cream); border: 1px solid var(--brass); width: 28px; height: 28px; display: grid; place-items: center; border-radius: 50%; margin-bottom: 12px; }
+  .step h4 { margin: 0 0 6px; font-size: 18px; }
+  .step p { margin: 0; color: #3d3631; font-size: 15.5px; }
+
+  .grid { display: grid; grid-template-columns: repeat(auto-fit, minmax(300px, 1fr)); gap: 18px; }
+  .feature { background: var(--card); border: 1px solid var(--line); padding: 22px 22px 20px; position: relative; }
+  .feature::before { content: ""; position: absolute; left: -1px; top: -1px; width: 38px; height: 3px; background: var(--wood); }
+  .feature h4 { margin: 0 0 8px; font-size: 18px; }
+  .feature p { margin: 0; color: #3d3631; font-size: 15.5px; }
+  .feature .tag { font: 11px var(--mono); letter-spacing: .12em; text-transform: uppercase; color: var(--soft); display: block; margin-bottom: 8px; }
+
+  .show { display: grid; grid-template-columns: 1fr 1.6fr; gap: 44px; align-items: center; margin: 0 0 70px; }
+  .show:last-child { margin-bottom: 0; }
+  .show.flip { grid-template-columns: 1.6fr 1fr; }
+  .show.flip .text { order: 2; }
+  @media (max-width: 820px) { .show, .show.flip { grid-template-columns: 1fr; } .show.flip .text { order: 0; } }
+  .show h4 { font-size: 24px; margin: 0 0 10px; line-height: 1.25; }
+  .show p { color: #3d3631; margin: 0 0 12px; }
+  .show ul { margin: 0; padding-left: 18px; color: #3d3631; }
+  .show li { margin: 4px 0; }
+  .show .pair { display: grid; grid-template-columns: 1.7fr 1fr; gap: 18px; align-items: end; }
+
+  .phones { display: grid; grid-template-columns: repeat(4, 1fr); gap: 18px; margin-top: 10px; }
+  @media (max-width: 760px) { .phones { grid-template-columns: repeat(2, 1fr); } }
+  .phones figure { margin: 0; }
+  .phones img { width: 100%; height: auto; border-radius: 26px; border: 1px solid var(--line); box-shadow: 0 10px 24px rgba(40,24,12,.14); }
+  .phones figcaption { font: 12px var(--mono); letter-spacing: .1em; text-transform: uppercase; color: var(--soft); text-align: center; margin-top: 10px; }
+
+  .get { display: grid; grid-template-columns: repeat(auto-fit, minmax(280px, 1fr)); gap: 20px; }
+  .card { background: var(--card); border: 1px solid var(--line); padding: 26px; display: flex; flex-direction: column; }
+  .card.main { border: 2px solid var(--wood-dark); box-shadow: 6px 6px 0 var(--cream); }
+  .card h4 { font: 600 13px var(--mono); letter-spacing: .22em; text-transform: uppercase; margin: 0 0 6px; }
+  .card .what { font-size: 26px; font-weight: 700; margin: 4px 0 14px; letter-spacing: -.01em; }
+  .card .what .per { display: block; font-size: 13px; font-weight: 400; letter-spacing: 0; opacity: .7; margin-top: 2px; }
+  .card ul { padding-left: 18px; margin: 0 0 22px; color: #3d3631; flex: 1; }
+  .card li { margin: 5px 0; }
+  .card .btn { align-self: flex-start; }
+  .note { font-size: 14px; color: var(--soft); margin-top: 22px; max-width: 52rem; }
+
+  footer { padding: 34px 0 48px; font: 12px/1.8 var(--mono); color: var(--soft); letter-spacing: .04em; }
+  footer .wrap { display: flex; justify-content: space-between; gap: 24px; flex-wrap: wrap; }
+  footer a { color: var(--soft); }
+</style>
+</head>
+<body>
+
+<header class="top">
+  <div class="wrap">
+    <a class="brand" href="#"><img src="icon.png" alt="">Smart Radio</a>
+    <nav class="links">
+      <a href="#how"><span lang="de">So geht's</span><span lang="en">How</span></a>
+      <a href="#features"><span lang="de">Funktionen</span><span lang="en">Features</span></a>
+      <a href="#tour"><span lang="de">Rundgang</span><span lang="en">Tour</span></a>
+      <a href="#iphone">iPhone</a>
+      <a href="#download">Download</a>
+      <a href="https://github.com/rummeyer/SmartRadioPlayer">GitHub</a>
+    </nav>
+    <div class="langs"><button data-set="de" aria-pressed="true">DE</button>·<button data-set="en" aria-pressed="false">EN</button></div>
+  </div>
+</header>
+
+<main class="sheet">
+  <div class="wrap">
+    <section class="hero">
+      <img class="logo" src="icon.png" alt="Smart Radio Player">
+      <p class="kicker"><span lang="de">Vorlauf · Überspringen · Shazam</span><span lang="en">Head start · skipping · Shazam</span></p>
+      <h1><span lang="de">Radio, das über die Werbung springt.</span><span lang="en">Radio that skips the ads.</span></h1>
+      <p class="lead">
+        <span lang="de">Smart Radio Player nimmt deinen Sender voraus auf und spielt ihn ein Stück hinter live ab. Kommen Werbung, Jingles, Nachrichten oder Moderation, springt er direkt darüber hinweg – ohne Lücke, ohne dass du etwas tun musst.</span>
+        <span lang="en">Smart Radio Player records your station ahead and plays it a little behind live. When ads, jingles, news or talk come along, it jumps straight past them – without a gap, and without you doing anything.</span>
+      </p>
+      <div class="cta">
+        <a class="btn dark" href="https://github.com/rummeyer/SmartRadioPlayer/releases/latest"><span lang="de">Für den Mac laden</span><span lang="en">Download for Mac</span></a>
+        <a class="btn light" href="https://github.com/rummeyer/SmartRadioPlayer#contents"><span lang="de">Anleitung</span><span lang="en">Manual</span></a>
+        <a class="btn light" href="https://github.com/rummeyer/SmartRadioPlayer"><span lang="de">Auf GitHub</span><span lang="en">On GitHub</span></a>
+      </div>
+      <div class="chips">
+        <span class="chip">macOS 14+</span><span class="chip">Apple silicon</span><span class="chip">iPhone · iOS 17+</span><span class="chip"><span lang="de">Deutsch &amp; Englisch</span><span lang="en">English &amp; German</span></span><span class="chip"><span lang="de">Kostenlos · Open Source</span><span lang="en">Free · open source</span></span><span class="chip"><span lang="de">Aktualisiert sich selbst</span><span lang="en">Updates itself</span></span>
+      </div>
+      <div class="shot"><img src="screenshot-home.png" width="1840" height="1040" alt="Smart Radio Player: Sender als Kacheln, darunter die Player-Leiste mit Cover, Titel, Vorlauf und Pufferleiste" data-en-alt="Smart Radio Player: stations as tiles, below them the player bar with cover, title, head start and buffer bar"></div>
+    </section>
+
+    <section id="how">
+      <h2><span lang="de">So geht's</span><span lang="en">How it works</span></h2>
+      <h3 class="big"><span lang="de">Ein Radio hat keinen Vorlauf. Ein Stream schon.</span><span lang="en">A radio has no fast-forward. A stream does.</span></h3>
+      <p class="intro"><span lang="de">Sobald jemand mitschneidet, lässt sich ein Stream vorspulen. Genau das macht die App – und weiß dabei, wo keine Musik läuft.</span><span lang="en">Once something keeps recording it, a stream can be fast-forwarded. That is what the app does – and it knows where the music stops.</span></p>
+      <div class="steps">
+        <div class="step">
+          <h4><span lang="de">Aufnehmen</span><span lang="en">Record</span></h4>
+          <p><span lang="de">Vom ersten Moment an zeichnet die App den Sender auf, auch in Pause. Der Vorlauf wächst, während du weg bist.</span><span lang="en">From the first moment the app records the station, also while paused. The head start grows while you are away.</span></p>
+        </div>
+        <div class="step">
+          <h4><span lang="de">Erkennen</span><span lang="en">Detect</span></h4>
+          <p><span lang="de">Titel, die der Sender schickt, Apples Klangerkennung für Sprache und Shazam als Sicherheitsnetz finden alles, was keine Musik ist.</span><span lang="en">The titles the station sends, Apple's sound classifier for speech and Shazam as a safety net find everything that isn't music.</span></p>
+        </div>
+        <div class="step">
+          <h4><span lang="de">Überspringen</span><span lang="en">Skip</span></h4>
+          <p><span lang="de">Ist das Ende eines solchen Abschnitts schon im Puffer, springt die App dorthin. Sonst bleibt sie still, bis die Musik zurück ist.</span><span lang="en">If the end of such a section is already buffered, the app jumps there. If not, it stays quiet until the music is back.</span></p>
+        </div>
+      </div>
+      <p class="note"><span lang="de">Gebaut vor allem für Klassik Radio, funktioniert mit allen MP3-Streams. Mit einer halben Stunde Vorlauf kommst du bei etwa zehn Minuten Werbung und Moderation pro Stunde rund drei Stunden ohne Unterbrechung aus.</span><span lang="en">Built first of all for Klassik Radio, works with any MP3 stream. With half an hour of head start and about ten minutes of non-music an hour, you get some three hours without interruption.</span></p>
+    </section>
+
+    <section id="features">
+      <h2><span lang="de">Funktionen</span><span lang="en">Features</span></h2>
+      <h3 class="big"><span lang="de">Alles, was ein Radio können sollte – und ein bisschen mehr.</span><span lang="en">Everything a radio should do – and a bit more.</span></h3>
+      <div class="grid">
+        <div class="feature">
+          <span class="tag"><span lang="de">Keine Musik</span><span lang="en">No music</span></span>
+          <h4><span lang="de">Aus, Stumm oder Überspringen</span><span lang="en">Off, Mute or Skip</span></h4>
+          <p><span lang="de">Du entscheidest, was bei Werbung und Moderation passiert. Eigene Regeln pro Sender, wenn ein Sender seine Pausen anders markiert.</span><span lang="en">You decide what happens during ads and talk. Rules of your own per station, for stations that mark their breaks differently.</span></p>
+        </div>
+        <div class="feature">
+          <span class="tag">Shazam</span>
+          <h4><span lang="de">Jeder Song mit Cover</span><span lang="en">Every song with its cover</span></h4>
+          <p><span lang="de">Shazam erkennt die Titel aus der Aufnahme, nicht übers Mikrofon – oft schon, bevor sie laufen. Ein Klick öffnet sie in Apple Music oder Shazam.</span><span lang="en">Shazam recognizes the songs from the recording, not through the microphone – often before they play. One click opens them in Apple Music or Shazam.</span></p>
+        </div>
+        <div class="feature">
+          <span class="tag"><span lang="de">Verlauf</span><span lang="en">History</span></span>
+          <h4><span lang="de">Zurück zu jedem Song im Puffer</span><span lang="en">Back to any song in the buffer</span></h4>
+          <p><span lang="de">Alles, was du gehört hast, und was schon vorausgenommen ist. Ein Klick spielt einen Song von vorn; ganze Songs lassen sich als MP3 mit Tags sichern.</span><span lang="en">Everything you heard, and what is already recorded ahead. One click plays a song from its start; complete songs can be saved as MP3 with tags.</span></p>
+        </div>
+        <div class="feature">
+          <span class="tag"><span lang="de">Sender</span><span lang="en">Stations</span></span>
+          <h4><span lang="de">Tausende Sender, deine Ordner</span><span lang="en">Thousands of stations, your folders</span></h4>
+          <p><span lang="de">Suche im freien Verzeichnis radio-browser.info oder füge eine Stream-URL hinzu. Ordner und Favoriten wie auf dem iPhone-Homescreen.</span><span lang="en">Search the open radio-browser.info directory or add a stream URL. Folders and favorites as on the iPhone Home Screen.</span></p>
+        </div>
+        <div class="feature">
+          <span class="tag">iCloud</span>
+          <h4><span lang="de">Mac und iPhone im Gleichtakt</span><span lang="en">Mac and iPhone in step</span></h4>
+          <p><span lang="de">Sender, Ordner und Favoriten gleichen sich über iCloud ab. Was du auf dem Mac anlegst, ist auch auf dem iPhone da.</span><span lang="en">Stations, folders and favorites sync through iCloud. What you add on the Mac is on the iPhone too.</span></p>
+        </div>
+        <div class="feature">
+          <span class="tag"><span lang="de">Mac</span><span lang="en">Mac</span></span>
+          <h4><span lang="de">Mini-Player, Menüleiste, Tasten</span><span lang="en">Mini player, menu bar, keys</span></h4>
+          <p><span lang="de">Ein quadratischer Mini-Player wie in Apple Music, Steuerung aus der Menüleiste, Tastenkürzel für alles, AirPlay. Schließen blendet nur aus – die Aufnahme läuft weiter.</span><span lang="en">A square mini player as in Apple Music, controls in the menu bar, shortcuts for everything, AirPlay. Closing only hides the window – recording goes on.</span></p>
+        </div>
+      </div>
+    </section>
+
+    <section id="tour">
+      <h2><span lang="de">Rundgang</span><span lang="en">Tour</span></h2>
+      <h3 class="big"><span lang="de">Ein Fenster, vier Bereiche, eine Player-Leiste.</span><span lang="en">One window, four tabs, one player bar.</span></h3>
+      <div class="show">
+        <div class="text">
+          <h4><span lang="de">Verlauf</span><span lang="en">History</span></h4>
+          <p><span lang="de">Hörst du hinter live, stehen oben die Songs, die schon aufgenommen, aber noch nicht gespielt sind – mit der Zeit, bis sie kommen.</span><span lang="en">When you listen behind live, the songs already recorded but not yet heard are listed on top – with how soon they come.</span></p>
+          <ul>
+            <li><span lang="de">Cover, Interpret und Shazam-Treffer zu jedem Titel</span><span lang="en">Cover, artist and Shazam match for every song</span></li>
+            <li><span lang="de">Ein roter Punkt zeigt, was gerade aufgenommen wird</span><span lang="en">A red dot marks what is being recorded right now</span></li>
+            <li><span lang="de">Ein Klick springt an den Anfang eines Songs im Puffer</span><span lang="en">A click jumps to the start of a song in the buffer</span></li>
+          </ul>
+        </div>
+        <img src="screenshot-history.png" width="1840" height="1040" loading="lazy" alt="Verlauf mit Cover, Titel, Interpret, Zeit, Sender und Länge" data-en-alt="History with cover, title, artist, time, station and length">
+      </div>
+      <div class="show flip">
+        <div class="text">
+          <h4><span lang="de">Keine Musik</span><span lang="en">No Music</span></h4>
+          <p><span lang="de">Was die App gefunden und getan hat: wie weit hinter live, wie viel gepuffert, wie oft und wie lange übersprungen. Dazu die erkannten Abschnitte und ein Protokoll – praktisch, um zu sehen, was ein Sender schickt.</span><span lang="en">What the app found and did: how far behind live, how much is buffered, how often and how long it skipped. Plus the sections it found and a log – handy to see what a station sends.</span></p>
+        </div>
+        <img src="screenshot-no-music.png" width="1840" height="1040" loading="lazy" alt="Bereich Keine Musik: Vorlauf, Puffer, übersprungene Zeit, erkannte Abschnitte und Ereignisse" data-en-alt="No Music tab: head start, buffer, time skipped, sections found and events">
+      </div>
+      <div class="show">
+        <div class="text">
+          <h4><span lang="de">Klein oder ganz klein</span><span lang="en">Small, or smaller</span></h4>
+          <p><span lang="de">Der Mini-Player füllt ein quadratisches Fenster mit dem Cover und bleibt auf Wunsch über allen anderen. Das Hauptfenster schrumpft bis auf 540 × 234 Punkte und zeigt dann nur noch das Nötigste.</span><span lang="en">The mini player fills a square window with the cover and stays on top if you like. The main window shrinks down to 540 × 234 points and then shows only what matters.</span></p>
+        </div>
+        <div class="pair">
+          <img src="screenshot-compact.png" width="1080" height="468" loading="lazy" alt="Das Hauptfenster in kleinster Größe" data-en-alt="The main window at its smallest">
+          <img src="screenshot-mini-player.png" width="480" height="480" loading="lazy" alt="Der Mini-Player mit Cover, Titel und Interpret" data-en-alt="The mini player with cover, title and artist">
+        </div>
+      </div>
+    </section>
+
+    <section id="iphone">
+      <h2>iPhone</h2>
+      <h3 class="big"><span lang="de">Dasselbe Radio, in der Hosentasche.</span><span lang="en">The same radio, in your pocket.</span></h3>
+      <p class="intro"><span lang="de">Die iPhone-App teilt den Kern mit der Mac-App: Vorlauf, Überspringen, Klangerkennung, Shazam und die Sendersuche. Mit Sperrbildschirm, Kontrollzentrum, AirPods und Autoradio – und sie nimmt auch im Hintergrund weiter auf.</span><span lang="en">The iPhone app shares its core with the Mac app: head start, skipping, sound analysis, Shazam and the station search. With the Lock Screen, Control Center, AirPods and car controls – and it keeps recording in the background.</span></p>
+      <div class="phones">
+        <figure><img src="screenshot-iphone-stations.png" width="552" height="1200" loading="lazy" alt="Sender mit Favoriten und Ordnern" data-en-alt="Stations with favorites and folders"><figcaption><span lang="de">Sender</span><span lang="en">Stations</span></figcaption></figure>
+        <figure><img src="screenshot-iphone-player.png" width="552" height="1200" loading="lazy" alt="Player mit Cover, Pufferleiste und Steuerung" data-en-alt="Player with cover, buffer bar and controls"><figcaption>Player</figcaption></figure>
+        <figure><img src="screenshot-iphone-history.png" width="552" height="1200" loading="lazy" alt="Verlauf auf dem iPhone" data-en-alt="History on the iPhone"><figcaption><span lang="de">Verlauf</span><span lang="en">History</span></figcaption></figure>
+        <figure><img src="screenshot-iphone-no-music.png" width="552" height="1200" loading="lazy" alt="Keine Musik auf dem iPhone" data-en-alt="No Music on the iPhone"><figcaption><span lang="de">Keine Musik</span><span lang="en">No Music</span></figcaption></figure>
+      </div>
+    </section>
+
+    <section id="download">
+      <h2>Download</h2>
+      <h3 class="big"><span lang="de">Kostenlos, ohne Konto, ohne Werbung.</span><span lang="en">Free, no account, no ads.</span></h3>
+      <div class="get">
+        <div class="card main">
+          <h4>Mac</h4>
+          <div class="what"><span lang="de">Fertige App</span><span lang="en">Ready-built app</span><span class="per">macOS 14+ · Apple silicon</span></div>
+          <ul>
+            <li><span lang="de">Mit Developer ID signiert und von Apple notarisiert</span><span lang="en">Signed with Developer ID and notarized by Apple</span></li>
+            <li><span lang="de">Entpacken und in „Programme“ ziehen</span><span lang="en">Unzip and move it to Applications</span></li>
+            <li><span lang="de">Aktualisiert sich danach selbst</span><span lang="en">Updates itself from then on</span></li>
+          </ul>
+          <a class="btn dark" href="https://github.com/rummeyer/SmartRadioPlayer/releases/latest"><span lang="de">Neueste Version</span><span lang="en">Latest release</span></a>
+        </div>
+        <div class="card">
+          <h4>iPhone</h4>
+          <div class="what"><span lang="de">Selbst bauen</span><span lang="en">Build it yourself</span><span class="per">iOS 17+</span></div>
+          <ul>
+            <li><span lang="de">Noch nicht im App Store</span><span lang="en">Not in the App Store yet</span></li>
+            <li><span lang="de">Mit Xcode und einem Skript aufs eigene iPhone</span><span lang="en">Onto your own iPhone with Xcode and one script</span></li>
+          </ul>
+          <a class="btn light" href="https://github.com/rummeyer/SmartRadioPlayer#installing"><span lang="de">Anleitung</span><span lang="en">Instructions</span></a>
+        </div>
+        <div class="card">
+          <h4>Open Source</h4>
+          <div class="what">MIT<span class="per">Swift · SwiftUI</span></div>
+          <ul>
+            <li><span lang="de">Quellcode, Aufbau und Regeln auf GitHub</span><span lang="en">Source, design and rules on GitHub</span></li>
+            <li><span lang="de">Gefällt dir die App? Spendier mir einen Kaffee.</span><span lang="en">Like the app? Buy me a coffee.</span></li>
+          </ul>
+          <a class="btn light" href="https://buymeacoffee.com/rummeyer">Buy Me a Coffee</a>
+        </div>
+      </div>
+      <p class="note"><span lang="de">Für das eigene Hören. Der Puffer liegt im Arbeitsspeicher und beginnt bei jedem Senderwechsel neu. Aufnehmen, Speichern oder Weitergeben eines Programms kann durch Urheberrecht und die Bedingungen des Senders eingeschränkt sein. Nur MP3-Streams.</span><span lang="en">For your own listening. The buffer lives in memory and starts over with every station change. Recording, saving or passing on a station's program may be restricted by copyright and by the station's terms. MP3 streams only.</span></p>
+    </section>
+  </div>
+</main>
+
+<footer>
+  <div class="wrap">
+    <span>© 2026 Rummeyer Consulting GmbH · <a href="https://rummeyer.github.io/feed-my-accounting/impressum.html"><span lang="de">Impressum</span><span lang="en">Legal notice</span></a> · <a href="https://rummeyer.github.io/feed-my-accounting/datenschutz.html"><span lang="de">Datenschutz</span><span lang="en">Privacy</span></a> · <a href="https://github.com/rummeyer/SmartRadioPlayer">GitHub</a> · <a href="https://github.com/rummeyer/SmartRadioPlayer/blob/main/LICENSE">MIT</a></span>
+    <span><span lang="de">Klassik Radio, Shazam, Apple Music, Apple und macOS sind Marken ihrer Inhaber; kein Bezug zu ihnen.</span><span lang="en">Klassik Radio, Shazam, Apple Music, Apple and macOS are trademarks of their owners; no affiliation.</span></span>
+  </div>
+</footer>
+
+<script>
+  const root = document.documentElement;
+  const alts = [...document.querySelectorAll('img[data-en-alt]')].map((img) => [img, img.alt]);
+  function setLang(lang) {
+    root.dataset.lang = lang;
+    root.lang = lang;
+    document.querySelectorAll('.langs button').forEach((b) => b.setAttribute('aria-pressed', String(b.dataset.set === lang)));
+    for (const [img, de] of alts) img.alt = lang === 'en' ? img.dataset.enAlt : de;
+    document.title = lang === 'en' ? 'Smart Radio Player – internet radio without the breaks' : 'Smart Radio Player – Internetradio ohne Werbung dazwischen';
+  }
+  let saved = null;
+  try { saved = localStorage.getItem('srp-site-lang'); } catch (e) { /* private mode */ }
+  setLang(saved || ((navigator.language || 'de').toLowerCase().startsWith('de') ? 'de' : 'en'));
+  document.querySelectorAll('.langs button').forEach((b) => b.addEventListener('click', () => {
+    setLang(b.dataset.set);
+    try { localStorage.setItem('srp-site-lang', b.dataset.set); } catch (e) { /* private mode */ }
+  }));
+</script>
+</body>
+</html>
