@@ -117,6 +117,24 @@ final class DetectionTests: XCTestCase {
         XCTAssertTrue(t.segments.isEmpty)
     }
 
+    func testBrandSlogansAndEmptyTitlesAreNotMusic() {
+        var swr3 = testProfile()
+        swr3.name = "SWR3"
+        var tracker = AdSegmentTracker(profile: swr3)
+        XCTAssertFalse(tracker.isAdTitle(""))                                   // noch keine echten Titel gesehen
+        _ = tracker.titleChanged("Leona Lewis - Bleeding love", at: 0)
+        XCTAssertTrue(tracker.isAdTitle("*** Einfach gute Musik. Einfach SWR3"))
+        XCTAssertTrue(tracker.isAdTitle(""))                                    // jetzt: Nachrichten o. Ä.
+        XCTAssertFalse(tracker.isAdTitle("Wincent Weiss & Johannes Oerding - Die guten Zeiten"))
+
+        let klassik = AdSegmentTracker(profile: StationProfile.klassikRadio)
+        XCTAssertTrue(klassik.isAdTitle("Klassik Radio - Musik zum Entspannen und Geniessen"))
+        XCTAssertTrue(klassik.isAdTitle("Klassik Radio Movie - Filmmusik zum Wohlfühlen und Entspannen"))
+        XCTAssertFalse(klassik.isAdTitle("Claude Debussy - Clair de lune (Suite Bergamasque)"))
+        XCTAssertNil(AdSegmentTracker.brand(from: "Radio"))
+        XCTAssertNil(AdSegmentTracker.brand(from: "Live"))
+    }
+
     func testForceCloseEndsBlockAndSuppressesUntilTitleChange() {
         var t = AdSegmentTracker(profile: testProfile())
         _ = t.titleChanged("Games Music", at: 0)            // kein Regex-Treffer …

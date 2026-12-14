@@ -548,10 +548,10 @@ struct StationEditor: View {
                     }
                 }
             }
-            DisclosureGroup("Werbeerkennung") {
+            DisclosureGroup("Erkennung von Nicht-Musik") {
                 VStack(alignment: .leading, spacing: 8) {
-                    Toggle("Titel = Sendername (icy-name) gilt als Werbung", isOn: $draft.icyNameIsAd)
-                    Text("Werbe-Titel als reguläre Ausdrücke, einer pro Zeile:")
+                    Toggle("Titel = Sendername (icy-name) gilt als keine Musik", isOn: $draft.icyNameIsAd)
+                    Text("Weitere Titel ohne Musik als reguläre Ausdrücke, einer pro Zeile:")
                         .font(.caption).foregroundStyle(.secondary)
                     TextEditor(text: $patternsText)
                         .font(.system(.caption, design: .monospaced))

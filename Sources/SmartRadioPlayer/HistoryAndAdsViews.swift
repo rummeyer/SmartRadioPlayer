@@ -122,7 +122,7 @@ struct AdsView: View {
             .padding(.top, 16)
 
             List {
-                Section("Erkannte Werbeblöcke (\(radio.snapshot.segments.count))") {
+                Section("Erkannte Abschnitte ohne Musik (\(radio.snapshot.segments.count))") {
                     if radio.snapshot.segments.isEmpty {
                         Text("Noch keine").foregroundStyle(.secondary)
                     }

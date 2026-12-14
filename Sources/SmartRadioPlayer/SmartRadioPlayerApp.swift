@@ -70,7 +70,7 @@ struct PlaybackCommands: Commands {
             }
             .keyboardShortcut("d", modifiers: .command)
             Divider()
-            Picker("Bei Werbung", selection: $radio.mode) {
+            Picker("Wenn keine Musik läuft", selection: $radio.mode) {
                 ForEach(SkipMode.allCases) { Text(LocalizedStringKey($0.label)).tag($0) }
             }
             Button("Mit Shazam erkennen") { radio.recognizeNow() }

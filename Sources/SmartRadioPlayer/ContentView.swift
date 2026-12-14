@@ -6,7 +6,7 @@ enum MainTab: String, CaseIterable, Identifiable {
     case home = "Startseite"
     case add = "Sender hinzufügen"
     case history = "Wiedergabeverlauf"
-    case ads = "Werbung"
+    case ads = "Keine Musik"
 
     var id: String { rawValue }
 
@@ -183,7 +183,7 @@ struct PlayerBar: View {
                 if radio.isPlaying && radio.snapshot.isMuted {
                     Image(systemName: "speaker.slash.fill")
                         .foregroundStyle(.orange)
-                        .help("Werbung – stumm, warte auf das Ende des Blocks")
+                        .help("Keine Musik – stumm, warte auf das Ende")
                 }
 
                 DelayBadge()
@@ -278,7 +278,7 @@ struct SettingsMenu: View {
 
     var body: some View {
         Menu {
-            Picker("Werbung", selection: $radio.mode) {
+            Picker("Wenn keine Musik läuft", selection: $radio.mode) {
                 ForEach(SkipMode.allCases) { Text(LocalizedStringKey($0.label)).tag($0) }
             }
             Picker("Vorlauf beim Start", selection: $radio.startDelayMinutes) {
@@ -339,7 +339,7 @@ struct BufferTimeline: View {
                 onSeek?(max(snapshot.oldestTime, t))
             }
         }
-        .help("Puffer (rechts = Live). Rot: Werbung. Klicken zum Springen.")
+        .help("Puffer (rechts = Live). Rot: keine Musik. Klicken zum Springen.")
     }
 }
 

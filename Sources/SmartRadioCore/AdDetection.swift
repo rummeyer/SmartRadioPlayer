@@ -76,12 +76,39 @@ public struct AdSegmentTracker {
     private var nextID = 1
     private var suppressed = false
 
+    /// Markennamen des Senders (z. B. „Klassik Radio“, „SWR3“). Ein Titel, der die Marke nennt,
+    /// ist kein Musiktitel, sondern Jingle, Slogan, Moderation oder Werbung.
+    public var brandNames: Set<String> = []
+    /// Ob der Sender schon echte Titel geschickt hat – erst dann gilt ein leerer Titel als „keine Musik“
+    /// (sonst würde ein Sender ganz ohne Metadaten durchgehend stummgeschaltet).
+    public private(set) var hasSeenSongTitle = false
+
     public func isAdTitle(_ title: String) -> Bool {
-        exactAdTitles.contains(title.trimmingCharacters(in: .whitespacesAndNewlines)) || classifier.isAd(title)
+        let t = title.trimmingCharacters(in: .whitespacesAndNewlines)
+        if exactAdTitles.contains(t) || classifier.isAd(title) { return true }
+        if t.isEmpty { return hasSeenSongTitle }
+        let lower = t.lowercased()
+        return brandNames.contains { brand in
+            lower.range(of: "\\b\(NSRegularExpression.escapedPattern(for: brand.lowercased()))\\b",
+                        options: .regularExpression) != nil
+        }
+    }
+
+    /// Marke aus einem Namen ableiten: Teil vor „ - “ bzw. „ | “, mindestens 3 Zeichen.
+    public static func brand(from name: String) -> String? {
+        let part = name.components(separatedBy: " - ").first?
+            .components(separatedBy: " | ").first?
+            .trimmingCharacters(in: .whitespacesAndNewlines) ?? ""
+        // Allgemeine Wörter taugen nicht als Marke – sie kämen auch in Songtiteln vor.
+        let generic: Set<String> = ["radio", "live", "stream", "music", "musik", "unspecified", "unspecified name",
+                                    "no name", "icecast", "shoutcast", "mp3", "aac", "webradio", "internet radio"]
+        guard part.count >= 3, !generic.contains(part.lowercased()) else { return nil }
+        return part
     }
 
     public init(profile: StationProfile) {
         classifier = TitleClassifier(patterns: profile.adTitlePatterns, emptyTitleIsAd: profile.emptyTitleIsAd)
+        if let brand = Self.brand(from: profile.name) { brandNames.insert(brand) }
         minDuration = profile.minAdDuration
         maxDuration = profile.maxAdDuration
         startPadding = profile.startPadding
@@ -91,7 +118,9 @@ public struct AdSegmentTracker {
     private var openIndex: Int? { segments.lastIndex(where: { $0.end == nil }) }
 
     public mutating func titleChanged(_ title: String, at time: Double) -> [TrackerChange] {
-        if isAdTitle(title) {
+        let isNonMusic = isAdTitle(title)
+        if !isNonMusic { hasSeenSongTitle = true }
+        if isNonMusic {
             guard openIndex == nil, !suppressed else { return [] }
             let segment = AdSegment(id: nextID, start: max(0, time - startPadding), end: nil,
                                     title: title, detectedAt: time)

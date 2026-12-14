@@ -143,7 +143,10 @@ public final class TimeShiftEngine: @unchecked Sendable {
     public func addExactAdTitle(_ title: String) {
         let t = title.trimmingCharacters(in: .whitespacesAndNewlines)
         guard !t.isEmpty else { return }
-        lock.withLock { _ = tracker.exactAdTitles.insert(t) }
+        lock.withLock {
+            _ = tracker.exactAdTitles.insert(t)
+            if let brand = AdSegmentTracker.brand(from: t) { tracker.brandNames.insert(brand) }
+        }
     }
 
     /// Beendet einen laufenden Werbeblock bei `time` (Streamzeit).

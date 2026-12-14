@@ -31,7 +31,7 @@ struct MenuBarView: View {
                 Button((station.id == radio.station.id ? "✓ " : "") + station.name) { radio.select(station) }
             }
         }
-        Picker("Werbung", selection: $radio.mode) {
+        Picker("Wenn keine Musik läuft", selection: $radio.mode) {
             ForEach(SkipMode.allCases) { Text($0.label).tag($0) }
         }
         Button("Mit Shazam erkennen") { radio.recognizeNow() }

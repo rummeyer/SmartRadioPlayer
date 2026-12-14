@@ -260,7 +260,7 @@ final class RadioController: ObservableObject {
             guard let self else { return }
             if let track = try? await shazam.recognize(frames: frames) {
                 engine.endOpenAdSegment(at: start)
-                engine.note("Shazam erkennt Musik im Werbeblock – Block beendet: \(track.title) – \(track.artist ?? "?")")
+                engine.note("Shazam erkennt Musik – Abschnitt ohne Musik beendet: \(track.title) – \(track.artist ?? "?")")
             }
             isRecognizing = false
         }
@@ -297,7 +297,7 @@ final class RadioController: ObservableObject {
                     } else if openAd != nil {
                         // Musik, obwohl der Sender noch den Werbetitel zeigt → Block beenden.
                         engine.endOpenAdSegment(at: start)
-                        engine.note("Shazam erkennt Musik im Werbeblock – Block beendet: \(track.title) – \(track.artist ?? "?")")
+                        engine.note("Shazam erkennt Musik – Abschnitt ohne Musik beendet: \(track.title) – \(track.artist ?? "?")")
                     }
                 } else {
                     engine.note("Shazam: kein Treffer für die letzten Sekunden")

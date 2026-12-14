@@ -87,11 +87,11 @@ private struct GeneralSettings: View {
                 }
             }
 
-            Section("Werbung & Vorlauf") {
+            Section("Überspringen & Vorlauf") {
                 Picker(selection: $radio.mode) {
                     ForEach(SkipMode.allCases) { Text(LocalizedStringKey($0.label)).tag($0) }
                 } label: {
-                    Label("Bei Werbung", systemImage: "megaphone")
+                    Label("Wenn keine Musik läuft", systemImage: "megaphone")
                 }
                 .pickerStyle(.segmented)
 
@@ -168,7 +168,7 @@ private struct AboutView: View {
                 .frame(width: 128, height: 128)
             Text("Smart Radio Player").font(.title2.bold())
             Text("Version \(version)").foregroundStyle(.secondary)
-            Text("Internetradio mit Timeshift, das Werbung erkennt und überspringt. Titelerkennung per Shazam, Sender aus radio-browser.info.")
+            Text("Internetradio mit Timeshift, das alles außer Musik erkennt und überspringt – Werbung, Jingles, Moderation. Titelerkennung per Shazam, Sender aus radio-browser.info.")
                 .multilineTextAlignment(.center)
                 .foregroundStyle(.secondary)
                 .frame(maxWidth: 360)

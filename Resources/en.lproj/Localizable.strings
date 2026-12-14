@@ -8,7 +8,7 @@
 "Aus" = "Off";
 "Stumm" = "Mute";
 "Überspringen" = "Skip";
-"Was bei Werbung passiert" = "What happens during ads";
+"Was passiert, wenn keine Musik läuft" = "What happens when there’s no music";
 "Meine Sender" = "My Stations";
 "Neuer Ordner" = "New Folder";
 "Kacheln" = "Tiles";
@@ -52,9 +52,9 @@
 "Cover-URL" = "Cover URL";
 "Cover-URL (optional)" = "Cover URL (optional)";
 "Ordner" = "Folder";
-"Werbeerkennung" = "Ad Detection";
-"Titel = Sendername (icy-name) gilt als Werbung" = "Title = station name (icy-name) counts as an ad";
-"Werbe-Titel als reguläre Ausdrücke, einer pro Zeile:" = "Ad titles as regular expressions, one per line:";
+"Erkennung von Nicht-Musik" = "Non-Music Detection";
+"Titel = Sendername (icy-name) gilt als keine Musik" = "Title = station name (icy-name) counts as non-music";
+"Weitere Titel ohne Musik als reguläre Ausdrücke, einer pro Zeile:" = "More non-music titles as regular expressions, one per line:";
 "Suche" = "Search";
 "Manuell hinzufügen" = "Add Manually";
 "Einsortieren in" = "Add to";
@@ -79,19 +79,19 @@
 "30 s zurück" = "Back 30 s";
 "30 s vor" = "Forward 30 s";
 "Pause lässt die Aufnahme weiterlaufen und baut Vorlauf auf" = "Pausing keeps recording and builds up a head start";
-"Werbung – stumm, warte auf das Ende des Blocks" = "Ad – muted, waiting for the break to end";
+"Keine Musik – stumm, warte auf das Ende" = "No music – muted until it ends";
 "Abstand zu Live – klicken springt zu Live" = "Distance to live – click to jump to live";
 "Von Shazam erkannt" = "Recognized by Shazam";
 "Mit Shazam erkennen" = "Recognize with Shazam";
 "Shazam nicht verfügbar: %@" = "Shazam unavailable: %@";
 "In Apple Music öffnen" = "Open in Apple Music";
-"Bei Werbung" = "During Ads";
+"Wenn keine Musik läuft" = "When There’s No Music";
 "Vorlauf beim Start" = "Head Start on Launch";
 "%lld min" = "%lld min";
 "Neu mit Vorlauf starten" = "Restart with Head Start";
 "Shazam-Erkennung" = "Shazam Recognition";
 "Einstellungen …" = "Settings…";
-"Puffer (rechts = Live). Rot: Werbung. Klicken zum Springen." = "Buffer (right = live). Red: ads. Click to jump.";
+"Puffer (rechts = Live). Rot: keine Musik. Klicken zum Springen." = "Buffer (right = live). Red: no music. Click to jump.";
 
 /* Verlauf & Werbung */
 "Noch nichts gehört" = "Nothing played yet";
@@ -100,7 +100,7 @@
 "Hinter Live" = "Behind Live";
 "Gepuffert" = "Buffered";
 "Übersprungen" = "Skipped";
-"Erkannte Werbeblöcke (%lld)" = "Detected Ad Breaks (%lld)";
+"Erkannte Abschnitte ohne Musik (%lld)" = "Detected Non-Music Sections (%lld)";
 "Noch keine" = "None yet";
 "Ereignisse" = "Events";
 "vor %@" = "%@ ago";
@@ -141,7 +141,7 @@
 "Schließen-Knopf" = "Close Button";
 "Fenster ausblenden" = "Hides the window";
 "Aufnahme und Puffer laufen weiter. Beenden über das Menü (⌘Q)." = "Recording and buffer keep running. Quit via the menu (⌘Q).";
-"Werbung & Vorlauf" = "Ads & Head Start";
+"Überspringen & Vorlauf" = "Skipping & Head Start";
 "Musik" = "Music";
 "Shazam-Liedererkennung" = "Shazam Song Recognition";
 "Öffne Lieder in …" = "Open Songs in…";
@@ -152,7 +152,7 @@
 "Protokolle" = "Logs";
 "Wiedergabeverlauf löschen?" = "Clear playback history?";
 "Version %@" = "Version %@";
-"Internetradio mit Timeshift, das Werbung erkennt und überspringt. Titelerkennung per Shazam, Sender aus radio-browser.info." = "Internet radio with timeshift that detects and skips ads. Song recognition via Shazam, stations from radio-browser.info.";
+"Internetradio mit Timeshift, das alles außer Musik erkennt und überspringt – Werbung, Jingles, Moderation. Titelerkennung per Shazam, Sender aus radio-browser.info." = "Internet radio with timeshift that detects and skips everything that isn’t music – ads, jingles, talk. Song recognition via Shazam, stations from radio-browser.info.";
 "© 2026 Rummeyer Consulting GmbH" = "© 2026 Rummeyer Consulting GmbH";
 
 /* Favoriten, Filter, AirPlay */
@@ -185,3 +185,4 @@
 "Hierhin springen" = "Jump here";
 "Nicht mehr im Puffer" = "No longer buffered";
 "in %@" = "in %@";
+"Keine Musik" = "No Music";
