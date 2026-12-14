@@ -258,14 +258,58 @@ final class RadioController: ObservableObject {
     }
 
     /// Manuelle Erkennung des aktuellen Titels (auch nach erfolglosen Versuchen).
+    /// Manuelle Erkennung: nimmt die letzten 11 s, die tatsächlich zu hören waren –
+    /// nicht den Anfang des Titels (der kann Moderation oder ein Jingle sein).
     func recognizeNow() {
         if !shazamEnabled { shazamEnabled = true }
         shazamRetryAfter = nil
-        if let current = snapshot.currentTitle {
-            recognized[current.time] = nil
-            attempts[current.time] = 0
+        guard !isRecognizing else { return }
+        let s = snapshot
+        // Was gerade aus dem Lautsprecher kommt: Wiedergabeposition minus das, was die Ausgabe
+        // schon bekommen, aber noch nicht abgespielt hat. Ohne Wiedergabe: Live.
+        let heard: Double
+        if isPlaying, let play = s.playTime {
+            heard = play - (PlaybackOutput.preferredKind == .airplay ? 4 : 1.5)
+        } else {
+            heard = s.liveTime
         }
-        scheduleRecognition(force: true)
+        let start = max(s.oldestTime, heard - 11)
+        guard heard - start >= 5 else { return }
+        let event = s.titleEvents.last(where: { $0.time <= heard })
+        let openAd = s.segments.first(where: { $0.end == nil && $0.contains(heard) })
+        let frames = engine.audio(from: start, to: heard)
+        isRecognizing = true
+        Task { [weak self] in
+            guard let self else { return }
+            do {
+                if let track = try await shazam.recognize(frames: frames) {
+                    if let event, !event.isAd {
+                        store(track, for: event)
+                    } else if openAd != nil {
+                        // Musik, obwohl der Sender noch den Werbetitel zeigt → Block beenden.
+                        engine.endOpenAdSegment(at: start)
+                        engine.note("Shazam erkennt Musik im Werbeblock – Block beendet: \(track.title) – \(track.artist ?? "?")")
+                    }
+                } else {
+                    engine.note("Shazam: kein Treffer für die letzten Sekunden")
+                }
+                shazamStatus = nil
+            } catch {
+                shazamStatus = String(localized: "Shazam nicht verfügbar: \(error.localizedDescription)")
+                shazamRetryAfter = Date().addingTimeInterval(120)
+                engine.note(shazamStatus!)
+            }
+            isRecognizing = false
+        }
+    }
+
+    private func store(_ track: RecognizedTrack, for event: TitleInfo) {
+        recognized[event.time] = track
+        for i in history.indices where history[i].eventTime == event.time && history[i].stationID == station.id {
+            history[i].track = track
+        }
+        saveHistory()
+        engine.note("Shazam: \(track.title) – \(track.artist ?? "?") (\(event.title))")
     }
 
     // MARK: Verlauf
