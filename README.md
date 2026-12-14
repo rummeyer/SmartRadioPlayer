@@ -30,7 +30,7 @@
 - [Why](#why)
 - [Download](#download)
 - [A tour of the window](#a-tour-of-the-window) — [player bar](#the-player-bar) · [Home](#home) · [Add Station](#add-station) · [History](#history) · [No Music](#no-music) · [Mini player](#mini-player) · [Compact window](#compact-window) · [Menu bar and keys](#menu-bar-and-keys) · [Settings](#settings)
-- [iPhone](#iphone)
+- [iPhone](#iphone) — [tabs](#tabs) · [player](#player) · [on the phone](#on-the-phone) · [installing](#installing)
 - [How it decides what is music](#how-it-decides-what-is-music)
 - [Building](#building)
 - [Stations and rules](#stations-and-rules)
@@ -158,16 +158,42 @@ You can skip at most as much as you are behind live. With about ten minutes of n
 
 ## iPhone
 
-The same radio also runs on the iPhone (iOS 17 or later), built from the same core: recording ahead, skipping what isn't music, sound analysis, Shazam and the station search.
+The same radio also runs on the iPhone (iOS 17 or later), built from the same core: recording ahead, skipping what isn't music, sound analysis, Shazam and the station search. Like the Mac app it starts empty; the stations you add live on the phone.
 
-- **Four tabs:** Stations (favorites, Home and folders), Add, History and No Music.
-- **Mini player:** a bar above the tab bar, as in Apple Music. A tap opens the full player with the large cover, the buffer bar, all transport controls, Shazam and AirPlay.
+### Tabs
+
+- **Stations.** A switch at the top shows **All** (Home and folders) or only **Favorites**, and the app remembers the choice. A tap plays a station, or pauses the one already playing. Swipe right to star a station, left to delete it. Its context menu has *Move to*, with *New Folder*. Swipe a folder to the left to delete it; its stations go back to Home. The gear opens Settings.
+- **Add.** Searches [radio-browser.info](https://www.radio-browser.info), the open station directory. ⊕ adds a station; streams that aren't MP3 are marked *MP3 only*. The + at the top adds a station by hand: name, stream URL and an optional cover URL. The first station you add is selected right away and starts recording.
+- **History.** *In the buffer* lists the songs already recorded ahead, with how soon they come. *Played* lists what you heard, with cover and Shazam details. The context menu jumps to a song while it is still in the buffer, opens it in Apple Music, or shares it as an MP3 with ID3 tags. *Clear History* is in the menu at the top right.
+- **No Music.** The sections without music found in the buffer, and the event log: titles, ads, talk found by the sound analysis, Shazam matches.
+
+### Player
+
+- **Mini player.** A bar above the tab bar with cover, title, play and next track, as in Apple Music. On iOS 26.1 and later it sits in the tab bar's own accessory slot and shrinks with it when you scroll; before that it floats just above the tab bar.
+- **Full player.** A tap on the mini player opens it: the large cover (song cover from Shazam, otherwise the station logo) on a blurred background, the favorite star, the buffer bar (tap or drag to jump, red parts contain no music), the head start and the **LIVE** badge, previous/next track, ±30 seconds, play and pause. Below: Shazam (blue once recognized), the Apple Music link, AirPlay and the quick settings.
+- **Settings.** What to do when there's no music (Off, Mute, Skip), recognizing talk by its sound, the head start and *Restart with Head Start*; Shazam on or off and whether songs open in Apple Music or Shazam; playing the last station on launch.
+
+### On the phone
+
 - **Lock screen and Control Center:** title, cover, play and pause, ±30 seconds and previous or next track, so AirPods and car controls work too.
-- **Background:** recording goes on in the background, also while paused; the app then plays silence mixed with other apps so iOS keeps it running.
+- **Background:** recording goes on in the background, also while paused; the app then plays silence mixed with other apps so iOS keeps it running. Without a station, nothing runs in the background.
 - **Buffer:** up to one hour behind the play position (two hours in all), as it lives in memory.
-- **Save:** *Share as MP3* in the history's context menu.
+- **Interruptions:** a call or another app pauses playback and recording goes on; when iOS allows it, playback resumes afterwards.
 
-There is no App Store version. To put it on your own iPhone, connect it to the Mac and run `scripts/ios-install.sh`: it generates the Xcode project from `iOS/project.yml` with [XcodeGen](https://github.com/yonaskolb/XcodeGen), builds with your team, installs and launches the app.
+### Installing
+
+There is no App Store version. To put it on your own iPhone:
+
+1. Install [XcodeGen](https://github.com/yonaskolb/XcodeGen) (`brew install xcodegen`).
+2. Set `DEVELOPMENT_TEAM` (and, if needed, `PRODUCT_BUNDLE_IDENTIFIER`) in `iOS/project.yml` to your own team. For Shazam, the bundle identifier needs the ShazamKit service, as described under [Shazam](#shazam).
+3. Connect the iPhone to the Mac, turn on Developer Mode on the phone, and run:
+
+```sh
+scripts/ios-install.sh              # first connected iPhone
+scripts/ios-install.sh <device-id>  # a particular one (xcrun devicectl list devices)
+```
+
+The script generates the Xcode project from `iOS/project.yml`, builds a release with your team, installs and launches the app. With a free Apple ID, the app has to be reinstalled every seven days. The app shares `RadioController` and the `SmartRadioCore` package with the Mac app; its own views are in `iOS/Sources`.
 
 ## How it decides what is music
 
