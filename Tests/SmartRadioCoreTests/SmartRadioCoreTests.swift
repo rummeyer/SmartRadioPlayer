@@ -200,6 +200,24 @@ final class EngineTests: XCTestCase {
         XCTAssertEqual(s.titleEvents.map(\.isAd), [true, false])
     }
 
+    /// Hinter der Wiedergabeposition bleibt so viel erhalten wie die Kapazität (= möglicher Vorlauf).
+    func testBufferKeepsHistoryBehindPlayhead() {
+        var p = testProfile()
+        p.bufferCapacity = 20                               // 20 s zurück, höchstens 40 s insgesamt
+        let engine = TimeShiftEngine(profile: p, mode: .off)
+        let d = 1152.0 / 44100
+        let second = Int((1 / d).rounded(.up))
+        engine.ingest(frames: Array(repeating: loudFrame(), count: 15 * second))
+        engine.startPlayback(delay: 10)                     // Position ≈ 5 s
+        engine.ingest(frames: Array(repeating: loudFrame(), count: 20 * second))
+        var s = engine.snapshot()
+        XCTAssertLessThan(s.oldestTime, 1)                  // früher wäre bis Live − 20 s gekürzt worden
+        engine.ingest(frames: Array(repeating: loudFrame(), count: 20 * second))
+        s = engine.snapshot()
+        XCTAssertEqual(s.liveTime - s.oldestTime, 40, accuracy: 8)   // Obergrenze: doppelte Kapazität
+        XCTAssertEqual(s.capacity, 40)
+    }
+
     func testAudioRangeDoesNotMoveCursor() {
         let engine = makeEngine(.off)
         let d = 1152.0 / 44100

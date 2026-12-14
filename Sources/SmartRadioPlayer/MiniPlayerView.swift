@@ -89,7 +89,11 @@ struct MiniPlayerView: View {
 
                 Spacer()
 
-                HStack(spacing: 28) {
+                HStack(spacing: 18) {
+                    Button { radio.previousTrack() } label: { Image(systemName: "backward.end.fill").accessibilityLabel(Text("Vorheriger Titel")) }
+                        .disabled(radio.previousTrackStart == nil)
+                        .opacity(radio.previousTrackStart == nil ? 0.35 : 1)
+                        .help("Vorheriger Titel")
                     Button { radio.seek(-30) } label: { Image(systemName: "gobackward.30") }
                         .help("30 s zurück")
                     Button { radio.togglePlay() } label: {
@@ -100,6 +104,10 @@ struct MiniPlayerView: View {
                     .keyboardShortcut(.space, modifiers: [])
                     Button { radio.seek(30) } label: { Image(systemName: "goforward.30") }
                         .help("30 s vor")
+                    Button { radio.nextTrack() } label: { Image(systemName: "forward.end.fill").accessibilityLabel(Text("Nächster Titel")) }
+                        .disabled(radio.nextTrackStart == nil)
+                        .opacity(radio.nextTrackStart == nil ? 0.35 : 1)
+                        .help("Nächster Titel – nur, wenn er schon im Vorlauf liegt")
                 }
                 .font(.system(size: 20))
 

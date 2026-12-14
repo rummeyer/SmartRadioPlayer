@@ -57,6 +57,12 @@ struct PlaybackCommands: Commands {
                 .keyboardShortcut(.leftArrow, modifiers: .command)
             Button("30 s vor") { radio.seek(30) }
                 .keyboardShortcut(.rightArrow, modifiers: .command)
+            Button("Vorheriger Titel") { radio.previousTrack() }
+                .keyboardShortcut(.leftArrow, modifiers: [.command, .option])
+                .disabled(radio.previousTrackStart == nil)
+            Button("Nächster Titel") { radio.nextTrack() }
+                .keyboardShortcut(.rightArrow, modifiers: [.command, .option])
+                .disabled(radio.nextTrackStart == nil)
             Button("Zu Live springen") { radio.goLive() }
                 .keyboardShortcut("l", modifiers: .command)
             Button(radio.isCurrentFavorite ? LocalizedStringKey("Aus Favoriten entfernen") : LocalizedStringKey("Als Favorit markieren")) {

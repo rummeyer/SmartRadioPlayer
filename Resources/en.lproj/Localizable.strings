@@ -177,3 +177,11 @@
 "Mini-Player öffnen" = "Open Mini Player";
 "Großes Fenster" = "Full Window";
 "Immer im Vordergrund" = "Keep on Top";
+"Vorheriger Titel" = "Previous Track";
+"Nächster Titel" = "Next Track";
+"Nächster Titel – nur, wenn er schon im Vorlauf liegt" = "Next track – only if it is already buffered ahead";
+"Im Vorlauf" = "Buffered Ahead";
+"Gespielt" = "Played";
+"Hierhin springen" = "Jump here";
+"Nicht mehr im Puffer" = "No longer buffered";
+"in %@" = "in %@";

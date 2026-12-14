@@ -145,7 +145,10 @@ struct PlayerBar: View {
         let now = radio.nowPlaying
         VStack(spacing: 6) {
             HStack(spacing: 16) {
-                Button { radio.seek(-30) } label: { Image(systemName: "backward.fill") }
+                Button { radio.previousTrack() } label: { Image(systemName: "backward.end.fill").accessibilityLabel(Text("Vorheriger Titel")) }
+                    .disabled(radio.previousTrackStart == nil)
+                    .help("Vorheriger Titel")
+                Button { radio.seek(-30) } label: { Image(systemName: "gobackward.30") }
                     .help("30 s zurück")
                 Button { radio.togglePlay() } label: {
                     Image(systemName: radio.isPlaying ? "pause.fill" : "play.fill")
@@ -154,8 +157,11 @@ struct PlayerBar: View {
                 }
                 .keyboardShortcut(.space, modifiers: [])
                 .help("Pause lässt die Aufnahme weiterlaufen und baut Vorlauf auf")
-                Button { radio.seek(30) } label: { Image(systemName: "forward.fill") }
+                Button { radio.seek(30) } label: { Image(systemName: "goforward.30") }
                     .help("30 s vor")
+                Button { radio.nextTrack() } label: { Image(systemName: "forward.end.fill").accessibilityLabel(Text("Nächster Titel")) }
+                    .disabled(radio.nextTrackStart == nil)
+                    .help("Nächster Titel – nur, wenn er schon im Vorlauf liegt")
 
                 Button { MiniPlayer.show(openWindow) } label: {
                     ArtworkView(url: now.artworkURL ?? radio.station.artworkURL, size: 40,

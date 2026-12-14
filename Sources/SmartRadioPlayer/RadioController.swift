@@ -12,6 +12,8 @@ struct HistoryItem: Codable, Identifiable, Equatable {
     var streamTitle: String
     var eventTime: Double
     var track: RecognizedTrack?
+    /// Aufnahme-Sitzung; nur Einträge der laufenden Sitzung liegen noch im Puffer.
+    var session: UUID?
 
     var title: String { track?.title ?? splitStreamTitle(streamTitle).main }
     var subtitle: String {
@@ -91,6 +93,8 @@ final class RadioController: ObservableObject {
     private var shazamRetryAfter: Date?
     private var playWhenReady = false
     private var lastHistoryEventTime: Double?
+    /// Wechselt mit jeder neuen Aufnahme (Senderwechsel, Neustart) – Streamzeiten gelten nur innerhalb einer Sitzung.
+    private(set) var sessionID = UUID()
 
     private static var historyURL: URL { StationProfile.supportDirectory.appendingPathComponent("history.json") }
 
@@ -323,9 +327,11 @@ final class RadioController: ObservableObject {
         guard isPlaying, let current = snapshot.currentTitle, !current.isAd,
               current.time != lastHistoryEventTime else { return }
         lastHistoryEventTime = current.time
+        // Beim Zurückspringen keinen zweiten Eintrag für denselben Titel anlegen.
+        guard !history.contains(where: { $0.session == sessionID && $0.eventTime == current.time }) else { return }
         history.insert(HistoryItem(date: Date(), stationID: station.id, stationName: station.name,
                                    streamTitle: current.title, eventTime: current.time,
-                                   track: recognized[current.time]), at: 0)
+                                   track: recognized[current.time], session: sessionID), at: 0)
         if history.count > 500 { history.removeLast(history.count - 500) }
         saveHistory()
     }
@@ -361,6 +367,7 @@ final class RadioController: ObservableObject {
         station = newStation
         UserDefaults.standard.set(newStation.id, forKey: "lastStationID")
         (engine, recorder, player) = Self.makePipeline(for: newStation, mode: mode)
+        sessionID = UUID()
         player.setVolume(effectiveVolume)
         attachRecorder()
         recorder.start()
@@ -413,6 +420,69 @@ final class RadioController: ObservableObject {
     func seek(_ seconds: Double) { reposition { $0.seek(by: seconds) } }
     func seek(to time: Double) { reposition { $0.seek(to: time) } }
     func goLive() { reposition { $0.goLive() } }
+
+    // MARK: Titel überspringen
+
+    /// Beginn des nächsten Titels (keine Werbung), sofern er schon im Puffer liegt.
+    var nextTrackStart: Double? {
+        let s = snapshot
+        guard let now = s.playTime else { return nil }
+        return s.titleEvents.first { !$0.isAd && $0.time > now + 0.5 && $0.time < s.liveTime - 1 }?.time
+    }
+
+    /// Ziel für „Zurück“: Anfang des laufenden Titels, nach den ersten Sekunden davor der vorherige Titel.
+    var previousTrackStart: Double? {
+        let s = snapshot
+        guard let now = s.playTime else { return nil }
+        let songs = s.titleEvents.filter { !$0.isAd }
+        guard let current = songs.last(where: { $0.time <= now }) else { return nil }
+        let start = max(current.time, s.oldestTime)
+        if now - start > 3 { return start }
+        return songs.last(where: { $0.time < current.time - 0.5 }).map { max($0.time, s.oldestTime) }
+            ?? (now - s.oldestTime > 3 ? s.oldestTime : nil)
+    }
+
+    /// Titel, die schon im Vorlauf liegen (noch nicht gespielt).
+    var upcomingTitles: [TitleInfo] {
+        let s = snapshot
+        guard let now = s.playTime else { return [] }
+        return s.titleEvents.filter { !$0.isAd && $0.time > now + 0.5 && $0.time < s.liveTime - 1 }
+    }
+
+    /// Liegt der Verlaufseintrag noch im Puffer, sodass man hinspringen kann?
+    func canJump(to item: HistoryItem) -> Bool {
+        let s = snapshot
+        return item.session == sessionID && item.stationID == station.id
+            && item.eventTime < s.liveTime && (s.titleEvents.contains { $0.time == item.eventTime })
+    }
+
+    func isCurrent(_ item: HistoryItem) -> Bool {
+        item.session == sessionID && snapshot.currentTitle?.time == item.eventTime
+    }
+
+    /// Springt an den Anfang eines Titels (Streamzeit) und spielt ab.
+    func jump(to time: Double) {
+        let target = max(time, snapshot.oldestTime)
+        if isPlaying {
+            seek(to: target)
+        } else if engine.isPlaybackActive {
+            engine.seek(to: target)
+            play()
+        } else {
+            play()
+            seek(to: target)
+        }
+    }
+
+    func nextTrack() {
+        guard let t = nextTrackStart else { return }
+        seek(to: t)
+    }
+
+    func previousTrack() {
+        guard let t = previousTrackStart else { return }
+        seek(to: t)
+    }
 
     /// Sprünge: Bei AirPlay-Ausgabe erst das schon Ausgelieferte zurücknehmen, dann springen.
     private func reposition(_ change: @escaping (TimeShiftEngine) -> Void) {

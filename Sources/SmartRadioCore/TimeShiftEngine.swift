@@ -122,6 +122,8 @@ public final class TimeShiftEngine: @unchecked Sendable {
     public func ingest(frames: [MP3Frame]) {
         guard !frames.isEmpty else { return }
         lock.withLock {
+            // Zurück bleibt so viel erhalten wie nach vorn möglich: Bezugspunkt ist die Wiedergabeposition.
+            buffer.anchor = cursor.flatMap { buffer.time(at: $0) }
             for frame in frames { buffer.append(frame) }
             record(tracker.update(liveTime: buffer.liveTime).map(EngineEvent.segment))
             tracker.prune(before: buffer.oldestTime)
@@ -246,7 +248,7 @@ public final class TimeShiftEngine: @unchecked Sendable {
             var s = EngineSnapshot()
             s.liveTime = buffer.liveTime
             s.oldestTime = buffer.oldestTime
-            s.capacity = buffer.capacity
+            s.capacity = buffer.maxSpan
             if let c = cursor {
                 let t = buffer.time(at: c) ?? buffer.liveTime
                 s.playTime = t

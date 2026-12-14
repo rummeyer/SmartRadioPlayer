@@ -17,6 +17,10 @@ struct MenuBarView: View {
         }
         Divider()
         Button(radio.isPlaying ? LocalizedStringKey("Pause") : LocalizedStringKey("Abspielen")) { radio.togglePlay() }
+        Button("Vorheriger Titel") { radio.previousTrack() }
+            .disabled(radio.previousTrackStart == nil)
+        Button("Nächster Titel") { radio.nextTrack() }
+            .disabled(radio.nextTrackStart == nil)
         Button("30 s zurück") { radio.seek(-30) }
         Button("Zu Live springen") { radio.goLive() }
         Button(radio.isCurrentFavorite ? LocalizedStringKey("Aus Favoriten entfernen") : LocalizedStringKey("Als Favorit markieren")) {

@@ -5,10 +5,12 @@ public struct TitleEvent: Equatable, Sendable {
     public let title: String
 }
 
-/// Ringpuffer der zuletzt empfangenen MP3-Frames. Zeiten sind "Streamzeit" in Sekunden
+/// Puffer der zuletzt empfangenen MP3-Frames. Zeiten sind "Streamzeit" in Sekunden
 /// seit Aufnahmebeginn, berechnet aus den Frame-Dauern (nicht aus der Uhr).
 /// Frames werden über einen absoluten, monoton steigenden Index adressiert.
 public struct TimeShiftBuffer {
+    /// Wie weit hinter dem Bezugspunkt (Wiedergabeposition, sonst Live) Audio erhalten bleibt.
+    /// Insgesamt hält der Puffer höchstens das Doppelte: gleich viel zurück wie Vorlauf nach vorn.
     public let capacity: TimeInterval
     private var frames: [MP3Frame] = []
     private var starts: [Double] = []
@@ -24,6 +26,10 @@ public struct TimeShiftBuffer {
     public var endIndex: Int { baseIndex + frames.count }
     public var bufferedDuration: Double { liveTime - oldestTime }
     public var format: MP3FrameHeader? { frames.last?.header }
+    /// Größte Spanne, die der Puffer je hält.
+    public var maxSpan: TimeInterval { capacity * 2 }
+    /// Bezugspunkt fürs Entfernen alter Frames (Wiedergabeposition); `nil` = Live.
+    public var anchor: Double?
 
     public mutating func append(_ frame: MP3Frame) {
         starts.append(liveTime)
@@ -62,8 +68,10 @@ public struct TimeShiftBuffer {
         titles.last(where: { $0.time <= time })?.title
     }
 
+    /// Entfernt Audio, das mehr als `capacity` vor dem Bezugspunkt liegt – aber nie mehr als `maxSpan` hinter Live.
     private mutating func evictIfNeeded() {
-        let cutoff = liveTime - capacity
+        let reference = min(anchor ?? liveTime, liveTime)
+        let cutoff = max(reference - capacity, liveTime - maxSpan)
         guard let first = starts.first, first < cutoff else { return }
         let drop = lowerBound(starts, cutoff)
         guard drop >= 256 else { return }          // in Blöcken entfernen

@@ -5,42 +5,103 @@ struct HistoryView: View {
     @EnvironmentObject private var radio: RadioController
 
     var body: some View {
-        if radio.history.isEmpty {
+        let upcoming = radio.upcomingTitles
+        if radio.history.isEmpty && upcoming.isEmpty {
             ContentUnavailableView("Noch nichts gehört", systemImage: "clock",
                                    description: Text("Gespielte Titel erscheinen hier – mit Shazam-Infos, sobald erkannt."))
         } else {
             List {
-                ForEach(radio.history) { item in
-                    HStack(spacing: 12) {
-                        ArtworkView(url: item.track?.artworkURL, size: 40)
-                        VStack(alignment: .leading, spacing: 2) {
-                            Text(item.title).font(.system(size: 13, weight: .medium)).lineLimit(1)
-                            Text(item.subtitle).font(.system(size: 11)).foregroundStyle(.secondary).lineLimit(1)
-                        }
-                        Spacer()
-                        if item.track != nil {
-                            Image(systemName: "shazam.logo.fill")
-                                .foregroundStyle(Color(red: 0.0, green: 0.53, blue: 1.0))
-                                .help("Von Shazam erkannt")
-                        }
-                        VStack(alignment: .trailing, spacing: 2) {
-                            Text(item.date.formatted(date: .omitted, time: .shortened))
-                            Text(item.stationName)
-                        }
-                        .font(.system(size: 10))
-                        .foregroundStyle(.secondary)
-                        if let url = item.track?.appleMusicURL ?? item.track?.webURL {
-                            Link(destination: url) { Image(systemName: "arrow.up.right.square") }
-                                .help("In Apple Music öffnen")
+                if !upcoming.isEmpty {
+                    Section("Im Vorlauf") {
+                        // Nächster Titel zuerst.
+                        ForEach(upcoming) { event in
+                            UpcomingRow(event: event, playTime: radio.snapshot.playTime ?? 0)
+                                .contentShape(Rectangle())
+                                .onTapGesture { radio.jump(to: event.time) }
+                                .help("Hierhin springen")
                         }
                     }
-                    .padding(.vertical, 2)
+                }
+                Section("Gespielt") {
+                    ForEach(radio.history) { item in
+                        HistoryRow(item: item, jumpable: radio.canJump(to: item), current: radio.isCurrent(item))
+                            .contentShape(Rectangle())
+                            .onTapGesture { if radio.canJump(to: item) { radio.jump(to: item.eventTime) } }
+                            .help(radio.canJump(to: item) ? Text("Hierhin springen") : Text("Nicht mehr im Puffer"))
+                    }
                 }
             }
             .scrollContentBackground(.hidden)
             .padding(.horizontal, 10)
             .contextMenu { Button("Verlauf leeren") { radio.clearHistory() } }
         }
+    }
+}
+
+private struct UpcomingRow: View {
+    let event: TitleInfo
+    let playTime: Double
+
+    var body: some View {
+        let parts = splitStreamTitle(event.title)
+        HStack(spacing: 12) {
+            Image(systemName: "play.circle")
+                .font(.system(size: 22))
+                .foregroundStyle(.secondary)
+                .frame(width: 40, height: 40)
+            VStack(alignment: .leading, spacing: 2) {
+                Text(parts.main).font(.system(size: 13, weight: .medium)).lineLimit(1)
+                Text(parts.secondary ?? "").font(.system(size: 11)).foregroundStyle(.secondary).lineLimit(1)
+            }
+            Spacer()
+            Text("in \(formatDuration(event.time - playTime))")
+                .font(.system(size: 10).monospacedDigit())
+                .foregroundStyle(.secondary)
+        }
+        .padding(.vertical, 2)
+    }
+}
+
+private struct HistoryRow: View {
+    let item: HistoryItem
+    let jumpable: Bool
+    let current: Bool
+
+    var body: some View {
+        HStack(spacing: 12) {
+            ZStack {
+                ArtworkView(url: item.track?.artworkURL, size: 40)
+                if current {
+                    Image(systemName: "speaker.wave.2.fill")
+                        .font(.system(size: 13))
+                        .foregroundStyle(.white)
+                        .frame(width: 40, height: 40)
+                        .background(RoundedRectangle(cornerRadius: 4).fill(.black.opacity(0.45)))
+                }
+            }
+            VStack(alignment: .leading, spacing: 2) {
+                Text(item.title).font(.system(size: 13, weight: current ? .semibold : .medium)).lineLimit(1)
+                Text(item.subtitle).font(.system(size: 11)).foregroundStyle(.secondary).lineLimit(1)
+            }
+            Spacer()
+            if item.track != nil {
+                Image(systemName: "shazam.logo.fill")
+                    .foregroundStyle(Color(red: 0.0, green: 0.53, blue: 1.0))
+                    .help("Von Shazam erkannt")
+            }
+            VStack(alignment: .trailing, spacing: 2) {
+                Text(item.date.formatted(date: .omitted, time: .shortened))
+                Text(item.stationName)
+            }
+            .font(.system(size: 10))
+            .foregroundStyle(.secondary)
+            if let url = item.track?.appleMusicURL ?? item.track?.webURL {
+                Link(destination: url) { Image(systemName: "arrow.up.right.square") }
+                    .help("In Apple Music öffnen")
+            }
+        }
+        .padding(.vertical, 2)
+        .opacity(jumpable || current ? 1 : 0.55)
     }
 }
 
