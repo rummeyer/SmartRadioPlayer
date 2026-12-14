@@ -30,6 +30,7 @@
 - [Why](#why)
 - [Download](#download)
 - [A tour of the window](#a-tour-of-the-window) — [player bar](#the-player-bar) · [Home](#home) · [Add Station](#add-station) · [History](#history) · [No Music](#no-music) · [Mini player](#mini-player) · [Compact window](#compact-window) · [Menu bar and keys](#menu-bar-and-keys) · [Settings](#settings)
+- [iPhone](#iphone)
 - [How it decides what is music](#how-it-decides-what-is-music)
 - [Building](#building)
 - [Stations and rules](#stations-and-rules)
@@ -154,6 +155,19 @@ Closing the window only hides it: recording and buffer go on. The radio icon in 
 - **Data**: open the station list, clear the history.
 
 You can skip at most as much as you are behind live. With about ten minutes of non-music an hour, half an hour of head start lasts some three hours.
+
+## iPhone
+
+The same radio also runs on the iPhone (iOS 17 or later), built from the same core: recording ahead, skipping what isn't music, sound analysis, Shazam and the station search.
+
+- **Four tabs:** Stations (favorites, Home and folders), Add, History and No Music.
+- **Mini player:** a bar above the tab bar, as in Apple Music. A tap opens the full player with the large cover, the buffer bar, all transport controls, Shazam and AirPlay.
+- **Lock screen and Control Center:** title, cover, play and pause, ±30 seconds and previous or next track, so AirPods and car controls work too.
+- **Background:** recording goes on in the background, also while paused; the app then plays silence mixed with other apps so iOS keeps it running.
+- **Buffer:** up to one hour behind the play position (two hours in all), as it lives in memory.
+- **Save:** *Share as MP3* in the history's context menu.
+
+There is no App Store version. To put it on your own iPhone, connect it to the Mac and run `scripts/ios-install.sh`: it generates the Xcode project from `iOS/project.yml` with [XcodeGen](https://github.com/yonaskolb/XcodeGen), builds with your team, installs and launches the app.
 
 ## How it decides what is music
 

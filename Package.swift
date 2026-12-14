@@ -3,7 +3,7 @@ import PackageDescription
 
 let package = Package(
     name: "SmartRadioPlayer",
-    platforms: [.macOS(.v14)],
+    platforms: [.macOS(.v14), .iOS(.v17)],
     products: [
         .executable(name: "SmartRadioPlayer", targets: ["SmartRadioPlayer"]),
         .library(name: "SmartRadioCore", targets: ["SmartRadioCore"]),

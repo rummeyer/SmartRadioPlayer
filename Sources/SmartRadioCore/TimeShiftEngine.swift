@@ -105,7 +105,12 @@ public final class TimeShiftEngine: @unchecked Sendable {
     public init(profile: StationProfile, mode: SkipMode = .skip) {
         self.profile = profile
         self.modeValue = mode
+        #if os(iOS)
+        // Auf dem iPhone liegt der Puffer im Arbeitsspeicher: höchstens 1 h zurück (2 h insgesamt).
+        buffer = TimeShiftBuffer(capacity: min(profile.bufferCapacity, 3600))
+        #else
         buffer = TimeShiftBuffer(capacity: profile.bufferCapacity)
+        #endif
         tracker = AdSegmentTracker(profile: profile)
     }
 

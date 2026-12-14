@@ -1,4 +1,6 @@
+#if os(macOS)
 import AppKit
+#endif
 import Foundation
 import SmartRadioCore
 import SwiftUI
@@ -352,32 +354,53 @@ final class RadioController: ObservableObject {
         item.session == sessionID && item.stationID == station.id && canSave(eventTime: item.eventTime)
     }
 
+    /// MP3-Daten (mit ID3-Tag) eines Titels aus dem Puffer und ein passender Dateiname.
+    func mp3File(eventTime: Double, title: String, artist: String?) -> (data: Data, name: String)? {
+        guard let duration = titleDuration(at: eventTime) else { return nil }
+        let frames = engine.audio(from: eventTime, to: eventTime + duration)
+        guard !frames.isEmpty else { return nil }
+        var data = ID3Tag.make(title: title, artist: artist, album: station.name)
+        for frame in frames { data.append(frame.data) }
+        let base = [artist, title].compactMap { $0?.isEmpty == false ? $0 : nil }.joined(separator: " - ")
+        let name = base.replacingOccurrences(of: "/", with: "-").replacingOccurrences(of: ":", with: "-") + ".mp3"
+        return (data, name)
+    }
+
+    /// Schreibt den Titel als MP3 in eine temporäre Datei (zum Teilen auf dem iPhone).
+    func mp3TemporaryFile(eventTime: Double, title: String, artist: String?) -> URL? {
+        guard let file = mp3File(eventTime: eventTime, title: title, artist: artist) else { return nil }
+        let url = FileManager.default.temporaryDirectory.appendingPathComponent(file.name)
+        try? FileManager.default.removeItem(at: url)
+        return (try? file.data.write(to: url)) != nil ? url : nil
+    }
+
+    #if os(macOS)
     /// Speichert einen Titel aus dem Puffer als MP3 (mit ID3-Tag) über „Sichern unter“.
     func saveMP3(eventTime: Double, title: String, artist: String?) {
-        guard let duration = titleDuration(at: eventTime) else { return }
-        let frames = engine.audio(from: eventTime, to: eventTime + duration)
-        guard !frames.isEmpty else { return }
+        guard let file = mp3File(eventTime: eventTime, title: title, artist: artist) else { return }
         let panel = NSSavePanel()
         panel.allowedContentTypes = [.mp3]
-        let base = [artist, title].compactMap { $0?.isEmpty == false ? $0 : nil }.joined(separator: " - ")
-        panel.nameFieldStringValue = base.replacingOccurrences(of: "/", with: "-")
-            .replacingOccurrences(of: ":", with: "-") + ".mp3"
+        panel.nameFieldStringValue = file.name
         panel.canCreateDirectories = true
         NSApp.activate(ignoringOtherApps: true)
         guard panel.runModal() == .OK, let url = panel.url else { return }
-        var data = ID3Tag.make(title: title, artist: artist, album: station.name)
-        for frame in frames { data.append(frame.data) }
         do {
-            try data.write(to: url)
+            try file.data.write(to: url)
         } catch {
             errorMessage = "Speichern fehlgeschlagen: \(error.localizedDescription)"
         }
     }
+    #endif
 
-    func saveMP3(_ item: HistoryItem) {
-        saveMP3(eventTime: item.eventTime, title: item.title,
-                artist: item.track?.artist ?? splitStreamTitle(item.streamTitle).secondary)
+    func artist(of item: HistoryItem) -> String? {
+        item.track?.artist ?? splitStreamTitle(item.streamTitle).secondary
     }
+
+    #if os(macOS)
+    func saveMP3(_ item: HistoryItem) {
+        saveMP3(eventTime: item.eventTime, title: item.title, artist: artist(of: item))
+    }
+    #endif
 
     /// Trägt Längen nach, sobald der nächste Titel begonnen hat.
     private func fillHistoryDurations() {
@@ -788,8 +811,10 @@ final class RadioController: ObservableObject {
         persistLibrary()
     }
 
+    #if os(macOS)
     func openLogFolder() { NSWorkspace.shared.open(logger.directory) }
     func openStationsFile() { NSWorkspace.shared.open(StationProfile.stationsFileURL) }
+    #endif
 }
 
 

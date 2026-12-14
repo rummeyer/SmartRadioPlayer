@@ -1,0 +1,142 @@
+import SmartRadioCore
+import SwiftUI
+
+/// Leiste über der Tab-Leiste: Cover, Titel, Play und Weiter. Tippen öffnet den großen Player.
+struct MiniPlayerBar: View {
+    @EnvironmentObject private var radio: RadioController
+    let open: () -> Void
+
+    var body: some View {
+        let now = radio.nowPlaying
+        HStack(spacing: 12) {
+            Artwork(url: now.artworkURL ?? radio.station.artworkURL, size: 44,
+                    placeholder: now.isAd ? "megaphone" : "music.note", corner: 8,
+                    isLogo: now.artworkURL == nil)
+            VStack(alignment: .leading, spacing: 2) {
+                Text(now.title).font(.subheadline.weight(.semibold)).lineLimit(1)
+                Text(now.subtitle).font(.caption).foregroundStyle(.secondary).lineLimit(1)
+            }
+            .frame(maxWidth: .infinity, alignment: .leading)
+            Button { radio.togglePlay() } label: {
+                Image(systemName: radio.isPlaying ? "pause.fill" : "play.fill")
+                    .font(.title2)
+                    .frame(width: 40, height: 40)
+            }
+            Button { radio.nextTrack() } label: {
+                Image(systemName: "forward.end.fill")
+                    .font(.title3)
+                    .frame(width: 36, height: 40)
+            }
+            .disabled(radio.nextTrackStart == nil)
+        }
+        .buttonStyle(.plain)
+        .padding(.horizontal, 12)
+        .padding(.vertical, 8)
+        .background(.regularMaterial, in: RoundedRectangle(cornerRadius: 16, style: .continuous))
+        .shadow(color: .black.opacity(0.12), radius: 10, y: 3)
+        .padding(.horizontal, 10)
+        .padding(.bottom, 6)
+        .contentShape(Rectangle())
+        .onTapGesture(perform: open)
+    }
+}
+
+/// Großer Player: Cover, Titel, Puffer, Steuerung – wie „Jetzt läuft“ in Apple Music.
+struct PlayerView: View {
+    @EnvironmentObject private var radio: RadioController
+    @State private var showSettings = false
+
+    var body: some View {
+        let now = radio.nowPlaying
+        GeometryReader { geo in
+            VStack(spacing: 22) {
+                Spacer(minLength: 12)
+                Artwork(url: now.artworkURL ?? radio.station.artworkURL, size: min(geo.size.width - 56, 380),
+                        placeholder: now.isAd ? "megaphone" : "music.note", corner: 14,
+                        isLogo: now.artworkURL == nil)
+                    .shadow(color: .black.opacity(0.25), radius: 20, y: 10)
+                    .scaleEffect(radio.isPlaying ? 1 : 0.88)
+                    .animation(.spring(duration: 0.4), value: radio.isPlaying)
+
+                HStack(alignment: .center) {
+                    VStack(alignment: .leading, spacing: 4) {
+                        Text(now.title).font(.title3.weight(.semibold)).lineLimit(2)
+                        Text(now.subtitle).font(.body).foregroundStyle(.secondary).lineLimit(1)
+                    }
+                    Spacer()
+                    Button { radio.toggleFavorite() } label: {
+                        Image(systemName: radio.isCurrentFavorite ? "star.fill" : "star")
+                            .font(.title2)
+                            .foregroundStyle(radio.isCurrentFavorite ? Color.yellow : Color.secondary)
+                    }
+                }
+
+                VStack(spacing: 4) {
+                    BufferBar(snapshot: radio.snapshot) { radio.jump(to: $0) }
+                    HStack {
+                        Text(formatDuration(radio.snapshot.bufferedDuration))
+                        Spacer()
+                        DelayBadge()
+                    }
+                    .font(.caption.monospacedDigit())
+                    .foregroundStyle(.secondary)
+                }
+
+                HStack {
+                    control("backward.end.fill", size: 26, disabled: radio.previousTrackStart == nil) { radio.previousTrack() }
+                    control("gobackward.30", size: 26) { radio.seek(-30) }
+                    control(radio.isPlaying ? "pause.fill" : "play.fill", size: 46) { radio.togglePlay() }
+                    control("goforward.30", size: 26) { radio.seek(30) }
+                    control("forward.end.fill", size: 26, disabled: radio.nextTrackStart == nil) { radio.nextTrack() }
+                }
+
+                HStack(spacing: 0) {
+                    Button { radio.recognizeNow() } label: {
+                        Image(systemName: "shazam.logo.fill")
+                            .foregroundStyle(now.recognized ? shazamBlue : Color.secondary)
+                            .symbolEffect(.pulse, isActive: radio.isRecognizing)
+                    }
+                    .frame(maxWidth: .infinity)
+                    if let link = now.link {
+                        Link(destination: link) { Image(systemName: "music.note.list") }
+                            .frame(maxWidth: .infinity)
+                    }
+                    AirPlayButton()
+                        .frame(width: 30, height: 30)
+                        .frame(maxWidth: .infinity)
+                    Button { showSettings = true } label: { Image(systemName: "slider.horizontal.3") }
+                        .frame(maxWidth: .infinity)
+                }
+                .font(.title2)
+                .foregroundStyle(.secondary)
+
+                if let status = radio.shazamStatus {
+                    Text(status).font(.caption).foregroundStyle(.secondary).multilineTextAlignment(.center)
+                }
+                Spacer(minLength: 12)
+            }
+            .padding(.horizontal, 28)
+            .frame(width: geo.size.width)
+        }
+        .buttonStyle(.plain)
+        .background {
+            Artwork(url: now.artworkURL ?? radio.station.artworkURL, size: 600, corner: 0)
+                .blur(radius: 60)
+                .opacity(0.35)
+                .ignoresSafeArea()
+        }
+        .sheet(isPresented: $showSettings) { SettingsView() }
+    }
+
+    private func control(_ symbol: String, size: CGFloat, disabled: Bool = false,
+                         action: @escaping () -> Void) -> some View {
+        Button(action: action) {
+            Image(systemName: symbol)
+                .font(.system(size: size))
+                .frame(maxWidth: .infinity, minHeight: 56)
+                .contentShape(Rectangle())
+        }
+        .disabled(disabled)
+        .opacity(disabled ? 0.3 : 1)
+    }
+}

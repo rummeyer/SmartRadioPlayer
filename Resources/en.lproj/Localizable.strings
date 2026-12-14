@@ -197,3 +197,15 @@
 "Shazam: kein Treffer für die letzten Sekunden" = "Shazam: no match for the last seconds";
 "Shazam erkennt Musik, Abschnitt beendet: %@ – %@" = "Shazam hears music, section ended: %@ – %@";
 "Hinweis" = "Note";
+/* iPhone */
+"Verlauf" = "History";
+"nur MP3" = "MP3 only";
+"Sender suchen" = "Search Stations";
+"Durchsucht radio-browser.info, das freie Senderverzeichnis." = "Searches radio-browser.info, the open station directory.";
+"Keine Treffer" = "No results";
+"Stream-URL" = "Stream URL";
+"Als MP3 teilen" = "Share as MP3";
+"Songs öffnen in" = "Open Songs in";
+"Letzten Sender beim Start abspielen" = "Play last station on launch";
+"Pausiert nimmt die App im Hintergrund weiter auf. Auf dem iPhone reicht der Puffer bis zu einer Stunde zurück." = "When paused, the app keeps recording in the background. On iPhone the buffer reaches back up to one hour.";
+"Fertig" = "Done";
