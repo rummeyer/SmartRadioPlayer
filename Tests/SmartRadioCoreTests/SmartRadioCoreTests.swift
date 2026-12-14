@@ -126,6 +126,9 @@ final class DetectionTests: XCTestCase {
         XCTAssertTrue(tracker.isAdTitle("*** Einfach gute Musik. Einfach SWR3"))
         XCTAssertTrue(tracker.isAdTitle(""))                                    // jetzt: Nachrichten o. Ä.
         XCTAssertFalse(tracker.isAdTitle("Wincent Weiss & Johannes Oerding - Die guten Zeiten"))
+        XCTAssertTrue(tracker.isAdTitle("*** Jingle"))
+        XCTAssertTrue(tracker.isAdTitle("*** Verkehr"))
+        XCTAssertTrue(tracker.isAdTitle("Nachrichten"))
 
         let klassik = AdSegmentTracker(profile: StationProfile.klassikRadio)
         XCTAssertTrue(klassik.isAdTitle("Klassik Radio - Musik zum Entspannen und Geniessen"))
@@ -133,6 +136,23 @@ final class DetectionTests: XCTestCase {
         XCTAssertFalse(klassik.isAdTitle("Claude Debussy - Clair de lune (Suite Bergamasque)"))
         XCTAssertNil(AdSegmentTracker.brand(from: "Radio"))
         XCTAssertNil(AdSegmentTracker.brand(from: "Live"))
+    }
+
+    func testSpeechRuns() {
+        func w(_ t: Double, _ speech: Double, _ music: Double) -> SpeechDetector.Window {
+            SpeechDetector.Window(start: t, duration: 3, speech: speech, music: music)
+        }
+        // Song (Sprache < 0,45), dann 15 s Moderation über Musikbett mit einem Ausreißer, dann Song.
+        var windows = (0..<5).map { w(Double($0) * 3, 0.3, 0.8) }
+        windows += [w(15, 0.8, 0.7), w(18, 0.85, 0.6), w(21, 0.4, 0.8), w(24, 0.9, 0.4), w(27, 0.7, 0.6)]
+        windows += (10..<14).map { w(Double($0) * 3, 0.1, 0.9) }
+        let result = SpeechDetector.speechRuns(windows)
+        XCTAssertEqual(result.runs, [15...30])
+        XCTAssertNil(result.pendingStart)
+        // Läuft die Sprache bis ans Ende, ist der Abschnitt noch offen.
+        let open = SpeechDetector.speechRuns(Array(windows.prefix(10)))
+        XCTAssertTrue(open.runs.isEmpty)
+        XCTAssertEqual(open.pendingStart, 15)
     }
 
     func testForceCloseEndsBlockAndSuppressesUntilTitleChange() {

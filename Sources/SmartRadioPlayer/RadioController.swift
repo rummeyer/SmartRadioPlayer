@@ -93,6 +93,11 @@ final class RadioController: ObservableObject {
     private var shazamRetryAfter: Date?
     private var playWhenReady = false
     private var lastHistoryEventTime: Double?
+    private let speechDetector = SpeechDetector()
+    private var speechAnalyzedUntil = 0.0
+    private var speechWindows: [SpeechDetector.Window] = []
+    private var speechBusy = false
+    private var speechCommittedUntil = 0.0
     /// Wechselt mit jeder neuen Aufnahme (Senderwechsel, Neustart) – Streamzeiten gelten nur innerhalb einer Sitzung.
     private(set) var sessionID = UUID()
 
@@ -188,6 +193,7 @@ final class RadioController: ObservableObject {
         updateHistory()
         scheduleRecognition()
         probeOpenAdBlock()
+        analyzeSpeech()
     }
 
     // MARK: Shazam
@@ -374,6 +380,7 @@ final class RadioController: ObservableObject {
         recognized.removeAll()
         attempts.removeAll()
         lastHistoryEventTime = nil
+        resetSpeech()
         snapshot = EngineSnapshot()
         isPlaying = false
         playWhenReady = true
@@ -420,6 +427,47 @@ final class RadioController: ObservableObject {
     func seek(_ seconds: Double) { reposition { $0.seek(by: seconds) } }
     func seek(to time: Double) { reposition { $0.seek(to: time) } }
     func goLive() { reposition { $0.goLive() } }
+
+    // MARK: Sprache erkennen
+
+    /// Analysiert neu eingetroffenes Audio in Stücken von 15–60 s auf Sprache und meldet abgeschlossene
+    /// Sprachabschnitte als „keine Musik“. Läuft am Live-Ende, also weit vor der Wiedergabe.
+    private func analyzeSpeech() {
+        guard !speechBusy, UserDefaults.standard.object(forKey: SettingsKey.detectSpeech) as? Bool ?? true else { return }
+        let s = snapshot
+        let from = max(speechAnalyzedUntil, s.oldestTime)
+        guard s.liveTime - from >= 15 else { return }
+        let to = min(s.liveTime, from + 60)
+        let frames = engine.audio(from: from, to: to)
+        guard !frames.isEmpty else { return }
+        speechBusy = true
+        let detector = speechDetector
+        let engine = engine
+        Task.detached(priority: .utility) { [weak self] in
+            let windows = (try? detector.classify(frames: frames, startTime: from)) ?? []
+            await MainActor.run {
+                guard let self, self.engine === engine else { return }
+                self.speechBusy = false
+                self.speechAnalyzedUntil = to
+                self.speechWindows += windows
+                let (runs, pending) = SpeechDetector.speechRuns(self.speechWindows)
+                for run in runs where run.lowerBound >= self.speechCommittedUntil {
+                    engine.addSpeechSegment(start: run.lowerBound, end: run.upperBound)
+                    self.speechCommittedUntil = run.upperBound
+                }
+                // Nur behalten, was für einen noch offenen Abschnitt gebraucht wird.
+                let keepFrom = pending ?? (to - 6)
+                self.speechWindows.removeAll { $0.end < keepFrom }
+            }
+        }
+    }
+
+    private func resetSpeech() {
+        speechAnalyzedUntil = 0
+        speechWindows.removeAll()
+        speechBusy = false
+        speechCommittedUntil = 0
+    }
 
     // MARK: Titel überspringen
 

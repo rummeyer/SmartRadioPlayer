@@ -154,6 +154,13 @@ public final class TimeShiftEngine: @unchecked Sendable {
         lock.withLock { record(tracker.forceClose(at: time).map(EngineEvent.segment)) }
     }
 
+    /// Am Klang erkannter Abschnitt ohne Musik (Streamzeiten).
+    public func addSpeechSegment(start: Double, end: Double) {
+        lock.withLock {
+            record(tracker.addDetected(start: start, end: end, title: "Sprache").map(EngineEvent.segment))
+        }
+    }
+
     public func note(_ text: String) {
         lock.withLock { record([.note(text, streamTime: buffer.liveTime)]) }
     }

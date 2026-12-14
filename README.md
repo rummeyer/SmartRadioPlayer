@@ -39,6 +39,8 @@ Private radio stations play ads, and a radio has no fast-forward. A stream does,
 
 Previous and next track (⌥⌘← / ⌥⌘→) jump between songs inside the buffer; next works once the following song is already buffered ahead. The history shows songs buffered ahead and lets you jump to any entry that is still buffered. Behind the play position the buffer keeps as much as it can hold ahead, so you can go back as far as forward.
 
+Besides the titles, the app listens: Apple's on-device sound classifier (SoundAnalysis) checks the buffer just behind live in 3-second windows and marks talk, news and ads as non-music, even when the station leaves the song title showing. Short music stings inside talk are bridged; sections under 9 seconds are ignored. It can be turned off in Settings.
+
 A mini player (⌥⌘M, or click the artwork in the player bar) shows the cover large in a small square window, with controls on hover; it can stay on top of other windows.
 
 **Your stations, in folders.** Station tiles or a list, and folders as on the iPhone: drop one station on another and they share a new folder, drop a station on a folder to file it, and within a folder dragging changes the order. Pencil and bin on every tile when you point at it, and *Move to* in its context menu. The 32 free channels of Klassik Radio come along — Live, Movie and Games on Home, and the theme channels in six folders by theme: composers, piano and new classics, mood, relax and lounge, film and stage, rock and jazz.

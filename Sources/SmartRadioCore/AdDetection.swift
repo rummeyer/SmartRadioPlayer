@@ -88,11 +88,19 @@ public struct AdSegmentTracker {
         if exactAdTitles.contains(t) || classifier.isAd(title) { return true }
         if t.isEmpty { return hasSeenSongTitle }
         let lower = t.lowercased()
+        let range = NSRange(t.startIndex..., in: t)
+        if Self.generalNonMusic.contains(where: { $0.firstMatch(in: t, range: range) != nil }) { return true }
         return brandNames.contains { brand in
             lower.range(of: "\\b\(NSRegularExpression.escapedPattern(for: brand.lowercased()))\\b",
                         options: .regularExpression) != nil
         }
     }
+
+    /// Senderübergreifende Muster für Titel ohne Musik: Dekor-Titel wie „*** Verkehr“, Jingles,
+    /// Nachrichten, Verkehr, Wetter.
+    static let generalNonMusic: [NSRegularExpression] = [
+        #"^\s*\*"#, #"(?i)\bjingles?\b"#, #"(?i)^(nachrichten|news|verkehr|wetter|traffic|weather)\b"#,
+    ].compactMap { try? NSRegularExpression(pattern: $0) }
 
     /// Marke aus einem Namen ableiten: Teil vor „ - “ bzw. „ | “, mindestens 3 Zeichen.
     public static func brand(from name: String) -> String? {
@@ -136,6 +144,18 @@ public struct AdSegmentTracker {
         }
         segments[i].end = time + endPadding
         return [.closed(segments[i])]
+    }
+
+    /// Fügt einen am Klang erkannten, abgeschlossenen Abschnitt ohne Musik hinzu (z. B. Moderation).
+    /// Liegt er komplett in einem bekannten Abschnitt, passiert nichts.
+    public mutating func addDetected(start: Double, end: Double, title: String) -> [TrackerChange] {
+        guard end > start,
+              !segments.contains(where: { $0.start <= start && ($0.end ?? .infinity) >= end }) else { return [] }
+        let segment = AdSegment(id: nextID, start: start, end: end, title: title, detectedAt: start)
+        nextID += 1
+        segments.append(segment)
+        segments.sort { $0.start < $1.start }
+        return [.closed(segment)]
     }
 
     /// Beendet den offenen Block von außen (z. B. weil Shazam Musik erkennt, der Sender aber den
