@@ -18,10 +18,19 @@ struct SmartRadioApp: App {
 /// Vier Bereiche wie in der Mac-App, darunter die Mini-Player-Leiste wie in Apple Music.
 struct RootView: View {
     @EnvironmentObject private var radio: RadioController
-    @State private var showPlayer = false
-    @State private var tab = Tab.stations
+    @State private var showPlayer = Self.launchOption("screenshotPlayer") == "1"
+    @State private var tab = Tab(rawValue: Self.launchOption("screenshotTab") ?? "") ?? .stations
 
-    enum Tab { case stations, add, history, noMusic }
+    enum Tab: String { case stations, add, history, noMusic }
+
+    /// Nur im Debug-Build: Startansicht per Startargument (`-screenshotTab history`), für die README-Screenshots.
+    private static func launchOption(_ key: String) -> String? {
+        #if DEBUG
+        UserDefaults.standard.string(forKey: key)
+        #else
+        nil
+        #endif
+    }
 
     var body: some View {
         if #available(iOS 26.1, *) {

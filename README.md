@@ -160,6 +160,13 @@ You can skip at most as much as you are behind live. With about ten minutes of n
 
 The same radio also runs on the iPhone (iOS 17 or later), built from the same core: recording ahead, skipping what isn't music, sound analysis, Shazam and the station search. Like the Mac app it starts empty; the stations you add live on the phone.
 
+<p align="center">
+  <img src="docs/screenshot-iphone-stations.png" alt="iPhone, Stations: the All/Favorites switch, My Stations with Klassik Radio Live, Movie and Games starred and SWR3, a folder below; the mini player and the tab bar at the bottom" width="200">
+  <img src="docs/screenshot-iphone-player.png" alt="iPhone, full player: the song cover from Shazam, title and artist, favorite star, buffer bar with the LIVE badge, previous, 30 seconds back, pause, 30 seconds forward, next; below Shazam in blue, Apple Music, AirPlay and quick settings" width="200">
+  <img src="docs/screenshot-iphone-history.png" alt="iPhone, History: the songs played with cover, title, composer, time and length; the current one has a red dot" width="200">
+  <img src="docs/screenshot-iphone-no-music.png" alt="iPhone, No Music: behind live, buffered and skipped, the sections without music found, and the event log with titles and Shazam matches" width="200">
+</p>
+
 ### Tabs
 
 - **Stations.** A switch at the top shows **All** (Home and folders) or only **Favorites**, and the app remembers the choice. A tap plays a station, or pauses the one already playing. Swipe right to star a station, left to delete it. Its context menu has *Move to*, with *New Folder*. Swipe a folder to the left to delete it; its stations go back to Home. The gear opens Settings.
@@ -193,7 +200,7 @@ scripts/ios-install.sh              # first connected iPhone
 scripts/ios-install.sh <device-id>  # a particular one (xcrun devicectl list devices)
 ```
 
-The script generates the Xcode project from `iOS/project.yml`, builds a release with your team, installs and launches the app. With a free Apple ID, the app has to be reinstalled every seven days. The app shares `RadioController` and the `SmartRadioCore` package with the Mac app; its own views are in `iOS/Sources`.
+The script generates the Xcode project from `iOS/project.yml`, builds a release with your team, installs and launches the app. Signed with a paid Apple Developer team, the app runs for a year before it needs reinstalling; with a free Apple ID it is only seven days. The app shares `RadioController` and the `SmartRadioCore` package with the Mac app; its own views are in `iOS/Sources`.
 
 ## How it decides what is music
 
