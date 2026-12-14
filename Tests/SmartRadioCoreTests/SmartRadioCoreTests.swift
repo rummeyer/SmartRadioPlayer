@@ -117,6 +117,20 @@ final class DetectionTests: XCTestCase {
         XCTAssertTrue(t.segments.isEmpty)
     }
 
+    func testForceCloseEndsBlockAndSuppressesUntilTitleChange() {
+        var t = AdSegmentTracker(profile: testProfile())
+        _ = t.titleChanged("Games Music", at: 0)            // kein Regex-Treffer …
+        XCTAssertTrue(t.segments.isEmpty)
+        t.exactAdTitles = ["Games Music"]                   // … erst als icy-name
+        _ = t.titleChanged("Games Music", at: 10)
+        XCTAssertEqual(t.forceClose(at: 40), [.closed(AdSegment(id: 1, start: 10, end: 40, title: "Games Music", detectedAt: 10))])
+        _ = t.titleChanged("Games Music", at: 50)           // unterdrückt
+        XCTAssertEqual(t.segments.count, 1)
+        _ = t.titleChanged("Time & Tide", at: 60)
+        _ = t.titleChanged("Games Music", at: 200)          // nach Musiktitel wieder erkannt
+        XCTAssertEqual(t.segments.count, 2)
+    }
+
     func testSkipPolicy() {
         let segments = [
             AdSegment(id: 1, start: 100, end: 200, title: "x", detectedAt: 100),

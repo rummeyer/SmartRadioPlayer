@@ -65,10 +65,20 @@ final class RadioController: ObservableObject {
 
     @Published var volume: Double {
         didSet {
-            player.setVolume(Float(volume))
+            if volume > 0 { isMuted = false }
+            player.setVolume(effectiveVolume)
             UserDefaults.standard.set(volume, forKey: "volume")
         }
     }
+
+    /// Stummschaltung per Klick auf das Lautsprecher-Symbol (Lautstärke bleibt erhalten).
+    @Published var isMuted = false {
+        didSet { player.setVolume(effectiveVolume) }
+    }
+
+    private var effectiveVolume: Float { isMuted ? 0 : Float(volume) }
+
+    func toggleMute() { isMuted.toggle() }
 
     private(set) var engine: TimeShiftEngine
     private var recorder: StationRecorder
@@ -100,7 +110,7 @@ final class RadioController: ObservableObject {
         volume = defaults.object(forKey: "volume") as? Double ?? 1
 
         (engine, recorder, player) = Self.makePipeline(for: station, mode: savedMode)
-        player.setVolume(Float(volume))
+        player.setVolume(effectiveVolume)
         history = Self.loadHistory()
         attachRecorder()
         recorder.start()
@@ -168,6 +178,7 @@ final class RadioController: ObservableObject {
         }
         updateHistory()
         scheduleRecognition()
+        probeOpenAdBlock()
     }
 
     // MARK: Shazam
@@ -216,6 +227,31 @@ final class RadioController: ObservableObject {
                 shazamRetryAfter = Date().addingTimeInterval(120)
                 attempts[eventTime] = max(0, (attempts[eventTime] ?? 1) - 1)   // Fehlversuch nicht mitzählen
                 engine.note(shazamStatus!)
+            }
+            isRecognizing = false
+        }
+    }
+
+    private var nextAdProbe = Date.distantPast
+
+    /// Manche Sender lassen nach einem Pre-Roll den Werbetitel stehen, obwohl längst wieder Musik läuft.
+    /// Deshalb während eines offenen Werbeblocks alle 20 s die jüngsten 10 s per Shazam prüfen:
+    /// erkennt Shazam Musik, endet der Block dort.
+    private func probeOpenAdBlock() {
+        guard shazamEnabled, !isRecognizing, Date() >= nextAdProbe else { return }
+        if let retry = shazamRetryAfter, Date() < retry { return }
+        let s = snapshot
+        guard let open = s.segments.last(where: { $0.end == nil }),
+              s.liveTime - open.detectedAt >= 15 else { return }
+        nextAdProbe = Date().addingTimeInterval(20)
+        let start = s.liveTime - 11
+        let frames = engine.audio(from: start, to: s.liveTime - 1)
+        isRecognizing = true
+        Task { [weak self] in
+            guard let self else { return }
+            if let track = try? await shazam.recognize(frames: frames) {
+                engine.endOpenAdSegment(at: start)
+                engine.note("Shazam erkennt Musik im Werbeblock – Block beendet: \(track.title) – \(track.artist ?? "?")")
             }
             isRecognizing = false
         }
@@ -276,7 +312,7 @@ final class RadioController: ObservableObject {
         station = newStation
         UserDefaults.standard.set(newStation.id, forKey: "lastStationID")
         (engine, recorder, player) = Self.makePipeline(for: newStation, mode: mode)
-        player.setVolume(Float(volume))
+        player.setVolume(effectiveVolume)
         attachRecorder()
         recorder.start()
         recognized.removeAll()

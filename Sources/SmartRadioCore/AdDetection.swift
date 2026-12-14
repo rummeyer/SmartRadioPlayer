@@ -109,6 +109,19 @@ public struct AdSegmentTracker {
         return [.closed(segments[i])]
     }
 
+    /// Beendet den offenen Block von außen (z. B. weil Shazam Musik erkennt, der Sender aber den
+    /// Titel nach einem Pre-Roll nicht zurücksetzt). Bis zum nächsten Nicht-Werbetitel kein neuer Block.
+    public mutating func forceClose(at time: Double) -> [TrackerChange] {
+        guard let i = openIndex else { return [] }
+        suppressed = true
+        if time - segments[i].detectedAt < minDuration {
+            let s = segments.remove(at: i)
+            return [.discarded(s, reason: "Musik erkannt")]
+        }
+        segments[i].end = time
+        return [.closed(segments[i])]
+    }
+
     /// Verwirft offene Blöcke, die unplausibel lang werden (bis zum nächsten Nicht-Werbetitel).
     public mutating func update(liveTime: Double) -> [TrackerChange] {
         guard let i = openIndex, liveTime - segments[i].detectedAt > maxDuration else { return [] }

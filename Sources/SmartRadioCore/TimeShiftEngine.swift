@@ -144,6 +144,11 @@ public final class TimeShiftEngine: @unchecked Sendable {
         lock.withLock { _ = tracker.exactAdTitles.insert(t) }
     }
 
+    /// Beendet einen laufenden Werbeblock bei `time` (Streamzeit).
+    public func endOpenAdSegment(at time: Double) {
+        lock.withLock { record(tracker.forceClose(at: time).map(EngineEvent.segment)) }
+    }
+
     public func note(_ text: String) {
         lock.withLock { record([.note(text, streamTime: buffer.liveTime)]) }
     }

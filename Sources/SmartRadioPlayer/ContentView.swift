@@ -206,11 +206,17 @@ struct PlayerBar: View {
                 }
 
                 HStack(spacing: 6) {
-                    Image(systemName: radio.volume == 0 ? "speaker.slash.fill" : "speaker.wave.2.fill")
-                        .foregroundStyle(.secondary)
+                    Button { radio.toggleMute() } label: {
+                        Image(systemName: radio.isMuted || radio.volume == 0 ? "speaker.slash.fill" : "speaker.wave.2.fill")
+                            .foregroundStyle(radio.isMuted ? Color.accentColor : Color.secondary)
+                            .frame(width: 20)
+                            .contentTransition(.symbolEffect(.replace))
+                    }
+                    .help(radio.isMuted ? Text("Ton einschalten") : Text("Stummschalten"))
                     Slider(value: $radio.volume, in: 0...1)
                         .controlSize(.mini)
                         .frame(width: 70)
+                        .opacity(radio.isMuted ? 0.4 : 1)
                 }
             }
             .buttonStyle(.plain)
