@@ -1,45 +1,59 @@
 import SmartRadioCore
 import SwiftUI
 
-/// Sender: Favoriten, Sender auf der Startseite und Ordner.
+/// Wie der Filter der Mac-App: alle Sender (Startseite und Ordner) oder nur die Favoriten.
+enum StationFilter: String {
+    case all, favorites
+}
+
+/// Sender: Umschalter Alle/Favoriten, darunter Sender auf der Startseite und Ordner bzw. nur Favoriten.
 struct StationsView: View {
     @EnvironmentObject private var radio: RadioController
     @State private var showSettings = false
     @State private var newFolderFor: StationProfile?
     @State private var showNewFolder = false
     @State private var folderName = ""
+    @AppStorage("libraryFilter") private var filter: StationFilter = .all
     /// Wechselt zum Reiter „Hinzufügen“.
     var onAdd: () -> Void = {}
 
     var body: some View {
         NavigationStack {
             List {
-                if !radio.favoriteStations.isEmpty {
-                    Section("Favoriten") {
-                        ForEach(radio.favoriteStations) { row($0) }
+                if !radio.stations.isEmpty {
+                    Picker("Anzeigen", selection: $filter) {
+                        Text("Alle").tag(StationFilter.all)
+                        Text("Favoriten").tag(StationFilter.favorites)
                     }
+                    .pickerStyle(.segmented)
+                    .listRowBackground(Color.clear)
+                    .listRowInsets(EdgeInsets())
                 }
-                if !radio.stations(in: nil).isEmpty {
-                    Section("Meine Sender") {
-                        ForEach(radio.stations(in: nil)) { row($0) }
+                if filter == .favorites {
+                    ForEach(radio.favoriteStations) { row($0) }
+                } else {
+                    if !radio.stations(in: nil).isEmpty {
+                        Section("Meine Sender") {
+                            ForEach(radio.stations(in: nil)) { row($0) }
+                        }
                     }
-                }
-                if !radio.folders.isEmpty {
-                    Section("Ordner") {
-                        ForEach(radio.folders, id: \.self) { folder in
-                            NavigationLink {
-                                FolderView(folder: folder) { AnyView(row($0)) }
-                            } label: {
-                                Label {
-                                    HStack {
-                                        Text(folder)
-                                        Spacer()
-                                        Text("\(radio.stations(in: folder).count)").foregroundStyle(.secondary)
-                                    }
-                                } icon: { Image(systemName: "folder") }
-                            }
-                            .swipeActions {
-                                Button("Ordner löschen", role: .destructive) { radio.deleteFolder(folder) }
+                    if !radio.folders.isEmpty {
+                        Section("Ordner") {
+                            ForEach(radio.folders, id: \.self) { folder in
+                                NavigationLink {
+                                    FolderView(folder: folder) { AnyView(row($0)) }
+                                } label: {
+                                    Label {
+                                        HStack {
+                                            Text(folder)
+                                            Spacer()
+                                            Text("\(radio.stations(in: folder).count)").foregroundStyle(.secondary)
+                                        }
+                                    } icon: { Image(systemName: "folder") }
+                                }
+                                .swipeActions {
+                                    Button("Ordner löschen", role: .destructive) { radio.deleteFolder(folder) }
+                                }
                             }
                         }
                     }
@@ -54,6 +68,9 @@ struct StationsView: View {
                     } actions: {
                         Button("Sender hinzufügen", action: onAdd).buttonStyle(.borderedProminent)
                     }
+                } else if filter == .favorites && radio.favoriteStations.isEmpty {
+                    ContentUnavailableView("Keine Favoriten", systemImage: "star",
+                                           description: Text("Wische einen Sender nach rechts oder tippe im Player auf den Stern."))
                 }
             }
             .navigationTitle("Sender")
