@@ -32,7 +32,7 @@ struct ContentView: View {
             main
                 .environment(\.layoutWidth, width)
         }
-        .frame(minWidth: 540, minHeight: 290)
+        .frame(minWidth: 540, minHeight: 196)
         .background(Color.windowSurface)
         .background(WindowAccessor { MainWindowTracker.shared.attach($0) })
         .onAppear { MainWindowTracker.shared.openWindow = { openWindow(id: "main") } }
