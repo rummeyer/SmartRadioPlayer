@@ -14,6 +14,7 @@ final class AudioSupport {
     private var artworkURL: URL?
     private var artwork: MPMediaItemArtwork?
     private var lastPlaying: Bool?
+    private var lastRecording: Bool?
 
     init(radio: RadioController) {
         self.radio = radio
@@ -39,10 +40,13 @@ final class AudioSupport {
     }
 
     private func update() {
-        if lastPlaying != radio.isPlaying {
+        // Ohne Sender gibt es nichts aufzunehmen: dann auch keine Stille im Hintergrund.
+        let recording = radio.hasStation
+        if lastPlaying != radio.isPlaying || lastRecording != recording {
             lastPlaying = radio.isPlaying
+            lastRecording = recording
             configureSession(playing: radio.isPlaying)
-            if radio.isPlaying { keeper.stop() } else { keeper.start() }
+            if radio.isPlaying || !recording { keeper.stop() } else { keeper.start() }
         }
         let now = radio.nowPlaying
         var info: [String: Any] = [

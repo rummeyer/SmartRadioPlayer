@@ -29,12 +29,23 @@ struct LibraryView: View {
     @State private var showFolderAlert = false
     @State private var renamingFolder: String?
     @State private var folderName = ""
+    /// Wechselt zu „Sender hinzufügen“.
+    var onAdd: () -> Void = {}
 
     private let columns = [GridItem(.adaptive(minimum: 100, maximum: 110), spacing: 14, alignment: .top)]
 
     var body: some View {
         VStack(spacing: 0) {
-            if layoutWidth.isFlat {
+            if radio.stations.isEmpty && radio.folders.isEmpty {
+                ContentUnavailableView {
+                    Label("Noch keine Sender", systemImage: "radio")
+                } description: {
+                    Text("Suche Sender im freien Verzeichnis radio-browser.info oder füge eine Stream-URL von Hand hinzu.")
+                } actions: {
+                    Button("Sender hinzufügen", action: onAdd).buttonStyle(.borderedProminent)
+                }
+                .frame(maxWidth: .infinity, maxHeight: .infinity)
+            } else if layoutWidth.isFlat && radio.hasStation {
                 // Ganz flaches Fenster: nur der laufende Sender.
                 StationRow(station: radio.station, actions: StationActions(
                     edit: { editing = $0 }, delete: { deleting = $0 }, dropOnStation: { _, _ in }))

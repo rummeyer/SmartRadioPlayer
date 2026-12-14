@@ -159,18 +159,23 @@ extension StationProfile {
         supportDirectory.appendingPathComponent("folders.json")
     }
 
+    /// Platzhalter, solange (z. B. in der iPhone-App) noch kein Sender angelegt ist.
+    public static let none = StationProfile(id: "", name: "Smart Radio", streamURL: URL(string: "about:blank")!)
+
     /// Lädt Sender und Ordner. Beim ersten Start mit Ordnern werden bekannte Klassik-Radio-Kanäle
-    /// einmalig in ihre Bereichsordner einsortiert.
-    public static func loadLibrary() -> (stations: [StationProfile], folders: [String]) {
-        var stations = defaultStations
+    /// einmalig in ihre Bereichsordner einsortiert. Ohne `seedDefaults` beginnt die Bibliothek leer.
+    public static func loadLibrary(seedDefaults: Bool = true) -> (stations: [StationProfile], folders: [String]) {
+        var stations = seedDefaults ? defaultStations : []
         if let data = try? Data(contentsOf: stationsFileURL),
-           let decoded = try? JSONDecoder().decode([StationProfile].self, from: data), !decoded.isEmpty {
+           let decoded = try? JSONDecoder().decode([StationProfile].self, from: data),
+           !decoded.isEmpty || !seedDefaults {
             stations = decoded
         }
         if let data = try? Data(contentsOf: foldersFileURL),
            let folders = try? JSONDecoder().decode([String].self, from: data) {
             return (stations, folders)
         }
+        guard seedDefaults else { return (stations, []) }
         let migrated = applyDefaultFolders(to: stations)
         saveLibrary(stations: migrated.stations, folders: migrated.folders)
         return migrated

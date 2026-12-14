@@ -3,6 +3,9 @@ import SmartRadioCore
 import SwiftUI
 
 /// Cover oder Senderlogo, quadratisch mit abgerundeten Ecken.
+/// Eigener Lader statt `AsyncImage`: Dessen Ladevorgang wird abgebrochen, wenn die Ansicht während
+/// des Ladens neu aufgebaut wird (der Puffer aktualisiert die Oberfläche mehrmals pro Sekunde), und
+/// bleibt dann ohne Bild. Hier lädt `.task(id:)` nur bei neuer URL neu, mit Cache und Wiederholung.
 struct Artwork: View {
     let url: URL?
     var size: CGFloat
@@ -11,28 +14,31 @@ struct Artwork: View {
     /// Senderlogos einpassen statt beschneiden; Song-Cover füllen die Fläche.
     var isLogo = false
 
+    @State private var loaded: (url: URL, image: UIImage)?
+
     var body: some View {
-        AsyncImage(url: url.map(Self.large)) { phase in
-            if let image = phase.image {
+        let image = loaded.flatMap { $0.url == url ? $0.image : nil } ?? url.flatMap(ArtworkLoader.cached)
+        ZStack {
+            if let image {
                 if isLogo {
-                    ZStack {
-                        Color(.secondarySystemFill)
-                        image.resizable().aspectRatio(contentMode: .fit).padding(size * 0.06)
-                    }
+                    Color(.secondarySystemFill)
+                    Image(uiImage: image).resizable().aspectRatio(contentMode: .fit).padding(size * 0.06)
                 } else {
-                    image.resizable().aspectRatio(contentMode: .fill)
+                    Image(uiImage: image).resizable().aspectRatio(contentMode: .fill)
                 }
             } else {
-                ZStack {
-                    Color(.secondarySystemFill)
-                    Image(systemName: placeholder)
-                        .font(.system(size: size * 0.38))
-                        .foregroundStyle(.tertiary)
-                }
+                Color(.secondarySystemFill)
+                Image(systemName: placeholder)
+                    .font(.system(size: size * 0.38))
+                    .foregroundStyle(.tertiary)
             }
         }
         .frame(width: size, height: size)
         .clipShape(RoundedRectangle(cornerRadius: corner ?? max(4, size * 0.1), style: .continuous))
+        .task(id: url) {
+            guard let url, ArtworkLoader.cached(url) == nil else { return }
+            if let image = await ArtworkLoader.load(url) { loaded = (url, image) }
+        }
     }
 
     /// Größere Varianten bekannter Bildquellen (Apple-Music-Cover, TuneIn-Logos).
@@ -45,6 +51,37 @@ struct Artwork: View {
             s.replaceSubrange(r, with: "g.png")
         }
         return URL(string: s) ?? url
+    }
+}
+
+/// Lädt und merkt sich Cover; versucht erst die große Variante, dann die Original-URL.
+@MainActor
+enum ArtworkLoader {
+    private static let cache: NSCache<NSURL, UIImage> = {
+        let c = NSCache<NSURL, UIImage>()
+        c.countLimit = 200
+        return c
+    }()
+
+    static func cached(_ url: URL) -> UIImage? { cache.object(forKey: url as NSURL) }
+
+    static func load(_ url: URL) async -> UIImage? {
+        if let image = cached(url) { return image }
+        let large = Artwork.large(url)
+        let candidates = large == url ? [url] : [large, url]
+        for attempt in 0..<3 {
+            for candidate in candidates {
+                if Task.isCancelled { return nil }
+                if let (data, response) = try? await URLSession.shared.data(from: candidate),
+                   (response as? HTTPURLResponse).map({ 200..<300 ~= $0.statusCode }) ?? true,
+                   let image = UIImage(data: data) {
+                    cache.setObject(image, forKey: url as NSURL)
+                    return image
+                }
+            }
+            try? await Task.sleep(for: .seconds(1 << attempt))
+        }
+        return nil
     }
 }
 

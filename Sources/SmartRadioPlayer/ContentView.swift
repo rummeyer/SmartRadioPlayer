@@ -51,7 +51,7 @@ struct ContentView: View {
                     .padding(.top, 38)
                 Group {
                     switch tab {
-                    case .home: LibraryView()
+                    case .home: LibraryView { tab = .add }
                     case .add: AddStationView()
                     case .history: HistoryView()
                     case .ads: AdsView()

@@ -108,11 +108,15 @@ final class RadioController: ObservableObject {
 
     private static var historyURL: URL { StationProfile.supportDirectory.appendingPathComponent("history.json") }
 
+    /// Falsch, solange noch kein Sender angelegt ist (dann ist `station` nur ein Platzhalter).
+    var hasStation: Bool { station.id != StationProfile.none.id }
+
     init() {
         let defaults = UserDefaults.standard
-        let library = StationProfile.loadLibrary()
-        let stations = library.stations.isEmpty ? StationProfile.defaultStations : library.stations
-        let station = stations.first { $0.id == defaults.string(forKey: "lastStationID") } ?? stations[0]
+        // Neue Installationen beginnen leer; Sender kommen über „Sender hinzufügen“.
+        let library = StationProfile.loadLibrary(seedDefaults: false)
+        let stations = library.stations
+        let station = stations.first { $0.id == defaults.string(forKey: "lastStationID") } ?? stations.first ?? .none
         let savedMode = SkipMode(rawValue: defaults.string(forKey: "mode") ?? "") ?? .skip
         self.stations = stations
         self.folders = library.folders
@@ -129,7 +133,7 @@ final class RadioController: ObservableObject {
         player.setVolume(effectiveVolume)
         history = Self.loadHistory()
         attachRecorder()
-        recorder.start()
+        if station.id != StationProfile.none.id { recorder.start() } else { playWhenReady = false }
 
         timer = Timer.scheduledTimer(withTimeInterval: 0.25, repeats: true) { [weak self] _ in
             MainActor.assumeIsolated { self?.tick() }
@@ -282,6 +286,7 @@ final class RadioController: ObservableObject {
     /// Manuelle Erkennung: nimmt die letzten 11 s, die tatsächlich zu hören waren –
     /// nicht den Anfang des Titels (der kann Moderation oder ein Jingle sein).
     func recognizeNow() {
+        guard hasStation else { return }
         if !shazamEnabled { shazamEnabled = true }
         shazamRetryAfter = nil
         guard !isRecognizing else { return }
@@ -492,7 +497,7 @@ final class RadioController: ObservableObject {
         sessionID = UUID()
         player.setVolume(effectiveVolume)
         attachRecorder()
-        recorder.start()
+        if hasStation { recorder.start() }
         recognized.removeAll()
         attempts.removeAll()
         lastHistoryEventTime = nil
@@ -503,10 +508,12 @@ final class RadioController: ObservableObject {
     }
 
     func togglePlay() {
+        guard hasStation else { return }
         isPlaying ? pause() : play()
     }
 
     func play() {
+        guard hasStation else { return }
         guard let format = engine.format else {
             playWhenReady = true
             return
@@ -685,6 +692,11 @@ final class RadioController: ObservableObject {
         if let f = s.folder, !folders.contains(f) { folders.append(f) }
         stations.append(s)
         persistLibrary()
+        // Erster Sender: gleich auswählen, damit der Puffer schon läuft.
+        if !hasStation {
+            select(s)
+            pause()
+        }
     }
 
     func updateStation(_ updated: StationProfile) {
@@ -707,12 +719,17 @@ final class RadioController: ObservableObject {
     }
 
     func deleteStation(_ id: String) {
-        guard stations.count > 1 else { return }
         stations.removeAll { $0.id == id }
         persistLibrary()
-        if id == station.id, let next = stations.first {
+        guard id == station.id else { return }
+        if let next = stations.first {
             select(next)
             pause()
+        } else {
+            // Letzter Sender gelöscht: Aufnahme beenden, zurück zum leeren Zustand.
+            pause()
+            select(.none)
+            UserDefaults.standard.removeObject(forKey: "lastStationID")
         }
     }
 

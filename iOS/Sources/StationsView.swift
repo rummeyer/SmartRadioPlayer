@@ -8,6 +8,8 @@ struct StationsView: View {
     @State private var newFolderFor: StationProfile?
     @State private var showNewFolder = false
     @State private var folderName = ""
+    /// Wechselt zum Reiter „Hinzufügen“.
+    var onAdd: () -> Void = {}
 
     var body: some View {
         NavigationStack {
@@ -17,8 +19,10 @@ struct StationsView: View {
                         ForEach(radio.favoriteStations) { row($0) }
                     }
                 }
-                Section("Meine Sender") {
-                    ForEach(radio.stations(in: nil)) { row($0) }
+                if !radio.stations(in: nil).isEmpty {
+                    Section("Meine Sender") {
+                        ForEach(radio.stations(in: nil)) { row($0) }
+                    }
                 }
                 if !radio.folders.isEmpty {
                     Section("Ordner") {
@@ -38,6 +42,17 @@ struct StationsView: View {
                                 Button("Ordner löschen", role: .destructive) { radio.deleteFolder(folder) }
                             }
                         }
+                    }
+                }
+            }
+            .overlay {
+                if radio.stations.isEmpty {
+                    ContentUnavailableView {
+                        Label("Noch keine Sender", systemImage: "radio")
+                    } description: {
+                        Text("Suche Sender im freien Verzeichnis radio-browser.info oder füge eine Stream-URL von Hand hinzu.")
+                    } actions: {
+                        Button("Sender hinzufügen", action: onAdd).buttonStyle(.borderedProminent)
                     }
                 }
             }

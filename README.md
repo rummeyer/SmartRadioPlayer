@@ -73,7 +73,7 @@ Your stations as tiles or as a list (the two buttons on the top right). Point at
 
 - **Folders work as on the iPhone.** Drop one station on another and they share a new folder. Drop a station on a folder to file it, and drag within a folder to change the order. *New Folder* makes an empty one.
 - **The filter button** (top right, as in Apple Music) shows all stations or only your favorites, sorted your own way or by name.
-- The free channels of Klassik Radio come with the app: Live, Movie and Games on Home, the theme channels in folders.
+- The app starts empty: add stations from the radio-browser.info directory or by stream URL, and sort them into folders.
 
 ### Add Station
 

@@ -4,12 +4,14 @@ import SwiftUI
 /// Leiste über der Tab-Leiste: Cover, Titel, Play und Weiter. Tippen öffnet den großen Player.
 struct MiniPlayerBar: View {
     @EnvironmentObject private var radio: RadioController
+    /// Im Tab-Leisten-Zubehör (iOS 26.1) liefert das System Hintergrund und Form.
+    var inAccessory = false
     let open: () -> Void
 
     var body: some View {
         let now = radio.nowPlaying
         HStack(spacing: 12) {
-            Artwork(url: now.artworkURL ?? radio.station.artworkURL, size: 44,
+            Artwork(url: now.artworkURL ?? radio.station.artworkURL, size: inAccessory ? 32 : 44,
                     placeholder: now.isAd ? "megaphone" : "music.note", corner: 8,
                     isLogo: now.artworkURL == nil)
             VStack(alignment: .leading, spacing: 2) {
@@ -30,14 +32,28 @@ struct MiniPlayerBar: View {
             .disabled(radio.nextTrackStart == nil)
         }
         .buttonStyle(.plain)
-        .padding(.horizontal, 12)
-        .padding(.vertical, 8)
-        .background(.regularMaterial, in: RoundedRectangle(cornerRadius: 16, style: .continuous))
-        .shadow(color: .black.opacity(0.12), radius: 10, y: 3)
-        .padding(.horizontal, 10)
-        .padding(.bottom, 6)
+        .modifier(MiniPlayerChrome(enabled: !inAccessory))
         .contentShape(Rectangle())
         .onTapGesture(perform: open)
+    }
+}
+
+/// Eigene Kapsel mit Schatten für die Leiste vor iOS 26.1.
+private struct MiniPlayerChrome: ViewModifier {
+    let enabled: Bool
+
+    func body(content: Content) -> some View {
+        if enabled {
+            content
+                .padding(.horizontal, 12)
+                .padding(.vertical, 8)
+                .background(.regularMaterial, in: RoundedRectangle(cornerRadius: 16, style: .continuous))
+                .shadow(color: .black.opacity(0.12), radius: 10, y: 3)
+                .padding(.horizontal, 10)
+                .padding(.bottom, 6)
+        } else {
+            content.padding(.horizontal, 14)
+        }
     }
 }
 

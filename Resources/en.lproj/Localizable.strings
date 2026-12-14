@@ -209,3 +209,5 @@
 "Letzten Sender beim Start abspielen" = "Play last station on launch";
 "Pausiert nimmt die App im Hintergrund weiter auf. Auf dem iPhone reicht der Puffer bis zu einer Stunde zurück." = "When paused, the app keeps recording in the background. On iPhone the buffer reaches back up to one hour.";
 "Fertig" = "Done";
+"Noch keine Sender" = "No Stations Yet";
+"Suche Sender im freien Verzeichnis radio-browser.info oder füge eine Stream-URL von Hand hinzu." = "Search the open directory radio-browser.info or add a stream URL by hand.";
