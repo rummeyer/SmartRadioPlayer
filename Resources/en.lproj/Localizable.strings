@@ -188,3 +188,5 @@
 "Keine Musik" = "No Music";
 "Moderation und Nachrichten am Klang erkennen" = "Detect talk and news by sound";
 "Erkennt Sprache direkt auf dem Mac, auch wenn der Sender den Songtitel stehen lässt." = "Detects speech right on your Mac, even when the station leaves the song title showing.";
+"Nimmt auf" = "Recording";
+"Wird gerade aufgenommen" = "Being recorded right now";

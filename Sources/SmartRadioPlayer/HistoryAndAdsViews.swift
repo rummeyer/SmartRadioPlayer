@@ -4,8 +4,18 @@ import SwiftUI
 struct HistoryView: View {
     @EnvironmentObject private var radio: RadioController
 
+    /// Titel im Vorlauf; läuft am Live-Ende gerade keine Musik, trotzdem zeigen, wo aufgenommen wird.
+    private var upcomingWithRecording: [TitleInfo] {
+        var upcoming = radio.upcomingTitles
+        if let live = radio.snapshot.titleEvents.last, live.isAd, let play = radio.snapshot.playTime,
+           live.time > play + 0.5 {
+            upcoming.append(live)
+        }
+        return upcoming
+    }
+
     var body: some View {
-        let upcoming = radio.upcomingTitles
+        let upcoming = upcomingWithRecording
         if radio.history.isEmpty && upcoming.isEmpty {
             ContentUnavailableView("Noch nichts gehört", systemImage: "clock",
                                    description: Text("Gespielte Titel erscheinen hier – mit Shazam-Infos, sobald erkannt."))
@@ -15,7 +25,10 @@ struct HistoryView: View {
                     Section("Im Vorlauf") {
                         // Nächster Titel zuerst.
                         ForEach(upcoming) { event in
-                            UpcomingRow(event: event, playTime: radio.snapshot.playTime ?? 0)
+                            UpcomingRow(event: event, playTime: radio.snapshot.playTime ?? 0,
+                                        duration: radio.titleDuration(at: event.time)
+                                            ?? (radio.snapshot.liveTime - event.time),
+                                        recording: event.time == radio.snapshot.titleEvents.last?.time)
                                 .contentShape(Rectangle())
                                 .onTapGesture { radio.jump(to: event.time) }
                                 .help("Hierhin springen")
@@ -24,7 +37,9 @@ struct HistoryView: View {
                 }
                 Section("Gespielt") {
                     ForEach(radio.history) { item in
-                        HistoryRow(item: item, jumpable: radio.canJump(to: item), current: radio.isCurrent(item))
+                        HistoryRow(item: item, jumpable: radio.canJump(to: item), current: radio.isCurrent(item),
+                                   recording: radio.isCurrent(item)
+                                       && item.eventTime == radio.snapshot.titleEvents.last?.time)
                             .contentShape(Rectangle())
                             .onTapGesture { if radio.canJump(to: item) { radio.jump(to: item.eventTime) } }
                             .help(radio.canJump(to: item) ? Text("Hierhin springen") : Text("Nicht mehr im Puffer"))
@@ -41,24 +56,71 @@ struct HistoryView: View {
 private struct UpcomingRow: View {
     let event: TitleInfo
     let playTime: Double
+    /// Länge; beim gerade aufgenommenen Titel die bisher aufgenommene Länge.
+    let duration: Double
+    /// Dieser Titel wird gerade aufgenommen (Live-Ende).
+    var recording = false
 
     var body: some View {
-        let parts = splitStreamTitle(event.title)
+        let parts = event.isAd ? (main: String(localized: "Keine Musik"), secondary: Optional(event.title))
+                               : splitStreamTitle(event.title)
         HStack(spacing: 12) {
-            Image(systemName: "play.circle")
-                .font(.system(size: 22))
-                .foregroundStyle(.secondary)
-                .frame(width: 40, height: 40)
+            Group {
+                if recording {
+                    RecordingDot()
+                } else {
+                    Image(systemName: "play.circle")
+                        .font(.system(size: 22))
+                        .foregroundStyle(.secondary)
+                }
+            }
+            .frame(width: 40, height: 40)
             VStack(alignment: .leading, spacing: 2) {
                 Text(parts.main).font(.system(size: 13, weight: .medium)).lineLimit(1)
                 Text(parts.secondary ?? "").font(.system(size: 11)).foregroundStyle(.secondary).lineLimit(1)
             }
             Spacer()
+            if recording {
+                Text("Nimmt auf")
+                    .font(.system(size: 10, weight: .semibold))
+                    .foregroundStyle(.red)
+            }
             Text("in \(formatDuration(event.time - playTime))")
                 .font(.system(size: 10).monospacedDigit())
                 .foregroundStyle(.secondary)
+            DurationLabel(seconds: duration, running: recording)
         }
         .padding(.vertical, 2)
+    }
+}
+
+/// Titellänge rechts in der Zeile; „…“ hinter noch laufenden Titeln.
+private struct DurationLabel: View {
+    let seconds: Double?
+    var running = false
+
+    var body: some View {
+        Text(seconds.map { formatDuration($0) + (running ? " …" : "") } ?? (running ? "…" : ""))
+            .font(.system(size: 12).monospacedDigit())
+            .foregroundStyle(.secondary)
+            .frame(width: 58, alignment: .trailing)
+    }
+}
+
+/// Rot blinkender Aufnahmepunkt.
+private struct RecordingDot: View {
+    @State private var on = true
+
+    var body: some View {
+        Circle()
+            .fill(Color.red)
+            .frame(width: 14, height: 14)
+            .overlay(Circle().stroke(Color.red.opacity(0.35), lineWidth: 4).scaleEffect(1.5))
+            .opacity(on ? 1 : 0.2)
+            .onAppear {
+                withAnimation(.easeInOut(duration: 0.7).repeatForever(autoreverses: true)) { on = false }
+            }
+            .help("Wird gerade aufgenommen")
     }
 }
 
@@ -66,6 +128,8 @@ private struct HistoryRow: View {
     let item: HistoryItem
     let jumpable: Bool
     let current: Bool
+    /// Läuft gerade und wird zugleich noch aufgenommen (Wiedergabe nahe Live).
+    var recording = false
 
     var body: some View {
         HStack(spacing: 12) {
@@ -84,6 +148,12 @@ private struct HistoryRow: View {
                 Text(item.subtitle).font(.system(size: 11)).foregroundStyle(.secondary).lineLimit(1)
             }
             Spacer()
+            if recording {
+                RecordingDot()
+                Text("Nimmt auf")
+                    .font(.system(size: 10, weight: .semibold))
+                    .foregroundStyle(.red)
+            }
             if item.track != nil {
                 Image(systemName: "shazam.logo.fill")
                     .foregroundStyle(Color(red: 0.0, green: 0.53, blue: 1.0))
@@ -95,6 +165,7 @@ private struct HistoryRow: View {
             }
             .font(.system(size: 10))
             .foregroundStyle(.secondary)
+            DurationLabel(seconds: item.duration, running: item.duration == nil && current)
             if let url = item.track?.appleMusicURL ?? item.track?.webURL {
                 Link(destination: url) { Image(systemName: "arrow.up.right.square") }
                     .help("In Apple Music öffnen")

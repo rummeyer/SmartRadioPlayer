@@ -14,6 +14,8 @@ struct HistoryItem: Codable, Identifiable, Equatable {
     var track: RecognizedTrack?
     /// Aufnahme-Sitzung; nur Einträge der laufenden Sitzung liegen noch im Puffer.
     var session: UUID?
+    /// Länge des Titels in Sekunden, sobald der nächste Titel begonnen hat.
+    var duration: Double?
 
     var title: String { track?.title ?? splitStreamTitle(streamTitle).main }
     var subtitle: String {
@@ -191,6 +193,7 @@ final class RadioController: ObservableObject {
             play()
         }
         updateHistory()
+        fillHistoryDurations()
         scheduleRecognition()
         probeOpenAdBlock()
         analyzeSpeech()
@@ -328,6 +331,25 @@ final class RadioController: ObservableObject {
     }
 
     // MARK: Verlauf
+
+    /// Länge eines Titels: bis zum nächsten Titelwechsel (nil, solange er noch läuft).
+    func titleDuration(at time: Double) -> Double? {
+        let events = snapshot.titleEvents
+        guard let i = events.firstIndex(where: { $0.time == time }), i + 1 < events.count else { return nil }
+        return events[i + 1].time - time
+    }
+
+    /// Trägt Längen nach, sobald der nächste Titel begonnen hat.
+    private func fillHistoryDurations() {
+        var changed = false
+        for i in history.indices where history[i].duration == nil && history[i].session == sessionID {
+            if let d = titleDuration(at: history[i].eventTime) {
+                history[i].duration = d
+                changed = true
+            }
+        }
+        if changed { saveHistory() }
+    }
 
     private func updateHistory() {
         guard isPlaying, let current = snapshot.currentTitle, !current.isAd,
