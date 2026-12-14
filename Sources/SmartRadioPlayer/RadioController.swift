@@ -601,14 +601,17 @@ final class RadioController: ObservableObject {
         return s.titleEvents.first { !$0.isAd && $0.time > now + 0.5 && $0.time < s.liveTime - 1 }?.time
     }
 
-    /// Ziel für „Zurück“: Anfang des laufenden Titels, nach den ersten Sekunden davor der vorherige Titel.
+    /// Ab so vielen Sekunden im Titel springt „Zurück“ an dessen Anfang, davor zum vorherigen Titel.
+    static let restartThreshold = 10.0
+
+    /// Ziel für „Zurück“: Läuft der Titel länger als 10 s, sein Anfang; sonst der Anfang des vorherigen Titels.
     var previousTrackStart: Double? {
         let s = snapshot
         guard let now = s.playTime else { return nil }
         let songs = s.titleEvents.filter { !$0.isAd }
         guard let current = songs.last(where: { $0.time <= now }) else { return nil }
         let start = max(current.time, s.oldestTime)
-        if now - start > 3 { return start }
+        if now - start > Self.restartThreshold { return start }
         return songs.last(where: { $0.time < current.time - 0.5 }).map { max($0.time, s.oldestTime) }
             ?? (now - s.oldestTime > 3 ? s.oldestTime : nil)
     }

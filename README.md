@@ -53,7 +53,7 @@ The bar at the bottom is always there, whichever tab is open.
 
 | Control | What it does |
 |---|---|
-| ⏮ / ⏭ | **Previous / next track.** Back goes to the start of the current song, or to the previous one in its first three seconds. Next only works when the next song is already in the buffer, otherwise it is greyed out. Sections without music are skipped either way. |
+| ⏮ / ⏭ | **Previous / next track.** Back restarts the current song once it has played for more than 10 seconds; within its first 10 seconds it goes to the start of the previous song. Next only works when the next song is already in the buffer, otherwise it is greyed out. Sections without music are skipped either way. |
 | ↺30 / ↻30 | 30 seconds back or forward. |
 | ▶︎ / ❚❚ | Play and pause. Pausing never stops the recording, so the head start grows while you are away. |
 | Cover | The song's cover from Shazam, or the station logo. A click opens the [mini player](#mini-player). |
