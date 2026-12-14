@@ -36,7 +36,7 @@ struct ContentView: View {
                 .clipped()
                 .environment(\.layoutWidth, width)
         }
-        .frame(minWidth: 540, minHeight: 207)
+        .frame(minWidth: 540, minHeight: 206)
         .background(Color.windowSurface)
         .background(WindowAccessor { MainWindowTracker.shared.attach($0) })
         .onAppear { MainWindowTracker.shared.openWindow = { openWindow(id: "main") } }
@@ -57,11 +57,12 @@ struct ContentView: View {
                     case .ads: AdsView()
                     }
                 }
-                .frame(maxWidth: .infinity, minHeight: 0, maxHeight: .infinity, alignment: .topLeading)
+                .frame(minWidth: 0, maxWidth: .infinity, minHeight: 0, maxHeight: .infinity, alignment: .topLeading)
                 .clipped()
                 .padding(.bottom, 100)
             }
             PlayerBar()
+                .frame(minWidth: 0, maxWidth: .infinity)
                 .padding(.horizontal, 22)
                 .padding(.bottom, 18)
         }

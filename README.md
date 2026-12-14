@@ -68,7 +68,7 @@ A mini player (⌥⌘M, or click the artwork in the player bar) shows the cover 
 
 ## Download
 
-A ready-built app is attached to each [release](https://github.com/rummeyer/SmartRadioPlayer/releases/latest). Unzip it and move *SmartRadioPlayer.app* to *Applications*. The app is signed with a development certificate but not notarized, so on first launch macOS asks for confirmation: open it with right-click → *Open*, or allow it under *System Settings → Privacy & Security*.
+A ready-built, notarized app is attached to each [release](https://github.com/rummeyer/SmartRadioPlayer/releases/latest). Unzip it and move *SmartRadioPlayer.app* to *Applications*. Requires macOS 14 or later on Apple silicon.
 
 ## Building
 
@@ -77,6 +77,7 @@ swift build                 # build
 swift test                  # unit tests
 swift run SmartRadioPlayer  # run from the terminal
 scripts/make-app.sh         # build/SmartRadioPlayer.app, signed, with icon and languages
+scripts/release.sh          # Developer ID signed, notarized zip in build/release
 ```
 
 `make-app.sh` builds a release, makes the app icon from `Resources/AppIcon.png`, copies the languages and signs the app with the *Apple Development* certificate of the team in `TEAM_ID`. Set `TEAM_ID` to your own team, or `SIGN_IDENTITY` to a certificate by name.

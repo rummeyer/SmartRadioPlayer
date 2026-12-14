@@ -605,6 +605,7 @@ struct StationEditor: View {
 
 struct AddStationView: View {
     @EnvironmentObject private var radio: RadioController
+    @Environment(\.layoutWidth) private var layoutWidth
     private enum Mode { case search, manual }
     @State private var mode: Mode = .search
     @State private var query = ""
@@ -623,11 +624,17 @@ struct AddStationView: View {
                     Text("Startseite").tag(String?.none)
                     ForEach(radio.folders, id: \.self) { Text($0).tag(String?.some($0)) }
                 }
-                .frame(width: 260)
-                Spacer()
+                .frame(maxWidth: 260)
+                Spacer(minLength: 8)
                 PillGroup {
-                    PillButton(title: "Suche", icon: "magnifyingglass", selected: mode == .search) { mode = .search }
-                    PillButton(title: "Manuell hinzufügen", icon: "plus", selected: mode == .manual) { mode = .manual }
+                    PillButton(title: layoutWidth.isCompact ? "" : "Suche", icon: "magnifyingglass",
+                               selected: mode == .search) { mode = .search }
+                        .help("Suche")
+                        .accessibilityLabel(Text("Suche"))
+                    PillButton(title: layoutWidth.isCompact ? "" : "Manuell hinzufügen", icon: "plus",
+                               selected: mode == .manual) { mode = .manual }
+                        .help("Manuell hinzufügen")
+                        .accessibilityLabel(Text("Manuell hinzufügen"))
                 }
             }
             .font(.system(size: 12))
