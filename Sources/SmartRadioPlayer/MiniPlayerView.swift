@@ -20,7 +20,7 @@ struct MiniPlayerView: View {
             if hovering { overlay(now).transition(.opacity) }
             infoStrip(now)
         }
-        .frame(minWidth: 220, idealWidth: 320, maxWidth: .infinity, minHeight: 220, idealHeight: 320, maxHeight: .infinity)
+        .frame(maxWidth: .infinity, maxHeight: .infinity)
         .clipped()
         .background(Color.black)
         .ignoresSafeArea()
@@ -29,7 +29,12 @@ struct MiniPlayerView: View {
             if let window { setButtonsVisible(h, in: window) }
         }
         .background(WindowAccessor { w in
-            if window !== w { window = w }
+            if window !== w {
+                window = w
+                // Einmalig beim Öffnen: ein gespeicherter, nicht quadratischer Rahmen wird quadratisch.
+                let side = max(240, min(w.frame.width, w.frame.height))
+                if abs(w.frame.width - w.frame.height) > 1 { w.setContentSize(NSSize(width: side, height: side)) }
+            }
             configure(w)
         })
         .onChange(of: onTop) { _, _ in if let window { configure(window) } }
@@ -136,7 +141,10 @@ struct MiniPlayerView: View {
         w.titleVisibility = .hidden
         w.isMovableByWindowBackground = true
         // Musik-Cover sind quadratisch: das Fenster behält beim Ziehen dieses Seitenverhältnis.
-        if w.contentAspectRatio != NSSize(width: 1, height: 1) { w.contentAspectRatio = NSSize(width: 1, height: 1) }
+        // Gleiche Mindestgröße für Breite und Höhe, sonst springt das Fenster am Minimum.
+        let square = NSSize(width: 1, height: 1), minimum = NSSize(width: 240, height: 240)
+        if w.contentAspectRatio != square { w.contentAspectRatio = square }
+        if w.contentMinSize != minimum { w.contentMinSize = minimum; w.minSize = minimum }
         setButtonsVisible(hovering, in: w)
     }
 
