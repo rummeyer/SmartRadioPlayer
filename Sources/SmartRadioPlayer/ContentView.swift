@@ -28,11 +28,11 @@ struct ContentView: View {
 
     var body: some View {
         GeometryReader { geo in
-            let width = LayoutWidth(geo.size.width)
+            let width = LayoutWidth(geo.size.width, height: geo.size.height)
             main
                 .environment(\.layoutWidth, width)
         }
-        .frame(minWidth: 480, minHeight: 380)
+        .frame(minWidth: 540, minHeight: 290)
         .background(Color.windowSurface)
         .background(WindowAccessor { MainWindowTracker.shared.attach($0) })
         .onAppear { MainWindowTracker.shared.openWindow = { openWindow(id: "main") } }
@@ -66,7 +66,13 @@ struct ContentView: View {
 /// Wie viel Platz das Fenster bietet – kleinere Fenster blenden Texte und Nebensächliches aus.
 struct LayoutWidth: Equatable {
     let value: CGFloat
-    init(_ value: CGFloat) { self.value = value }
+    var height: CGFloat = 1000
+    init(_ value: CGFloat, height: CGFloat = 1000) {
+        self.value = value
+        self.height = height
+    }
+    /// Sehr flaches Fenster: Senderliste zeigt nur noch den laufenden Sender.
+    var isFlat: Bool { height < 400 }
     /// Unter ~760 pt: Icons ohne Beschriftung, Lautstärkeregler ausgeblendet.
     var isCompact: Bool { value < 760 }
     /// Unter ~600 pt: auch ±30 s und Nebenknöpfe ausgeblendet.
@@ -298,6 +304,8 @@ struct DelayBadge: View {
         Button { radio.goLive() } label: {
             Text(text)
                 .font(.system(size: 10, weight: .bold).monospacedDigit())
+                .lineLimit(1)
+                .fixedSize()
                 .padding(.horizontal, 8)
                 .padding(.vertical, 3)
                 .background(Capsule().fill(radio.isLive ? Color.red : Color.primary.opacity(0.08)))

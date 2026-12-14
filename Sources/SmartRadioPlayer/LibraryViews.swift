@@ -34,8 +34,16 @@ struct LibraryView: View {
 
     var body: some View {
         VStack(spacing: 0) {
-            header
-            ScrollView { content }
+            if layoutWidth.isFlat {
+                // Ganz flaches Fenster: nur der laufende Sender.
+                StationRow(station: radio.station, actions: StationActions(
+                    edit: { editing = $0 }, delete: { deleting = $0 }, dropOnStation: { _, _ in }))
+                    .padding(.horizontal, 16)
+                    .padding(.top, 10)
+            } else {
+                header
+                ScrollView { content }
+            }
         }
         .sheet(item: $editing) { StationEditor(station: $0, isNew: false) }
         .confirmationDialog("„\(deleting?.name ?? "")“ löschen?", isPresented: Binding(
