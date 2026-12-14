@@ -37,8 +37,8 @@ struct HistoryView: View {
                     }
                 }
                 if layoutWidth.isFlat {
-                    // Flaches Fenster: ohne Überschrift und Trennlinie, nur die Titel.
-                    playedRows.listRowSeparator(.hidden)
+                    // Flaches Fenster: ohne Überschrift, nur die Titel.
+                    playedRows
                 } else {
                     Section("Gespielt") { playedRows }
                 }
