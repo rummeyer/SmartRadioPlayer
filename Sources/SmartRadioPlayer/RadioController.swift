@@ -602,7 +602,6 @@ final class PlaybackOutput {
         self.engine = engine
         direct = AudioQueuePlayer { maxBytes, maxPackets in engine.nextFrames(maxBytes: maxBytes, maxPackets: maxPackets) }
         av = AVPlayerOutput { maxBytes, maxPackets in engine.nextFrames(maxBytes: maxBytes, maxPackets: maxPackets) }
-        av.server.onLog = { [weak engine] text in engine?.note(text) }
         av.server.onDiscardedServe = { [weak engine] seconds in engine?.seek(by: -seconds) }
     }
 
