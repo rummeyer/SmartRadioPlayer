@@ -65,26 +65,18 @@ private struct UpcomingRow: View {
         let parts = event.isAd ? (main: String(localized: "Keine Musik"), secondary: Optional(event.title))
                                : splitStreamTitle(event.title)
         HStack(spacing: 12) {
-            Group {
-                if recording {
-                    RecordingDot()
-                } else {
-                    Image(systemName: "play.circle")
-                        .font(.system(size: 22))
-                        .foregroundStyle(.secondary)
-                }
-            }
-            .frame(width: 40, height: 40)
+            Image(systemName: "play.circle")
+                .font(.system(size: 22))
+                .foregroundStyle(.secondary)
+                .frame(width: 40, height: 40)
             VStack(alignment: .leading, spacing: 2) {
-                Text(parts.main).font(.system(size: 13, weight: .medium)).lineLimit(1)
+                HStack(spacing: 6) {
+                    if recording { RecordingDot() }
+                    Text(parts.main).font(.system(size: 13, weight: .medium)).lineLimit(1)
+                }
                 Text(parts.secondary ?? "").font(.system(size: 11)).foregroundStyle(.secondary).lineLimit(1)
             }
             Spacer()
-            if recording {
-                Text("Nimmt auf")
-                    .font(.system(size: 10, weight: .semibold))
-                    .foregroundStyle(.red)
-            }
             Text("in \(formatDuration(event.time - playTime))")
                 .font(.system(size: 10).monospacedDigit())
                 .foregroundStyle(.secondary)
@@ -107,18 +99,17 @@ private struct DurationLabel: View {
     }
 }
 
-/// Rot blinkender Aufnahmepunkt.
+/// Kleiner, sanft pulsierender roter Punkt: hier wird gerade aufgenommen.
 private struct RecordingDot: View {
-    @State private var on = true
+    @State private var dim = false
 
     var body: some View {
         Circle()
             .fill(Color.red)
-            .frame(width: 14, height: 14)
-            .overlay(Circle().stroke(Color.red.opacity(0.35), lineWidth: 4).scaleEffect(1.5))
-            .opacity(on ? 1 : 0.2)
+            .frame(width: 7, height: 7)
+            .opacity(dim ? 0.3 : 1)
             .onAppear {
-                withAnimation(.easeInOut(duration: 0.7).repeatForever(autoreverses: true)) { on = false }
+                withAnimation(.easeInOut(duration: 1).repeatForever(autoreverses: true)) { dim = true }
             }
             .help("Wird gerade aufgenommen")
     }
@@ -144,16 +135,13 @@ private struct HistoryRow: View {
                 }
             }
             VStack(alignment: .leading, spacing: 2) {
-                Text(item.title).font(.system(size: 13, weight: current ? .semibold : .medium)).lineLimit(1)
+                HStack(spacing: 6) {
+                    if recording { RecordingDot() }
+                    Text(item.title).font(.system(size: 13, weight: current ? .semibold : .medium)).lineLimit(1)
+                }
                 Text(item.subtitle).font(.system(size: 11)).foregroundStyle(.secondary).lineLimit(1)
             }
             Spacer()
-            if recording {
-                RecordingDot()
-                Text("Nimmt auf")
-                    .font(.system(size: 10, weight: .semibold))
-                    .foregroundStyle(.red)
-            }
             if item.track != nil {
                 Image(systemName: "shazam.logo.fill")
                     .foregroundStyle(Color(red: 0.0, green: 0.53, blue: 1.0))
