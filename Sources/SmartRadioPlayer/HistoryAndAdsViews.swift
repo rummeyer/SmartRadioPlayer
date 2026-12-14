@@ -3,6 +3,7 @@ import SwiftUI
 
 struct HistoryView: View {
     @EnvironmentObject private var radio: RadioController
+    @Environment(\.layoutWidth) private var layoutWidth
 
     /// Titel im Vorlauf; läuft am Live-Ende gerade keine Musik, trotzdem zeigen, wo aufgenommen wird.
     private var upcomingWithRecording: [TitleInfo] {
@@ -21,7 +22,7 @@ struct HistoryView: View {
                                    description: Text("Gespielte Titel erscheinen hier – mit Shazam-Infos, sobald erkannt."))
         } else {
             List {
-                if !upcoming.isEmpty {
+                if !upcoming.isEmpty && !layoutWidth.isFlat {
                     Section("Im Vorlauf") {
                         // Nächster Titel zuerst.
                         ForEach(upcoming) { event in
@@ -35,7 +36,20 @@ struct HistoryView: View {
                         }
                     }
                 }
-                Section("Gespielt") {
+                if layoutWidth.isFlat {
+                    // Flaches Fenster: ohne Überschrift und Trennlinie, nur die Titel.
+                    playedRows.listRowSeparator(.hidden)
+                } else {
+                    Section("Gespielt") { playedRows }
+                }
+            }
+            .scrollContentBackground(.hidden)
+            .padding(.horizontal, 10)
+            .contextMenu { Button("Verlauf leeren") { radio.clearHistory() } }
+        }
+    }
+
+    private var playedRows: some View {
                     ForEach(radio.history) { item in
                         HistoryRow(item: item, jumpable: radio.canJump(to: item), current: radio.isCurrent(item),
                                    recording: radio.isCurrent(item)
@@ -44,12 +58,6 @@ struct HistoryView: View {
                             .onTapGesture { if radio.canJump(to: item) { radio.jump(to: item.eventTime) } }
                             .help(radio.canJump(to: item) ? Text("Hierhin springen") : Text("Nicht mehr im Puffer"))
                     }
-                }
-            }
-            .scrollContentBackground(.hidden)
-            .padding(.horizontal, 10)
-            .contextMenu { Button("Verlauf leeren") { radio.clearHistory() } }
-        }
     }
 }
 
