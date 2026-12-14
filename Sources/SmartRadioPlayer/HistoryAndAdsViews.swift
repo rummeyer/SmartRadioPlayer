@@ -33,6 +33,14 @@ struct HistoryView: View {
                                 .contentShape(Rectangle())
                                 .onTapGesture { radio.jump(to: event.time) }
                                 .help("Hierhin springen")
+                                .contextMenu {
+                                    Button("Hierhin springen") { radio.jump(to: event.time) }
+                                    Button("Als MP3 sichern …") {
+                                        let parts = splitStreamTitle(event.title)
+                                        radio.saveMP3(eventTime: event.time, title: parts.main, artist: parts.secondary)
+                                    }
+                                    .disabled(event.isAd || !radio.canSave(eventTime: event.time))
+                                }
                         }
                     }
                 }
@@ -57,6 +65,17 @@ struct HistoryView: View {
                             .contentShape(Rectangle())
                             .onTapGesture { if radio.canJump(to: item) { radio.jump(to: item.eventTime) } }
                             .help(radio.canJump(to: item) ? Text("Hierhin springen") : Text("Nicht mehr im Puffer"))
+                            .contextMenu {
+                                Button("Hierhin springen") { radio.jump(to: item.eventTime) }
+                                    .disabled(!radio.canJump(to: item))
+                                Button("Als MP3 sichern …") { radio.saveMP3(item) }
+                                    .disabled(!radio.canSave(item))
+                                if let url = item.track?.appleMusicURL ?? item.track?.webURL {
+                                    Link("In Apple Music öffnen", destination: url)
+                                }
+                                Divider()
+                                Button("Verlauf leeren") { radio.clearHistory() }
+                            }
                     }
     }
 }
@@ -150,11 +169,14 @@ private struct HistoryRow: View {
                 Text(item.subtitle).font(.system(size: 11)).foregroundStyle(.secondary).lineLimit(1)
             }
             Spacer()
-            if item.track != nil {
-                Image(systemName: "shazam.logo.fill")
-                    .foregroundStyle(Color(red: 0.0, green: 0.53, blue: 1.0))
-                    .help("Von Shazam erkannt")
+            Group {
+                if item.track != nil {
+                    Image(systemName: "shazam.logo.fill")
+                        .foregroundStyle(Color(red: 0.0, green: 0.53, blue: 1.0))
+                        .help("Von Shazam erkannt")
+                }
             }
+            .frame(width: 18)
             VStack(alignment: .trailing, spacing: 2) {
                 Text(item.date.formatted(date: .omitted, time: .shortened))
                 Text(item.stationName)
@@ -162,10 +184,14 @@ private struct HistoryRow: View {
             .font(.system(size: 10))
             .foregroundStyle(.secondary)
             DurationLabel(seconds: item.duration, running: item.duration == nil && current)
-            if let url = item.track?.appleMusicURL ?? item.track?.webURL {
-                Link(destination: url) { Image(systemName: "arrow.up.right.square") }
-                    .help("In Apple Music öffnen")
+            // Feste Breite, damit Uhrzeit und Länge in allen Zeilen bündig stehen.
+            Group {
+                if let url = item.track?.appleMusicURL ?? item.track?.webURL {
+                    Link(destination: url) { Image(systemName: "arrow.up.right.square") }
+                        .help("In Apple Music öffnen")
+                }
             }
+            .frame(width: 18)
         }
         .padding(.vertical, 2)
         .opacity(jumpable || current ? 1 : 0.55)

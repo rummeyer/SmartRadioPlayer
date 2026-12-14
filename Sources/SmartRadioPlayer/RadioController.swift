@@ -2,6 +2,7 @@ import AppKit
 import Foundation
 import SmartRadioCore
 import SwiftUI
+import UniformTypeIdentifiers
 
 /// Ein tatsächlich gehörter Titel (für den Wiedergabeverlauf).
 struct HistoryItem: Codable, Identifiable, Equatable {
@@ -339,6 +340,45 @@ final class RadioController: ObservableObject {
         return events[i + 1].time - time
     }
 
+    // MARK: Als MP3 sichern
+
+    /// Liegt der Titel vollständig im Puffer (nächster Titel hat schon begonnen)?
+    func canSave(eventTime: Double) -> Bool {
+        let s = snapshot
+        return eventTime >= s.oldestTime && titleDuration(at: eventTime) != nil
+    }
+
+    func canSave(_ item: HistoryItem) -> Bool {
+        item.session == sessionID && item.stationID == station.id && canSave(eventTime: item.eventTime)
+    }
+
+    /// Speichert einen Titel aus dem Puffer als MP3 (mit ID3-Tag) über „Sichern unter“.
+    func saveMP3(eventTime: Double, title: String, artist: String?) {
+        guard let duration = titleDuration(at: eventTime) else { return }
+        let frames = engine.audio(from: eventTime, to: eventTime + duration)
+        guard !frames.isEmpty else { return }
+        let panel = NSSavePanel()
+        panel.allowedContentTypes = [.mp3]
+        let base = [artist, title].compactMap { $0?.isEmpty == false ? $0 : nil }.joined(separator: " - ")
+        panel.nameFieldStringValue = base.replacingOccurrences(of: "/", with: "-")
+            .replacingOccurrences(of: ":", with: "-") + ".mp3"
+        panel.canCreateDirectories = true
+        NSApp.activate(ignoringOtherApps: true)
+        guard panel.runModal() == .OK, let url = panel.url else { return }
+        var data = ID3Tag.make(title: title, artist: artist, album: station.name)
+        for frame in frames { data.append(frame.data) }
+        do {
+            try data.write(to: url)
+        } catch {
+            errorMessage = "Speichern fehlgeschlagen: \(error.localizedDescription)"
+        }
+    }
+
+    func saveMP3(_ item: HistoryItem) {
+        saveMP3(eventTime: item.eventTime, title: item.title,
+                artist: item.track?.artist ?? splitStreamTitle(item.streamTitle).secondary)
+    }
+
     /// Trägt Längen nach, sobald der nächste Titel begonnen hat.
     private func fillHistoryDurations() {
         var changed = false
@@ -357,6 +397,16 @@ final class RadioController: ObservableObject {
         lastHistoryEventTime = current.time
         // Beim Zurückspringen keinen zweiten Eintrag für denselben Titel anlegen.
         guard !history.contains(where: { $0.session == sessionID && $0.eventTime == current.time }) else { return }
+        // Derselbe Titel kurz nach einem Neustart oder Senderwechsel: Eintrag weiterverwenden statt doppeln.
+        if let first = history.first, first.stationID == station.id, first.streamTitle == current.title,
+           Date().timeIntervalSince(first.date) < 15 * 60 {
+            history[0].session = sessionID
+            history[0].eventTime = current.time
+            history[0].duration = nil
+            if history[0].track == nil { history[0].track = recognized[current.time] }
+            saveHistory()
+            return
+        }
         history.insert(HistoryItem(date: Date(), stationID: station.id, stationName: station.name,
                                    streamTitle: current.title, eventTime: current.time,
                                    track: recognized[current.time], session: sessionID), at: 0)
@@ -368,7 +418,18 @@ final class RadioController: ObservableObject {
         guard let data = try? Data(contentsOf: historyURL) else { return [] }
         let decoder = JSONDecoder()
         decoder.dateDecodingStrategy = .iso8601
-        return (try? decoder.decode([HistoryItem].self, from: data)) ?? []
+        let items = (try? decoder.decode([HistoryItem].self, from: data)) ?? []
+        // Doppelte Einträge (gleicher Titel kurz hintereinander, etwa durch Neustarts) zusammenfassen.
+        var result: [HistoryItem] = []
+        for item in items {
+            if let last = result.last, last.stationID == item.stationID, last.streamTitle == item.streamTitle,
+               abs(last.date.timeIntervalSince(item.date)) < 15 * 60 {
+                if result[result.count - 1].track == nil { result[result.count - 1].track = item.track }
+                continue
+            }
+            result.append(item)
+        }
+        return result
     }
 
     private func saveHistory() {

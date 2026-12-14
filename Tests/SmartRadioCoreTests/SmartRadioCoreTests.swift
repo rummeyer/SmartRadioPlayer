@@ -138,6 +138,15 @@ final class DetectionTests: XCTestCase {
         XCTAssertNil(AdSegmentTracker.brand(from: "Live"))
     }
 
+    func testID3Tag() {
+        let tag = ID3Tag.make(title: "Clair de lune", artist: "Debussy", album: "Klassik Radio")
+        XCTAssertEqual(Array(tag.prefix(5)), [0x49, 0x44, 0x33, 3, 0])            // "ID3", v2.3
+        let size = tag[6..<10].reduce(0) { ($0 << 7) | Int($1) }
+        XCTAssertEqual(size, tag.count - 10)
+        XCTAssertNotNil(tag.range(of: Data("TIT2".utf8)))
+        XCTAssertTrue(ID3Tag.make(title: nil, artist: "", album: nil).isEmpty)
+    }
+
     func testSpeechRuns() {
         func w(_ t: Double, _ speech: Double, _ music: Double) -> SpeechDetector.Window {
             SpeechDetector.Window(start: t, duration: 3, speech: speech, music: music)
