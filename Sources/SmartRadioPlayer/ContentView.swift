@@ -29,10 +29,14 @@ struct ContentView: View {
     var body: some View {
         GeometryReader { geo in
             let width = LayoutWidth(geo.size.width, height: geo.size.height)
+            // Feste Größe: Inhalt, der mehr Platz will (z. B. wechselnde Statistikwerte), darf die
+            // Player-Leiste nicht verschieben – er wird abgeschnitten bzw. scrollt.
             main
+                .frame(width: geo.size.width, height: geo.size.height)
+                .clipped()
                 .environment(\.layoutWidth, width)
         }
-        .frame(minWidth: 540, minHeight: 196)
+        .frame(minWidth: 540, minHeight: 207)
         .background(Color.windowSurface)
         .background(WindowAccessor { MainWindowTracker.shared.attach($0) })
         .onAppear { MainWindowTracker.shared.openWindow = { openWindow(id: "main") } }
@@ -53,7 +57,8 @@ struct ContentView: View {
                     case .ads: AdsView()
                     }
                 }
-                .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .topLeading)
+                .frame(maxWidth: .infinity, minHeight: 0, maxHeight: .infinity, alignment: .topLeading)
+                .clipped()
                 .padding(.bottom, 100)
             }
             PlayerBar()

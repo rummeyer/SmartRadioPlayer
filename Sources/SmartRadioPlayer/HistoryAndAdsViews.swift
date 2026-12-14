@@ -233,8 +233,8 @@ private struct Stat: View {
 
     var body: some View {
         VStack(alignment: .leading, spacing: 2) {
-            Text(label).font(.caption).foregroundStyle(.secondary)
-            Text(value).font(.title3.monospacedDigit())
+            Text(label).font(.caption).foregroundStyle(.secondary).lineLimit(1)
+            Text(value).font(.title3.monospacedDigit()).lineLimit(1)
         }
     }
 }
