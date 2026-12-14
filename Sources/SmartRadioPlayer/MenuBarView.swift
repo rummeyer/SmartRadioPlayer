@@ -33,6 +33,7 @@ struct MenuBarView: View {
         Button("Mit Shazam erkennen") { radio.recognizeNow() }
         Divider()
         Button("Fenster öffnen") { AppControl.showMainWindow() }
+        Button("Mini-Player") { MiniPlayer.show(openWindow) }
         SettingsLink { Text("Einstellungen …") }
         Button("Beenden") { NSApp.terminate(nil) }
             .keyboardShortcut("q")

@@ -173,3 +173,7 @@
 "AirPlay-fähig spielt über AVPlayer, damit der AirPlay-Knopf greift. Direkt reagiert schneller auf Sprünge, aber ohne AirPlay." = "AirPlay-capable plays through AVPlayer so the AirPlay button works. Direct reacts faster to skips, but without AirPlay.";
 "Ton einschalten" = "Unmute";
 "Stummschalten" = "Mute";
+"Mini-Player" = "Mini Player";
+"Mini-Player öffnen" = "Open Mini Player";
+"Großes Fenster" = "Full Window";
+"Immer im Vordergrund" = "Keep on Top";

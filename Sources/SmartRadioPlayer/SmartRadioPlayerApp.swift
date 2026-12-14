@@ -16,6 +16,15 @@ struct SmartRadioPlayerApp: App {
         .defaultSize(width: 900, height: 560)
         .commands { PlaybackCommands(radio: radio) }
 
+        Window("Mini-Player", id: "mini") {
+            MiniPlayerView()
+                .environmentObject(radio)
+        }
+        .windowStyle(.hiddenTitleBar)
+        .windowResizability(.contentSize)
+        .defaultSize(width: 320, height: 320)
+        .commandsRemoved()
+
         Settings {
             SettingsView()
                 .environmentObject(radio)
@@ -38,6 +47,7 @@ struct SmartRadioPlayerApp: App {
 /// Menü „Wiedergabe“ in der Menüleiste.
 struct PlaybackCommands: Commands {
     @ObservedObject var radio: RadioController
+    @Environment(\.openWindow) private var openWindow
 
     var body: some Commands {
         CommandMenu("Wiedergabe") {
@@ -63,6 +73,8 @@ struct PlaybackCommands: Commands {
         CommandGroup(after: .windowArrangement) {
             Button("Smart Radio Player") { AppControl.showMainWindow() }
                 .keyboardShortcut("0", modifiers: .command)
+            Button("Mini-Player") { MiniPlayer.show(openWindow) }
+                .keyboardShortcut("m", modifiers: [.command, .option])
         }
     }
 }

@@ -37,6 +37,8 @@ Private radio stations play ads, and a radio has no fast-forward. A stream does,
 
 **Knows the song.** With [Shazam](https://developer.apple.com/shazamkit/), the app recognizes each track — not through the microphone, but from the recorded audio itself. As the buffer runs ahead of what you hear, a track is often known before it plays: the cover, the performers and a link to Apple Music or Shazam appear in the player bar and the history. Clicking the Shazam button (⌘I) recognizes what you are hearing right now, from the last 11 seconds played; during an ad break whose title the station forgot to reset, a match ends the break.
 
+A mini player (⌥⌘M, or click the artwork in the player bar) shows the cover large in a small square window, with controls on hover; it can stay on top of other windows.
+
 **Your stations, in folders.** Station tiles or a list, and folders as on the iPhone: drop one station on another and they share a new folder, drop a station on a folder to file it, and within a folder dragging changes the order. Pencil and bin on every tile when you point at it, and *Move to* in its context menu. The 32 free channels of Klassik Radio come along — Live, Movie and Games on Home, and the theme channels in six folders by theme: composers, piano and new classics, mood, relax and lounge, film and stage, rock and jazz.
 
 **Adding stations.** **Add Station**: **Search** finds stations in [radio-browser.info](https://www.radio-browser.info), the open station directory; **Add Manually** takes a name, a stream URL and a cover. Each station can be edited later, ad rules included.

@@ -78,6 +78,7 @@ enum SettingsKey {
     static let playOnLaunch = "playOnLaunch"
     static let songLinkTarget = "songLinkTarget"
     static let audioOutput = "audioOutput"
+    static let miniPlayerOnTop = "miniPlayerOnTop"
 }
 
 @MainActor

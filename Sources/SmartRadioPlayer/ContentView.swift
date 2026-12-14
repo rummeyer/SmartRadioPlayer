@@ -138,6 +138,7 @@ struct ArtworkView: View {
 
 struct PlayerBar: View {
     @EnvironmentObject private var radio: RadioController
+    @Environment(\.openWindow) private var openWindow
     @AppStorage(SettingsKey.audioOutput) private var audioOutput = PlaybackOutput.Kind.airplay.rawValue
 
     var body: some View {
@@ -156,8 +157,11 @@ struct PlayerBar: View {
                 Button { radio.seek(30) } label: { Image(systemName: "forward.fill") }
                     .help("30 s vor")
 
-                ArtworkView(url: now.artworkURL ?? radio.station.artworkURL, size: 40,
-                            placeholder: now.isAd ? "megaphone" : "music.note")
+                Button { MiniPlayer.show(openWindow) } label: {
+                    ArtworkView(url: now.artworkURL ?? radio.station.artworkURL, size: 40,
+                                placeholder: now.isAd ? "megaphone" : "music.note")
+                }
+                .help("Mini-Player öffnen")
 
                 VStack(alignment: .leading, spacing: 2) {
                     Text(now.title)
