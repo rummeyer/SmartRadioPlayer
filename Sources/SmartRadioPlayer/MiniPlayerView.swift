@@ -10,17 +10,22 @@ struct MiniPlayerView: View {
     @AppStorage(SettingsKey.miniPlayerOnTop) private var onTop = false
     @State private var hovering = false
     @State private var window: NSWindow?
+    static let minSide: CGFloat = 240
+    @State private var titleBarInset: CGFloat = 28
 
     var body: some View {
         let now = radio.nowPlaying
-        ZStack(alignment: .bottom) {
-            MiniArtwork(url: (now.artworkURL ?? radio.station.artworkURL).map(Self.largeArtwork),
-                        placeholder: now.isAd ? "megaphone" : "music.note",
-                        isCover: now.artworkURL != nil)
-            if hovering { overlay(now).transition(.opacity) }
-            infoStrip(now)
-        }
-        .frame(maxWidth: .infinity, maxHeight: .infinity)
+        // Titel und Steuerelemente liegen als Overlay über dem Cover und beeinflussen damit
+        // die Mindestgröße des Fensters nicht – die bestimmt allein das quadratische Cover.
+        MiniArtwork(url: (now.artworkURL ?? radio.station.artworkURL).map(Self.largeArtwork),
+                    placeholder: now.isAd ? "megaphone" : "music.note",
+                    isCover: now.artworkURL != nil)
+        // SwiftUI rechnet die (unsichtbare) Titelleiste zur Mindesthöhe hinzu – hier abziehen,
+        // damit das Fenster am Minimum genau quadratisch ist.
+        .frame(minWidth: Self.minSide, maxWidth: .infinity,
+               minHeight: Self.minSide - titleBarInset, maxHeight: .infinity)
+        .overlay(alignment: .bottom) { infoStrip(now) }
+        .overlay { if hovering { overlay(now).transition(.opacity) } }
         .clipped()
         .background(Color.black)
         .ignoresSafeArea()
@@ -142,9 +147,10 @@ struct MiniPlayerView: View {
         w.isMovableByWindowBackground = true
         // Musik-Cover sind quadratisch: das Fenster behält beim Ziehen dieses Seitenverhältnis.
         // Gleiche Mindestgröße für Breite und Höhe, sonst springt das Fenster am Minimum.
-        let square = NSSize(width: 1, height: 1), minimum = NSSize(width: 240, height: 240)
+        let square = NSSize(width: 1, height: 1)
         if w.contentAspectRatio != square { w.contentAspectRatio = square }
-        if w.contentMinSize != minimum { w.contentMinSize = minimum; w.minSize = minimum }
+        let inset = w.frame.height - w.contentLayoutRect.height
+        if inset >= 0, inset < 80, abs(inset - titleBarInset) > 0.5 { titleBarInset = inset }
         setButtonsVisible(hovering, in: w)
     }
 
