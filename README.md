@@ -163,7 +163,7 @@ Closing the window only hides it: recording and buffer go on. The radio icon in 
   - **Skip** jumps to the end of the section once it is in the buffer, and mutes until then.
   - **Detect talk and news by sound** turns the sound analysis on or off.
   - **Safety Margin** (Off to 3 s, normally 1 s) cuts that much more before and after every section without music, so no scrap of an ad or a voice slips through. In return, a song may lose a moment at its start or end. Direct changes from one song to the next are not touched.
-  - **Head Start on Launch** sets how far behind live playback starts, at least 20 seconds. Playback begins once 20 seconds of music are in the buffer; until then the player shows *Buffering… 12 of 20 s*. Going on after a pause, or jumping to live or to a song, doesn't wait.
+  - **Head Start on Launch** sets how far behind live playback starts, at least 30 seconds. Playback begins once 30 seconds of music are in the buffer; until then the player shows *Buffering… 12 of 30 s*. Going on after a pause, or jumping to live or to a song, doesn't wait.
 - **Audio Output**: *AirPlay-capable* (default) or *Direct*, which reacts faster to skips but has no AirPlay.
 - **Music**: Shazam on or off, and whether songs open in Apple Music or Shazam.
 - **Data**: open the station list, clear the history.

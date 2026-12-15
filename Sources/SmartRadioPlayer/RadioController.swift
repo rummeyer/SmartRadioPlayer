@@ -211,7 +211,7 @@ final class RadioController: ObservableObject {
     }
 
     /// So viel Musik muss im Puffer liegen, bevor die Wiedergabe beginnt.
-    static let minimumBuffer = 20.0
+    static let minimumBuffer = 30.0
 
     /// Abstand zu Live beim Start: der gewünschte Vorlauf, mindestens aber `minimumBuffer`.
     private var startDelay: Double { max(startDelayMinutes * 60, Self.minimumBuffer) }
