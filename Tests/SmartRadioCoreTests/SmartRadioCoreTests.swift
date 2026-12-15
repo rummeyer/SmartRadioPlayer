@@ -371,7 +371,7 @@ final class EngineTests: XCTestCase {
                                            webURL: nil, shazamID: title, duration: duration), offset: offset, skew: skew)
     }
 
-    /// Werte aus einer Aufnahme von Klassik Radio Games: lauter falsche Treffer.
+    /// Werte aus dem Programm von Klassik Radio Games: lauter falsche Treffer.
     func testFollowerIgnoresFalseMatches() {
         var f = SongFollower()
         XCTAssertNil(f.add(match("Life", 66.31), window: 180))
@@ -395,7 +395,7 @@ final class EngineTests: XCTestCase {
         XCTAssertEqual(f.current?.hits, 2)
     }
 
-    /// Werte aus einer Aufnahme von Klassik Radio Movie.
+    /// Werte aus dem Programm von Klassik Radio Movie.
     func testSongEndComesFromStartAndLength() throws {
         var f = SongFollower()
         for w in stride(from: 3.0, through: 98, by: 5) {
@@ -413,6 +413,44 @@ final class EngineTests: XCTestCase {
         for w in stride(from: 0.0, through: 50, by: 5) { _ = cut.add(match("A", w, duration: 200), window: w) }
         _ = cut.add(nil, window: 80)
         XCTAssertEqual(cut.startOfUnknownSong(announced: 75, after: match("A", 0).track, delay: nil, windowLength: 10), 60)
+    }
+
+    func testChecksLessOftenInsideKnownSongs() {
+        var f = SongFollower()
+        func next(_ settled: Bool = true) -> Double { f.interval(settled: settled, windowLength: 10) }
+        XCTAssertEqual(next(), 5)
+        _ = f.add(match("A", 10, duration: 200), window: 10)                    // Anfang 0, Ende 198
+        XCTAssertEqual(next(), 5)                                               // noch nicht bestätigt
+        _ = f.add(match("A", 20, duration: 200), window: 20)
+        XCTAssertEqual(next(), 30)
+        XCTAssertEqual(next(false), 5)                                          // Sender kündigt etwas anderes an
+        _ = f.add(match("A", 160, duration: 200), window: 160)
+        XCTAssertEqual(next(), 18)                                              // kurz vor Schluss wieder oft
+        _ = f.add(match("A", 180, duration: 200), window: 180)
+        XCTAssertEqual(next(), 5)
+        _ = f.add(match("A", 150, duration: 200), window: 190)                  // Lücke im Strom: Anfang verschoben
+        XCTAssertEqual(next(), 5)
+
+        var unknown = SongFollower()
+        for w in 0..<12 { _ = unknown.add(nil, window: Double(w) * 5) }
+        XCTAssertEqual(unknown.interval(settled: false, windowLength: 10), 15)
+        unknown.titleChanged()
+        XCTAssertEqual(unknown.interval(settled: false, windowLength: 10), 5)
+    }
+
+    func testSongCutShortBetweenTwoChecks() {
+        var f = SongFollower()
+        _ = f.add(match("A", 10, duration: 300), window: 10)
+        _ = f.add(match("A", 20, duration: 300), window: 20)
+        XCTAssertNil(f.unknownEnd(window: 25))
+        XCTAssertEqual(f.unknownEnd(window: 50), 20...50)
+        f.stillHeard(match("A", 0).track, window: 35)
+        _ = f.add(nil, window: 50)
+        XCTAssertNil(f.unknownEnd(window: 55))                                  // schon eingegrenzt
+        _ = f.add(nil, window: 70)
+        XCTAssertEqual(f.startOfUnknownSong(announced: 65, after: match("A", 0).track, delay: 5, windowLength: 10), 60)
+        _ = f.add(match("A", 5, duration: 300), window: 75)
+        XCTAssertEqual(f.current?.lastHeard, 75)
     }
 
     func testOverlappingHitsDoNotConfirmEachOther() {
@@ -563,7 +601,7 @@ final class EngineTests: XCTestCase {
         XCTAssertTrue(p[0].icyNameIsAd)
     }
 
-    func testEventsAreRecorded() {
+    func testEventsAreLogged() {
         let engine = makeEngine(.skip)
         let kinds = engine.drainEvents().map(\.event.kind)
         XCTAssertEqual(kinds, ["TITEL", "TITEL", "WERBUNG_START", "TITEL", "WERBUNG_ENDE"])

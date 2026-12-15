@@ -147,7 +147,7 @@ public final class TimeShiftEngine: @unchecked Sendable {
             // Zurück bleibt so viel erhalten wie nach vorn möglich: Bezugspunkt ist die Wiedergabeposition.
             buffer.anchor = cursor.flatMap { buffer.time(at: $0) }
             for frame in frames { buffer.append(frame) }
-            record(tracker.update(liveTime: buffer.liveTime).map(EngineEvent.segment))
+            emit(tracker.update(liveTime: buffer.liveTime).map(EngineEvent.segment))
             tracker.prune(before: buffer.oldestTime)
             if let c = cursor, c < buffer.baseIndex { cursor = buffer.baseIndex }
         }
@@ -158,7 +158,7 @@ public final class TimeShiftEngine: @unchecked Sendable {
             let t = buffer.liveTime
             buffer.addTitle(title)
             tracker.extendDetected(to: t)
-            record([.title(title, streamTime: t)] + tracker.titleChanged(title, at: t).map(EngineEvent.segment))
+            emit([.title(title, streamTime: t)] + tracker.titleChanged(title, at: t).map(EngineEvent.segment))
         }
     }
 
@@ -186,7 +186,7 @@ public final class TimeShiftEngine: @unchecked Sendable {
                 if let next = buffer.titles.first(where: { $0.time > current.time }), next.time <= start { return nil }
             }
             if tracker.segments.contains(where: { $0.end == nil && $0.contains(start) }) {
-                record(tracker.forceClose(at: start).map(EngineEvent.segment))
+                emit(tracker.forceClose(at: start).map(EngineEvent.segment))
             }
             buffer.insertRecognizedTitle(title, at: start)
             return start
@@ -212,7 +212,7 @@ public final class TimeShiftEngine: @unchecked Sendable {
     /// Am Klang erkannter Abschnitt ohne Musik (Streamzeiten).
     public func addSpeechSegment(start: Double, end: Double) {
         lock.withLock {
-            record(tracker.addDetected(start: start, end: end, title: "Sprache",
+            emit(tracker.addDetected(start: start, end: end, title: "Sprache",
                                        titleChanges: buffer.titles.map(\.time)).map(EngineEvent.segment))
         }
     }
@@ -223,7 +223,7 @@ public final class TimeShiftEngine: @unchecked Sendable {
     }
 
     public func note(_ text: String) {
-        lock.withLock { record([.note(text, streamTime: buffer.liveTime)]) }
+        lock.withLock { emit([.note(text, streamTime: buffer.liveTime)]) }
     }
 
     /// Kopie der Frames zwischen zwei Streamzeiten (für Shazam), ohne den Cursor zu bewegen.
@@ -309,7 +309,7 @@ public final class TimeShiftEngine: @unchecked Sendable {
                         jumps += 1
                         skippedCount += 1
                         skippedSeconds += (buffer.time(at: next) ?? target) - t
-                        record([.skipped(from: t, to: target, title: buffer.title(at: t) ?? "")])
+                        emit([.skipped(from: t, to: target, title: buffer.title(at: t) ?? "")])
                         c = next
                         continue
                     }
@@ -360,7 +360,7 @@ public final class TimeShiftEngine: @unchecked Sendable {
         }
     }
 
-    private func record(_ events: [EngineEvent]) {
+    private func emit(_ events: [EngineEvent]) {
         let now = Date()
         pendingEvents += events.map { LoggedEvent(date: now, event: $0) }
     }

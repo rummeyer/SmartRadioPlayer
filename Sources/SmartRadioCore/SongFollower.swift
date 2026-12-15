@@ -7,14 +7,16 @@ public struct SongFollower: Sendable {
     public struct Song: Sendable {
         public let track: RecognizedTrack
         /// Errechneter Songanfang (Streamzeit); kann vor dem liegen, was der Sender davon gespielt hat.
-        public let start: Double
+        public fileprivate(set) var start: Double
         /// Erster Ausschnitt, in dem er zu hören war.
         public let firstHeard: Double
         /// Beginn des letzten Ausschnitts, in dem er zu hören war.
         public fileprivate(set) var lastHeard: Double
         public fileprivate(set) var hits: Int
+        /// Treffer in Folge mit demselben errechneten Anfang; nach einer Lücke im Strom beginnt die Zählung neu.
+        fileprivate(set) var steadyHits = 1
 
-        /// Songende aus Anfang und Länge der Aufnahme. Sender blenden meist etwas früher über (gemessen: um 3 s).
+        /// Songende aus Anfang und Länge der Originalfassung. Sender blenden meist etwas früher über (gemessen: um 3 s).
         /// `nil`, wenn es nicht dazu passt, wie lange der Song zu hören war (gekürzt oder andere Fassung).
         func computedEnd(windowLength: Double) -> Double? {
             guard let duration = track.duration else { return nil }
@@ -34,6 +36,8 @@ public struct SongFollower: Sendable {
     /// Beginn des jüngsten geprüften Ausschnitts.
     public private(set) var lastProbe: Double?
     private var pending: Song?
+    /// Prüfungen in Folge ohne Treffer, seit dem letzten Titelwechsel des Senders.
+    private var misses = 0
     /// Der Song vor `current`.
     private var previous: Song?
 
@@ -43,9 +47,17 @@ public struct SongFollower: Sendable {
     /// `trusted`: Der Treffer passt zum Sendertitel und braucht keine zweite Prüfung.
     public mutating func add(_ match: ShazamMatch?, window: Double, trusted: Bool = false) -> Song? {
         lastProbe = window
-        guard let match else { return nil }
+        guard let match else {
+            misses += 1
+            return nil
+        }
+        misses = 0
         let track = match.track, start = window - match.offset
         if current?.track.isSameSong(as: track) == true {
+            let steady = abs((current?.start ?? start) - start) <= Self.tolerance
+            let steadyHits = current?.steadyHits ?? 0
+            current?.steadyHits = steady ? steadyHits + 1 : 1
+            current?.start = start
             current?.lastHeard = window
             current?.hits += 1
             pending = nil
@@ -55,6 +67,7 @@ public struct SongFollower: Sendable {
            window - song.lastHeard <= Self.confirmation {
             song.lastHeard = window
             song.hits += 1
+            song.steadyHits += 1
             guard trusted || window - song.firstHeard >= Self.independence else {
                 pending = song
                 return nil
@@ -75,11 +88,45 @@ public struct SongFollower: Sendable {
         return nil
     }
 
+    public static let shortInterval = 5.0
+    static let knownInterval = 30.0
+    static let unknownInterval = 15.0
+
+    /// Der Sender hat einen neuen Titel gemeldet: wieder oft prüfen.
+    public mutating func titleChanged() { misses = 0 }
+
+    /// Sekunden bis zur nächsten Prüfung. Läuft ein sicher erkannter Song, steht sein Ende fest: Bis kurz davor
+    /// reicht eine Kontrolle alle 30 s (der Sender kann ihn kürzen). Kennt Shazam den Song nicht, alle 15 s.
+    /// `settled`: Der jüngste Titel gehört zu diesem Song, es ist also kein Wechsel angekündigt.
+    public func interval(settled: Bool, windowLength: Double) -> Double {
+        if pending != nil { return Self.shortInterval }
+        if settled, let current, current.lastHeard == lastProbe, current.steadyHits >= 2 {
+            guard let duration = current.track.duration else { return Self.shortInterval * 2 }
+            let remaining = current.start + duration - 2 - (current.lastHeard + windowLength)
+            return min(Self.knownInterval, max(Self.shortInterval, remaining - 10))
+        }
+        return misses >= 12 ? Self.unknownInterval : Self.shortInterval
+    }
+
+    /// Nach einer langen Pause zwischen zwei Prüfungen war der Song nicht mehr zu hören: In diesem Bereich liegt
+    /// sein Ende. `nil`, wenn es schon genau genug bekannt ist.
+    public func unknownEnd(window: Double) -> ClosedRange<Double>? {
+        guard let current, current.lastHeard == lastProbe, window - current.lastHeard > Self.shortInterval * 2 else { return nil }
+        return current.lastHeard...window
+    }
+
+    /// Nachträglich geprüft: `current` war auch ab `window` noch zu hören.
+    public mutating func stillHeard(_ track: RecognizedTrack, window: Double) {
+        guard let current, current.track.isSameSong(as: track), window > current.lastHeard else { return }
+        self.current?.lastHeard = window
+    }
+
     /// Beginn von `current`, wenn er sich nicht selbst bestimmen ließ (der Sender hat das Intro übersprungen):
     /// das Ende des vorigen Songs.
     public func startAfterPrevious(windowLength: Double) -> Double? {
-        guard let current, let end = previous?.computedEnd(windowLength: windowLength),
-              end <= current.firstHeard + windowLength, end >= current.firstHeard - 20 else { return nil }
+        guard let current, let previous else { return nil }
+        let end = previous.computedEnd(windowLength: windowLength) ?? previous.lastHeard + windowLength
+        guard end <= current.firstHeard + windowLength, end >= current.firstHeard - 20 else { return nil }
         return end
     }
 

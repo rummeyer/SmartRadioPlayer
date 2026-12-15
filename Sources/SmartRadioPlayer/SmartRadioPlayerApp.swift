@@ -103,7 +103,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
         Task { @MainActor in Updater.shared.launchCheck() }
     }
 
-    /// Schließen blendet nur aus – die App läuft mit Aufnahme weiter, bis sie über das Menü beendet wird.
+    /// Schließen blendet nur aus – die App puffert weiter, bis sie über das Menü beendet wird.
     func applicationShouldTerminateAfterLastWindowClosed(_ sender: NSApplication) -> Bool { false }
 
     /// Klick aufs Dock-Symbol holt das ausgeblendete Fenster zurück.

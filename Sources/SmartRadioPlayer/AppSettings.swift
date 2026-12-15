@@ -90,7 +90,7 @@ enum AppControl {
 // MARK: - Schließen = Ausblenden
 
 /// Merkt sich das Hauptfenster und lenkt "Schließen" (roter Knopf, ⌘W) auf Ausblenden um.
-/// So bleibt die App mit Aufnahme und Puffer aktiv; beendet wird nur über das Menü (⌘Q).
+/// So bleibt die App mit laufendem Puffer aktiv; beendet wird nur über das Menü (⌘Q).
 @MainActor
 final class MainWindowTracker: NSObject, NSWindowDelegate {
     static let shared = MainWindowTracker()

@@ -47,7 +47,7 @@ public struct LocatedTrack: Sendable {
 
 extension ShazamRecognizer {
     /// Erkennt den Song zwischen `from` und `to` und bestimmt, wo er begonnen hat: Shazam sagt, an welcher Stelle
-    /// der Aufnahme der Ausschnitt liegt. Spielt der Sender eine kürzere Fassung, stimmt die Rechnung nicht –
+    /// der Originalfassung der Ausschnitt liegt. Spielt der Sender eine kürzere Fassung, stimmt die Rechnung nicht –
     /// deshalb muss derselbe Song am errechneten Anfang auch zu hören sein.
     /// `clamp`: Läge der Anfang vor `earliest`, dort prüfen, statt ihn zu verwerfen (Einstieg mitten im Song).
     public func locate(in engine: TimeShiftEngine, from: Double, to: Double,

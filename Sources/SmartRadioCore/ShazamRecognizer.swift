@@ -10,7 +10,7 @@ public struct RecognizedTrack: Codable, Equatable, Sendable {
     public var appleMusicURL: URL?
     public var webURL: URL?
     public var shazamID: String?
-    /// Länge der Originalaufnahme in Sekunden.
+    /// Länge der Originalfassung in Sekunden.
     public var duration: Double?
 
     public init(title: String, artist: String?, artworkURL: URL?, appleMusicURL: URL?, webURL: URL?, shazamID: String?,
@@ -27,7 +27,7 @@ public struct RecognizedTrack: Codable, Equatable, Sendable {
 
 public struct ShazamMatch: Sendable {
     public let track: RecognizedTrack
-    /// Stelle in der Originalaufnahme, an der der Ausschnitt beginnt (Sekunden);
+    /// Stelle in der Originalfassung, an der der Ausschnitt beginnt (Sekunden);
     /// negativ, wenn der Song erst im Ausschnitt anfängt.
     public let offset: Double
     /// Tonhöhe wie im Original. Gemessen: echte Treffer unter 0,0001 Abweichung, falsche (oder verstimmte

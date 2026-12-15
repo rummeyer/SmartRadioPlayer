@@ -134,7 +134,7 @@ public final class ICYStreamClient: NSObject, URLSessionDataDelegate, @unchecked
 
 /// Verbindet Stream → MP3-Framer → TimeShiftEngine. Läuft unabhängig von der Wiedergabe,
 /// d. h. die App nimmt ab Start ständig auf und baut so Vorlauf auf.
-public final class StationRecorder: @unchecked Sendable {
+public final class StationBufferer: @unchecked Sendable {
     public let engine: TimeShiftEngine
     public let client: ICYStreamClient
     private var parser = AudioFrameParser()
@@ -143,7 +143,7 @@ public final class StationRecorder: @unchecked Sendable {
     public init(engine: TimeShiftEngine) {
         self.engine = engine
         client = ICYStreamClient(url: engine.profile.streamURL)
-        // weak: Beim Senderwechsel kann der Recorder verschwinden, während noch Callbacks anstehen.
+        // weak: Beim Senderwechsel kann der Bufferer verschwinden, während noch Callbacks anstehen.
         client.onConnected = { [weak self] icyName in
             guard let self else { return }
             parser.reset()

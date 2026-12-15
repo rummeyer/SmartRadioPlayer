@@ -174,7 +174,7 @@ You can skip at most as much as you are behind live. With about ten minutes of n
 
 ## iPhone
 
-The same radio also runs on the iPhone (iOS 17 or later), built from the same core: buffering ahead, skipping what isn't music, sound analysis, Shazam and the station search. Like the Mac app it starts empty; the stations sync with the Mac through iCloud (see [Stations and rules](#stations-and-rules)).
+The same radio also runs on the iPhone and iPad (iOS or iPadOS 17 or later), built from the same core: buffering ahead, skipping what isn't music, sound analysis, Shazam and the station search. Like the Mac app it starts empty; the stations sync with the Mac through iCloud (see [Stations and rules](#stations-and-rules)).
 
 <p align="center">
   <img src="docs/screenshot-iphone-stations.png" alt="iPhone, Stations: the All/Favorites switch, My Stations with Klassik Radio Live, Movie and Games starred and SWR3, a folder below; the mini player and the tab bar at the bottom" width="200">
@@ -199,6 +199,7 @@ The same radio also runs on the iPhone (iOS 17 or later), built from the same co
 ### On the phone
 
 - **Lock screen and Control Center:** title, cover, play and pause, ±30 seconds and previous or next track, so AirPods and car controls work too.
+- **iPad:** the same app, full screen or in a window, upright or sideways. The tabs are at the top, and the player opens as a large sheet.
 - **Background:** while you listen, the app plays and buffers for as long as you like. Paused in the background, it stops buffering after about 20 seconds, so it no longer uses data or battery. Play on the lock screen, or opening the app, starts it again, unless you had stopped buffering yourself. Unplugging headphones or disconnecting AirPods pauses. After a call or Siri it only continues if it was playing before. If the player fails, it restarts by itself where you were.
 - **Buffer:** up to one hour behind the play position (two hours in all), as it lives in memory.
 - **Interruptions:** a call or another app pauses playback; when iOS allows it, playback resumes afterwards.
@@ -233,7 +234,7 @@ The app combines three sources:
 
 All of it runs ahead of what you hear, so the decision is made long before playback gets there.
 
-**Shazam leads, the station's titles come second.** Shazam listens to the buffered audio, not through the microphone, about every 5 seconds just behind live. A hit that fits the station's title counts at once. Otherwise a new song starts as soon as two checks agree on it and on where it began; single hits are often wrong. As Shazam tells how far into the song it is, the song starts where it really begins, even if the station announces it much later (30 seconds on Klassik Radio). When the station's title arrives, it joins the song already found. If Shazam doesn't know a song, the station's title counts: the song then starts where the previous one ends, computed from its start and length or, if the station cut it short, from where it was last heard, or earlier than announced by the station's usual delay, which the app measures with every song it can place exactly. The measurements are stored with the station, sync through iCloud and get more accurate over time.
+**Shazam leads, the station's titles come second.** Shazam listens to the buffered audio, not through the microphone, just behind live: every 5 seconds, but only every 30 seconds in the middle of a song it knows, because start and length tell when the song ends. A new title from the station, a break or a reconnect brings it back to 5 seconds; during songs Shazam doesn't know it listens every 15 seconds. A hit that fits the station's title counts at once. Otherwise a new song starts as soon as two checks agree on it and on where it began; single hits are often wrong. As Shazam tells how far into the song it is, the song starts where it really begins, even if the station announces it much later (30 seconds on Klassik Radio). When the station's title arrives, it joins the song already found. If Shazam doesn't know a song, the station's title counts: the song then starts where the previous one ends, computed from its start and length or, if the station cut it short, from where it was last heard, or earlier than announced by the station's usual delay, which the app measures with every song it can place exactly. The measurements are stored with the station, sync through iCloud and get more accurate over time.
 
 ## Building
 
@@ -310,7 +311,7 @@ All in Swift, with no dependencies.
 - **MP3 and AAC streams only**, HE-AAC (AAC+) included. HLS playlists, Ogg and Opus are not supported.
 - **The buffer lives in memory.** Four hours at 192 kbit/s take about 350 MB. Switching stations or quitting starts a new buffer.
 - **Detection depends on the station.** It relies on what the station sends and on how it sounds. Other stations may need rules of their own, and a rap song might be taken for talk.
-- **For your own listening.** Recording, saving or passing on a station's program may be restricted by copyright and by the station's terms.
+- **For your own listening.** Saving or passing on a station's program may be restricted by copyright and by the station's terms.
 
 ## License
 

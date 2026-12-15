@@ -67,7 +67,7 @@ struct PlayerView: View {
         GeometryReader { geo in
             VStack(spacing: 22) {
                 Spacer(minLength: 12)
-                Artwork(url: now.artworkURL ?? radio.station.artworkURL, size: min(geo.size.width - 56, 380),
+                Artwork(url: now.artworkURL ?? radio.station.artworkURL, size: Self.coverSize(in: geo.size),
                         placeholder: now.isAd ? "megaphone" : "music.note", corner: 14,
                         isLogo: now.artworkURL == nil)
                     .shadow(color: .black.opacity(0.25), radius: 20, y: 10)
@@ -96,7 +96,7 @@ struct PlayerView: View {
                             Spacer()
                             DelayBadge()
                         }
-                        RecordButton()
+                        BufferButton()
                             .font(.title3)
                             .padding(.vertical, 4)
                     }
@@ -150,6 +150,12 @@ struct PlayerView: View {
                 .ignoresSafeArea()
         }
         .sheet(isPresented: $showSettings) { SettingsView() }
+    }
+
+    /// So groß wie möglich, aber alle Knöpfe darunter (rund 380 pt) bleiben sichtbar: iPad-Fenster, kleine iPhones.
+    private static func coverSize(in size: CGSize) -> CGFloat {
+        let limit: CGFloat = UIDevice.current.userInterfaceIdiom == .pad ? 560 : 380
+        return max(120, min(size.width - 56, limit, size.height - 380))
     }
 
     private func control(_ symbol: String, size: CGFloat, disabled: Bool = false,

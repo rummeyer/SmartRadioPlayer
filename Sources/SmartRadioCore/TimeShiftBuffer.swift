@@ -20,7 +20,7 @@ public struct TitleEvent: Equatable, Sendable {
 }
 
 /// Puffer der zuletzt empfangenen MP3-Frames. Zeiten sind "Streamzeit" in Sekunden
-/// seit Aufnahmebeginn, berechnet aus den Frame-Dauern (nicht aus der Uhr).
+/// seit Beginn des Pufferns, berechnet aus den Frame-Dauern (nicht aus der Uhr).
 /// Frames werden über einen absoluten, monoton steigenden Index adressiert.
 public struct TimeShiftBuffer {
     /// Wie weit hinter dem Bezugspunkt (Wiedergabeposition, sonst Live) Audio erhalten bleibt.

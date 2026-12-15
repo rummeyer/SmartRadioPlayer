@@ -43,21 +43,21 @@ enum SettingsKey {
     static let clearHistoryOnLaunch = "clearHistoryOnLaunch"
 }
 
-/// Aufnahme an/aus: rot blinkend, solange aufgenommen wird, sonst schwarz (im dunklen Modus weiß).
+/// Puffern an/aus: rot blinkend, solange gepuffert wird, sonst schwarz (im dunklen Modus weiß).
 /// Die Wiedergabe bleibt davon unberührt.
-struct RecordButton: View {
+struct BufferButton: View {
     @EnvironmentObject private var radio: RadioController
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
 
-    private var recording: Bool { radio.hasStation && !radio.isStreamingPaused }
+    private var buffering: Bool { radio.hasStation && !radio.isStreamingPaused }
 
     var body: some View {
         Button { radio.toggleStreaming() } label: {
             TimelineView(.periodic(from: .distantPast, by: 0.7)) { context in
-                let dimmed = recording && !reduceMotion
+                let dimmed = buffering && !reduceMotion
                     && Int(context.date.timeIntervalSinceReferenceDate / 0.7) % 2 == 0
                 Image(systemName: "record.circle")
-                    .foregroundStyle(recording ? Color.red : Color.primary)
+                    .foregroundStyle(buffering ? Color.red : Color.primary)
                     .opacity(dimmed ? 0.2 : 1)
                     .animation(.easeInOut(duration: 0.3), value: dimmed)
             }

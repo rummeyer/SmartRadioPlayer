@@ -19,7 +19,7 @@ struct HistoryView: View {
                                         .frame(width: 66)
                                     VStack(alignment: .leading, spacing: 2) {
                                         HStack(spacing: 6) {
-                                            if event.time == radio.snapshot.titleEvents.last?.time { RecordingDot() }
+                                            if event.time == radio.snapshot.titleEvents.last?.time { BufferingDot() }
                                             Text(parts.main).lineLimit(1)
                                         }
                                         Text(parts.secondary ?? "").font(.caption).foregroundStyle(.secondary).lineLimit(1)
@@ -63,7 +63,7 @@ struct HistoryView: View {
                 Artwork(url: item.track?.artworkURL, size: 66, corner: 9)
                 VStack(alignment: .leading, spacing: 2) {
                     HStack(spacing: 6) {
-                        if current && item.eventTime == radio.snapshot.titleEvents.last?.time { RecordingDot() }
+                        if current && item.eventTime == radio.snapshot.titleEvents.last?.time { BufferingDot() }
                         Text(item.title).fontWeight(current ? .semibold : .regular).lineLimit(1)
                     }
                     Text(item.subtitle).font(.caption).foregroundStyle(.secondary).lineLimit(1)
@@ -91,8 +91,8 @@ struct HistoryView: View {
 
 }
 
-/// Kleiner, sanft pulsierender roter Punkt: hier wird gerade aufgenommen.
-struct RecordingDot: View {
+/// Kleiner, sanft pulsierender roter Punkt: hier wird gerade gepuffert.
+struct BufferingDot: View {
     @State private var dim = false
 
     var body: some View {

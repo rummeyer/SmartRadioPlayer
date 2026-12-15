@@ -14,7 +14,7 @@ struct HistoryItem: Codable, Identifiable, Equatable {
     var streamTitle: String
     var eventTime: Double
     var track: RecognizedTrack?
-    /// Aufnahme-Sitzung; nur Einträge der laufenden Sitzung liegen noch im Puffer.
+    /// Puffer-Sitzung; nur Einträge der laufenden Sitzung liegen noch im Puffer.
     var session: UUID?
     /// Länge des Titels in Sekunden, sobald der nächste Titel begonnen hat.
     var duration: Double?
@@ -43,7 +43,7 @@ final class RadioController: ObservableObject {
     @Published private(set) var snapshot = EngineSnapshot()
     @Published private(set) var connection: ICYStreamClient.State = .idle
     @Published private(set) var isPlaying = false
-    /// Der Stream ist angehalten: keine Verbindung, keine Aufnahme. Der Puffer bleibt erhalten.
+    /// Der Stream ist angehalten: keine Verbindung, kein Puffern. Der Puffer bleibt erhalten.
     @Published private(set) var isStreamingPaused = false
     @Published private(set) var recentEvents: [LoggedEvent] = []
     @Published private(set) var history: [HistoryItem] = []
@@ -97,7 +97,7 @@ final class RadioController: ObservableObject {
     func toggleMute() { isMuted.toggle() }
 
     private(set) var engine: TimeShiftEngine
-    private var recorder: StationRecorder
+    private var bufferer: StationBufferer
     private var player: PlaybackOutput
     private let logger = EventLogger(stationID: "smartradio")
     private let shazam = ShazamRecognizer()
@@ -119,7 +119,7 @@ final class RadioController: ObservableObject {
     private var speechWindows: [SpeechDetector.Window] = []
     private var speechBusy = false
     private var speechCommittedUntil = 0.0
-    /// Wechselt mit jeder neuen Aufnahme (Senderwechsel, Neustart) – Streamzeiten gelten nur innerhalb einer Sitzung.
+    /// Wechselt mit jedem neuen Puffer (Senderwechsel, Neustart) – Streamzeiten gelten nur innerhalb einer Sitzung.
     private(set) var sessionID = UUID()
 
     /// Gleicht Sender und Ordner per iCloud mit den anderen Geräten ab.
@@ -149,7 +149,7 @@ final class RadioController: ObservableObject {
             || defaults.bool(forKey: Self.wasPlayingKey)
         volume = defaults.object(forKey: "volume") as? Double ?? 1
 
-        (engine, recorder, player) = Self.makePipeline(for: station, mode: savedMode)
+        (engine, bufferer, player) = Self.makePipeline(for: station, mode: savedMode)
         engine.cutMargin = cutMargin
         titleDelay = TitleDelay(samples: station.titleDelays ?? [])
         player.setVolume(effectiveVolume)
@@ -164,8 +164,8 @@ final class RadioController: ObservableObject {
         } else {
             history = Self.loadHistory()
         }
-        attachRecorder()
-        if station.id != StationProfile.none.id { recorder.start() } else { playWhenReady = false }
+        attachBufferer()
+        if station.id != StationProfile.none.id { bufferer.start() } else { playWhenReady = false }
 
         timer = Timer.scheduledTimer(withTimeInterval: 0.25, repeats: true) { [weak self] _ in
             MainActor.assumeIsolated { self?.tick() }
@@ -188,16 +188,20 @@ final class RadioController: ObservableObject {
 
 
     private static func makePipeline(for station: StationProfile, mode: SkipMode)
-        -> (TimeShiftEngine, StationRecorder, PlaybackOutput) {
+        -> (TimeShiftEngine, StationBufferer, PlaybackOutput) {
         let engine = TimeShiftEngine(profile: station, mode: mode)
-        let recorder = StationRecorder(engine: engine)
+        let bufferer = StationBufferer(engine: engine)
         let player = PlaybackOutput(engine: engine)
-        return (engine, recorder, player)
+        return (engine, bufferer, player)
     }
 
-    private func attachRecorder() {
-        recorder.client.onStateChange = { [weak self] state in
-            Task { @MainActor in self?.connection = state }
+    private func attachBufferer() {
+        bufferer.client.onStateChange = { [weak self] state in
+            Task { @MainActor in
+                // Neu verbunden: Im Strom kann etwas fehlen, also gleich wieder prüfen.
+                if state == .streaming, self?.connection != .streaming { self?.nextProbe = .distantPast }
+                self?.connection = state
+            }
         }
     }
 
@@ -291,7 +295,7 @@ final class RadioController: ObservableObject {
             engine.note(String(localized: "Wiedergabe ausgefallen – Player startet neu"))
             rebuildPlayer()
         }
-        // Aufnahme aus und Puffer leer gespielt: Wer weiterhört, will jetzt live hören.
+        // Puffern aus und Puffer leer gespielt: Wer weiterhört, will jetzt live hören.
         if isPlaying, isStreamingPaused, let delay = snapshot.delay, delay < 0.5 { resumeStreaming() }
         mergeAnnouncedSongs()
         placeUnknownSongs()
@@ -445,10 +449,25 @@ final class RadioController: ObservableObject {
     }
 
     private var nextProbe = Date.distantPast
+    /// Jüngster Titel des Senders, den `followMusic` schon kennt (Zeit der Meldung).
+    private var seenTitle: Double?
 
-    /// Shazam führt: Alle 5 s die jüngsten 10 s prüfen, gleich was der Sender meldet. Ein neuer Song beginnt,
+    /// Gehört der jüngste Titel zu dem Song, den Shazam gerade hört? Sonst steht ein Wechsel an.
+    private var isSongSettled: Bool {
+        guard let latest = snapshot.titleEvents.last, !latest.isAd, let track = recognized[latest.time],
+              let current = follower.current else { return false }
+        return track.isSameSong(as: current.track)
+    }
+
+    /// Shazam führt: Die jüngsten 10 s prüfen, gleich was der Sender meldet – alle 5 s, mitten in einem sicher
+    /// erkannten Song seltener (`SongFollower.interval`). Maßgeblich ist das Live-Ende, nicht die Wiedergabe. Ein neuer Song beginnt,
     /// sobald er feststeht – auch wenn der Sender noch den vorigen Titel, Werbung oder gar nichts zeigt.
     private func followMusic() {
+        if let announced = snapshot.titleEvents.last(where: { !$0.recognized })?.announced, announced != seenTitle {
+            seenTitle = announced
+            follower.titleChanged()
+            nextProbe = min(nextProbe, Date().addingTimeInterval(SongFollower.shortInterval))
+        }
         guard shazamEnabled, !isStreamingPaused, !isRecognizing, Date() >= nextProbe else { return }
         if let retry = shazamRetryAfter, Date() < retry { return }
         let s = snapshot
@@ -456,7 +475,9 @@ final class RadioController: ObservableObject {
         guard window >= max(s.oldestTime, 3) else { return }
         let open = s.segments.contains { $0.end == nil }
         // Wartet jemand auf den Start, öfter prüfen: Vorher zählt der Abschnitt nicht als Musik.
-        nextProbe = Date().addingTimeInterval(playWhenReady && open ? 4 : 5)
+        let started = Date()
+        let waiting = playWhenReady && open
+        nextProbe = started.addingTimeInterval(waiting ? 4 : SongFollower.shortInterval)
         let boundary = s.titleEvents.last { $0.isAd && $0.time <= window }?.time ?? 0
         // Nach einem Abschnitt ohne Musik zählt auch derselbe Song neu.
         if let heard = follower.current?.lastHeard, heard < boundary { follower = SongFollower() }
@@ -484,6 +505,17 @@ final class RadioController: ObservableObject {
                         if follower.current?.track.isSameSong(as: match.track) == true { store(match.track, for: latest) }
                     }
                 }
+                // Nach einer langen Pause ist der Song weg (vom Sender gekürzt): sein Ende eingrenzen.
+                if self.engine === engine, let song = follower.current, let range = follower.unknownEnd(window: window),
+                   found.map({ !$0.track.isSameSong(as: song.track) }) ?? true {
+                    var (low, high) = (range.lowerBound, range.upperBound)
+                    while high - low > SongFollower.shortInterval {
+                        let middle = (low + high) / 2
+                        let match = try await shazam.match(frames: engine.audio(from: middle, to: middle + Self.probeLength))
+                        if match?.track.isSameSong(as: song.track) == true { low = middle } else { high = middle }
+                    }
+                    if self.engine === engine { follower.stillHeard(song.track, window: low) }
+                }
                 if self.engine === engine, let song = follower.add(found, window: window, trusted: trusted) {
                     let place = try? await shazam.locate(in: engine, from: window, to: window + Self.probeLength,
                                                          earliest: min(earliest, song.firstHeard), clamp: true)
@@ -494,6 +526,10 @@ final class RadioController: ObservableObject {
                         let fallback = follower.startAfterPrevious(windowLength: Self.probeLength) ?? song.firstHeard
                         songHeard(song.track, at: start ?? fallback, located: start != nil, exact: exact)
                     }
+                }
+                if self.engine === engine, !waiting {
+                    nextProbe = started.addingTimeInterval(follower.interval(settled: isSongSettled && !open,
+                                                                             windowLength: Self.probeLength))
                 }
                 shazamSucceeded()
             } catch {
@@ -707,20 +743,22 @@ final class RadioController: ObservableObject {
             return
         }
         player.stop()
-        recorder.stop()
+        bufferer.stop()
         station = newStation
         UserDefaults.standard.set(newStation.id, forKey: "lastStationID")
-        (engine, recorder, player) = Self.makePipeline(for: newStation, mode: mode)
+        (engine, bufferer, player) = Self.makePipeline(for: newStation, mode: mode)
         engine.cutMargin = cutMargin
         sessionID = UUID()
         player.setVolume(effectiveVolume)
-        attachRecorder()
+        attachBufferer()
         isStreamingPaused = false
-        if hasStation { recorder.start() }
+        if hasStation { bufferer.start() }
         recognized.removeAll()
         attempts.removeAll()
         titleDelay = TitleDelay(samples: newStation.titleDelays ?? [])
         follower = SongFollower()
+        nextProbe = .distantPast
+        seenTitle = nil
         locatedSongs.removeAll()
         lastHistoryEventTime = nil
         resetSpeech()
@@ -741,7 +779,7 @@ final class RadioController: ObservableObject {
         guard let format = engine.format,
               engine.isPlaybackActive || hasMinimumBuffer else {
             if !playWhenReady { playWhenReady = true }
-            resumeStreaming()      // ohne Aufnahme füllt sich der Puffer nicht
+            resumeStreaming()      // ohne Puffern füllt sich der Puffer nicht
             return
         }
         playWhenReady = false
@@ -758,7 +796,7 @@ final class RadioController: ObservableObject {
         }
     }
 
-    /// Pause hält die Wiedergabe an, die Aufnahme läuft weiter – der Vorlauf wächst.
+    /// Pause hält die Wiedergabe an, das Puffern läuft weiter – der Vorlauf wächst.
     func pause() {
         playWhenReady = false
         player.pause()
@@ -780,18 +818,18 @@ final class RadioController: ObservableObject {
         return isPlaying
     }
 
-    /// Hält nur die Aufnahme an: Es wird nichts mehr geladen. Die Wiedergabe läuft aus dem Puffer weiter.
+    /// Hält nur das Puffern an: Es wird nichts mehr geladen. Die Wiedergabe läuft aus dem Puffer weiter.
     func pauseStreaming() {
         guard hasStation, !isStreamingPaused else { return }
         isStreamingPaused = true
-        recorder.stop()
+        bufferer.stop()
     }
 
     /// Verbindet wieder und nimmt weiter auf; die Wiedergabe bleibt, wie sie ist.
     func resumeStreaming() {
         guard hasStation, isStreamingPaused else { return }
         isStreamingPaused = false
-        recorder.start()
+        bufferer.start()
     }
 
     func toggleStreaming() {
@@ -962,7 +1000,7 @@ final class RadioController: ObservableObject {
         folders = library.folders
         if let updated = stations.first(where: { $0.id == station.id }) {
             if updated.streamURL != station.streamURL || updated.adTitlePatterns != station.adTitlePatterns {
-                // Stream oder Regeln anderswo geändert: Aufnahme mit neuem Profil neu starten.
+                // Stream oder Regeln anderswo geändert: Puffern mit neuem Profil neu starten.
                 let wasPlaying = isPlayingOrWaiting
                 select(updated)
                 if !wasPlaying { playWhenReady = false }
@@ -1005,7 +1043,7 @@ final class RadioController: ObservableObject {
         persistLibrary()
         if updated.id == station.id {
             if old.streamURL != updated.streamURL || old.adTitlePatterns != updated.adTitlePatterns {
-                // Stream oder Regeln geändert: Aufnahme mit neuem Profil neu starten.
+                // Stream oder Regeln geändert: Puffern mit neuem Profil neu starten.
                 let wasPlaying = isPlayingOrWaiting
                 station = old
                 select(updated)
@@ -1029,7 +1067,7 @@ final class RadioController: ObservableObject {
             select(next)
             pause()
         } else {
-            // Letzter Sender gelöscht: Aufnahme beenden, zurück zum leeren Zustand.
+            // Letzter Sender gelöscht: Puffern beenden, zurück zum leeren Zustand.
             pause()
             select(.none)
             UserDefaults.standard.removeObject(forKey: "lastStationID")
@@ -1157,7 +1195,7 @@ extension RadioController {
                     demo("s6", "Station 6", folder: quiet), demo("s7", "Station 7", folder: quiet),
                     demo("s8", "Station 8", folder: evening)]
         station = stations[0]
-        (engine, recorder, player) = Self.makePipeline(for: station, mode: .skip)
+        (engine, bufferer, player) = Self.makePipeline(for: station, mode: .skip)
 
         let ads = german ? "Werbung" : "Commercials"
         let songs: [(title: String, artist: String, length: Double)] = german

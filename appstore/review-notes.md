@@ -4,7 +4,7 @@ Paste into App Store Connect → App Review Information → Notes.
 
 ## What the app does
 
-Smart Radio plays internet radio stations the user adds: from the open directory radio-browser.info or by entering a stream address. It starts empty and ships with no stations. The stream is buffered in memory, like a time-shift recorder, so the user can pause, go back, and skip talk and commercials that are already in the buffer. The buffer is limited, is never written to a file, and is gone when the app closes or the station changes. Nothing can be saved, exported or shared.
+Smart Radio plays internet radio stations the user adds: from the open directory radio-browser.info or by entering a stream address. It starts empty and ships with no stations. The stream is buffered in memory (time shift), so the user can pause, go back, and skip talk and commercials that are already in the buffer. The buffer is limited, is never written to a file, and is gone when the app closes or the station changes. Nothing can be saved, exported or shared.
 
 ## How to test
 

@@ -49,7 +49,7 @@ struct RootView: View {
     }
 
     private var player: some View {
-        PlayerView().presentationDragIndicator(.visible)
+        PlayerView().presentationDragIndicator(.visible).modifier(LargeSheet())
     }
 
     private func tabs(inset: Bool) -> some View {
@@ -71,6 +71,13 @@ struct RootView: View {
                 .tabItem { Label("Keine Musik", systemImage: "megaphone") }
                 .tag(Tab.noMusic)
         }
+    }
+}
+
+/// Auf dem iPad so groß wie eine Seite statt der kleinen Standardgröße.
+private struct LargeSheet: ViewModifier {
+    func body(content: Content) -> some View {
+        if #available(iOS 18, *) { content.presentationSizing(.page) } else { content }
     }
 }
 

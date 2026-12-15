@@ -5,8 +5,8 @@ struct HistoryView: View {
     @EnvironmentObject private var radio: RadioController
     @Environment(\.layoutWidth) private var layoutWidth
 
-    /// Titel im Vorlauf; läuft am Live-Ende gerade keine Musik, trotzdem zeigen, wo aufgenommen wird.
-    private var upcomingWithRecording: [TitleInfo] {
+    /// Titel im Vorlauf; läuft am Live-Ende gerade keine Musik, trotzdem zeigen, wo gepuffert wird.
+    private var upcomingWithBuffering: [TitleInfo] {
         var upcoming = radio.upcomingTitles
         if let live = radio.snapshot.titleEvents.last, live.isAd, let play = radio.snapshot.playTime,
            live.time > play + 0.5 {
@@ -16,7 +16,7 @@ struct HistoryView: View {
     }
 
     var body: some View {
-        let upcoming = upcomingWithRecording
+        let upcoming = upcomingWithBuffering
         if radio.history.isEmpty && upcoming.isEmpty {
             ContentUnavailableView("Noch nichts gehört", systemImage: "clock",
                                    description: Text("Gespielte Titel erscheinen hier – mit Shazam-Infos, sobald erkannt."))
@@ -30,7 +30,7 @@ struct HistoryView: View {
                             UpcomingRow(event: event, playTime: radio.snapshot.playTime ?? 0,
                                         duration: radio.titleDuration(at: event.time)
                                             ?? (radio.snapshot.liveTime - event.time),
-                                        recording: event.time == radio.snapshot.titleEvents.last?.time)
+                                        buffering: event.time == radio.snapshot.titleEvents.last?.time)
                                 .contentShape(Rectangle())
                                 .onTapGesture { radio.jump(to: event.time) }
                                 .help("Hierhin springen")
@@ -56,7 +56,7 @@ struct HistoryView: View {
     private var playedRows: some View {
                     ForEach(radio.history) { item in
                         HistoryRow(item: item, jumpable: radio.canJump(to: item), current: radio.isCurrent(item),
-                                   recording: radio.isCurrent(item)
+                                   buffering: radio.isCurrent(item)
                                        && item.eventTime == radio.snapshot.titleEvents.last?.time)
                             .contentShape(Rectangle())
                             .onTapGesture { if radio.canJump(to: item) { radio.jump(to: item.eventTime) } }
@@ -80,10 +80,10 @@ private let historyCoverSize: CGFloat = 60
 private struct UpcomingRow: View {
     let event: TitleInfo
     let playTime: Double
-    /// Länge; beim gerade aufgenommenen Titel die bisher aufgenommene Länge.
+    /// Länge; beim gerade gepufferten Titel die bisher gepufferte Länge.
     let duration: Double
-    /// Dieser Titel wird gerade aufgenommen (Live-Ende).
-    var recording = false
+    /// Dieser Titel wird gerade gepuffert (Live-Ende).
+    var buffering = false
 
     var body: some View {
         let parts = event.isAd ? (main: String(localized: "Keine Musik"), secondary: Optional(event.title))
@@ -95,7 +95,7 @@ private struct UpcomingRow: View {
                 .frame(width: historyCoverSize, height: 40)
             VStack(alignment: .leading, spacing: 2) {
                 HStack(spacing: 6) {
-                    if recording { RecordingDot() }
+                    if buffering { BufferingDot() }
                     Text(parts.main).font(.system(size: 13, weight: .medium)).lineLimit(1)
                 }
                 Text(parts.secondary ?? "").font(.system(size: 11)).foregroundStyle(.secondary).lineLimit(1)
@@ -104,7 +104,7 @@ private struct UpcomingRow: View {
             Text("in \(formatDuration(event.time - playTime))")
                 .font(.system(size: 10).monospacedDigit())
                 .foregroundStyle(.secondary)
-            DurationLabel(seconds: duration, running: recording)
+            DurationLabel(seconds: duration, running: buffering)
         }
         .padding(.vertical, 2)
     }
@@ -123,8 +123,8 @@ private struct DurationLabel: View {
     }
 }
 
-/// Kleiner, sanft pulsierender roter Punkt: hier wird gerade aufgenommen.
-private struct RecordingDot: View {
+/// Kleiner, sanft pulsierender roter Punkt: hier wird gerade gepuffert.
+private struct BufferingDot: View {
     @State private var dim = false
 
     var body: some View {
@@ -143,8 +143,8 @@ private struct HistoryRow: View {
     let item: HistoryItem
     let jumpable: Bool
     let current: Bool
-    /// Läuft gerade und wird zugleich noch aufgenommen (Wiedergabe nahe Live).
-    var recording = false
+    /// Läuft gerade und wird zugleich noch gepuffert (Wiedergabe nahe Live).
+    var buffering = false
 
     var body: some View {
         HStack(spacing: 12) {
@@ -160,7 +160,7 @@ private struct HistoryRow: View {
             }
             VStack(alignment: .leading, spacing: 2) {
                 HStack(spacing: 6) {
-                    if recording { RecordingDot() }
+                    if buffering { BufferingDot() }
                     Text(item.title).font(.system(size: 13, weight: current ? .semibold : .medium)).lineLimit(1)
                 }
                 Text(item.subtitle).font(.system(size: 11)).foregroundStyle(.secondary).lineLimit(1)

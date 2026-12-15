@@ -236,7 +236,7 @@ struct PlayerBar: View {
                         .help("Keine Musik – stumm, warte auf das Ende")
                 }
 
-                RecordButton()
+                BufferButton()
 
                 DelayBadge()
 
@@ -430,11 +430,11 @@ struct BufferTimeline: View {
         let slack = 2 * secondsPerPoint
         let segment = snapshot.segments.first { $0.contains(time) }
             ?? snapshot.segments.first { time >= $0.start - slack && time <= ($0.end ?? snapshot.liveTime) + slack }
-        let recorded = time >= snapshot.oldestTime - slack
+        let buffered = time >= snapshot.oldestTime - slack
         let atPlayhead = snapshot.playTime.map { abs($0 - time) <= slack } ?? false
         let ago = max(0, snapshot.liveTime - time)
         return VStack(alignment: .leading, spacing: 2) {
-            if !recorded {
+            if !buffered {
                 Text("Hier ist nichts gepuffert").foregroundStyle(Color.secondary)
             } else {
                 if let segment {
