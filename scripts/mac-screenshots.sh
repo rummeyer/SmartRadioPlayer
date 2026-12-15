@@ -25,9 +25,11 @@ plutil -replace CFBundleIdentifier -string com.rummeyer.SmartRadioPlayer.demo "$
 codesign --force --sign - "$APP"
 
 cat > "$OUT/window.swift" <<'SWIFT'
-// Nummer des größten sichtbaren normalen Fensters eines Prozesses.
-import CoreGraphics
-let pid = Int(CommandLine.arguments[1])
+// Holt den Prozess nach vorn und nennt die Nummer seines größten sichtbaren normalen Fensters.
+import AppKit
+let pid = Int(CommandLine.arguments[1])!
+NSRunningApplication(processIdentifier: pid_t(pid))?.activate()
+Thread.sleep(forTimeInterval: 1)
 let all = CGWindowListCopyWindowInfo([.optionOnScreenOnly], kCGNullWindowID) as! [[String: Any]]
 func area(_ w: [String: Any]) -> Double { let b = w["kCGWindowBounds"] as! [String: Double]; return b["Width"]! * b["Height"]! }
 let mine = all.filter { $0["kCGWindowOwnerPID"] as? Int == pid && $0["kCGWindowLayer"] as? Int == 0 }
@@ -35,23 +37,33 @@ if let w = mine.max(by: { area($0) < area($1) }) { print(w["kCGWindowNumber"]!) 
 SWIFT
 swiftc "$OUT/window.swift" -o "$OUT/window"
 
+# Stage Manager verkleinert und kippt Fenster, die nicht vorn sind: Größe prüfen, sonst noch einmal.
+# shoot <Name> <Breite in Pixeln> <Argumente der App …>
 shoot() {
-  local name=$1; shift
-  CFFIXED_USER_HOME="$OUT/home" "$APP/Contents/MacOS/SmartRadioPlayer" -AppleLanguages "(en)" -AppleLocale en_US -volume 1 \
-    -appearance light -language en -demoArtwork "$ART" "$@" >/dev/null 2>&1 &
-  local pid=$!
-  sleep 5
-  screencapture -x -o -l"$("$OUT/window" $pid)" "docs/screenshot-$name.png" || { kill $pid; return 1; }
-  kill $pid
-  wait $pid 2>/dev/null || true
+  local name=$1 width=$2 pid try; shift 2
+  for try in 1 2 3 4 5; do
+    CFFIXED_USER_HOME="$OUT/home" "$APP/Contents/MacOS/SmartRadioPlayer" -AppleLanguages "(en)" -AppleLocale en_US -volume 1 \
+      -appearance light -language en -demoArtwork "$ART" "$@" >/dev/null 2>&1 &
+    pid=$!
+    sleep 4
+    screencapture -x -o -l"$("$OUT/window" $pid)" "$OUT/$name.png" || true
+    kill $pid
+    wait $pid 2>/dev/null || true
+    if [[ "$(sips -g pixelWidth "$OUT/$name.png" 2>/dev/null | awk '/pixelWidth/{print $2}')" == $width ]]; then
+      cp "$OUT/$name.png" "docs/screenshot-$name.png"
+      return 0
+    fi
+  done
+  echo "$name: kein brauchbares Bild" >&2
+  return 1
 }
-shoot home -screenshotSize 920x520
-shoot add-station -screenshotSize 920x520 -screenshotTab add
-shoot history -screenshotSize 920x520 -screenshotTab history
-shoot no-music -screenshotSize 920x520 -screenshotTab noMusic
-shoot compact -screenshotSize 540x234
-shoot mini-player -screenshotWindow mini
-shoot settings -screenshotWindow settings
+shoot home 1840 -screenshotSize 920x520
+shoot add-station 1840 -screenshotSize 920x520 -screenshotTab add
+shoot history 1840 -screenshotSize 920x520 -screenshotTab history
+shoot no-music 1840 -screenshotSize 920x520 -screenshotTab noMusic
+shoot compact 1080 -screenshotSize 540x234
+shoot mini-player 640 -screenshotWindow mini
+shoot settings 1040 -screenshotWindow settings
 
 for pair in stations:2-stations player:1-player history:3-history no-music:4-no-music; do
   sips -s format png -z 1200 552 "appstore/screenshots/en/${pair#*:}.jpg" --out "docs/screenshot-iphone-${pair%%:*}.png" >/dev/null
