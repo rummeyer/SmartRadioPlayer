@@ -914,6 +914,7 @@ final class PlaybackOutput {
     private let direct: AudioQueuePlayer
     private let av: AVPlayerOutput
     private(set) var active: Kind?
+    private var volume: Float = 1
 
     static var preferredKind: Kind {
         Kind(rawValue: UserDefaults.standard.string(forKey: SettingsKey.audioOutput) ?? "") ?? .airplay
@@ -951,8 +952,13 @@ final class PlaybackOutput {
     }
 
     func setVolume(_ value: Float) {
+        let muteChanged = (value == 0) != (volume == 0)
+        volume = value
         direct.setVolume(value)
         av.setVolume(value)
+        // Bei AirPlay steckt die Lautstärke im Strom und wirkt erst nach dem schon Gepufferten.
+        // Stummschalten soll sofort wirken: Gepuffertes verwerfen und neu ansetzen.
+        if muteChanged, active == .airplay, av.isAirPlay, av.isPlaying { reposition {} }
     }
 
     /// Ausgabe kurz anhalten, Cursor auf das tatsächlich Gehörte zurücksetzen, Änderung anwenden, weiter.

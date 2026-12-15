@@ -17,6 +17,7 @@ public final class LoopbackStreamServer: @unchecked Sendable {
     private var streaming = false
     private var startDate: Date?
     private var servedDuration = 0.0
+    private var gain: Float = 1
 
     /// Sekunden, die der Client höchstens vor der Echtzeit bekommt.
     public var lead: Double = 3
@@ -52,6 +53,11 @@ public final class LoopbackStreamServer: @unchecked Sendable {
                           userInfo: [NSLocalizedDescriptionKey: "Lokaler Audio-Server konnte nicht starten"])
         }
         return port
+    }
+
+    /// Lautstärke, die in den ausgelieferten Strom eingerechnet wird (1 = unverändert).
+    public func setGain(_ value: Float) {
+        queue.async { self.gain = value }
     }
 
     /// Trennt den aktuellen Client und liefert, wie viele Sekunden Audio an ihn ausgeliefert wurden.
@@ -113,7 +119,7 @@ public final class LoopbackStreamServer: @unchecked Sendable {
         guard !frames.isEmpty else { return }
         if startDate == nil { startDate = Date() }
         var data = Data()
-        for frame in frames { data.append(frame.data) }
+        for frame in frames { data.append(gain < 1 ? frame.scaled(by: gain).data : frame.data) }
         servedDuration += frames.reduce(0) { $0 + $1.duration }
         sendInFlight = true
         c.send(content: data, completion: .contentProcessed { [weak self] error in
@@ -130,6 +136,16 @@ public final class AVPlayerOutput: @unchecked Sendable {
     public let server: LoopbackStreamServer
     private let player = AVPlayer()
     private var port: UInt16 = 0
+    private var volume: Float = 1
+    #if os(macOS)
+    private static let airPlayKey = "lastRouteAirPlay"
+    private var routeTimer: Timer?
+    private var routeChecks = 0
+    /// Spielt der Ton über AirPlay? Gemerkt, damit der nächste Start gleich in der richtigen Lautstärke beginnt.
+    public private(set) var isAirPlay = UserDefaults.standard.bool(forKey: airPlayKey)
+    #else
+    public let isAirPlay = false
+    #endif
 
     public init(source: @escaping LoopbackStreamServer.Source) {
         server = LoopbackStreamServer(source: source)
@@ -147,13 +163,44 @@ public final class AVPlayerOutput: @unchecked Sendable {
         item.preferredForwardBufferDuration = 2
         player.replaceCurrentItem(with: item)
         player.play()
+        #if os(macOS)
+        startRouteTimer()
+        #endif
     }
+
+    #if os(macOS)
+    private func startRouteTimer() {
+        routeChecks = 0
+        guard routeTimer == nil else { return }
+        routeTimer = Timer.scheduledTimer(withTimeInterval: 0.5, repeats: true) { [weak self] _ in self?.checkRoute() }
+    }
+
+    /// Erst umschalten, wenn die Wiedergabe läuft und drei Messungen in Folge dasselbe sagen:
+    /// beim Start und beim Wechsel des Geräts ist die Ausgabe kurz aus.
+    private func checkRoute() {
+        guard player.timeControlStatus == .playing, player.currentTime().seconds > 0.5,
+              let local = AirPlayRoute.isOutputLocal(), local == isAirPlay else {
+            routeChecks = 0
+            return
+        }
+        routeChecks += 1
+        guard routeChecks >= 3 else { return }
+        routeChecks = 0
+        isAirPlay = !local
+        UserDefaults.standard.set(isAirPlay, forKey: Self.airPlayKey)
+        applyVolume()
+    }
+    #endif
 
     /// Hält an und liefert, wie viele ausgelieferte Sekunden noch nicht zu hören waren –
     /// um die der Wiedergabe-Cursor zurückgesetzt werden muss, damit nichts verloren geht.
     @discardableResult
     public func interrupt() -> Double {
         let played = player.currentItem.map { CMTimeGetSeconds($0.currentTime()) } ?? 0
+        #if os(macOS)
+        routeTimer?.invalidate()
+        routeTimer = nil
+        #endif
         player.pause()
         player.replaceCurrentItem(with: nil)
         let served = server.disconnect()
@@ -165,6 +212,13 @@ public final class AVPlayerOutput: @unchecked Sendable {
     }
 
     public func setVolume(_ value: Float) {
-        player.volume = value
+        volume = value
+        applyVolume()
+    }
+
+    /// Lokal regelt der Player sofort. Bei AirPlay ignoriert macOS dessen Lautstärke: dann steckt sie im Strom.
+    private func applyVolume() {
+        player.volume = volume
+        server.setGain(isAirPlay ? volume : 1)
     }
 }

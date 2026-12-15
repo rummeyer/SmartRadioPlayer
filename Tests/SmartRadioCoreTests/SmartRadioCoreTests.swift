@@ -78,6 +78,29 @@ final class MP3Tests: XCTestCase {
         XCTAssertTrue(frames.allSatisfy { $0.data == frame.data })
     }
 
+    func testScalingLowersOnlyGlobalGain() {
+        // Seiteninformation ab Byte 4: global_gain des ersten Granulats bei Bit 20 + 21.
+        func gains(_ f: MP3Frame, start: Int) -> [Int] {
+            let bits = f.data.flatMap { b in (0..<8).map { Int(b >> (7 - $0)) & 1 } }
+            return (0..<4).map { i in bits[(start * 8 + 41 + i * 59)...].prefix(8).reduce(0) { $0 * 2 + $1 } }
+        }
+        let frame = loudFrame()
+        let half = frame.scaled(by: 0.5)                      // −6 dB = 4 Schritte
+        XCTAssertEqual(gains(half, start: 4), gains(frame, start: 4).map { $0 - 4 })
+        XCTAssertEqual(half.data.count, frame.data.count)
+        XCTAssertEqual(half.data.dropFirst(36), frame.data.dropFirst(36))
+        XCTAssertEqual(frame.scaled(by: 1).data, frame.data)
+        XCTAssertEqual(frame.scaled(by: 0).data, frame.silenced().data)
+
+        var bytes = [UInt8](frame.data)                       // mit CRC: Seiteninformation erst ab Byte 6
+        bytes[1] = 0xFA
+        let crcFrame = MP3Frame(header: frame.header, data: Data(bytes))
+        let scaled = crcFrame.scaled(by: 0.5)
+        XCTAssertEqual(gains(scaled, start: 6), gains(crcFrame, start: 6).map { $0 - 4 })
+        let b = [UInt8](scaled.data)
+        XCTAssertEqual(UInt16(b[4]) << 8 | UInt16(b[5]), MP3Frame.crc16(b[2..<4] + b[6..<38]))
+    }
+
     func testSilencedFrameKeepsLength() {
         let s = loudFrame().silenced()
         XCTAssertEqual(s.data.count, 626)
