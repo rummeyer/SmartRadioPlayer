@@ -283,6 +283,43 @@ final class DetectionTests: XCTestCase {
 }
 
 final class EngineTests: XCTestCase {
+    /// Der Sender lässt seinen Werbetitel stehen, Shazam erkennt aber schon Musik.
+    func testRecognizedMusicBecomesTheTitle() throws {
+        let engine = TimeShiftEngine(profile: testProfile(), mode: .skip)
+        let second = Int(1 / loudFrame().duration)
+        engine.ingest(title: "Klassik Radio - Deutschland national")
+        engine.ingest(frames: Array(repeating: loudFrame(), count: 30 * second))
+        XCTAssertEqual(engine.playableDuration(delay: 60), 0, accuracy: 0.01)
+
+        let start = try XCTUnwrap(engine.musicRecognized("Toma Otowa - Klassik Radio", at: 15))
+        XCTAssertEqual(start, 15)
+        XCTAssertEqual(engine.snapshot().currentTitle?.title, "Toma Otowa - Klassik Radio")
+        XCTAssertEqual(engine.snapshot().currentTitle?.isAd, false)      // auch wenn die Marke darin vorkommt
+        XCTAssertEqual(engine.playableDuration(delay: 60), engine.snapshot().liveTime - 15, accuracy: 0.01)
+        XCTAssertNil(engine.musicRecognized("Toma Otowa - Klassik Radio", at: 16))   // derselbe läuft noch
+
+        engine.ingest(title: "Pierre Langer - Rise of an empire")
+        XCTAssertEqual(engine.snapshot().titleEvents.map(\.isAd), [true, false, false])
+    }
+
+    /// Sender ganz ohne Titel: Jeder erkannte Song wird zum Titel.
+    func testRecognizedSongsWithoutAnyStationTitle() {
+        let engine = TimeShiftEngine(profile: testProfile(), mode: .skip)
+        engine.ingest(frames: Array(repeating: loudFrame(), count: 1600))
+        XCTAssertEqual(engine.musicRecognized("A - Eins", at: 4), 4)
+        XCTAssertEqual(engine.musicRecognized("B - Zwei", at: 24), 24)
+        XCTAssertEqual(engine.snapshot().titleEvents.map(\.title), ["A - Eins", "B - Zwei"])
+        XCTAssertTrue(engine.snapshot().titleEvents.allSatisfy { $0.recognized && !$0.isAd })
+    }
+
+    func testRecognizedMusicDoesNotReplaceStationTitle() {
+        let engine = TimeShiftEngine(profile: testProfile(), mode: .skip)
+        engine.ingest(title: "Johann Sebastian Bach - Air")
+        engine.ingest(frames: Array(repeating: loudFrame(), count: 400))
+        XCTAssertNil(engine.musicRecognized("Falsch", at: 5))
+        XCTAssertEqual(engine.snapshot().titleEvents.count, 1)
+    }
+
     private func makeEngine(_ mode: SkipMode) -> TimeShiftEngine {
         let engine = TimeShiftEngine(profile: testProfile(), mode: mode)
         let frame = loudFrame()                                  // ≈ 26 ms

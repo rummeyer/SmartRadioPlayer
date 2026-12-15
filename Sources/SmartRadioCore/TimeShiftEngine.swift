@@ -56,6 +56,8 @@ public struct TitleInfo: Equatable, Identifiable, Sendable {
     public let time: Double
     public let title: String
     public let isAd: Bool
+    /// Am Klang erkannt statt vom Sender gemeldet.
+    public var recognized = false
     public var id: Double { time }
 }
 
@@ -162,10 +164,27 @@ public final class TimeShiftEngine: @unchecked Sendable {
         }
     }
 
-    /// Beendet einen laufenden Werbeblock bei `time` (Streamzeit).
-    public func endOpenAdSegment(at time: Double) {
-        lock.withLock { record(tracker.forceClose(at: time).map(EngineEvent.segment)) }
+    /// Musik erkannt, obwohl der Sender keinen Titel oder noch seinen Werbetitel zeigt: beendet den laufenden Werbeblock bei `time`
+    /// und trägt den Song dort als Titel ein. Ergebnis: Streamzeit des neuen Titels;
+    /// `nil`, wenn dort inzwischen ein richtiger Titel steht.
+    public func musicRecognized(_ title: String, at time: Double) -> Double? {
+        lock.withLock { () -> Double? in
+            var start = time
+            if let current = buffer.titles.last(where: { $0.time <= time }) ?? buffer.titles.first {
+                guard isAd(current) || (current.recognized && current.title != title) else { return nil }
+                // Genau auf dem Werbetitel läge der neue Titel vor oder hinter ihm, je nach Suche.
+                start = max(time, current.time + 0.01)
+                if let next = buffer.titles.first(where: { $0.time > current.time }), next.time <= start { return nil }
+            }
+            if tracker.segments.contains(where: { $0.end == nil && $0.contains(start) }) {
+                record(tracker.forceClose(at: start).map(EngineEvent.segment))
+            }
+            buffer.insertRecognizedTitle(title, at: start)
+            return start
+        }
     }
+
+    private func isAd(_ event: TitleEvent) -> Bool { !event.recognized && tracker.isAdTitle(event.title) }
 
     /// Am Klang erkannter Abschnitt ohne Musik (Streamzeiten).
     public func addSpeechSegment(start: Double, end: Double) {
@@ -301,7 +320,7 @@ public final class TimeShiftEngine: @unchecked Sendable {
                 s.playTitle = buffer.title(at: t)
             }
             s.liveTitle = buffer.titles.last?.title
-            s.titleEvents = buffer.titles.map { TitleInfo(time: $0.time, title: $0.title, isAd: tracker.isAdTitle($0.title)) }
+            s.titleEvents = buffer.titles.map { TitleInfo(time: $0.time, title: $0.title, isAd: isAd($0), recognized: $0.recognized) }
             s.isMuted = muted && cursor != nil
             s.segments = tracker.segments
             s.skippedCount = skippedCount

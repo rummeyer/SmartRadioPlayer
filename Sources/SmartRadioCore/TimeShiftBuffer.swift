@@ -3,6 +3,8 @@ import Foundation
 public struct TitleEvent: Equatable, Sendable {
     public let time: Double
     public let title: String
+    /// Nicht vom Sender, sondern am Klang erkannt (Shazam).
+    public var recognized = false
 }
 
 /// Puffer der zuletzt empfangenen MP3-Frames. Zeiten sind "Streamzeit" in Sekunden
@@ -40,6 +42,12 @@ public struct TimeShiftBuffer {
 
     public mutating func addTitle(_ title: String) {
         titles.append(TitleEvent(time: liveTime, title: title))
+    }
+
+    /// Nachträglich erkannter Titel ab `time`.
+    public mutating func insertRecognizedTitle(_ title: String, at time: Double) {
+        let i = titles.firstIndex { $0.time > time } ?? titles.count
+        titles.insert(TitleEvent(time: time, title: title, recognized: true), at: i)
     }
 
     public func frame(at index: Int) -> AudioFrame? {

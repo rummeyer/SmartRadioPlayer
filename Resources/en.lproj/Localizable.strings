@@ -37,6 +37,7 @@
 "Ordner löschen …" = "Delete Folder…";
 "Ordner umbenennen" = "Rename Folder";
 "Anlegen" = "Create";
+"Titel noch unbekannt" = "Title not known yet";
 "Abbrechen" = "Cancel";
 "Name" = "Name";
 "„%@“ löschen?" = "Delete “%@”?";
@@ -196,7 +197,7 @@
 "Sprache erkannt" = "Speech detected";
 "nach %@" = "after %@";
 "Shazam: kein Treffer für die letzten Sekunden" = "Shazam: no match for the last seconds";
-"Shazam erkennt Musik, Abschnitt beendet: %@ – %@" = "Shazam hears music, section ended: %@ – %@";
+"Shazam erkennt Musik ohne Sendertitel: %@ – %@" = "Shazam recognizes music without a station title: %@ – %@";
 "Hinweis" = "Note";
 /* iPhone */
 "Verlauf" = "History";

@@ -184,8 +184,15 @@ final class RadioController: ObservableObject {
         return now
     }
 
+    /// Musik ist zu hören, aber weder Sender noch Shazam kennen den Titel (bisher).
+    private var unknownTitle: NowPlaying {
+        NowPlaying(title: station.name, subtitle: String(localized: "Titel noch unbekannt"),
+                   artworkURL: nil, link: nil, isAd: false, recognized: false)
+    }
+
     private var currentNowPlaying: NowPlaying {
         guard let current = snapshot.currentTitle else {
+            if isPlaying, connection == .streaming, !snapshot.isMuted { return unknownTitle }
             let sub: String
             switch connection {
             case .streaming: sub = String(localized: "Puffert …")
@@ -196,6 +203,10 @@ final class RadioController: ObservableObject {
             return NowPlaying(title: station.name, subtitle: sub, artworkURL: nil, link: nil, isAd: false, recognized: false)
         }
         if current.isAd {
+            // Manche Sender lassen den Werbetitel stehen, obwohl längst Musik zu hören ist.
+            if isPlaying, !snapshot.isMuted, !snapshot.segments.contains(where: { $0.contains(snapshot.referenceTime) }) {
+                return unknownTitle
+            }
             return NowPlaying(title: station.name, subtitle: String(localized: "Puffert …"), artworkURL: nil, link: nil, isAd: true, recognized: false)
         }
         if let track = recognized[current.time] {
@@ -244,7 +255,7 @@ final class RadioController: ObservableObject {
         updateHistory()
         fillHistoryDurations()
         scheduleRecognition()
-        probeOpenAdBlock()
+        recognizeUntitledMusic()
         analyzeSpeech()
     }
 
@@ -275,12 +286,14 @@ final class RadioController: ObservableObject {
         let frames = engine.audio(from: c.start, to: c.start + 11)
         let eventTime = event.time
         let streamTitle = event.title
+        let engine = engine
         isRecognizing = true
         Task { [weak self] in
             guard let self else { return }
             do {
                 let track = try await shazam.recognize(frames: frames)
-                if let track {
+                // Inzwischen anderer Sender: Streamzeiten gelten dort nicht.
+                if let track, self.engine === engine {
                     recognized[eventTime] = track
                     for i in history.indices where history[i].eventTime == eventTime && history[i].session == sessionID {
                         history[i].track = track
@@ -304,25 +317,40 @@ final class RadioController: ObservableObject {
     /// Manche Sender lassen nach einem Pre-Roll den Werbetitel stehen, obwohl längst wieder Musik läuft.
     /// Deshalb während eines offenen Werbeblocks alle 20 s die jüngsten 10 s per Shazam prüfen:
     /// erkennt Shazam Musik, endet der Block dort.
-    private func probeOpenAdBlock() {
+    /// Ebenso, wenn der Sender gar keine Titel schickt – und danach weiter, um den nächsten Song zu bemerken.
+    private func recognizeUntitledMusic() {
         guard shazamEnabled, !isStreamingPaused, !isRecognizing, Date() >= nextAdProbe else { return }
         if let retry = shazamRetryAfter, Date() < retry { return }
         let s = snapshot
-        guard let open = s.segments.last(where: { $0.end == nil }),
-              s.liveTime - open.detectedAt >= 15 else { return }
+        let open = s.segments.last(where: { $0.end == nil })
+        let latest = s.titleEvents.last
+        guard open != nil || latest.map({ $0.isAd || $0.recognized }) ?? true,
+              s.liveTime - (open?.detectedAt ?? latest?.time ?? 0) >= 15 else { return }
         // Wartet jemand auf den Start, öfter prüfen: Vorher zählt der Abschnitt nicht als Musik.
-        nextAdProbe = Date().addingTimeInterval(playWhenReady ? 4 : 20)
+        nextAdProbe = Date().addingTimeInterval(playWhenReady && open != nil ? 4 : 20)
         let start = s.liveTime - 11
+        let engine = engine
         let frames = engine.audio(from: start, to: s.liveTime - 1)
         isRecognizing = true
         Task { [weak self] in
             guard let self else { return }
-            if let track = try? await shazam.recognize(frames: frames) {
-                engine.endOpenAdSegment(at: start)
-                engine.note(String(localized: "Shazam erkennt Musik, Abschnitt beendet: \(track.title) – \(track.artist ?? "?")"))
+            if let track = try? await shazam.recognize(frames: frames), self.engine === engine {
+                storeMusic(track, at: start)
             }
             isRecognizing = false
         }
+    }
+
+    /// Song gefunden, zu dem der Sender keinen Titel schickt: Er wird selbst zum Titel.
+    private func storeMusic(_ track: RecognizedTrack, at time: Double) {
+        // Derselbe Song läuft noch.
+        if let current = engine.snapshot().titleEvents.last(where: { $0.time <= time }), current.recognized,
+           let known = recognized[current.time],
+           known.title == track.title || (known.shazamID != nil && known.shazamID == track.shazamID) { return }
+        let title = [track.artist, track.title].compactMap { $0 }.joined(separator: " - ")
+        guard let start = engine.musicRecognized(title, at: time) else { return }
+        recognized[start] = track
+        engine.note(String(localized: "Shazam erkennt Musik ohne Sendertitel: \(track.title) – \(track.artist ?? "?")"))
     }
 
     /// Manuelle Erkennung des aktuellen Titels (auch nach erfolglosen Versuchen).
@@ -345,19 +373,20 @@ final class RadioController: ObservableObject {
         let start = max(s.oldestTime, heard - 11)
         guard heard - start >= 5 else { return }
         let event = s.titleEvents.last(where: { $0.time <= heard })
-        let openAd = s.segments.first(where: { $0.end == nil && $0.contains(heard) })
+        let engine = engine
         let frames = engine.audio(from: start, to: heard)
         isRecognizing = true
         Task { [weak self] in
             guard let self else { return }
             do {
-                if let track = try await shazam.recognize(frames: frames) {
-                    if let event, !event.isAd {
+                let track = try await shazam.recognize(frames: frames)
+                if self.engine !== engine {
+                    // Inzwischen anderer Sender: Ergebnis verwerfen.
+                } else if let track {
+                    if let event, !event.isAd, !event.recognized {
                         store(track, for: event)
-                    } else if openAd != nil {
-                        // Musik, obwohl der Sender noch den Werbetitel zeigt → Block beenden.
-                        engine.endOpenAdSegment(at: start)
-                        engine.note(String(localized: "Shazam erkennt Musik, Abschnitt beendet: \(track.title) – \(track.artist ?? "?")"))
+                    } else {
+                        storeMusic(track, at: max(start, event?.time ?? start))
                     }
                 } else {
                     engine.note(String(localized: "Shazam: kein Treffer für die letzten Sekunden"))
