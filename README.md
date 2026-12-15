@@ -22,7 +22,7 @@
 </p>
 
 <p align="center">
-  <img src="docs/screenshot-home.png" alt="Home: six station tiles, three of them starred as favorites, Klassik Radio Games highlighted as playing; below, the floating player bar with previous track, 30 seconds back, play, 30 seconds forward, next track, the cover, the title, the delay badge, favorite star, Shazam, Apple Music link, settings, AirPlay, volume and the buffer timeline" width="780">
+  <img src="docs/screenshot-home.png" alt="Home: two folders and five station tiles, three of them starred as favorites, the playing one outlined in red; below, the floating player bar with previous track, 30 seconds back, pause, 30 seconds forward, next track, the cover, the title, the buffering button, the delay badge, favorite star, settings, AirPlay, volume and the buffer timeline" width="780">
 </p>
 
 ---
@@ -92,7 +92,7 @@ Your stations as tiles or as a list (the two buttons on the top right). Point at
 ### Add Station
 
 <p align="center">
-  <img src="docs/screenshot-add-station.png" alt="Add Station: a search for 'classical' in the radio-browser.info directory, with results showing name, format, bitrate and country, each with a plus button" width="780">
+  <img src="docs/screenshot-add-station.png" alt="Add Station: a search for 'piano' with results showing name, format and bitrate, each with a plus button" width="780">
 </p>
 
 **Search** looks the station up in [radio-browser.info](https://www.radio-browser.info), the open station directory, and the ⊕ adds it. **Add Manually** takes a name, a stream URL and a cover. *Add to* picks the folder. Each station can be edited later, its rules included.
@@ -100,7 +100,7 @@ Your stations as tiles or as a list (the two buttons on the top right). Point at
 ### History
 
 <p align="center">
-  <img src="docs/screenshot-history.png" alt="History: the songs played, each with cover, title, performer, Shazam mark, time, station and length; the song being buffered right now has a small red dot" width="780">
+  <img src="docs/screenshot-history.png" alt="History: the songs buffered ahead with how soon they come, the one being buffered right now with a small red dot; below them the songs played, with cover, title, performer, time, station and length" width="780">
 </p>
 
 Everything you actually heard, with the time, the station, the length and, once recognized, the cover and a link to the song.
@@ -113,7 +113,7 @@ Everything you actually heard, with the time, the station, the length and, once 
 ### No Music
 
 <p align="center">
-  <img src="docs/screenshot-no-music.png" alt="No Music tab: how far behind live, how much is buffered and how much was skipped; the detected sections without music; and a list of events: titles, sections, skips and Shazam results" width="780">
+  <img src="docs/screenshot-no-music.png" alt="No Music tab: how far behind live, how much is buffered and how much was skipped; the detected sections without music; and a list of events: titles, sections and skips" width="780">
 </p>
 
 What the app found and did: how far you are behind live, how much is buffered, how often and how long it skipped. Below that, the sections without music it detected, and a log of events: title changes, sections, skips, Shazam results. Handy to see what a station sends.
@@ -154,7 +154,7 @@ Closing the window only hides it: buffering goes on. The radio icon in the menu 
 ### Settings
 
 <p align="center">
-  <img src="docs/screenshot-settings.png" alt="Settings: Behavior with Hide Dock Icon, Play last station on launch and Close Button; Skipping and Head Start with When There's No Music (Off, Mute, Skip), Detect talk and news by sound, and Head Start on Launch" width="520">
+  <img src="docs/screenshot-settings.png" alt="Settings: Appearance with color mode and language; Behavior with Hide Dock Icon, Play last station on launch, Check for Updates Automatically and Close Button; Skipping and Head Start with When There's No Music (Off, Mute, Skip), Detect talk and news by sound, and Safety Margin" width="520">
 </p>
 
 - **Appearance**: light, dark or automatic; English or German, as the Mac is set or for this app alone.
@@ -177,10 +177,10 @@ You can skip at most as much as you are behind live. With about ten minutes of n
 The same radio also runs on the iPhone and iPad (iOS or iPadOS 17 or later), built from the same core: buffering ahead, skipping what isn't music, sound analysis, Shazam and the station search. Like the Mac app it starts empty; the stations sync with the Mac through iCloud (see [Stations and rules](#stations-and-rules)).
 
 <p align="center">
-  <img src="docs/screenshot-iphone-stations.png" alt="iPhone, Stations: the All/Favorites switch, My Stations with Klassik Radio Live, Movie and Games starred and SWR3, a folder below; the mini player and the tab bar at the bottom" width="200">
-  <img src="docs/screenshot-iphone-player.png" alt="iPhone, full player: the song cover from Shazam, title and artist, favorite star, buffer bar, the red buffering button, the badge with the distance to live, previous, 30 seconds back, pause, 30 seconds forward, next; below Shazam in blue, Apple Music, AirPlay and quick settings" width="200">
-  <img src="docs/screenshot-iphone-history.png" alt="iPhone, History: the songs played with cover, title, composer, time and length; the current one has a red dot" width="200">
-  <img src="docs/screenshot-iphone-no-music.png" alt="iPhone, No Music: behind live, buffered and skipped, the sections without music found, and the event log with titles and Shazam matches" width="200">
+  <img src="docs/screenshot-iphone-stations.png" alt="iPhone, Stations: the All/Favorites switch, two folders, and My Stations with the playing one on light red; the mini player and the tab bar at the bottom" width="200">
+  <img src="docs/screenshot-iphone-player.png" alt="iPhone, full player: the station, the song cover, title and artist, favorite star, buffer bar, the red buffering button, the badge with the distance to live, previous, 30 seconds back, pause, 30 seconds forward, next; below AirPlay and quick settings" width="200">
+  <img src="docs/screenshot-iphone-history.png" alt="iPhone, History: the songs played with cover, title, artist, time and length, and above them the songs buffered ahead" width="200">
+  <img src="docs/screenshot-iphone-no-music.png" alt="iPhone, No Music: behind live, buffered and skipped, the sections without music found, and the event log with titles and skips" width="200">
 </p>
 
 ### Tabs

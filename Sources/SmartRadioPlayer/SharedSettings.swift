@@ -69,3 +69,14 @@ struct BufferButton: View {
         .help(Text(radio.isStreamingPaused ? LocalizedStringKey("Puffern fortsetzen") : LocalizedStringKey("Puffern anhalten")))
     }
 }
+
+enum LaunchOption {
+    /// Nur im Debug-Build: Startansicht per Startargument (`-screenshotTab history`), für Screenshots.
+    static func value(_ key: String) -> String? {
+        #if DEBUG
+        UserDefaults.standard.string(forKey: key)
+        #else
+        nil
+        #endif
+    }
+}

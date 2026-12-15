@@ -18,6 +18,16 @@ enum MainTab: String, CaseIterable, Identifiable {
         case .ads: "megaphone.fill"
         }
     }
+
+    /// Startseite; für Screenshots jeder andere Bereich (`-screenshotTab history`).
+    static var atLaunch: MainTab {
+        switch LaunchOption.value("screenshotTab") {
+        case "add": .add
+        case "history": .history
+        case "noMusic": .ads
+        default: .home
+        }
+    }
 }
 
 /// Aufbau angelehnt an Eter: Pillen-Leisten oben, Inhalt, schwebende Player-Leiste unten.
@@ -26,9 +36,7 @@ struct ContentView: View {
     #if os(macOS)
     @Environment(\.openWindow) private var openWindow
     #endif
-    @State private var tab: MainTab
-
-    init(tab: MainTab = .home) { _tab = State(initialValue: tab) }
+    @State private var tab = MainTab.atLaunch
 
     var body: some View {
         GeometryReader { geo in

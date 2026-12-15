@@ -153,7 +153,7 @@ final class RadioController: ObservableObject {
         engine.cutMargin = cutMargin
         titleDelay = TitleDelay(samples: station.titleDelays ?? [])
         player.setVolume(effectiveVolume)
-        #if DEBUG && os(iOS)
+        #if DEBUG
         if let artwork = defaults.string(forKey: "demoArtwork") {
             loadDemo(artwork: URL(fileURLWithPath: artwork))
             return
@@ -177,7 +177,7 @@ final class RadioController: ObservableObject {
 
     private static let wasPlayingKey = "wasPlaying"
 
-    /// App-Store-Screenshots mit erfundenen Inhalten: ohne fremde Logos.
+    /// Screenshots mit erfundenen Inhalten: ohne fremde Logos.
     static var isDemo: Bool {
         #if DEBUG
         UserDefaults.standard.string(forKey: "demoArtwork") != nil
@@ -1175,10 +1175,25 @@ final class RadioController: ObservableObject {
     #endif
 }
 
-#if DEBUG && os(iOS)
+#if DEBUG
 extension RadioController {
-    /// Erfundene Sender und Songs für App-Store-Screenshots (Startargument `-demoArtwork <Ordner>`, siehe
-    /// scripts/store-screenshots.sh). Nichts wird geladen, gespeichert oder abgeglichen; Puffer, Abschnitte und
+    /// Erfundene Suchtreffer für „Sender hinzufügen“.
+    static var demoSearchResults: [RadioBrowserStation] {
+        guard let folder = UserDefaults.standard.string(forKey: "demoArtwork") else { return [] }
+        let found: [(name: String, codec: String, bitrate: Int, logo: String)] = [
+            ("Velvet Piano Drizzle", "MP3", 192, "s2"), ("Moonlit Piano Harbor", "AAC", 128, "s7"),
+            ("Piano & Pinecones", "MP3", 320, "s3"), ("Slow Piano Kettle", "AAC+", 64, "s8"),
+            ("Paper Lantern Piano", "MP3", 128, "s5"), ("Piano Under the Stairs", "MP3", 256, "s4")]
+        let json: [[String: Any]] = found.enumerated().map { i, s in
+            ["stationuuid": "demo\(i)", "name": s.name, "url_resolved": "https://example.com/piano\(i)", "codec": s.codec,
+             "bitrate": s.bitrate, "favicon": URL(fileURLWithPath: folder).appendingPathComponent(s.logo + ".png").absoluteString,
+             "country": "", "votes": 0]
+        }
+        return (try? JSONDecoder().decode([RadioBrowserStation].self, from: JSONSerialization.data(withJSONObject: json))) ?? []
+    }
+
+    /// Erfundene Sender und Songs für alle Screenshots (Startargument `-demoArtwork <Ordner>`, siehe
+    /// scripts/store-screenshots.sh und scripts/mac-screenshots.sh). Nichts wird geladen, gespeichert oder abgeglichen; Puffer, Abschnitte und
     /// Überspringen rechnet die echte Engine.
     private func loadDemo(artwork: URL) {
         let german = Bundle.main.preferredLocalizations.first == "de"

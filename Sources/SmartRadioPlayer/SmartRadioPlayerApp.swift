@@ -11,6 +11,9 @@ struct SmartRadioPlayerApp: App {
         Window("Smart Radio Player", id: "main") {
             ContentView()
                 .environmentObject(radio)
+                #if DEBUG
+                .modifier(ScreenshotWindow())
+                #endif
         }
         .windowStyle(.hiddenTitleBar)
         .defaultSize(width: 900, height: 560)
@@ -86,3 +89,27 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
         return true
     }
 }
+
+#if DEBUG
+/// Für scripts/mac-screenshots.sh: `-screenshotSize 920x520` setzt die Fenstergröße, `-screenshotWindow mini|settings`
+/// öffnet stattdessen den Mini-Player oder die Einstellungen.
+private struct ScreenshotWindow: ViewModifier {
+    @Environment(\.openWindow) private var openWindow
+    @Environment(\.openSettings) private var openSettings
+
+    func body(content: Content) -> some View {
+        content.task {
+            try? await Task.sleep(for: .seconds(1))
+            if let size = LaunchOption.value("screenshotSize")?.split(separator: "x").compactMap({ Double($0) }), size.count == 2,
+               let window = MainWindowTracker.shared.window {
+                window.setFrame(NSRect(x: 100, y: 200, width: size[0], height: size[1]), display: true)
+            }
+            switch LaunchOption.value("screenshotWindow") {
+            case "mini": MiniPlayer.show(openWindow)
+            case "settings": openSettings(); MainWindowTracker.shared.window?.orderOut(nil)
+            default: break
+            }
+        }
+    }
+}
+#endif

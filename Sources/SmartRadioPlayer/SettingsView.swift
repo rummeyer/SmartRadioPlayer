@@ -81,8 +81,10 @@ private struct GeneralSettings: View {
                     Label {
                         VStack(alignment: .leading, spacing: 2) {
                             Text("Automatisch nach Updates suchen")
-                            Text("Einmal am Tag beim Start auf GitHub. Von Hand: Smart Radio Player → Nach Updates suchen …")
-                                .font(.caption).foregroundStyle(.secondary)
+                            if !RadioController.isDemo {      // Screenshots ohne fremde Marken
+                                Text("Einmal am Tag beim Start auf GitHub. Von Hand: Smart Radio Player → Nach Updates suchen …")
+                                    .font(.caption).foregroundStyle(.secondary)
+                            }
                         }
                     } icon: { Image(systemName: "arrow.down.circle") }
                 }

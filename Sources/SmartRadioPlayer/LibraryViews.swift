@@ -716,7 +716,14 @@ struct AddStationView: View {
             .padding(.horizontal, 22)
             .padding(.top, 14)
 
-            if mode == .search { searchView } else {
+            if mode == .search {
+                searchView
+                    #if DEBUG
+                    .onAppear {
+                        if RadioController.isDemo { query = "piano"; results = RadioController.demoSearchResults }
+                    }
+                    #endif
+            } else {
                 #if os(macOS)
                 ManualAddForm(folder: targetFolder)
                 #else

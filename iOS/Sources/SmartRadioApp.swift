@@ -23,31 +23,11 @@ struct RootView: View {
 
     var body: some View {
         if UIDevice.current.userInterfaceIdiom == .pad && sizeClass == .regular {
-            ContentView(tab: startTab)
+            ContentView()
                 .sheet(isPresented: $showPlayer) { PlayerSheet() }
         } else {
             PhoneRootView()
         }
-    }
-
-    private var startTab: MainTab {
-        switch LaunchOption.value("screenshotTab") {
-        case "add": .add
-        case "history": .history
-        case "noMusic": .ads
-        default: .home
-        }
-    }
-}
-
-enum LaunchOption {
-    /// Nur im Debug-Build: Startansicht per Startargument (`-screenshotTab history`), für die README-Screenshots.
-    static func value(_ key: String) -> String? {
-        #if DEBUG
-        UserDefaults.standard.string(forKey: key)
-        #else
-        nil
-        #endif
     }
 }
 
