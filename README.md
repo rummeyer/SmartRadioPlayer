@@ -41,7 +41,7 @@
 
 ## Why
 
-A radio has no fast-forward. A stream does, once something keeps buffering it. Smart Radio Player buffers the station from the moment it starts and plays it back from that buffer. It knows where the ads, jingles, station slogans, news and talk are. If the end of such a section has already been buffered, it jumps there; if not, it stays quiet until the music is back. It is built first of all for [Klassik Radio](https://www.klassikradio.de), and works with other MP3 and AAC streams too.
+A radio has no fast-forward. A stream does, once something keeps buffering it. Smart Radio Player buffers the station from the moment it starts and plays it back from that buffer. It knows where the ads, jingles, station slogans, news and talk are. If the end of such a section has already been buffered, it jumps there; if not, it stays quiet until the music is back. It works with MP3 and AAC streams.
 
 ## Download
 
@@ -243,17 +243,17 @@ The script generates the Xcode project from `iOS/project.yml`, builds a release 
 The app combines three sources:
 
 1. **The titles the station sends.** Shoutcast and Icecast streams send the current title with the audio. A title counts as *no music* when it:
-   - is the stream's own name (`icy-name`), the way Klassik Radio marks its ad breaks;
-   - names the station, such as *Klassik Radio – Musik zum Entspannen* or *Einfach gute Musik. Einfach SWR3*;
+   - is the stream's own name (`icy-name`), the way some stations mark their ad breaks;
+   - names the station, such as *Funkelfunk – Music to Unwind* or *Simply Good Music. Simply Kupferwelle* (both invented);
    - starts with `*` or says *Jingle*, *News*, *Traffic* or *Weather*;
    - is empty, once the station has sent real song titles;
    - matches one of the station's own rules.
-2. **The sound itself.** Apple's on-device sound classifier ([SoundAnalysis](https://developer.apple.com/documentation/soundanalysis)) checks the buffer just behind live in 3-second windows. Clear speech, even over a music bed, marks a section as talk. This catches presenters who talk over a song's intro, and news or ads that leave the last song title showing. Short music stings inside talk are bridged; sections under 9 seconds are ignored. If a new title follows within 10 seconds of the talk, the section reaches up to it, as there is usually still a jingle in between. Measured on Klassik Radio and SWR3, songs (sung ones too), film music and choirs stay well below the threshold.
+2. **The sound itself.** Apple's on-device sound classifier ([SoundAnalysis](https://developer.apple.com/documentation/soundanalysis)) checks the buffer just behind live in 3-second windows. Clear speech, even over a music bed, marks a section as talk. This catches presenters who talk over a song's intro, and news or ads that leave the last song title showing. Short music stings inside talk are bridged; sections under 9 seconds are ignored. If a new title follows within 10 seconds of the talk, the section reaches up to it, as there is usually still a jingle in between. Measured on real broadcasts, songs (sung ones too), film music and choirs stay well below the threshold.
 3. **Shazam as a safety net.** If Shazam recognizes a song inside a section marked as no music, that section ends right there and the song becomes the title. Stations that send no titles, or leave their own name showing while music plays, get their song titles this way: the app listens again about every 5 seconds.
 
 All of it runs ahead of what you hear, so the decision is made long before playback gets there.
 
-**Shazam leads, the station's titles come second.** Shazam listens to the buffered audio, not through the microphone, just behind live: every 5 seconds, but only every 30 seconds in the middle of a song it knows, because start and length tell when the song ends. A new title from the station, a break or a reconnect brings it back to 5 seconds; during songs Shazam doesn't know it listens every 15 seconds. A hit that fits the station's title counts at once. Otherwise a new song starts as soon as two checks agree on it and on where it began; single hits are often wrong. As Shazam tells how far into the song it is, the song starts where it really begins, even if the station announces it much later (30 seconds on Klassik Radio). When the station's title arrives, it joins the song already found. If Shazam doesn't know a song, the station's title counts: the song then starts where the previous one ends, computed from its start and length or, if the station cut it short, from where it was last heard, or earlier than announced by the station's usual delay, which the app measures with every song it can place exactly. The measurements are stored with the station, sync through iCloud and get more accurate over time.
+**Shazam leads, the station's titles come second.** Shazam listens to the buffered audio, not through the microphone, just behind live: every 5 seconds, but only every 30 seconds in the middle of a song it knows, because start and length tell when the song ends. A new title from the station, a break or a reconnect brings it back to 5 seconds; during songs Shazam doesn't know it listens every 15 seconds. A hit that fits the station's title counts at once. Otherwise a new song starts as soon as two checks agree on it and on where it began; single hits are often wrong. As Shazam tells how far into the song it is, the song starts where it really begins, even if the station announces it much later (30 seconds on some stations). When the station's title arrives, it joins the song already found. If Shazam doesn't know a song, the station's title counts: the song then starts where the previous one ends, computed from its start and length or, if the station cut it short, from where it was last heard, or earlier than announced by the station's usual delay, which the app measures with every song it can place exactly. The measurements are stored with the station, sync through iCloud and get more accurate over time.
 
 ## Building
 
@@ -334,4 +334,4 @@ All in Swift, with no dependencies.
 
 ## License
 
-MIT, see [LICENSE](LICENSE). Station names, logos and streams belong to their owners. This app is not made by, or affiliated with, Klassik Radio, SWR, Shazam or Apple.
+MIT, see [LICENSE](LICENSE). Station names, logos and streams belong to their owners. This app is not made by, or affiliated with, any radio station, Shazam or Apple.
