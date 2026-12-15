@@ -125,7 +125,7 @@ private struct GeneralSettings: View {
                     .font(.caption).foregroundStyle(.secondary)
 
                 Picker(selection: $radio.startDelayMinutes) {
-                    ForEach([0.0, 15, 30, 45, 60, 90, 120], id: \.self) { m in
+                    ForEach([0.0, 15, 30, 45, 60, 90], id: \.self) { m in
                         if m == 0 { Text(verbatim: "\(Int(RadioController.minimumBuffer)) s").tag(m) } else { Text("\(Int(m)) min").tag(m) }
                     }
                 } label: {

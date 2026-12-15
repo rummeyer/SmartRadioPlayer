@@ -147,7 +147,8 @@ final class RadioController: ObservableObject {
         self.station = station
         mode = savedMode
         cutMargin = defaults.object(forKey: "cutMargin") as? Double ?? 1
-        startDelayMinutes = defaults.object(forKey: "startDelayMinutes") as? Double ?? 30
+        // Der Puffer fasst 2 h: Frühere Versionen boten auf dem Mac auch so viel Vorlauf an.
+        startDelayMinutes = min(defaults.object(forKey: "startDelayMinutes") as? Double ?? 30, 90)
         shazamEnabled = defaults.object(forKey: "shazamEnabled") as? Bool ?? true
         // Weiterspielen, wenn beim Beenden gespielt wurde – oder immer, falls so eingestellt.
         playWhenReady = (defaults.object(forKey: SettingsKey.playOnLaunch) as? Bool ?? true)

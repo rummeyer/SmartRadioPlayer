@@ -466,7 +466,7 @@ struct SettingsMenu: View {
                 ForEach(SkipMode.allCases) { Text(LocalizedStringKey($0.label)).tag($0) }
             }
             Picker("Vorlauf beim Start", selection: $radio.startDelayMinutes) {
-                ForEach([0.0, 15, 30, 45, 60, 90, 120], id: \.self) { m in
+                ForEach([0.0, 15, 30, 45, 60, 90], id: \.self) { m in
                     if m == 0 { Text(verbatim: "\(Int(RadioController.minimumBuffer)) s").tag(m) } else { Text("\(Int(m)) min").tag(m) }
                 }
             }
