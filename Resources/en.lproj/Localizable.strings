@@ -242,3 +242,5 @@
 "Der Download ist nicht von Rummeyer Consulting GmbH signiert." = "The download is not signed by Rummeyer Consulting GmbH.";
 "Die App kann nicht nach %@ schreiben. Bitte das Update von Hand installieren." = "The app cannot write to %@. Install the update by hand.";
 "Wiedergabe ausgefallen – Player startet neu" = "Playback failed – restarting the player";
+"Hier ist nichts aufgenommen" = "Nothing recorded here";
+"· Wiedergabe ist hier" = "· You are listening here";

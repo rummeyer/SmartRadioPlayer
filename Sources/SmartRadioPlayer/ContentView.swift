@@ -357,9 +357,11 @@ struct SettingsMenu: View {
     }
 }
 
-/// Zeitstrahl über die gesamte Pufferkapazität: rechts Live. Rot = Werbung, Strich = Wiedergabe.
-/// Klicken springt an die Stelle.
+/// Zeitstrahl über die gesamte Pufferkapazität: rechts Live. Rot = Werbung, Strich und Dreieck darunter = Wiedergabe.
+/// Klicken springt an die Stelle, Zeigen nennt, was dort liegt.
 struct BufferTimeline: View {
+    @EnvironmentObject private var radio: RadioController
+    @State private var hoverX: CGFloat?
     let snapshot: EngineSnapshot
     var onSeek: ((Double) -> Void)?
 
@@ -383,19 +385,116 @@ struct BufferTimeline: View {
                         .offset(x: x0)
                 }
                 if let play = snapshot.playTime {
-                    Capsule().fill(Color.primary)
+                    Capsule().fill(.primary)      // folgt der Schriftfarbe: im Mini-Player weiß
                         .frame(width: 3, height: geo.size.height + 6)
                         .offset(x: x(play) - 1.5)
                 }
             }
             .clipShape(Capsule())
+            // Der Strahl ist nur wenige Punkte hoch: Maus und Klick auch knapp darüber und darunter annehmen.
+            .padding(.vertical, 5)
             .contentShape(Rectangle())
             .onTapGesture { location in
                 let t = snapshot.liveTime - Double((width - location.x) / width) * capacity
                 onSeek?(max(snapshot.oldestTime, t))
             }
+            .onContinuousHover { phase in
+                if case .active(let location) = phase { hoverX = min(max(location.x, 0), width) } else { hoverX = nil }
+            }
+            .padding(.vertical, -5)
+            .overlay(alignment: .bottomLeading) {
+                // Wie ein Tabstopp in Word: zeigt von unten auf die Stelle, die gerade zu hören ist.
+                if let play = snapshot.playTime {
+                    PlayheadMarker().fill(.primary)
+                        .frame(width: 9, height: 6)
+                        .offset(x: x(play) - 4.5, y: 7)
+                        .allowsHitTesting(false)
+                }
+            }
+            .overlay(alignment: .top) {
+                if let hoverX {
+                    BubbleLayout(x: hoverX) {
+                        bubble(at: snapshot.liveTime - Double((width - hoverX) / width) * capacity,
+                               secondsPerPoint: capacity / max(Double(width), 1))
+                    }
+                    .allowsHitTesting(false)
+                    .accessibilityHidden(true)
+                }
+            }
         }
-        .help("Puffer (rechts = Live). Rot: keine Musik. Klicken zum Springen.")
+        .accessibilityHint(Text("Puffer (rechts = Live). Rot: keine Musik. Klicken zum Springen."))
+    }
+
+    private func bubble(at time: Double, secondsPerPoint: Double) -> some View {
+        // Kurze Abschnitte sind nur zwei Punkte breit gezeichnet: etwas daneben zählt auch.
+        let slack = 2 * secondsPerPoint
+        let segment = snapshot.segments.first { $0.contains(time) }
+            ?? snapshot.segments.first { time >= $0.start - slack && time <= ($0.end ?? snapshot.liveTime) + slack }
+        let recorded = time >= snapshot.oldestTime - slack
+        let atPlayhead = snapshot.playTime.map { abs($0 - time) <= slack } ?? false
+        let ago = max(0, snapshot.liveTime - time)
+        return VStack(alignment: .leading, spacing: 2) {
+            if !recorded {
+                Text("Hier ist nichts aufgenommen").foregroundStyle(Color.secondary)
+            } else {
+                if let segment {
+                    HStack(spacing: 4) {
+                        Circle().fill(segment.end == nil ? Color.orange : Color.red).frame(width: 7, height: 7)
+                        Text("Keine Musik").fontWeight(.semibold)
+                        Text(verbatim: "· \(formatDuration(segment.duration(liveTime: snapshot.liveTime)))")
+                    }
+                } else if let song = radio.song(at: time) {
+                    Text(song.title).fontWeight(.semibold)
+                    Text(song.subtitle).foregroundStyle(Color.secondary)
+                } else {
+                    Text("Titel noch unbekannt").fontWeight(.semibold)
+                }
+                HStack(spacing: 4) {
+                    if ago < 5 { Text("Live") } else { Text("vor \(formatDuration(ago))") }
+                    if atPlayhead { Text("· Wiedergabe ist hier") }
+                }
+                .foregroundStyle(Color.secondary)
+            }
+        }
+        .font(.system(size: 11).monospacedDigit())
+        .foregroundStyle(Color.primary)
+        .lineLimit(1)
+        .padding(.horizontal, 10)
+        .padding(.vertical, 6)
+        .background(
+            RoundedRectangle(cornerRadius: 8, style: .continuous)
+                .fill(Color.windowSurface)
+                .shadow(color: .black.opacity(0.25), radius: 6, y: 2)
+        )
+    }
+}
+
+private struct PlayheadMarker: Shape {
+    func path(in rect: CGRect) -> Path {
+        Path { p in
+            p.move(to: CGPoint(x: rect.midX, y: rect.minY))
+            p.addLine(to: CGPoint(x: rect.maxX, y: rect.maxY))
+            p.addLine(to: CGPoint(x: rect.minX, y: rect.maxY))
+            p.closeSubpath()
+        }
+    }
+}
+
+/// Setzt die Sprechblase mittig über `x`, ohne links oder rechts über den Zeitstrahl hinauszuragen.
+private struct BubbleLayout: Layout {
+    let x: CGFloat
+
+    func sizeThatFits(proposal: ProposedViewSize, subviews: Subviews, cache: inout ()) -> CGSize {
+        proposal.replacingUnspecifiedDimensions()
+    }
+
+    func placeSubviews(in bounds: CGRect, proposal: ProposedViewSize, subviews: Subviews, cache: inout ()) {
+        let offer = ProposedViewSize(width: min(bounds.width, 280), height: nil)
+        for view in subviews {
+            let size = view.sizeThatFits(offer)
+            let left = min(max(x - size.width / 2, 0), max(0, bounds.width - size.width))
+            view.place(at: CGPoint(x: bounds.minX + left, y: bounds.minY - size.height - 8), proposal: offer)
+        }
     }
 }
 

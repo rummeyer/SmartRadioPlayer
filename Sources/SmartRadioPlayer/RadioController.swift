@@ -214,6 +214,11 @@ final class RadioController: ObservableObject {
             }
             return NowPlaying(title: station.name, subtitle: String(localized: "Puffert …"), artworkURL: nil, link: nil, isAd: true, recognized: false)
         }
+        return song(current)
+    }
+
+    /// Musiktitel: von Shazam, sonst wie der Sender ihn schickt.
+    private func song(_ current: TitleInfo) -> NowPlaying {
         if let track = recognized[current.time] {
             let preferShazam = UserDefaults.standard.string(forKey: SettingsKey.songLinkTarget) == SongLinkTarget.shazam.rawValue
             let link = preferShazam ? (track.webURL ?? track.appleMusicURL) : (track.appleMusicURL ?? track.webURL)
@@ -224,6 +229,12 @@ final class RadioController: ObservableObject {
         let parts = splitStreamTitle(current.title)
         return NowPlaying(title: parts.main, subtitle: parts.secondary ?? station.name,
                           artworkURL: nil, link: nil, isAd: false, recognized: false)
+    }
+
+    /// Musiktitel an einer Stelle im Puffer; nil, solange er unbekannt ist.
+    func song(at time: Double) -> NowPlaying? {
+        guard let event = snapshot.titleEvents.last(where: { $0.time <= time }), !event.isAd else { return nil }
+        return song(event)
     }
 
     /// So viel Musik muss im Puffer liegen, bevor die Wiedergabe beginnt.

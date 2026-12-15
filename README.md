@@ -70,7 +70,7 @@ The bar at the bottom is always there, whichever tab is open.
 | Sliders | Quick settings: what to do when there's no music (Off, Mute, Skip), the head start, *Restart with Head Start*, Shazam on or off, and the way to Settings. |
 | AirPlay | Picks where the sound goes, a HomePod for example. |
 | 🔈 and slider | Volume. A click on the speaker mutes and unmutes. Over AirPlay a change takes a few seconds to be heard (macOS 14.2 or later). |
-| Timeline | The whole buffer, live at the right. Red sections contain no music. A click jumps to that point. |
+| Timeline | The whole buffer, live at the right. Blue is recorded music, red sections contain no music (orange: still going on), and the small triangle below marks where you are listening. Point at it to see the song, or how long the section without music is, and how long ago it was. A click jumps to that point. |
 
 #### Stopping the recording
 
