@@ -61,7 +61,7 @@ struct BufferButton: View {
                     .opacity(dimmed ? 0.2 : 1)
                     .animation(.easeInOut(duration: 0.3), value: dimmed)
             }
-            .contentShape(Rectangle())
+            .contentShape(Rectangle().inset(by: -10))
         }
         .buttonStyle(.plain)
         .disabled(!radio.hasStation)

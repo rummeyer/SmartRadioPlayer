@@ -17,7 +17,7 @@
 <p align="center"><a href="https://rummeyer.github.io/SmartRadioPlayer/">Product page</a></p>
 
 <p align="center">
-  Internet radio for Mac and iPhone that <b>buffers ahead and skips everything that isn't music</b>:<br>
+  Internet radio for Mac, iPhone and iPad that <b>buffers ahead and skips everything that isn't music</b>:<br>
   listen a little behind live, and when ads, jingles or talk come along, jump straight past them — without a gap.
 </p>
 
@@ -32,7 +32,7 @@
 - [Why](#why)
 - [Download](#download)
 - [A tour of the window](#a-tour-of-the-window) — [player bar](#the-player-bar) · [Home](#home) · [Add Station](#add-station) · [History](#history) · [No Music](#no-music) · [Mini player](#mini-player) · [Compact window](#compact-window) · [Menu bar and keys](#menu-bar-and-keys) · [Settings](#settings)
-- [iPhone](#iphone) — [tabs](#tabs) · [player](#player) · [on the phone](#on-the-phone) · [installing](#installing)
+- [iPhone](#iphone) — [tabs](#tabs) · [player](#player) · [iPad](#ipad) · [on the phone](#on-the-phone) · [installing](#installing)
 - [How it decides what is music](#how-it-decides-what-is-music)
 - [Building](#building)
 - [Stations and rules](#stations-and-rules)
@@ -185,21 +185,40 @@ The same radio also runs on the iPhone and iPad (iOS or iPadOS 17 or later), bui
 
 ### Tabs
 
-- **Stations.** A switch at the top shows **All** (folders first, then the stations on Home) or only **Favorites**, and the app remembers the choice. A tap plays a station, or pauses the one already playing. *Edit* shows handles for changing the order of stations and folders. Swipe right to star a station, left to delete it. Its context menu has *Move to*, with *New Folder*. Swipe a folder to the left to delete it with all the stations in it; the app asks first. The gear opens Settings.
+- **Stations.** A switch at the top shows **All** (folders first, then the stations on Home) or only **Favorites**, and the app remembers the choice. A tap plays a station, or pauses the one already playing. The selected station has a light red background, as on the Mac, also while it is paused or buffering; so does the folder it is in. *Edit* shows handles for changing the order of stations and folders. Swipe right to star a station, left to delete it. Its context menu has *Move to*, with *New Folder*. Swipe a folder to the left to delete it with all the stations in it; the app asks first. The gear opens Settings.
 - **Add.** Searches [radio-browser.info](https://www.radio-browser.info), the open station directory. ⊕ adds a station; other formats than MP3 and AAC are marked *not supported*. The + at the top adds a station by hand: name, stream URL and an optional cover URL. The first station you add is selected right away and starts buffering.
 - **History.** *In the buffer* lists the songs already buffered ahead, with how soon they come. *Played* lists what you heard, with cover and Shazam details. The context menu jumps to a song while it is still in the buffer or opens it in Apple Music. *Clear History* is in the menu at the top right and keeps the song playing now.
 - **No Music.** The sections without music found in the buffer, and the event log: titles, ads, talk found by the sound analysis, Shazam matches.
 
 ### Player
 
-- **Mini player.** A bar above the tab bar with cover, title, play and next track, as in Apple Music. On iOS 26.1 and later it sits in the tab bar's own accessory slot and shrinks with it when you scroll; before that it floats just above the tab bar.
-- **Full player.** A tap on the mini player opens it: the large cover (song cover from Shazam, otherwise the station logo) on a blurred background, the favorite star, the buffer bar (tap or drag to jump, red parts contain no music), the head start and the **LIVE** badge, previous/next track, ±30 seconds, play and pause. The buffering button below the buffer bar blinks red while buffering; a tap stops buffering and the download and turns it black (white in dark mode), without touching playback, just [as on the Mac](#stopping-the-buffering). Below: Shazam (blue once recognized), the Apple Music link, AirPlay and the quick settings.
+- **Mini player.** A bar above the tab bar with cover, title, station and artist, play and next track, as in Apple Music. On iOS 26.1 and later it sits in the tab bar's own accessory slot and shrinks with it when you scroll; before that it floats just above the tab bar.
+- **Full player.** A tap on the mini player opens it: the station, the large cover (song cover from Shazam, otherwise the station logo) on a blurred background, the favorite star, the buffer bar (tap or drag to jump, red parts contain no music), the head start and the **LIVE** badge, previous/next track, ±30 seconds, play and pause. The buffering button below the buffer bar blinks red while buffering; a tap stops buffering and the download and turns it black (white in dark mode), without touching playback, just [as on the Mac](#stopping-the-buffering). Below: Shazam (blue once recognized), the Apple Music link, AirPlay and the quick settings.
 - **Settings.** What to do when there's no music (Off, Mute, Skip), recognizing talk by its sound, the safety margin, the head start and *Restart with Head Start*; Shazam on or off and whether songs open in Apple Music or Shazam; playing the last station on launch, and starting with an empty history.
+
+### iPad
+
+The iPad has the window of the Mac app, sized for fingers: the same [tabs, tiles and folders](#home), [History](#history), [No Music](#no-music) and the [player bar](#the-player-bar), full screen or in a window, upright or sideways.
+
+<p align="center">
+  <img src="docs/screenshot-ipad-home.png" alt="iPad, Home: folders and stations as tiles, the playing station outlined in red, and the player bar at the bottom with previous, 30 seconds back, pause, 30 seconds forward, next, cover, title, buffering button, distance to live, favorite star, settings, AirPlay and the timeline" width="780">
+</p>
+<p align="center">
+  <img src="docs/screenshot-ipad-history.png" alt="iPad, History: the songs buffered ahead with how soon they come, below them the songs played with cover, title, artist, time, station and length" width="256">
+  <img src="docs/screenshot-ipad-player.png" alt="iPad, full player: the station, the large cover, title and artist, the buffer bar and the controls" width="256">
+  <img src="docs/screenshot-ipad-no-music.png" alt="iPad, No Music: behind live, buffered and skipped, the sections without music found, and the event log" width="256">
+</p>
+
+
+- **Touch and hold** a station or folder for its menu (edit, move, delete), or drag it to sort it or drop it into a folder. With a trackpad or mouse the pencil and bin appear as on the Mac.
+- **The cover** in the player bar opens the full player.
+- **The timeline** shows what is there while your finger is on it, and jumps when you let go.
+- **Volume** is set with the buttons on the iPad. With a keyboard, the [playback shortcuts](#menu-bar-and-keys) of the Mac work too.
+- In a very narrow window, the app switches to the iPhone layout.
 
 ### On the phone
 
 - **Lock screen and Control Center:** title, cover, play and pause, ±30 seconds and previous or next track, so AirPods and car controls work too.
-- **iPad:** the same app, full screen or in a window, upright or sideways. The tabs are at the top, and the player opens as a large sheet.
 - **Background:** while you listen, the app plays and buffers for as long as you like. Paused in the background, it stops buffering after about 20 seconds, so it no longer uses data or battery. Play on the lock screen, or opening the app, starts it again, unless you had stopped buffering yourself. Unplugging headphones or disconnecting AirPods pauses. After a call or Siri it only continues if it was playing before. If the player fails, it restarts by itself where you were.
 - **Buffer:** up to one hour behind the play position (two hours in all), as it lives in memory.
 - **Interruptions:** a call or another app pauses playback; when iOS allows it, playback resumes afterwards.
@@ -217,7 +236,7 @@ scripts/ios-install.sh              # first connected iPhone
 scripts/ios-install.sh <device-id>  # a particular one (xcrun devicectl list devices)
 ```
 
-The script generates the Xcode project from `iOS/project.yml`, builds a release with your team, installs and launches the app. Signed with a paid Apple Developer team, the app runs for a year before it needs reinstalling; with a free Apple ID it is only seven days. The app shares `RadioController` and the `SmartRadioCore` package with the Mac app; its own views are in `iOS/Sources`.
+The script generates the Xcode project from `iOS/project.yml`, builds a release with your team, installs and launches the app. Signed with a paid Apple Developer team, the app runs for a year before it needs reinstalling; with a free Apple ID it is only seven days. The app shares `RadioController` and the `SmartRadioCore` package with the Mac app; the iPhone views are in `iOS/Sources`, the iPad uses the Mac app's views from `Sources/SmartRadioPlayer`.
 
 ## How it decides what is music
 

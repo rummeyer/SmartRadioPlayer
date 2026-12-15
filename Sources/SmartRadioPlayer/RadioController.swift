@@ -1121,10 +1121,11 @@ final class RadioController: ObservableObject {
         guard draggedID != targetID,
               stations.contains(where: { $0.id == draggedID }),
               let target = stations.first(where: { $0.id == targetID }) else { return nil }
-        var name = "Neuer Ordner"
+        let base = String(localized: "Neuer Ordner")
+        var name = base
         var n = 2
         while folders.contains(name) {
-            name = "Neuer Ordner \(n)"
+            name = "\(base) \(n)"
             n += 1
         }
         folders.append(name)

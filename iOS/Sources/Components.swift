@@ -13,6 +13,8 @@ struct Artwork: View {
     var corner: CGFloat? = nil
     /// Senderlogos einpassen statt beschneiden; Song-Cover füllen die Fläche.
     var isLogo = false
+    /// Rand um Senderlogos, Anteil der Größe.
+    var inset: CGFloat = 0.06
 
     @State private var loaded: (url: URL, image: UIImage)?
 
@@ -22,7 +24,7 @@ struct Artwork: View {
             if let image {
                 if isLogo {
                     Color(.secondarySystemFill)
-                    Image(uiImage: image).resizable().aspectRatio(contentMode: .fit).padding(size * 0.06)
+                    Image(uiImage: image).resizable().aspectRatio(contentMode: .fit).padding(size * inset)
                 } else {
                     Image(uiImage: image).resizable().aspectRatio(contentMode: .fill)
                 }
@@ -122,30 +124,6 @@ struct BufferBar: View {
             })
         }
         .frame(height: 24)
-    }
-}
-
-/// Abstand zu Live; tippen springt zu Live.
-struct DelayBadge: View {
-    @EnvironmentObject private var radio: RadioController
-
-    var body: some View {
-        Button { radio.goLive() } label: {
-            Text(text)
-                .font(.system(size: 12, weight: .bold).monospacedDigit())
-                .lineLimit(1)
-                .fixedSize()
-                .padding(.horizontal, 10)
-                .padding(.vertical, 4)
-                .background(Capsule().fill(radio.isLive ? Color.red : Color.primary.opacity(0.1)))
-                .foregroundStyle(radio.isLive ? Color.white : Color.primary)
-        }
-        .buttonStyle(.plain)
-    }
-
-    private var text: String {
-        guard let delay = radio.snapshot.delay else { return "LIVE" }
-        return delay < 5 ? "LIVE" : "−\(formatDuration(delay))"
     }
 }
 

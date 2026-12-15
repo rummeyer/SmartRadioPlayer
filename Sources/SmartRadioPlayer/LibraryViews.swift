@@ -33,7 +33,7 @@ struct LibraryView: View {
     var onAdd: () -> Void = {}
 
     /// Ohne Abstand: Der steckt in den Kacheln (`gridCell`), damit ihre Ablageflächen lückenlos aneinanderstoßen.
-    private let columns = [GridItem(.adaptive(minimum: 114, maximum: 124), spacing: 0, alignment: .top)]
+    private let columns = [GridItem(.adaptive(minimum: pt(98) + 16, maximum: pt(98) + 26), spacing: 0, alignment: .top)]
 
     var body: some View {
         VStack(spacing: 0) {
@@ -58,24 +58,22 @@ struct LibraryView: View {
             }
         }
         .sheet(item: $editing) { StationEditor(station: $0, isNew: false) }
-        .confirmationDialog("„\(deleting?.name ?? "")“ löschen?", isPresented: Binding(
-            get: { deleting != nil }, set: { if !$0 { deleting = nil } }), titleVisibility: .visible) {
+        .confirmation("„\(deleting?.name ?? "")“ löschen?", isPresented: Binding(
+            get: { deleting != nil }, set: { if !$0 { deleting = nil } }),
+                      message: "Der Sender wird aus deiner Liste entfernt.") {
             Button("Löschen", role: .destructive) {
                 if let s = deleting { radio.deleteStation(s.id) }
                 deleting = nil
             }
-        } message: {
-            Text("Der Sender wird aus deiner Liste entfernt.")
         }
-        .confirmationDialog("Ordner „\(folderToDelete ?? "")“ löschen?", isPresented: Binding(
-            get: { folderToDelete != nil }, set: { if !$0 { folderToDelete = nil } }), titleVisibility: .visible) {
+        .confirmation("Ordner „\(folderToDelete ?? "")“ löschen?", isPresented: Binding(
+            get: { folderToDelete != nil }, set: { if !$0 { folderToDelete = nil } }),
+                      message: "Alle Sender darin werden mitgelöscht, auch Favoriten.") {
             Button("Ordner löschen", role: .destructive) {
                 if let f = folderToDelete { radio.deleteFolder(f) }
                 if openFolder == folderToDelete { openFolder = nil }
                 folderToDelete = nil
             }
-        } message: {
-            Text("Alle Sender darin werden mitgelöscht, auch Favoriten.")
         }
         .alert(renamingFolder == nil ? LocalizedStringKey("Neuer Ordner") : LocalizedStringKey("Ordner umbenennen"), isPresented: $showFolderAlert) {
             TextField("Name", text: $folderName)
@@ -145,7 +143,9 @@ struct LibraryView: View {
                 .buttonStyle(.plain)
                 .foregroundStyle(.secondary)
             }
-            LibraryFilterMenu(filter: $filter, sort: $sort, layout: $layout)
+            SteadyView(key: [filter.rawValue, sort.rawValue, layout.rawValue]) {
+                LibraryFilterMenu(filter: $filter, sort: $sort, layout: $layout)
+            }
             PillGroup {
                 PillButton(title: "", icon: "square.grid.2x2", selected: layout == .grid) { layout = .grid }
                     .help("Kacheln")
@@ -153,7 +153,7 @@ struct LibraryView: View {
                     .help("Liste")
             }
         }
-        .font(.system(size: 12))
+        .font(.system(size: pt(12)))
         .padding(.horizontal, 22)
         .padding(.top, 14)
         .padding(.bottom, 6)
@@ -262,21 +262,21 @@ struct StationTile: View {
 
     var body: some View {
         VStack(alignment: .leading, spacing: 6) {
-            ArtworkView(url: station.artworkURL, size: 80, placeholder: "radio")
+            ArtworkView(url: station.artworkURL, size: pt(80), placeholder: "radio")
                 .overlay(alignment: .topLeading) { if station.isFavorite { FavoriteBadge().padding(4) } }
             Text(station.name)
-                .font(.system(size: 11, weight: .semibold))
+                .font(.system(size: pt(11), weight: .semibold))
                 .lineLimit(2)
-                .frame(height: 28, alignment: .topLeading)
+                .frame(height: pt(28), alignment: .topLeading)
             HStack(spacing: 3) {
-                Image(systemName: isCurrent && radio.isPlaying ? "waveform" : "shazam.logo.fill")
-                Text(verbatim: "Shazam").lineLimit(1)
+                Image(systemName: isCurrent && radio.isPlaying ? "waveform" : RadioController.isDemo ? "radio" : "shazam.logo.fill")
+                Text(verbatim: RadioController.isDemo ? "Radio" : "Shazam").lineLimit(1)
             }
-            .font(.system(size: 9))
+            .font(.system(size: pt(9)))
             .foregroundStyle(.secondary)
         }
         .padding(8)
-        .frame(width: 98, alignment: .leading)
+        .frame(width: pt(98), alignment: .leading)
         .background(RoundedRectangle(cornerRadius: 10, style: .continuous).fill(Color.barSurface))
         .overlay(
             RoundedRectangle(cornerRadius: 10, style: .continuous)
@@ -305,7 +305,7 @@ struct StationTile: View {
         .modifier(LibraryDragDrop(item: .station(station.id), axis: .horizontal, gap: 0, canMakeFolder: actions.canMakeFolder,
                                   spot: $dropSpot, onDrop: { dragged, spot in
             if case .station(let id) = dragged { actions.dropOnStation(id, station, spot) }
-        }) { ArtworkView(url: station.artworkURL, size: 56, placeholder: "radio") })
+        }) { ArtworkView(url: station.artworkURL, size: pt(56), placeholder: "radio") })
         .help(isCurrent ? Text("Wiedergabe starten/pausieren") : Text("\(station.name) hören"))
     }
 }
@@ -327,20 +327,20 @@ struct FolderTile: View {
 
     var body: some View {
         VStack(alignment: .leading, spacing: 6) {
-            FolderArtwork(stations: stations, size: 80)
+            FolderArtwork(stations: stations, size: pt(80))
             Text(name)
-                .font(.system(size: 11, weight: .semibold))
+                .font(.system(size: pt(11), weight: .semibold))
                 .lineLimit(2)
-                .frame(height: 28, alignment: .topLeading)
+                .frame(height: pt(28), alignment: .topLeading)
             HStack(spacing: 3) {
                 Image(systemName: containsCurrent && radio.isPlaying ? "waveform" : "folder.fill")
                 Text("\(stations.count) Sender")
             }
-            .font(.system(size: 9))
+            .font(.system(size: pt(9)))
             .foregroundStyle(.secondary)
         }
         .padding(8)
-        .frame(width: 98, alignment: .leading)
+        .frame(width: pt(98), alignment: .leading)
         .background(RoundedRectangle(cornerRadius: 10, style: .continuous).fill(Color.barSurface))
         .overlay(
             RoundedRectangle(cornerRadius: 10, style: .continuous)
@@ -372,7 +372,7 @@ struct FolderTile: View {
         }
         .gridCell()
         .modifier(LibraryDragDrop(item: .folder(name), axis: .horizontal, gap: 0, spot: $dropSpot, onDrop: drop) {
-            FolderArtwork(stations: stations, size: 56)
+            FolderArtwork(stations: stations, size: pt(56))
         })
         .help("Ordner „\(name)“ öffnen – Sender hierher ziehen zum Einsortieren")
     }
@@ -414,9 +414,9 @@ struct CircleIconButton: View {
     var body: some View {
         Button(action: action) {
             Image(systemName: symbol)
-                .font(.system(size: 9, weight: .semibold))
+                .font(.system(size: pt(9), weight: .semibold))
                 .foregroundStyle(tint)
-                .frame(width: 20, height: 20)
+                .frame(width: pt(20), height: pt(20))
                 .background(Circle().fill(.regularMaterial))
                 .overlay(Circle().strokeBorder(Color.primary.opacity(0.1)))
         }
@@ -465,16 +465,16 @@ struct StationRow: View {
 
     var body: some View {
         HStack(spacing: 12) {
-            ArtworkView(url: station.artworkURL, size: 34, placeholder: "radio")
+            ArtworkView(url: station.artworkURL, size: pt(34), placeholder: "radio")
             VStack(alignment: .leading, spacing: 2) {
                 HStack(spacing: 5) {
-                    Text(station.name).font(.system(size: 13, weight: .medium)).lineLimit(1)
+                    Text(station.name).font(.system(size: pt(13), weight: .medium)).lineLimit(1)
                     if station.isFavorite {
-                        Image(systemName: "star.fill").font(.system(size: 9)).foregroundStyle(.yellow)
+                        Image(systemName: "star.fill").font(.system(size: pt(9))).foregroundStyle(.yellow)
                     }
                 }
                 Text(station.streamURL.host ?? "")
-                    .font(.system(size: 11))
+                    .font(.system(size: pt(11)))
                     .foregroundStyle(.secondary)
                     .lineLimit(1)
             }
@@ -502,7 +502,7 @@ struct StationRow: View {
         .modifier(LibraryDragDrop(item: .station(station.id), axis: .vertical, gap: 2, canMakeFolder: actions.canMakeFolder,
                                   spot: $dropSpot, onDrop: { dragged, spot in
             if case .station(let id) = dragged { actions.dropOnStation(id, station, spot) }
-        }) { ArtworkView(url: station.artworkURL, size: 40, placeholder: "radio") })
+        }) { ArtworkView(url: station.artworkURL, size: pt(40), placeholder: "radio") })
     }
 }
 
@@ -521,10 +521,10 @@ struct FolderRow: View {
 
     var body: some View {
         HStack(spacing: 12) {
-            FolderArtwork(stations: stations, size: 34)
+            FolderArtwork(stations: stations, size: pt(34))
             VStack(alignment: .leading, spacing: 2) {
-                Text(name).font(.system(size: 13, weight: .medium))
-                Text("\(stations.count) Sender").font(.system(size: 11)).foregroundStyle(.secondary)
+                Text(name).font(.system(size: pt(13), weight: .medium))
+                Text("\(stations.count) Sender").font(.system(size: pt(11))).foregroundStyle(.secondary)
             }
             Spacer()
             if hovering {
@@ -549,7 +549,7 @@ struct FolderRow: View {
             Button("Ordner löschen …", role: .destructive, action: delete)
         }
         .modifier(LibraryDragDrop(item: .folder(name), axis: .vertical, gap: 2, spot: $dropSpot, onDrop: drop) {
-            FolderArtwork(stations: stations, size: 40)
+            FolderArtwork(stations: stations, size: pt(40))
         })
     }
 }
@@ -583,6 +583,40 @@ struct StationEditor: View {
         !draft.name.trimmingCharacters(in: .whitespaces).isEmpty && streamURL != nil
     }
 
+    #if os(iOS)
+    var body: some View {
+        NavigationStack {
+            Form {
+                Section {
+                    TextField("Name", text: $draft.name)
+                    TextField("Stream-URL (MP3 oder AAC)", text: $urlText).urlInput()
+                    TextField("Cover-URL", text: $artworkText).urlInput()
+                    Picker("Ordner", selection: $draft.folder) {
+                        Text("Startseite").tag(String?.none)
+                        ForEach(radio.folders, id: \.self) { Text($0).tag(String?.some($0)) }
+                    }
+                }
+                Section("Erkennung von Nicht-Musik") {
+                    Toggle("Titel = Sendername (icy-name) gilt als keine Musik", isOn: $draft.icyNameIsAd)
+                    Text("Weitere Titel ohne Musik als reguläre Ausdrücke, einer pro Zeile:")
+                        .font(.caption).foregroundStyle(.secondary)
+                    TextEditor(text: $patternsText)
+                        .font(.system(.body, design: .monospaced))
+                        .frame(height: 90)
+                        .urlInput()
+                }
+            }
+            .navigationTitle(isNew ? LocalizedStringKey("Sender hinzufügen") : LocalizedStringKey("Sender bearbeiten"))
+            .navigationBarTitleDisplayMode(.inline)
+            .toolbar {
+                ToolbarItem(placement: .cancellationAction) { Button("Abbrechen") { dismiss() } }
+                ToolbarItem(placement: .confirmationAction) {
+                    Button(isNew ? LocalizedStringKey("Hinzufügen") : LocalizedStringKey("Sichern"), action: save).disabled(!isValid)
+                }
+            }
+        }
+    }
+    #else
     var body: some View {
         VStack(alignment: .leading, spacing: 16) {
             Text(isNew ? LocalizedStringKey("Sender hinzufügen") : LocalizedStringKey("Sender bearbeiten")).font(.title3.bold())
@@ -622,6 +656,7 @@ struct StationEditor: View {
         .padding(22)
         .frame(width: 540)
     }
+    #endif
 
     private func save() {
         guard let url = streamURL else { return }
@@ -656,11 +691,15 @@ struct AddStationView: View {
     var body: some View {
         VStack(spacing: 14) {
             HStack {
-                Picker("Einsortieren in", selection: $targetFolder) {
-                    Text("Startseite").tag(String?.none)
-                    ForEach(radio.folders, id: \.self) { Text($0).tag(String?.some($0)) }
+                #if os(iOS)
+                Text("Einsortieren in").foregroundStyle(.secondary)
+                #endif
+                SteadyView(key: [targetFolder] + radio.folders) {
+                    FolderPicker(folders: radio.folders, selection: $targetFolder)
                 }
+                #if os(macOS)
                 .frame(maxWidth: 260)
+                #endif
                 Spacer(minLength: 8)
                 PillGroup {
                     PillButton(title: layoutWidth.isCompact ? "" : "Suche", icon: "magnifyingglass",
@@ -673,11 +712,17 @@ struct AddStationView: View {
                         .accessibilityLabel(Text("Manuell hinzufügen"))
                 }
             }
-            .font(.system(size: 12))
+            .font(.system(size: pt(12)))
             .padding(.horizontal, 22)
             .padding(.top, 14)
 
-            if mode == .search { searchView } else { ManualAddForm(folder: targetFolder) }
+            if mode == .search { searchView } else {
+                #if os(macOS)
+                ManualAddForm(folder: targetFolder)
+                #else
+                ScrollView { ManualAddForm(folder: targetFolder).frame(maxWidth: .infinity) }
+                #endif
+            }
         }
     }
 
@@ -688,12 +733,16 @@ struct AddStationView: View {
                 TextField("Sender suchen (radio-browser.info)", text: $query)
                     .textFieldStyle(.plain)
                     .onSubmit(search)
+                    #if os(iOS)
+                    .submitLabel(.search)
+                    .autocorrectionDisabled()
+                    #endif
                 if searching { ProgressView().controlSize(.small) }
             }
             .padding(.horizontal, 14)
             .padding(.vertical, 9)
             .background(Capsule().fill(Color.barSurface))
-            .frame(maxWidth: 480)
+            .frame(maxWidth: pt(480))
 
             if let errorText {
                 Text(errorText).font(.caption).foregroundStyle(.red)
@@ -706,7 +755,7 @@ struct AddStationView: View {
                         ForEach(recent, id: \.self) { term in
                             Button(term) { query = term; search() }
                                 .buttonStyle(.plain)
-                                .font(.system(size: 12))
+                                .font(.system(size: pt(12)))
                                 .padding(.horizontal, 12)
                                 .padding(.vertical, 6)
                                 .background(Capsule().fill(Color.barSurface))
@@ -723,6 +772,7 @@ struct AddStationView: View {
             List(results) { result in
                 SearchResultRow(result: result, folder: targetFolder)
             }
+            .libraryListStyle()
             .scrollContentBackground(.hidden)
             .opacity(results.isEmpty ? 0 : 1)
         }
@@ -749,6 +799,34 @@ struct AddStationView: View {
     }
 }
 
+/// Zeichnet den Inhalt nur neu, wenn sich `key` ändert, nicht mit jedem Takt des Players: Der stört auf dem iPad
+/// das Antippen von Menüs.
+private struct SteadyView<Content: View>: View {
+    let key: [String?]
+    @ViewBuilder let content: () -> Content
+
+    var body: some View { Comparable(key: key, content: content).equatable() }
+
+    private struct Comparable: View, Equatable {
+        let key: [String?]
+        let content: () -> Content
+        var body: some View { content() }
+        nonisolated static func == (a: Self, b: Self) -> Bool { a.key == b.key }
+    }
+}
+
+private struct FolderPicker: View {
+    let folders: [String]
+    @Binding var selection: String?
+
+    var body: some View {
+        Picker("Einsortieren in", selection: $selection) {
+            Text("Startseite").tag(String?.none)
+            ForEach(folders, id: \.self) { Text($0).tag(String?.some($0)) }
+        }
+    }
+}
+
 struct SearchResultRow: View {
     @EnvironmentObject private var radio: RadioController
     let result: RadioBrowserStation
@@ -760,10 +838,10 @@ struct SearchResultRow: View {
 
     var body: some View {
         HStack(spacing: 12) {
-            ArtworkView(url: result.artworkURL, size: 34, placeholder: "radio")
+            ArtworkView(url: result.artworkURL, size: pt(34), placeholder: "radio")
             VStack(alignment: .leading, spacing: 2) {
-                Text(result.name).font(.system(size: 13, weight: .medium)).lineLimit(1)
-                Text(result.details).font(.system(size: 11)).foregroundStyle(.secondary)
+                Text(result.name).font(.system(size: pt(13), weight: .medium)).lineLimit(1)
+                Text(result.details).font(.system(size: pt(11))).foregroundStyle(.secondary)
             }
             Spacer()
             if !result.isSupported {
@@ -774,7 +852,7 @@ struct SearchResultRow: View {
                 Button {
                     if let profile = result.makeProfile(folder: folder) { radio.addStation(profile) }
                 } label: {
-                    Image(systemName: "plus.circle.fill").font(.system(size: 18))
+                    Image(systemName: "plus.circle.fill").font(.system(size: pt(18)))
                 }
                 .buttonStyle(.plain)
                 .foregroundStyle(Color.accentColor)
@@ -801,10 +879,10 @@ struct ManualAddForm: View {
 
     var body: some View {
         VStack(spacing: 14) {
-            ArtworkView(url: URL(string: artworkText), size: 72, placeholder: "radio")
+            ArtworkView(url: URL(string: artworkText), size: pt(72), placeholder: "radio")
             field("Name des Senders", text: $name, icon: "radio")
-            field("Stream-URL (MP3 oder AAC)", text: $urlText, icon: "link")
-            field("Cover-URL (optional)", text: $artworkText, icon: "photo")
+            field("Stream-URL (MP3 oder AAC)", text: $urlText, icon: "link").urlInput()
+            field("Cover-URL (optional)", text: $artworkText, icon: "photo").urlInput()
             Button {
                 guard let url = streamURL else { return }
                 let art = artworkText.trimmingCharacters(in: .whitespaces)
@@ -816,7 +894,7 @@ struct ManualAddForm: View {
                 name = ""; urlText = ""; artworkText = ""
             } label: {
                 Text("Hinzufügen & abspielen")
-                    .font(.system(size: 13, weight: .semibold))
+                    .font(.system(size: pt(13), weight: .semibold))
                     .frame(maxWidth: .infinity)
                     .padding(.vertical, 12)
                     .background(RoundedRectangle(cornerRadius: 12, style: .continuous)
@@ -827,14 +905,14 @@ struct ManualAddForm: View {
             .disabled(streamURL == nil || name.trimmingCharacters(in: .whitespaces).isEmpty)
         }
         .padding(24)
-        .frame(width: 380)
+        .frame(width: pt(380))
         .background(RoundedRectangle(cornerRadius: 18, style: .continuous).fill(Color.barSurface))
         .padding(.top, 6)
     }
 
     private func field(_ placeholder: LocalizedStringKey, text: Binding<String>, icon: String) -> some View {
         HStack(spacing: 8) {
-            Image(systemName: icon).foregroundStyle(.secondary).frame(width: 16)
+            Image(systemName: icon).foregroundStyle(.secondary).frame(width: pt(16))
             TextField(placeholder, text: text).textFieldStyle(.plain)
         }
         .padding(.horizontal, 12)
@@ -843,15 +921,25 @@ struct ManualAddForm: View {
     }
 }
 
+extension View {
+    /// Tastatur für Adressen; auf dem Mac ohne Wirkung.
+    func urlInput() -> some View {
+        #if os(macOS)
+        self
+        #else
+        keyboardType(.URL).textInputAutocapitalization(.never).autocorrectionDisabled()
+        #endif
+    }
+}
 
 // MARK: - Favoriten & Filter
 
 struct FavoriteBadge: View {
     var body: some View {
         Image(systemName: "star.fill")
-            .font(.system(size: 8, weight: .bold))
+            .font(.system(size: pt(8), weight: .bold))
             .foregroundStyle(.yellow)
-            .frame(width: 16, height: 16)
+            .frame(width: pt(16), height: pt(16))
             .background(Circle().fill(.regularMaterial))
     }
 }
@@ -896,12 +984,14 @@ struct LibraryFilterMenu: View {
         } label: {
             Image(systemName: "line.3.horizontal.decrease")
         }
+        #if os(macOS)
         .menuStyle(.borderlessButton)
+        #endif
         .menuIndicator(.hidden)
         .fixedSize()
         .tint(isActive ? .white : .primary)
         .colorScheme(isActive ? .dark : colorScheme)   // weißes Symbol auf dunklem Kreis, wenn aktiv
-        .frame(width: 30, height: 30)
+        .frame(width: pt(30), height: pt(30))
         .background(Circle().fill(isActive ? Color.black.opacity(0.85) : Color.barSurface))
         .overlay(Circle().strokeBorder(Color.primary.opacity(isActive ? 0 : 0.1)).allowsHitTesting(false))
         .contentShape(Circle())

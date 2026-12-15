@@ -16,7 +16,7 @@ struct MiniPlayerBar: View {
                     isLogo: now.artworkURL == nil)
             VStack(alignment: .leading, spacing: 2) {
                 Text(now.title).font(.subheadline.weight(.semibold)).lineLimit(1)
-                Text(now.subtitle).font(.caption).foregroundStyle(.secondary).lineLimit(1)
+                Text(subtitle(now)).font(.caption).foregroundStyle(.secondary).lineLimit(1)
             }
             .frame(maxWidth: .infinity, alignment: .leading)
             Button { radio.togglePlay() } label: {
@@ -35,6 +35,11 @@ struct MiniPlayerBar: View {
         .modifier(MiniPlayerChrome(enabled: !inAccessory))
         .contentShape(Rectangle())
         .onTapGesture(perform: open)
+    }
+
+    /// Während eines Songs auch der Sender; sonst steht er schon im Titel.
+    private func subtitle(_ now: NowPlaying) -> String {
+        [now.title, now.subtitle].contains(radio.station.name) ? now.subtitle : "\(radio.station.name) · \(now.subtitle)"
     }
 }
 
@@ -67,6 +72,10 @@ struct PlayerView: View {
         GeometryReader { geo in
             VStack(spacing: 22) {
                 Spacer(minLength: 12)
+                HStack(spacing: 8) {
+                    Artwork(url: radio.station.artworkURL, size: 26, placeholder: "radio", corner: 6, isLogo: true)
+                    Text(radio.station.name).font(.subheadline.weight(.semibold)).lineLimit(1)
+                }
                 Artwork(url: now.artworkURL ?? radio.station.artworkURL, size: Self.coverSize(in: geo.size),
                         placeholder: now.isAd ? "megaphone" : "music.note", corner: 14,
                         isLogo: now.artworkURL == nil)
@@ -152,10 +161,10 @@ struct PlayerView: View {
         .sheet(isPresented: $showSettings) { SettingsView() }
     }
 
-    /// So groß wie möglich, aber alle Knöpfe darunter (rund 380 pt) bleiben sichtbar: iPad-Fenster, kleine iPhones.
+    /// So groß wie möglich, aber alle Knöpfe darunter und der Sender darüber (rund 430 pt) bleiben sichtbar: iPad-Fenster, kleine iPhones.
     private static func coverSize(in size: CGSize) -> CGFloat {
         let limit: CGFloat = UIDevice.current.userInterfaceIdiom == .pad ? 560 : 380
-        return max(120, min(size.width - 56, limit, size.height - 380))
+        return max(120, min(size.width - 56, limit, size.height - 430))
     }
 
     private func control(_ symbol: String, size: CGFloat, disabled: Bool = false,
@@ -168,5 +177,13 @@ struct PlayerView: View {
         }
         .disabled(disabled)
         .opacity(disabled ? 0.3 : 1)
+    }
+}
+
+/// Der große Player als Blatt; auf dem iPad so groß wie eine Seite statt der kleinen Standardgröße.
+struct PlayerSheet: View {
+    var body: some View {
+        let player = PlayerView().presentationDragIndicator(.visible)
+        if #available(iOS 18, *) { player.presentationSizing(.page) } else { player }
     }
 }

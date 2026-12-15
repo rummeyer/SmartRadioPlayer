@@ -2,7 +2,7 @@ import SmartRadioCore
 import SwiftUI
 
 /// Verlauf: Titel im Vorlauf (zum Hinspringen) und gespielte Titel.
-struct HistoryView: View {
+struct PhoneHistoryView: View {
     @EnvironmentObject private var radio: RadioController
 
     var body: some View {
@@ -91,17 +91,6 @@ struct HistoryView: View {
 
 }
 
-/// Kleiner, sanft pulsierender roter Punkt: hier wird gerade gepuffert.
-struct BufferingDot: View {
-    @State private var dim = false
-
-    var body: some View {
-        Circle().fill(Color.red).frame(width: 7, height: 7)
-            .opacity(dim ? 0.3 : 1)
-            .onAppear { withAnimation(.easeInOut(duration: 1).repeatForever(autoreverses: true)) { dim = true } }
-    }
-}
-
 /// Was die App gefunden und getan hat.
 struct NoMusicView: View {
     @EnvironmentObject private var radio: RadioController
@@ -154,30 +143,6 @@ struct NoMusicView: View {
             Text(value).font(.headline.monospacedDigit()).lineLimit(1).minimumScaleFactor(0.7)
         }
         .frame(maxWidth: .infinity, alignment: .leading)
-    }
-}
-
-extension EngineEvent {
-    var displayKind: String {
-        switch self {
-        case .note: String(localized: "Hinweis")
-        case .title: String(localized: "Titel")
-        case .segment(.opened): String(localized: "Keine Musik")
-        case .segment(.closed): String(localized: "Musik")
-        case .segment(.discarded): String(localized: "Verworfen")
-        case .skipped: String(localized: "Übersprungen")
-        }
-    }
-
-    var displayDetail: String {
-        switch self {
-        case .note(let text, _): text
-        case .title(let title, _): title
-        case .segment(.opened(let s)): s.title == "Sprache" ? String(localized: "Sprache erkannt") : s.title
-        case .segment(.closed(let s)): String(localized: "nach \(formatDuration(s.duration(liveTime: s.end ?? s.start)))")
-        case .segment(.discarded(_, let reason)): reason
-        case .skipped(let from, let to, let title): title.isEmpty ? formatDuration(to - from) : "\(formatDuration(to - from)) · \(title)"
-        }
     }
 }
 

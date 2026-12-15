@@ -45,10 +45,12 @@ struct StationsView: View {
                                         HStack {
                                             Text(folder)
                                             Spacer()
+                                            if playsFrom(folder) && radio.isPlaying { PlayingMark() }
                                             Text("\(radio.stations(in: folder).count)").foregroundStyle(.secondary)
                                         }
                                     } icon: { Image(systemName: "folder") }
                                 }
+                                .listRowBackground(CurrentRowBackground(current: playsFrom(folder)))
                                 .swipeActions {
                                     // Ohne `.destructive`: Sonst verschwindet die Zeile schon vor der Rückfrage.
                                     Button("Ordner löschen") { folderToDelete = folder }.tint(.red)
@@ -109,6 +111,10 @@ struct StationsView: View {
         }
     }
 
+    private func playsFrom(_ folder: String) -> Bool {
+        radio.stations(in: folder).contains { $0.id == radio.station.id }
+    }
+
     @ViewBuilder
     private func row(_ station: StationProfile) -> some View {
         let isCurrent = station.id == radio.station.id
@@ -117,20 +123,20 @@ struct StationsView: View {
                 Artwork(url: station.artworkURL, size: 44, placeholder: "radio", corner: 8, isLogo: true)
                 VStack(alignment: .leading, spacing: 2) {
                     HStack(spacing: 4) {
-                        Text(station.name).lineLimit(1)
+                        Text(station.name).fontWeight(isCurrent ? .semibold : .regular).lineLimit(1)
                         if station.isFavorite {
                             Image(systemName: "star.fill").font(.caption2).foregroundStyle(.yellow)
                         }
                     }
                 }
                 Spacer()
-                if isCurrent && radio.isPlaying {
-                    Image(systemName: "waveform").foregroundStyle(.red).symbolEffect(.variableColor.iterative)
-                }
+                if isCurrent && radio.isPlaying { PlayingMark() }
             }
             .contentShape(Rectangle())
         }
         .buttonStyle(.plain)
+        .accessibilityAddTraits(isCurrent ? .isSelected : [])
+        .listRowBackground(CurrentRowBackground(current: isCurrent))
         .swipeActions(edge: .leading) {
             Button { radio.toggleFavorite(station.id) } label: {
                 Image(systemName: station.isFavorite ? "star.slash" : "star")
@@ -161,6 +167,21 @@ struct StationsView: View {
                 Label("Löschen", systemImage: "trash")
             }
         }
+    }
+}
+
+/// Der eingeschaltete Sender ist rot hinterlegt, auch wenn er pausiert ist oder noch puffert – wie auf dem Mac.
+private struct CurrentRowBackground: View {
+    let current: Bool
+
+    var body: some View {
+        Color(.secondarySystemGroupedBackground).overlay(Color.red.opacity(current ? 0.14 : 0))
+    }
+}
+
+private struct PlayingMark: View {
+    var body: some View {
+        Image(systemName: "waveform").foregroundStyle(.red).symbolEffect(.variableColor.iterative)
     }
 }
 

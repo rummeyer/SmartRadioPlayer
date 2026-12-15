@@ -47,9 +47,12 @@ struct HistoryView: View {
                     Section("Gespielt") { playedRows }
                 }
             }
+            .libraryListStyle()
             .scrollContentBackground(.hidden)
             .padding(.horizontal, 10)
+            #if os(macOS)      // auf dem iPad höbe langes Drücken die ganze Liste an; dort steht es bei jedem Titel
             .contextMenu { Button("Verlauf leeren") { radio.clearHistory() } }
+            #endif
         }
     }
 
@@ -75,7 +78,7 @@ struct HistoryView: View {
 }
 
 /// Cover in „Im Vorlauf“ und „Gespielt“; das Symbol im Vorlauf ist gleich breit, damit die Titel bündig stehen.
-private let historyCoverSize: CGFloat = 60
+private let historyCoverSize: CGFloat = pt(60)
 
 private struct UpcomingRow: View {
     let event: TitleInfo
@@ -90,19 +93,19 @@ private struct UpcomingRow: View {
                                : splitStreamTitle(event.title)
         HStack(spacing: 12) {
             Image(systemName: "play.circle")
-                .font(.system(size: 22))
+                .font(.system(size: pt(22)))
                 .foregroundStyle(.secondary)
-                .frame(width: historyCoverSize, height: 40)
+                .frame(width: historyCoverSize, height: pt(40))
             VStack(alignment: .leading, spacing: 2) {
                 HStack(spacing: 6) {
                     if buffering { BufferingDot() }
-                    Text(parts.main).font(.system(size: 13, weight: .medium)).lineLimit(1)
+                    Text(parts.main).font(.system(size: pt(13), weight: .medium)).lineLimit(1)
                 }
-                Text(parts.secondary ?? "").font(.system(size: 11)).foregroundStyle(.secondary).lineLimit(1)
+                Text(parts.secondary ?? "").font(.system(size: pt(11))).foregroundStyle(.secondary).lineLimit(1)
             }
             Spacer()
             Text("in \(formatDuration(event.time - playTime))")
-                .font(.system(size: 10).monospacedDigit())
+                .font(.system(size: pt(10)).monospacedDigit())
                 .foregroundStyle(.secondary)
             DurationLabel(seconds: duration, running: buffering)
         }
@@ -117,20 +120,20 @@ private struct DurationLabel: View {
 
     var body: some View {
         Text(seconds.map { formatDuration($0) + (running ? " …" : "") } ?? (running ? "…" : ""))
-            .font(.system(size: 12).monospacedDigit())
+            .font(.system(size: pt(12)).monospacedDigit())
             .foregroundStyle(.secondary)
-            .frame(width: 58, alignment: .trailing)
+            .frame(width: pt(58), alignment: .trailing)
     }
 }
 
 /// Kleiner, sanft pulsierender roter Punkt: hier wird gerade gepuffert.
-private struct BufferingDot: View {
+struct BufferingDot: View {
     @State private var dim = false
 
     var body: some View {
         Circle()
             .fill(Color.red)
-            .frame(width: 7, height: 7)
+            .frame(width: pt(7), height: pt(7))
             .opacity(dim ? 0.3 : 1)
             .onAppear {
                 withAnimation(.easeInOut(duration: 1).repeatForever(autoreverses: true)) { dim = true }
@@ -152,7 +155,7 @@ private struct HistoryRow: View {
                 ArtworkView(url: item.track?.artworkURL, size: historyCoverSize)
                 if current {
                     Image(systemName: "speaker.wave.2.fill")
-                        .font(.system(size: 18))
+                        .font(.system(size: pt(18)))
                         .foregroundStyle(.white)
                         .frame(width: historyCoverSize, height: historyCoverSize)
                         .background(RoundedRectangle(cornerRadius: 6).fill(.black.opacity(0.45)))
@@ -161,34 +164,35 @@ private struct HistoryRow: View {
             VStack(alignment: .leading, spacing: 2) {
                 HStack(spacing: 6) {
                     if buffering { BufferingDot() }
-                    Text(item.title).font(.system(size: 13, weight: current ? .semibold : .medium)).lineLimit(1)
+                    Text(item.title).font(.system(size: pt(13), weight: current ? .semibold : .medium)).lineLimit(1)
                 }
-                Text(item.subtitle).font(.system(size: 11)).foregroundStyle(.secondary).lineLimit(1)
+                Text(item.subtitle).font(.system(size: pt(11))).foregroundStyle(.secondary).lineLimit(1)
             }
             Spacer()
             Group {
-                if item.track != nil {
+                if item.track != nil && !RadioController.isDemo {
                     Image(systemName: "shazam.logo.fill")
                         .foregroundStyle(Color(red: 0.0, green: 0.53, blue: 1.0))
                         .help("Von Shazam erkannt")
                 }
             }
-            .frame(width: 18)
+            .frame(width: pt(18))
             VStack(alignment: .trailing, spacing: 2) {
                 Text(item.date.formatted(date: .omitted, time: .shortened))
                 Text(item.stationName)
             }
-            .font(.system(size: 10))
+            .font(.system(size: pt(10)))
             .foregroundStyle(.secondary)
             DurationLabel(seconds: item.duration, running: item.duration == nil && current)
             // Feste Breite, damit Uhrzeit und Länge in allen Zeilen bündig stehen.
             Group {
                 if let url = item.track?.appleMusicURL ?? item.track?.webURL {
                     Link(destination: url) { Image(systemName: "arrow.up.right.square") }
+                        .buttonStyle(.borderless)     // sonst löst auf dem iPad die ganze Zeile den Link aus
                         .help("In Apple Music öffnen")
                 }
             }
-            .frame(width: 18)
+            .frame(width: pt(18))
         }
         .padding(.vertical, 2)
         .opacity(jumpable || current ? 1 : 0.55)
@@ -238,12 +242,13 @@ struct AdsView: View {
                                 .foregroundStyle(.secondary)
                             Text(entry.event.displayKind)
                                 .font(.caption.bold())
-                                .frame(width: 110, alignment: .leading)
+                                .frame(width: pt(110), alignment: .leading)
                             Text(entry.event.displayDetail).lineLimit(1)
                         }
                     }
                 }
             }
+            .libraryListStyle()
             .scrollContentBackground(.hidden)
             .padding(.horizontal, 10)
         }
@@ -274,7 +279,8 @@ private struct SegmentRow: View {
             Text("· \(formatDuration(segment.duration(liveTime: snapshot.liveTime)))").monospacedDigit()
             if segment.end == nil { Text("läuft").foregroundStyle(.orange) }
             Spacer()
-            Text(segment.title).foregroundStyle(.secondary).lineLimit(1)
+            Text(segment.title == "Sprache" ? String(localized: "Sprache erkannt") : segment.title)
+                .foregroundStyle(.secondary).lineLimit(1)
         }
     }
 }

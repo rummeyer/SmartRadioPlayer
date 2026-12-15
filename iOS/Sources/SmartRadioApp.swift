@@ -12,25 +12,52 @@ struct SmartRadioApp: App {
                 .environmentObject(radio)
                 .onAppear { if audio == nil { audio = AudioSupport(radio: radio) } }
         }
+        .commands { CommandMenu("Wiedergabe") { PlaybackMenu(radio: radio) } }
     }
 }
 
-/// Vier Bereiche wie in der Mac-App, darunter die Mini-Player-Leiste wie in Apple Music.
+/// iPad: die Oberfläche der Mac-App. iPhone und sehr schmale iPad-Fenster: Reiter und Mini-Player.
 struct RootView: View {
-    @EnvironmentObject private var radio: RadioController
-    @State private var showPlayer = Self.launchOption("screenshotPlayer") == "1"
-    @State private var tab = Tab(rawValue: Self.launchOption("screenshotTab") ?? "") ?? .stations
+    @Environment(\.horizontalSizeClass) private var sizeClass
+    @State private var showPlayer = LaunchOption.value("screenshotPlayer") == "1"
 
-    enum Tab: String { case stations, add, history, noMusic }
+    var body: some View {
+        if UIDevice.current.userInterfaceIdiom == .pad && sizeClass == .regular {
+            ContentView(tab: startTab)
+                .sheet(isPresented: $showPlayer) { PlayerSheet() }
+        } else {
+            PhoneRootView()
+        }
+    }
 
+    private var startTab: MainTab {
+        switch LaunchOption.value("screenshotTab") {
+        case "add": .add
+        case "history": .history
+        case "noMusic": .ads
+        default: .home
+        }
+    }
+}
+
+enum LaunchOption {
     /// Nur im Debug-Build: Startansicht per Startargument (`-screenshotTab history`), für die README-Screenshots.
-    private static func launchOption(_ key: String) -> String? {
+    static func value(_ key: String) -> String? {
         #if DEBUG
         UserDefaults.standard.string(forKey: key)
         #else
         nil
         #endif
     }
+}
+
+/// Vier Bereiche wie in der Mac-App, darunter die Mini-Player-Leiste wie in Apple Music.
+struct PhoneRootView: View {
+    @EnvironmentObject private var radio: RadioController
+    @State private var showPlayer = LaunchOption.value("screenshotPlayer") == "1"
+    @State private var tab = Tab(rawValue: LaunchOption.value("screenshotTab") ?? "") ?? .stations
+
+    enum Tab: String { case stations, add, history, noMusic }
 
     var body: some View {
         if #available(iOS 26.1, *) {
@@ -41,15 +68,11 @@ struct RootView: View {
                     MiniPlayerBar(inAccessory: true) { showPlayer = true }
                 }
                 .tabBarMinimizeBehavior(.onScrollDown)
-                .sheet(isPresented: $showPlayer) { player }
+                .sheet(isPresented: $showPlayer) { PlayerSheet() }
         } else {
             tabs(inset: radio.hasStation)
-                .sheet(isPresented: $showPlayer) { player }
+                .sheet(isPresented: $showPlayer) { PlayerSheet() }
         }
-    }
-
-    private var player: some View {
-        PlayerView().presentationDragIndicator(.visible).modifier(LargeSheet())
     }
 
     private func tabs(inset: Bool) -> some View {
@@ -62,7 +85,7 @@ struct RootView: View {
                 .miniPlayer(show: $showPlayer, enabled: inset)
                 .tabItem { Label("Hinzufügen", systemImage: "magnifyingglass") }
                 .tag(Tab.add)
-            HistoryView()
+            PhoneHistoryView()
                 .miniPlayer(show: $showPlayer, enabled: inset)
                 .tabItem { Label("Verlauf", systemImage: "clock") }
                 .tag(Tab.history)
@@ -71,13 +94,6 @@ struct RootView: View {
                 .tabItem { Label("Keine Musik", systemImage: "megaphone") }
                 .tag(Tab.noMusic)
         }
-    }
-}
-
-/// Auf dem iPad so groß wie eine Seite statt der kleinen Standardgröße.
-private struct LargeSheet: ViewModifier {
-    func body(content: Content) -> some View {
-        if #available(iOS 18, *) { content.presentationSizing(.page) } else { content }
     }
 }
 
