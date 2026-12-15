@@ -31,10 +31,10 @@ public final class SpeechDetector: @unchecked Sendable {
     public init() {}
 
     /// Klassifiziert MP3-Frames in Fenstern zu je 3 s. `startTime` ist die Streamzeit des ersten Frames.
-    public func classify(frames: [MP3Frame], startTime: Double) throws -> [Window] {
+    public func classify(frames: [AudioFrame], startTime: Double) throws -> [Window] {
         guard !frames.isEmpty else { return [] }
         let url = FileManager.default.temporaryDirectory
-            .appendingPathComponent("smartradio-sa-\(UUID().uuidString).mp3")
+            .appendingPathComponent("smartradio-sa-\(UUID().uuidString).\(frames[0].header.codec.fileExtension)")
         var data = Data()
         for frame in frames { data.append(frame.data) }
         try data.write(to: url)

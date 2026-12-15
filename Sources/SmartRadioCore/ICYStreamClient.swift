@@ -24,13 +24,25 @@ public final class ICYStreamClient: NSObject, URLSessionDataDelegate, @unchecked
     private var parser = ICYParser(metaInt: 0)
     private var shouldRun = false
     private var retryDelay: Double = 1
+    /// Bei `http://` ohne eigenen Port zuerst verschlüsselt versuchen; klappt das nicht, bleibt es bei http.
+    private var secureURL: URL?
+    /// Hat die Adresse schon einmal funktioniert, wird bei Abbrüchen nicht mehr auf http gewechselt.
+    private var gotResponse = false
 
     public init(url: URL) {
         self.url = url
+        secureURL = Self.secureVariant(of: url)
         delegateQueue = OperationQueue()
         delegateQueue.maxConcurrentOperationCount = 1
         delegateQueue.name = "ICYStreamClient"
         super.init()
+    }
+
+    static func secureVariant(of url: URL) -> URL? {
+        guard url.scheme?.lowercased() == "http", url.port == nil,
+              var parts = URLComponents(url: url, resolvingAgainstBaseURL: false) else { return nil }
+        parts.scheme = "https"
+        return parts.url
     }
 
     public func start() {
@@ -60,7 +72,8 @@ public final class ICYStreamClient: NSObject, URLSessionDataDelegate, @unchecked
             config.timeoutIntervalForRequest = 20
             session = URLSession(configuration: config, delegate: self, delegateQueue: delegateQueue)
         }
-        var request = URLRequest(url: url)
+        var request = URLRequest(url: secureURL ?? url)
+        if secureURL != nil { request.timeoutInterval = 8 }
         request.setValue("1", forHTTPHeaderField: "Icy-MetaData")
         request.setValue("SmartRadioPlayer/0.1 (macOS)", forHTTPHeaderField: "User-Agent")
         task = session?.dataTask(with: request)
@@ -76,12 +89,13 @@ public final class ICYStreamClient: NSObject, URLSessionDataDelegate, @unchecked
             return
         }
         guard let http = response as? HTTPURLResponse, (200..<300).contains(http.statusCode) else {
-            onStateChange?(.failed("HTTP \((response as? HTTPURLResponse)?.statusCode ?? -1)"))
+            if secureURL == nil { onStateChange?(.failed("HTTP \((response as? HTTPURLResponse)?.statusCode ?? -1)")) }
             completionHandler(.cancel)
             return
         }
         parser = ICYParser(metaInt: Int(http.value(forHTTPHeaderField: "icy-metaint") ?? "") ?? 0)
         retryDelay = 1
+        gotResponse = true
         onConnected?(http.value(forHTTPHeaderField: "icy-name"))
         onStateChange?(.streaming)
         completionHandler(.allow)
@@ -99,6 +113,11 @@ public final class ICYStreamClient: NSObject, URLSessionDataDelegate, @unchecked
 
     public func urlSession(_ session: URLSession, task: URLSessionTask, didCompleteWithError error: Error?) {
         guard task === self.task, shouldRun else { return }
+        if secureURL != nil, !gotResponse {
+            secureURL = nil
+            connect()
+            return
+        }
         let delay = retryDelay
         retryDelay = min(retryDelay * 2, 30)
         onStateChange?(.reconnecting(in: delay))
@@ -118,7 +137,7 @@ public final class ICYStreamClient: NSObject, URLSessionDataDelegate, @unchecked
 public final class StationRecorder: @unchecked Sendable {
     public let engine: TimeShiftEngine
     public let client: ICYStreamClient
-    private var parser = MP3FrameParser()
+    private var parser = AudioFrameParser()
     private var lastTitle: String?
 
     public init(engine: TimeShiftEngine) {

@@ -1,19 +1,27 @@
 import XCTest
 @testable import SmartRadioCore
 
+/// Beispielsender für die Tests.
+private let klassikRadio = StationProfile(
+    id: "klassikradio-live",
+    name: "Klassik Radio - Live",
+    streamURL: URL(string: "https://stream.klassikradio.de/live/mp3-192/www.klassikradio.de/")!,
+    adTitlePatterns: ["^Klassik Radio - Deutschland national$", "(?i)\\bwerbung\\b"]
+)
+
 /// MPEG-1 Layer III, 192 kbit/s, 44,1 kHz, Stereo
 private let header192: [UInt8] = [0xFF, 0xFB, 0xB0, 0x00]
 
 /// Frame mit Nutzdaten ≠ 0, damit sich Stummschaltung nachweisen lässt.
-private func loudFrame() -> MP3Frame {
-    let h = MP3FrameHeader(header192[0], header192[1], header192[2], header192[3])!
+private func loudFrame() -> AudioFrame {
+    let h = AudioFrameHeader(header192[0], header192[1], header192[2], header192[3])!
     var bytes = [UInt8](repeating: 0x55, count: h.frameLength)
     bytes[0..<4] = header192[0..<4]
-    return MP3Frame(header: h, data: Data(bytes))
+    return AudioFrame(header: h, data: Data(bytes))
 }
 
 private func testProfile() -> StationProfile {
-    var p = StationProfile.klassikRadio
+    var p = klassikRadio
     p.startPadding = 0
     p.endPadding = 0
     p.minAdDuration = 5
@@ -53,21 +61,21 @@ final class ICYParserTests: XCTestCase {
 
 final class MP3Tests: XCTestCase {
     func testHeader() throws {
-        let h = try XCTUnwrap(MP3FrameHeader(0xFF, 0xFB, 0xB0, 0x00))
+        let h = try XCTUnwrap(AudioFrameHeader(0xFF, 0xFB, 0xB0, 0x00))
         XCTAssertEqual(h.frameLength, 626)
         XCTAssertEqual(h.sampleRate, 44100)
         XCTAssertEqual(h.channels, 2)
         XCTAssertEqual(h.duration, 1152.0 / 44100, accuracy: 1e-12)
-        XCTAssertEqual(MP3FrameHeader(0xFF, 0xFB, 0xB2, 0x00)?.frameLength, 627)   // Padding
-        XCTAssertNil(MP3FrameHeader(0xFF, 0xFB, 0xF0, 0x00))                      // ungültige Bitrate
+        XCTAssertEqual(AudioFrameHeader(0xFF, 0xFB, 0xB2, 0x00)?.frameLength, 627)   // Padding
+        XCTAssertNil(AudioFrameHeader(0xFF, 0xFB, 0xF0, 0x00))                      // ungültige Bitrate
     }
 
     func testParserResyncsAndHandlesChunkBoundaries() {
         let frame = loudFrame()
         var stream = Data([0x00, 0x12, 0xFF, 0x00])         // Müll vor dem ersten Sync
         for _ in 0..<5 { stream.append(frame.data) }
-        var parser = MP3FrameParser()
-        var frames: [MP3Frame] = []
+        var parser = AudioFrameParser()
+        var frames: [AudioFrame] = []
         var i = 0
         while i < stream.count {
             let end = min(i + 100, stream.count)
@@ -80,7 +88,7 @@ final class MP3Tests: XCTestCase {
 
     func testScalingLowersOnlyGlobalGain() {
         // Seiteninformation ab Byte 4: global_gain des ersten Granulats bei Bit 20 + 21.
-        func gains(_ f: MP3Frame, start: Int) -> [Int] {
+        func gains(_ f: AudioFrame, start: Int) -> [Int] {
             let bits = f.data.flatMap { b in (0..<8).map { Int(b >> (7 - $0)) & 1 } }
             return (0..<4).map { i in bits[(start * 8 + 41 + i * 59)...].prefix(8).reduce(0) { $0 * 2 + $1 } }
         }
@@ -94,17 +102,44 @@ final class MP3Tests: XCTestCase {
 
         var bytes = [UInt8](frame.data)                       // mit CRC: Seiteninformation erst ab Byte 6
         bytes[1] = 0xFA
-        let crcFrame = MP3Frame(header: frame.header, data: Data(bytes))
+        let crcFrame = AudioFrame(header: frame.header, data: Data(bytes))
         let scaled = crcFrame.scaled(by: 0.5)
         XCTAssertEqual(gains(scaled, start: 6), gains(crcFrame, start: 6).map { $0 - 4 })
         let b = [UInt8](scaled.data)
-        XCTAssertEqual(UInt16(b[4]) << 8 | UInt16(b[5]), MP3Frame.crc16(b[2..<4] + b[6..<38]))
+        XCTAssertEqual(UInt16(b[4]) << 8 | UInt16(b[5]), AudioFrame.crc16(b[2..<4] + b[6..<38]))
     }
 
     func testSilencedFrameKeepsLength() {
         let s = loudFrame().silenced()
         XCTAssertEqual(s.data.count, 626)
         XCTAssertTrue(s.data.dropFirst(4).allSatisfy { $0 == 0 })
+    }
+}
+
+final class AACTests: XCTestCase {
+    /// ADTS-Frame (44,1 kHz, stereo) mit `count` Bytes Nutzdaten.
+    private func frame(_ count: Int) -> [UInt8] {
+        AudioFrame.adtsHeader(sampleRate: 44100, channels: 2, payload: count) + [UInt8](repeating: 0x55, count: count)
+    }
+
+    func testParserReadsVariableLengthFrames() {
+        var stream = Data([0x00, 0xFF, 0xF1])                 // Müll mit falschem Sync
+        for n in [300, 250, 2000, 9] { stream.append(contentsOf: frame(n)) }
+        var parser = AudioFrameParser()
+        var frames: [AudioFrame] = []
+        for i in stream.indices { frames += parser.feed(stream.subdata(in: i..<i + 1)) }
+        XCTAssertEqual(frames.map(\.data.count), [307, 257, 2007])   // letzter wartet auf den nächsten Kopf
+        XCTAssertTrue(frames.allSatisfy { $0.header.codec == .aac && $0.header.channels == 2 })
+        XCTAssertEqual(frames[0].duration, 1024.0 / 44100, accuracy: 1e-12)
+        XCTAssertEqual(frames[0].payload.count, 300)
+    }
+
+    func testSilentFrameKeepsDurationAndFormat() throws {
+        let h = try XCTUnwrap(AudioFrameHeader(adts: frame(300)[...]))
+        let s = AudioFrame(header: h, data: Data(frame(300))).silenced()
+        XCTAssertEqual(s.duration, h.duration)
+        XCTAssertEqual(s.header.channels, 2)
+        XCTAssertEqual(s.data.count, s.header.frameLength)
     }
 }
 
@@ -125,7 +160,7 @@ final class DetectionTests: XCTestCase {
     }
 
     func testShowTitleIsNotAd() {
-        let c = TitleClassifier(patterns: StationProfile.klassikRadio.adTitlePatterns, emptyTitleIsAd: false)
+        let c = TitleClassifier(patterns: klassikRadio.adTitlePatterns, emptyTitleIsAd: false)
         XCTAssertTrue(c.isAd("Klassik Radio - Deutschland national"))
         XCTAssertFalse(c.isAd("Klassik Radio - Musik zum Entspannen und Geniessen"))
         XCTAssertFalse(c.isAd("Wolfgang Amadeus Mozart - Sinfonie Nr.41"))
@@ -153,7 +188,7 @@ final class DetectionTests: XCTestCase {
         XCTAssertTrue(tracker.isAdTitle("*** Verkehr"))
         XCTAssertTrue(tracker.isAdTitle("Nachrichten"))
 
-        let klassik = AdSegmentTracker(profile: StationProfile.klassikRadio)
+        let klassik = AdSegmentTracker(profile: klassikRadio)
         XCTAssertTrue(klassik.isAdTitle("Klassik Radio - Musik zum Entspannen und Geniessen"))
         XCTAssertTrue(klassik.isAdTitle("Klassik Radio Movie - Filmmusik zum Wohlfühlen und Entspannen"))
         XCTAssertFalse(klassik.isAdTitle("Claude Debussy - Clair de lune (Suite Bergamasque)"))
@@ -260,8 +295,8 @@ final class EngineTests: XCTestCase {
         return engine
     }
 
-    private func drain(_ engine: TimeShiftEngine) -> [MP3Frame] {
-        var all: [MP3Frame] = []
+    private func drain(_ engine: TimeShiftEngine) -> [AudioFrame] {
+        var all: [AudioFrame] = []
         while true {
             let f = engine.nextFrames(maxBytes: 8192, maxPackets: 64)
             if f.isEmpty { break }
@@ -373,39 +408,39 @@ final class IdleStreamLimitTests: XCTestCase {
 }
 
 final class StationListTests: XCTestCase {
-    func testDefaultStationsAreUniqueAndValid() {
-        let stations = StationProfile.defaultStations
-        XCTAssertEqual(stations.count, 32)
-        XCTAssertEqual(Set(stations.map(\.id)).count, stations.count)
-        XCTAssertEqual(Set(stations.map(\.streamURL)).count, stations.count)
-        XCTAssertEqual(stations[3].streamURL.absoluteString, "https://stream.klassikradio.de/mozart/mp3-192/www.klassikradio.de/")
-        XCTAssertNil(stations[0].folder)
-        XCTAssertEqual(stations[3].folder, "Komponisten")
+    func testReorderKeepsOtherStationsInPlace() {
+        let all = ["a", "x", "b", "c"].map { StationProfile(id: $0, name: $0, streamURL: URL(string: "https://e.com")!) }
+        XCTAssertEqual(all.reordered(["c", "a", "b"]).map(\.id), ["c", "x", "a", "b"])
+        XCTAssertEqual(all.reordered(["a", "weg"]).map(\.id), ["a", "x", "b", "c"])
     }
 
-    func testFolderMigrationKeepsTopLevelStations() {
-        // Bestand ohne Ordner (wie die bisherige stations.json)
-        let old = StationProfile.defaultStations.map { s -> StationProfile in var c = s; c.folder = nil; return c }
-        let (stations, folders) = StationProfile.applyDefaultFolders(to: old)
-        XCTAssertEqual(folders, StationProfile.defaultFolders)
-        XCTAssertEqual(stations.filter { $0.folder == nil }.map(\.id),
-                       ["klassikradio-live", "klassikradio-movie", "klassikradio-games"])
-        XCTAssertEqual(stations.filter { $0.folder == "Komponisten" }.count, 6)
-        XCTAssertEqual(stations.filter { $0.folder == "Rock, Jazz & mehr" }.count, 7)
+    func testMovingNextToTarget() {
+        let l = ["a", "b", "c"]
+        XCTAssertEqual(l.moving("a", nextTo: "c", after: true), ["b", "c", "a"])
+        XCTAssertEqual(l.moving("c", nextTo: "a", after: false), ["c", "a", "b"])
+        XCTAssertEqual(l.moving("a", nextTo: "b", after: false), l)
+        XCTAssertEqual(l.moving("a", nextTo: "weg", after: true), l)
+    }
+
+    func testSecureVariantOfStreamURL() {
+        func v(_ s: String) -> String? { ICYStreamClient.secureVariant(of: URL(string: s)!)?.absoluteString }
+        XCTAssertEqual(v("http://e.com/a?b=1"), "https://e.com/a?b=1")
+        XCTAssertNil(v("http://e.com:8000/a"))
+        XCTAssertNil(v("https://e.com/a"))
     }
 
     func testFavoriteDefaultsToFalseAndRoundTrips() throws {
         let old = try JSONDecoder().decode([StationProfile].self,
                                            from: Data(#"[{"id":"x","name":"X","streamURL":"https://example.com/s"}]"#.utf8))
         XCTAssertFalse(old[0].isFavorite)
-        var s = StationProfile.klassikRadio
+        var s = klassikRadio
         s.isFavorite = true
         let back = try JSONDecoder().decode([StationProfile].self, from: JSONEncoder().encode([s]))
         XCTAssertTrue(back[0].isFavorite)
     }
 
     func testFolderRoundTrip() throws {
-        var s = StationProfile.klassikRadio
+        var s = klassikRadio
         s.folder = "Favoriten"
         let data = try JSONEncoder().encode([s])
         XCTAssertEqual(try JSONDecoder().decode([StationProfile].self, from: data)[0].folder, "Favoriten")

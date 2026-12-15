@@ -14,8 +14,8 @@ enum LibrarySort: String {
 }
 
 /// Startseite: Ordner und Sender als Kacheln oder Liste.
-/// Ordner wie auf dem iPhone: Sender auf Sender ziehen legt einen Ordner an,
-/// Sender auf Ordner ziehen sortiert ein, im Ordner ändert Ziehen die Reihenfolge.
+/// Sender an den Rand eines anderen ziehen ändert die Reihenfolge, mitten darauf legt einen Ordner an;
+/// Sender auf Ordner ziehen sortiert ein. Ordner lassen sich genauso untereinander umordnen.
 struct LibraryView: View {
     @EnvironmentObject private var radio: RadioController
     @Environment(\.layoutWidth) private var layoutWidth
@@ -32,7 +32,8 @@ struct LibraryView: View {
     /// Wechselt zu „Sender hinzufügen“.
     var onAdd: () -> Void = {}
 
-    private let columns = [GridItem(.adaptive(minimum: 100, maximum: 110), spacing: 14, alignment: .top)]
+    /// Ohne Abstand: Der steckt in den Kacheln (`gridCell`), damit ihre Ablageflächen lückenlos aneinanderstoßen.
+    private let columns = [GridItem(.adaptive(minimum: 114, maximum: 124), spacing: 0, alignment: .top)]
 
     var body: some View {
         VStack(spacing: 0) {
@@ -48,7 +49,7 @@ struct LibraryView: View {
             } else if layoutWidth.isFlat && radio.hasStation {
                 // Ganz flaches Fenster: nur der laufende Sender.
                 StationRow(station: radio.station, actions: StationActions(
-                    edit: { editing = $0 }, delete: { deleting = $0 }, dropOnStation: { _, _ in }))
+                    edit: { editing = $0 }, delete: { deleting = $0 }, dropOnStation: { _, _, _ in }))
                     .padding(.horizontal, 16)
                     .padding(.top, 10)
             } else {
@@ -173,14 +174,25 @@ struct LibraryView: View {
         let actions = StationActions(
             edit: { editing = $0 },
             delete: { deleting = $0 },
-            dropOnStation: { dragged, target in
-                guard !favoritesOnly else { return }   // in der Favoritenansicht keine Ordner/Umsortierung
-                if openFolder == nil {
+            canMakeFolder: openFolder == nil && !favoritesOnly,
+            dropOnStation: { dragged, target, spot in
+                if spot == .onto {
                     if let name = radio.makeFolder(dropping: dragged, onto: target.id) { promptRename(name) }
-                } else {
-                    radio.reorder(dragged, before: target.id)
+                    return
                 }
+                radio.reorderStations(items.map(\.id).moving(dragged, nextTo: target.id, after: spot == .after))
+                sort = .custom      // sonst bliebe die neue Reihenfolge unsichtbar
             })
+
+        let dropOnFolder: (LibraryDrag, String, DropSpot) -> Void = { dragged, target, spot in
+            switch dragged {
+            case .station(let id):
+                radio.move([id], to: target)
+            case .folder(let name):
+                radio.reorderFolders(folders.moving(name, nextTo: target, after: spot == .after))
+                sort = .custom
+            }
+        }
 
         if favoritesOnly && items.isEmpty {
             ContentUnavailableView("Keine Favoriten", systemImage: "star",
@@ -198,13 +210,14 @@ struct LibraryView: View {
                     FolderTile(name: folder, stations: radio.stations(in: folder),
                                open: { openFolder = folder },
                                rename: { promptRename(folder) },
-                               delete: { folderToDelete = folder })
+                               delete: { folderToDelete = folder },
+                               drop: { dropOnFolder($0, folder, $1) })
                 }
                 ForEach(items) { station in
                     StationTile(station: station, actions: actions)
                 }
             }
-            .padding(.horizontal, 22)
+            .padding(.horizontal, 15)
             .padding(.top, 8)
             .padding(.bottom, 16)
         } else {
@@ -213,7 +226,8 @@ struct LibraryView: View {
                     FolderRow(name: folder, stations: radio.stations(in: folder),
                               open: { openFolder = folder },
                               rename: { promptRename(folder) },
-                              delete: { folderToDelete = folder })
+                              delete: { folderToDelete = folder },
+                              drop: { dropOnFolder($0, folder, $1) })
                 }
                 ForEach(items) { station in
                     StationRow(station: station, actions: actions)
@@ -229,7 +243,8 @@ struct LibraryView: View {
 struct StationActions {
     var edit: (StationProfile) -> Void
     var delete: (StationProfile) -> Void
-    var dropOnStation: (_ draggedID: String, _ target: StationProfile) -> Void
+    var canMakeFolder = false
+    var dropOnStation: (_ draggedID: String, _ target: StationProfile, _ spot: DropSpot) -> Void
 }
 
 // MARK: - Kacheln
@@ -239,39 +254,42 @@ struct StationTile: View {
     let station: StationProfile
     let actions: StationActions
     @State private var hovering = false
-    @State private var targeted = false
+    @State private var dropSpot: DropSpot?
+
+    private var targeted: Bool { dropSpot == .onto }
 
     private var isCurrent: Bool { station.id == radio.station.id }
 
     var body: some View {
-        Button { radio.select(station) } label: {
-            VStack(alignment: .leading, spacing: 6) {
-                ArtworkView(url: station.artworkURL, size: 80, placeholder: "radio")
-                    .overlay(alignment: .topLeading) { if station.isFavorite { FavoriteBadge().padding(4) } }
-                Text(station.name)
-                    .font(.system(size: 11, weight: .semibold))
-                    .lineLimit(2)
-                    .frame(height: 28, alignment: .topLeading)
-                HStack(spacing: 3) {
-                    Image(systemName: isCurrent && radio.isPlaying ? "waveform" : "shazam.logo.fill")
-                    Text(isCurrent ? radio.statusText(for: station) : "Shazam").lineLimit(1)
-                }
-                .font(.system(size: 9))
-                .foregroundStyle(.secondary)
+        VStack(alignment: .leading, spacing: 6) {
+            ArtworkView(url: station.artworkURL, size: 80, placeholder: "radio")
+                .overlay(alignment: .topLeading) { if station.isFavorite { FavoriteBadge().padding(4) } }
+            Text(station.name)
+                .font(.system(size: 11, weight: .semibold))
+                .lineLimit(2)
+                .frame(height: 28, alignment: .topLeading)
+            HStack(spacing: 3) {
+                Image(systemName: isCurrent && radio.isPlaying ? "waveform" : "shazam.logo.fill")
+                Text(verbatim: "Shazam").lineLimit(1)
             }
-            .padding(8)
-            .frame(width: 98, alignment: .leading)
-            .background(RoundedRectangle(cornerRadius: 10, style: .continuous).fill(Color.barSurface))
-            .overlay(
-                RoundedRectangle(cornerRadius: 10, style: .continuous)
-                    .strokeBorder(targeted ? Color.accentColor : (isCurrent ? Color.red.opacity(0.65) : .clear),
-                                  lineWidth: 2)
-            )
-            .scaleEffect(targeted ? 1.06 : 1)
-            .animation(.easeOut(duration: 0.15), value: targeted)
-            .contentShape(Rectangle())
+            .font(.system(size: 9))
+            .foregroundStyle(.secondary)
         }
-        .buttonStyle(.plain)
+        .padding(8)
+        .frame(width: 98, alignment: .leading)
+        .background(RoundedRectangle(cornerRadius: 10, style: .continuous).fill(Color.barSurface))
+        .overlay(
+            RoundedRectangle(cornerRadius: 10, style: .continuous)
+                .strokeBorder(targeted ? Color.accentColor : (isCurrent ? Color.red.opacity(0.65) : .clear),
+                              lineWidth: 2)
+        )
+        .scaleEffect(targeted ? 1.06 : 1)
+        .animation(.easeOut(duration: 0.15), value: targeted)
+        .contentShape(Rectangle())
+        .onTapGesture { radio.select(station) }
+        .accessibilityElement(children: .combine)
+        .accessibilityAddTraits(.isButton)
+        .accessibilityAction { radio.select(station) }
         .overlay(alignment: .topTrailing) {
             if hovering && !targeted {
                 HStack(spacing: 4) {
@@ -283,12 +301,11 @@ struct StationTile: View {
         }
         .onHover { hovering = $0 }
         .contextMenu { StationContextMenu(station: station, actions: actions) }
-        .draggable(station.id) { ArtworkView(url: station.artworkURL, size: 56, placeholder: "radio") }
-        .dropDestination(for: String.self) { ids, _ in
-            guard let dragged = ids.first, dragged != station.id else { return false }
-            actions.dropOnStation(dragged, station)
-            return true
-        } isTargeted: { targeted = $0 }
+        .gridCell()
+        .modifier(LibraryDragDrop(item: .station(station.id), axis: .horizontal, gap: 0, canMakeFolder: actions.canMakeFolder,
+                                  spot: $dropSpot, onDrop: { dragged, spot in
+            if case .station(let id) = dragged { actions.dropOnStation(id, station, spot) }
+        }) { ArtworkView(url: station.artworkURL, size: 56, placeholder: "radio") })
         .help(isCurrent ? Text("Wiedergabe starten/pausieren") : Text("\(station.name) hören"))
     }
 }
@@ -300,39 +317,43 @@ struct FolderTile: View {
     let open: () -> Void
     let rename: () -> Void
     let delete: () -> Void
+    let drop: (LibraryDrag, DropSpot) -> Void
     @State private var hovering = false
-    @State private var targeted = false
+    @State private var dropSpot: DropSpot?
+
+    private var targeted: Bool { dropSpot == .onto }
 
     private var containsCurrent: Bool { stations.contains { $0.id == radio.station.id } }
 
     var body: some View {
-        Button(action: open) {
-            VStack(alignment: .leading, spacing: 6) {
-                FolderArtwork(stations: stations, size: 80)
-                Text(name)
-                    .font(.system(size: 11, weight: .semibold))
-                    .lineLimit(2)
-                    .frame(height: 28, alignment: .topLeading)
-                HStack(spacing: 3) {
-                    Image(systemName: containsCurrent && radio.isPlaying ? "waveform" : "folder.fill")
-                    Text("\(stations.count) Sender")
-                }
-                .font(.system(size: 9))
-                .foregroundStyle(.secondary)
+        VStack(alignment: .leading, spacing: 6) {
+            FolderArtwork(stations: stations, size: 80)
+            Text(name)
+                .font(.system(size: 11, weight: .semibold))
+                .lineLimit(2)
+                .frame(height: 28, alignment: .topLeading)
+            HStack(spacing: 3) {
+                Image(systemName: containsCurrent && radio.isPlaying ? "waveform" : "folder.fill")
+                Text("\(stations.count) Sender")
             }
-            .padding(8)
-            .frame(width: 98, alignment: .leading)
-            .background(RoundedRectangle(cornerRadius: 10, style: .continuous).fill(Color.barSurface))
-            .overlay(
-                RoundedRectangle(cornerRadius: 10, style: .continuous)
-                    .strokeBorder(targeted ? Color.accentColor : (containsCurrent ? Color.red.opacity(0.35) : .clear),
-                                  lineWidth: 2)
-            )
-            .scaleEffect(targeted ? 1.06 : 1)
-            .animation(.easeOut(duration: 0.15), value: targeted)
-            .contentShape(Rectangle())
+            .font(.system(size: 9))
+            .foregroundStyle(.secondary)
         }
-        .buttonStyle(.plain)
+        .padding(8)
+        .frame(width: 98, alignment: .leading)
+        .background(RoundedRectangle(cornerRadius: 10, style: .continuous).fill(Color.barSurface))
+        .overlay(
+            RoundedRectangle(cornerRadius: 10, style: .continuous)
+                .strokeBorder(targeted ? Color.accentColor : (containsCurrent ? Color.red.opacity(0.35) : .clear),
+                              lineWidth: 2)
+        )
+        .scaleEffect(targeted ? 1.06 : 1)
+        .animation(.easeOut(duration: 0.15), value: targeted)
+        .contentShape(Rectangle())
+        .onTapGesture { open() }
+        .accessibilityElement(children: .combine)
+        .accessibilityAddTraits(.isButton)
+        .accessibilityAction { open() }
         .overlay(alignment: .topTrailing) {
             if hovering && !targeted {
                 HStack(spacing: 4) {
@@ -349,10 +370,10 @@ struct FolderTile: View {
             Divider()
             Button("Ordner löschen …", role: .destructive, action: delete)
         }
-        .dropDestination(for: String.self) { ids, _ in
-            radio.move(ids, to: name)
-            return true
-        } isTargeted: { targeted = $0 }
+        .gridCell()
+        .modifier(LibraryDragDrop(item: .folder(name), axis: .horizontal, gap: 0, spot: $dropSpot, onDrop: drop) {
+            FolderArtwork(stations: stations, size: 56)
+        })
         .help("Ordner „\(name)“ öffnen – Sender hierher ziehen zum Einsortieren")
     }
 }
@@ -436,7 +457,9 @@ struct StationRow: View {
     let station: StationProfile
     let actions: StationActions
     @State private var hovering = false
-    @State private var targeted = false
+    @State private var dropSpot: DropSpot?
+
+    private var targeted: Bool { dropSpot == .onto }
 
     private var isCurrent: Bool { station.id == radio.station.id }
 
@@ -450,7 +473,7 @@ struct StationRow: View {
                         Image(systemName: "star.fill").font(.system(size: 9)).foregroundStyle(.yellow)
                     }
                 }
-                Text(radio.statusText(for: station))
+                Text(station.streamURL.host ?? "")
                     .font(.system(size: 11))
                     .foregroundStyle(.secondary)
                     .lineLimit(1)
@@ -476,12 +499,10 @@ struct StationRow: View {
         .onTapGesture { radio.select(station) }
         .onHover { hovering = $0 }
         .contextMenu { StationContextMenu(station: station, actions: actions) }
-        .draggable(station.id) { ArtworkView(url: station.artworkURL, size: 40, placeholder: "radio") }
-        .dropDestination(for: String.self) { ids, _ in
-            guard let dragged = ids.first, dragged != station.id else { return false }
-            actions.dropOnStation(dragged, station)
-            return true
-        } isTargeted: { targeted = $0 }
+        .modifier(LibraryDragDrop(item: .station(station.id), axis: .vertical, gap: 2, canMakeFolder: actions.canMakeFolder,
+                                  spot: $dropSpot, onDrop: { dragged, spot in
+            if case .station(let id) = dragged { actions.dropOnStation(id, station, spot) }
+        }) { ArtworkView(url: station.artworkURL, size: 40, placeholder: "radio") })
     }
 }
 
@@ -492,8 +513,11 @@ struct FolderRow: View {
     let open: () -> Void
     let rename: () -> Void
     let delete: () -> Void
+    let drop: (LibraryDrag, DropSpot) -> Void
     @State private var hovering = false
-    @State private var targeted = false
+    @State private var dropSpot: DropSpot?
+
+    private var targeted: Bool { dropSpot == .onto }
 
     var body: some View {
         HStack(spacing: 12) {
@@ -524,10 +548,9 @@ struct FolderRow: View {
             Divider()
             Button("Ordner löschen …", role: .destructive, action: delete)
         }
-        .dropDestination(for: String.self) { ids, _ in
-            radio.move(ids, to: name)
-            return true
-        } isTargeted: { targeted = $0 }
+        .modifier(LibraryDragDrop(item: .folder(name), axis: .vertical, gap: 2, spot: $dropSpot, onDrop: drop) {
+            FolderArtwork(stations: stations, size: 40)
+        })
     }
 }
 
@@ -567,7 +590,7 @@ struct StationEditor: View {
                 ArtworkView(url: URL(string: artworkText), size: 80, placeholder: "radio")
                 Form {
                     TextField("Name", text: $draft.name)
-                    TextField("Stream-URL (MP3)", text: $urlText)
+                    TextField("Stream-URL (MP3 oder AAC)", text: $urlText)
                     TextField("Cover-URL", text: $artworkText)
                     Picker("Ordner", selection: $draft.folder) {
                         Text("Startseite").tag(String?.none)
@@ -744,7 +767,7 @@ struct SearchResultRow: View {
             }
             Spacer()
             if !result.isSupported {
-                Text("nur MP3 unterstützt").font(.caption).foregroundStyle(.secondary)
+                Text("nicht unterstützt").font(.caption).foregroundStyle(.secondary)
             } else if alreadyAdded {
                 Image(systemName: "checkmark.circle.fill").foregroundStyle(.green).help("Schon in deiner Liste")
             } else {
@@ -780,7 +803,7 @@ struct ManualAddForm: View {
         VStack(spacing: 14) {
             ArtworkView(url: URL(string: artworkText), size: 72, placeholder: "radio")
             field("Name des Senders", text: $name, icon: "radio")
-            field("Stream-URL (MP3)", text: $urlText, icon: "link")
+            field("Stream-URL (MP3 oder AAC)", text: $urlText, icon: "link")
             field("Cover-URL (optional)", text: $artworkText, icon: "photo")
             Button {
                 guard let url = streamURL else { return }

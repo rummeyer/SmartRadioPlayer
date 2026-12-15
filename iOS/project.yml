@@ -13,6 +13,7 @@ targets:
     sources:
       - path: Sources
       - path: Assets.xcassets
+      - path: PrivacyInfo.xcprivacy
       - path: ../Sources/SmartRadioPlayer/RadioController.swift
       - path: ../Sources/SmartRadioPlayer/SharedSettings.swift
       - path: ../Resources
@@ -31,8 +32,8 @@ targets:
       properties:
         CFBundleDisplayName: Smart Radio
         CFBundleName: Smart Radio
-        CFBundleShortVersionString: "1.2.1"
-        CFBundleVersion: "10"
+        CFBundleShortVersionString: "1.2.2"
+        CFBundleVersion: "11"
         CFBundleDevelopmentRegion: de
         CFBundleLocalizations: [de, en]
         UIBackgroundModes: [audio]
@@ -40,7 +41,7 @@ targets:
         UISupportedInterfaceOrientations: [UIInterfaceOrientationPortrait]
         ITSAppUsesNonExemptEncryption: false
         NSAppTransportSecurity:
-          NSAllowsLocalNetworking: true
+          NSAllowsArbitraryLoads: true # viele Sender gibt es nur über http
     settings:
       base:
         PRODUCT_BUNDLE_IDENTIFIER: com.rummeyer.SmartRadioPlayer

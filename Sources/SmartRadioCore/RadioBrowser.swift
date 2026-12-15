@@ -10,13 +10,17 @@ public struct RadioBrowserStation: Decodable, Identifiable, Hashable, Sendable {
     public let favicon: String
     public let country: String
     public let votes: Int
+    /// 1 = HLS (Playlist statt durchgehendem Strom).
+    public let hls: Int?
 
     public var id: String { stationuuid }
     public var streamURL: URL? { URL(string: url_resolved) }
     public var artworkURL: URL? { favicon.isEmpty ? nil : URL(string: favicon.replacingOccurrences(of: "http://", with: "https://")) }
 
-    /// Der Player dekodiert derzeit nur MP3.
-    public var isSupported: Bool { codec.uppercased() == "MP3" && streamURL != nil }
+    /// MP3 und AAC (auch HE-AAC, dort „AAC+“) als durchgehender Strom; kein HLS.
+    public var isSupported: Bool {
+        ["MP3", "AAC", "AAC+"].contains(codec.uppercased()) && hls != 1 && streamURL != nil
+    }
 
     public var details: String {
         var parts = [codec.isEmpty ? "?" : codec]

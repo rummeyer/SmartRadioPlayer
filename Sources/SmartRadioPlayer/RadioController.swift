@@ -128,7 +128,7 @@ final class RadioController: ObservableObject {
     init() {
         let defaults = UserDefaults.standard
         // Neue Installationen beginnen leer; Sender kommen über „Sender hinzufügen“.
-        let library = StationProfile.loadLibrary(seedDefaults: false)
+        let library = StationProfile.loadLibrary()
         let stations = library.stations
         let station = stations.first { $0.id == defaults.string(forKey: "lastStationID") } ?? stations.first ?? .none
         let savedMode = SkipMode(rawValue: defaults.string(forKey: "mode") ?? "") ?? .skip
@@ -190,6 +190,7 @@ final class RadioController: ObservableObject {
             switch connection {
             case .streaming: sub = String(localized: "Puffert …")
             case .connecting: sub = String(localized: "Verbinde …")
+            case .reconnecting, .failed: sub = String(localized: "Keine Verbindung – neuer Versuch …")
             default: sub = isPlaying ? String(localized: "Verbinde …") : String(localized: "Angehalten")
             }
             return NowPlaying(title: station.name, subtitle: sub, artworkURL: nil, link: nil, isAd: false, recognized: false)
@@ -210,12 +211,12 @@ final class RadioController: ObservableObject {
     }
 
     /// So viel Musik muss im Puffer liegen, bevor die Wiedergabe beginnt.
-    static let minimumBuffer = 30.0
+    static let minimumBuffer = 20.0
 
     /// Abstand zu Live beim Start: der gewünschte Vorlauf, mindestens aber `minimumBuffer`.
     private var startDelay: Double { max(startDelayMinutes * 60, Self.minimumBuffer) }
 
-    /// Mit etwas Toleranz: Liegt der Start genau 30 s hinter Live, kann die Rechnung knapp darunter liegen.
+    /// Mit etwas Toleranz: Liegt der Start genau an der Mindestgrenze, kann die Rechnung knapp darunter liegen.
     private var hasMinimumBuffer: Bool { engine.playableDuration(delay: startDelay) >= Self.minimumBuffer - 0.1 }
 
     /// Spielt oder wartet nur noch auf den Puffer – dann zeigt der Knopf „Pause“.
@@ -309,7 +310,8 @@ final class RadioController: ObservableObject {
         let s = snapshot
         guard let open = s.segments.last(where: { $0.end == nil }),
               s.liveTime - open.detectedAt >= 15 else { return }
-        nextAdProbe = Date().addingTimeInterval(20)
+        // Wartet jemand auf den Start, öfter prüfen: Vorher zählt der Abschnitt nicht als Musik.
+        nextAdProbe = Date().addingTimeInterval(playWhenReady ? 4 : 20)
         let start = s.liveTime - 11
         let frames = engine.audio(from: start, to: s.liveTime - 1)
         isRecognizing = true
@@ -400,32 +402,25 @@ final class RadioController: ObservableObject {
         item.session == sessionID && item.stationID == station.id && canSave(eventTime: item.eventTime)
     }
 
-    /// MP3-Daten (mit ID3-Tag) eines Titels aus dem Puffer und ein passender Dateiname.
+    #if os(macOS)
+    /// Audiodaten eines Titels (MP3 mit ID3-Tag, bei AAC-Sendern AAC) aus dem Puffer und ein passender Dateiname.
     func mp3File(eventTime: Double, title: String, artist: String?) -> (data: Data, name: String)? {
         guard let duration = titleDuration(at: eventTime) else { return nil }
         let frames = engine.audio(from: eventTime, to: eventTime + duration)
         guard !frames.isEmpty else { return nil }
-        var data = ID3Tag.make(title: title, artist: artist, album: station.name)
+        let codec = frames[0].header.codec
+        var data = codec == .mp3 ? ID3Tag.make(title: title, artist: artist, album: station.name) : Data()
         for frame in frames { data.append(frame.data) }
         let base = [artist, title].compactMap { $0?.isEmpty == false ? $0 : nil }.joined(separator: " - ")
-        let name = base.replacingOccurrences(of: "/", with: "-").replacingOccurrences(of: ":", with: "-") + ".mp3"
+        let name = base.replacingOccurrences(of: "/", with: "-").replacingOccurrences(of: ":", with: "-") + "." + codec.fileExtension
         return (data, name)
     }
 
-    /// Schreibt den Titel als MP3 in eine temporäre Datei (zum Teilen auf dem iPhone).
-    func mp3TemporaryFile(eventTime: Double, title: String, artist: String?) -> URL? {
-        guard let file = mp3File(eventTime: eventTime, title: title, artist: artist) else { return nil }
-        let url = FileManager.default.temporaryDirectory.appendingPathComponent(file.name)
-        try? FileManager.default.removeItem(at: url)
-        return (try? file.data.write(to: url)) != nil ? url : nil
-    }
-
-    #if os(macOS)
     /// Speichert einen Titel aus dem Puffer als MP3 (mit ID3-Tag) über „Sichern unter“.
     func saveMP3(eventTime: Double, title: String, artist: String?) {
         guard let file = mp3File(eventTime: eventTime, title: title, artist: artist) else { return }
         let panel = NSSavePanel()
-        panel.allowedContentTypes = [.mp3]
+        panel.allowedContentTypes = [UTType(filenameExtension: (file.name as NSString).pathExtension) ?? .audio]
         panel.nameFieldStringValue = file.name
         panel.canCreateDirectories = true
         NSApp.activate(ignoringOtherApps: true)
@@ -585,6 +580,14 @@ final class RadioController: ObservableObject {
         player.pause()
         isPlaying = false
         UserDefaults.standard.set(false, forKey: Self.wasPlayingKey)
+    }
+
+    /// Beginnt mit dem, was da ist, statt weiter auf den Puffer zu warten. Falsch, wenn noch gar nichts da ist.
+    func playWithoutWaiting() -> Bool {
+        guard engine.format != nil else { return false }
+        if !engine.isPlaybackActive { engine.startPlayback(delay: startDelay) }
+        play()
+        return isPlaying
     }
 
     /// Hält nur die Aufnahme an: Es wird nichts mehr geladen. Die Wiedergabe läuft aus dem Puffer weiter.
@@ -901,25 +904,23 @@ final class RadioController: ObservableObject {
         return name
     }
 
-    /// Reihenfolge ändern: Sender vor den Zielsender setzen (gleiche Ebene wie das Ziel).
-    func reorder(_ draggedID: String, before targetID: String) {
-        guard draggedID != targetID, let from = stations.firstIndex(where: { $0.id == draggedID }),
-              let target = stations.first(where: { $0.id == targetID }) else { return }
-        var moved = stations.remove(at: from)
-        moved.folder = target.folder
-        let to = stations.firstIndex(where: { $0.id == targetID }) ?? stations.count
-        stations.insert(moved, at: to)
-        if let current = stations.first(where: { $0.id == station.id }) { station = current }
+    /// Neue Reihenfolge für die gerade gezeigten Sender (Startseite, Ordner oder Favoriten).
+    func reorderStations(_ ids: [String]) {
+        let new = stations.reordered(ids)
+        guard new != stations else { return }
+        stations = new
         persistLibrary()
     }
 
-    func statusText(for s: StationProfile) -> String {
-        guard s.id == station.id else { return s.streamURL.host ?? "" }
-        if let delay = snapshot.delay, isPlaying {
-            return delay < 5 ? String(localized: "Live") : "−\(formatDuration(delay))"
-        }
-        if isStreamingPaused { return String(localized: "Aufnahme angehalten") }
-        return String(localized: "\(formatDuration(snapshot.bufferedDuration)) gepuffert")
+    func reorderFolders(_ names: [String]) {
+        guard names != folders, names.sorted() == folders.sorted() else { return }
+        folders = names
+        persistLibrary()
+    }
+
+    func moveFolders(from source: IndexSet, to destination: Int) {
+        folders.move(fromOffsets: source, toOffset: destination)
+        persistLibrary()
     }
 
     /// Löscht den Ordner; seine Sender wandern auf die oberste Ebene.
@@ -969,12 +970,12 @@ final class PlaybackOutput {
         av.server.onDiscardedServe = { [weak engine] seconds in engine?.seek(by: -seconds) }
     }
 
-    func start(format: MP3FrameHeader) throws {
+    func start(format: AudioFrameHeader) throws {
         let kind = Self.preferredKind
         if let active, active != kind { stop() }
         switch kind {
-        case .direct: try direct.start(format: format)
-        case .airplay: try av.start()
+        case .direct: try direct.start(format: format, sample: engine.recentFrames())
+        case .airplay: try av.start(codec: format.codec)
         }
         active = kind
     }
@@ -1008,6 +1009,6 @@ final class PlaybackOutput {
         guard active == .airplay else { change(); return }
         engine.seek(by: -av.interrupt())
         change()
-        try? av.start()
+        try? av.start(codec: engine.format?.codec ?? .mp3)
     }
 }

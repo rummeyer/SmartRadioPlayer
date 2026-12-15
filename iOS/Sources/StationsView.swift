@@ -31,12 +31,9 @@ struct StationsView: View {
                 }
                 if filter == .favorites {
                     ForEach(radio.favoriteStations) { row($0) }
+                        .onMove { radio.moveStations(radio.favoriteStations, from: $0, to: $1) }
                 } else {
-                    if !radio.stations(in: nil).isEmpty {
-                        Section("Meine Sender") {
-                            ForEach(radio.stations(in: nil)) { row($0) }
-                        }
-                    }
+                    // Ordner zuerst, wie auf dem Mac.
                     if !radio.folders.isEmpty {
                         Section("Ordner") {
                             ForEach(radio.folders, id: \.self) { folder in
@@ -55,6 +52,13 @@ struct StationsView: View {
                                     Button("Ordner löschen", role: .destructive) { radio.deleteFolder(folder) }
                                 }
                             }
+                            .onMove { radio.moveFolders(from: $0, to: $1) }
+                        }
+                    }
+                    if !radio.stations(in: nil).isEmpty {
+                        Section("Meine Sender") {
+                            ForEach(radio.stations(in: nil)) { row($0) }
+                                .onMove { radio.moveStations(radio.stations(in: nil), from: $0, to: $1) }
                         }
                     }
                 }
@@ -75,6 +79,9 @@ struct StationsView: View {
             }
             .navigationTitle("Sender")
             .toolbar {
+                if !radio.stations.isEmpty {
+                    ToolbarItem(placement: .topBarLeading) { EditButton() }
+                }
                 ToolbarItem(placement: .topBarTrailing) {
                     Button { showSettings = true } label: { Image(systemName: "gearshape") }
                 }
@@ -105,9 +112,6 @@ struct StationsView: View {
                         if station.isFavorite {
                             Image(systemName: "star.fill").font(.caption2).foregroundStyle(.yellow)
                         }
-                    }
-                    if isCurrent {
-                        Text(radio.statusText(for: station)).font(.caption).foregroundStyle(.secondary)
                     }
                 }
                 Spacer()
@@ -151,6 +155,15 @@ struct StationsView: View {
     }
 }
 
+private extension RadioController {
+    /// Verschiebt Zeilen einer gezeigten Liste (Startseite, Ordner oder Favoriten).
+    func moveStations(_ list: [StationProfile], from source: IndexSet, to destination: Int) {
+        var ids = list.map(\.id)
+        ids.move(fromOffsets: source, toOffset: destination)
+        reorderStations(ids)
+    }
+}
+
 private struct FolderView: View {
     @EnvironmentObject private var radio: RadioController
     let folder: String
@@ -159,8 +172,10 @@ private struct FolderView: View {
     var body: some View {
         List {
             ForEach(radio.stations(in: folder)) { row($0) }
+                .onMove { radio.moveStations(radio.stations(in: folder), from: $0, to: $1) }
         }
         .navigationTitle(folder)
+        .toolbar { EditButton() }
     }
 }
 
@@ -198,7 +213,7 @@ struct SearchStationsView: View {
                             .buttonStyle(.plain)
                             .foregroundStyle(.tint)
                         } else {
-                            Text("nur MP3").font(.caption).foregroundStyle(.secondary)
+                            Text("nicht unterstützt").font(.caption).foregroundStyle(.secondary)
                         }
                     }
                 }

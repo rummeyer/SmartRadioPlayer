@@ -339,7 +339,7 @@ struct SettingsMenu: View {
             }
             Picker("Vorlauf beim Start", selection: $radio.startDelayMinutes) {
                 ForEach([0.0, 15, 30, 45, 60, 90, 120], id: \.self) { m in
-                    if m == 0 { Text(verbatim: "30 s").tag(m) } else { Text("\(Int(m)) min").tag(m) }
+                    if m == 0 { Text(verbatim: "\(Int(RadioController.minimumBuffer)) s").tag(m) } else { Text("\(Int(m)) min").tag(m) }
                 }
             }
             Button("Neu mit Vorlauf starten") { radio.restartWithDelay() }

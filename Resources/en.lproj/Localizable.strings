@@ -48,7 +48,7 @@
 "Sender bearbeiten" = "Edit Station";
 "Hinzufügen" = "Add";
 "Sichern" = "Save";
-"Stream-URL (MP3)" = "Stream URL (MP3)";
+"Stream-URL (MP3 oder AAC)" = "Stream URL (MP3 or AAC)";
 "Cover-URL" = "Cover URL";
 "Cover-URL (optional)" = "Cover URL (optional)";
 "Ordner" = "Folder";
@@ -63,7 +63,7 @@
 "Letzte Suchanfragen löschen" = "Clear Recent Searches";
 "Keine Sender gefunden." = "No stations found.";
 "Suche fehlgeschlagen: %@" = "Search failed: %@";
-"nur MP3 unterstützt" = "MP3 only";
+"nicht unterstützt" = "not supported";
 "Schon in deiner Liste" = "Already in your list";
 "In „%@“ hinzufügen" = "Add to “%@”";
 "Zur Startseite hinzufügen" = "Add to Home";
@@ -75,6 +75,7 @@
 "%@ gepuffert" = "%@ buffered";
 "Puffert …" = "Buffering…";
 "Verbinde …" = "Connecting…";
+"Keine Verbindung – neuer Versuch …" = "No connection – trying again…";
 "Angehalten" = "Paused";
 "30 s zurück" = "Back 30 s";
 "30 s vor" = "Forward 30 s";
@@ -189,7 +190,7 @@
 "Moderation und Nachrichten am Klang erkennen" = "Detect talk and news by sound";
 "Erkennt Sprache direkt auf dem Mac, auch wenn der Sender den Songtitel stehen lässt." = "Detects speech right on your Mac, even when the station leaves the song title showing.";
 "Wird gerade aufgenommen" = "Being recorded right now";
-"Als MP3 sichern …" = "Save as MP3…";
+"Song sichern …" = "Save Song…";
 "Titel" = "Title";
 "Verworfen" = "Discarded";
 "Sprache erkannt" = "Speech detected";
@@ -199,20 +200,17 @@
 "Hinweis" = "Note";
 /* iPhone */
 "Verlauf" = "History";
-"nur MP3" = "MP3 only";
 "Sender suchen" = "Search Stations";
 "Durchsucht radio-browser.info, das freie Senderverzeichnis." = "Searches radio-browser.info, the open station directory.";
 "Keine Treffer" = "No results";
 "Stream-URL" = "Stream URL";
-"Als MP3 teilen" = "Share as MP3";
 "Songs öffnen in" = "Open Songs in";
 "Letzten Sender beim Start abspielen" = "Play last station on launch";
-"Pausiert nimmt die App im Hintergrund noch bis zu fünf Minuten auf, dann hält sie den Stream an. Auf dem iPhone reicht der Puffer bis zu einer Stunde zurück." = "When paused, the app keeps recording in the background for up to five minutes, then stops the stream. On iPhone the buffer reaches back up to one hour.";
+"Pausiert hält die App die Aufnahme im Hintergrund nach wenigen Sekunden an. Auf dem iPhone reicht der Puffer bis zu einer Stunde zurück." = "When paused in the background, the app stops recording after a few seconds. On iPhone the buffer reaches back up to one hour.";
 "Fertig" = "Done";
 "Aufnahme anhalten" = "Stop Recording";
 "Aufnahme fortsetzen" = "Resume Recording";
 "Puffert … %lld von %lld s" = "Buffering… %lld of %lld s";
-"Aufnahme angehalten" = "Recording stopped";
 "Sicherheitsabstand" = "Safety Margin";
 "Schneidet vor und nach Werbung und Moderation etwas mehr weg. Dafür kann ein Song kurz angeschnitten sein." = "Cuts a little more before and after ads and talk. In return, a song may lose a moment at its start or end.";
 "Noch keine Sender" = "No Stations Yet";

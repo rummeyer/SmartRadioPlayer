@@ -4,7 +4,6 @@ import SwiftUI
 /// Verlauf: Titel im Vorlauf (zum Hinspringen) und gespielte Titel.
 struct HistoryView: View {
     @EnvironmentObject private var radio: RadioController
-    @State private var shared: SharedFile?
 
     var body: some View {
         NavigationStack {
@@ -32,12 +31,6 @@ struct HistoryView: View {
                                 .contentShape(Rectangle())
                             }
                             .buttonStyle(.plain)
-                            .contextMenu {
-                                Button { share(event.time, title: parts.main, artist: parts.secondary) } label: {
-                                    Label("Als MP3 teilen", systemImage: "square.and.arrow.up")
-                                }
-                                .disabled(!radio.canSave(eventTime: event.time))
-                            }
                         }
                     }
                 }
@@ -59,7 +52,6 @@ struct HistoryView: View {
                     } label: { Image(systemName: "ellipsis.circle") }
                 }
             }
-            .sheet(item: $shared) { ShareSheet(url: $0.url) }
         }
     }
 
@@ -91,21 +83,12 @@ struct HistoryView: View {
         .contextMenu {
             Button { radio.jump(to: item.eventTime) } label: { Label("Hierhin springen", systemImage: "play") }
                 .disabled(!jumpable)
-            Button { share(item.eventTime, title: item.title, artist: radio.artist(of: item)) } label: {
-                Label("Als MP3 teilen", systemImage: "square.and.arrow.up")
-            }
-            .disabled(!radio.canSave(item))
             if let url = item.track?.appleMusicURL ?? item.track?.webURL {
                 Link(destination: url) { Label("In Apple Music öffnen", systemImage: "music.note") }
             }
         }
     }
 
-    private func share(_ time: Double, title: String, artist: String?) {
-        if let url = radio.mp3TemporaryFile(eventTime: time, title: title, artist: artist) {
-            shared = SharedFile(url: url)
-        }
-    }
 }
 
 /// Kleiner, sanft pulsierender roter Punkt: hier wird gerade aufgenommen.
@@ -219,7 +202,7 @@ struct SettingsView: View {
                         .font(.caption).foregroundStyle(.secondary)
                     Picker("Vorlauf beim Start", selection: $radio.startDelayMinutes) {
                         ForEach([0.0, 15, 30, 45, 60], id: \.self) { m in
-                            if m == 0 { Text(verbatim: "30 s").tag(m) } else { Text("\(Int(m)) min").tag(m) }
+                            if m == 0 { Text(verbatim: "\(Int(RadioController.minimumBuffer)) s").tag(m) } else { Text("\(Int(m)) min").tag(m) }
                         }
                     }
                     Button("Neu mit Vorlauf starten") { radio.restartWithDelay(); dismiss() }
@@ -234,7 +217,7 @@ struct SettingsView: View {
                     Toggle("Letzten Sender beim Start abspielen", isOn: $playOnLaunch)
                 }
                 Section {
-                    Text("Pausiert nimmt die App im Hintergrund noch bis zu fünf Minuten auf, dann hält sie den Stream an. Auf dem iPhone reicht der Puffer bis zu einer Stunde zurück.")
+                    Text("Pausiert hält die App die Aufnahme im Hintergrund nach wenigen Sekunden an. Auf dem iPhone reicht der Puffer bis zu einer Stunde zurück.")
                         .font(.caption).foregroundStyle(.secondary)
                 }
             }

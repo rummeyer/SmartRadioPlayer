@@ -10,18 +10,17 @@ import UIKit
 final class AudioSupport {
     private let radio: RadioController
     private var cancellables: Set<AnyCancellable> = []
-    private let keeper = SilenceKeeper()
     private var artworkURL: URL?
     private var artwork: MPMediaItemArtwork?
-    private var lastPlaying: Bool?
-    private var lastRecording: Bool?
-    private var idleLimit = IdleStreamLimit()
+    private var sessionActive = false
+    private var idleLimit = IdleStreamLimit(limit: 20)
+    private var backgroundTask = UIBackgroundTaskIdentifier.invalid
     /// Der Stream wurde vom Zeitlimit angehalten (nicht von Hand): beim Öffnen der App läuft er wieder an.
     private var stoppedByLimit = false
 
     init(radio: RadioController) {
         self.radio = radio
-        configureSession(playing: radio.isPlaying)
+        try? AVAudioSession.sharedInstance().setCategory(.playback, mode: .default)
         setUpRemoteCommands()
         radio.objectWillChange
             .throttle(for: .seconds(1), scheduler: RunLoop.main, latest: true)
@@ -30,19 +29,20 @@ final class AudioSupport {
         NotificationCenter.default.publisher(for: AVAudioSession.interruptionNotification)
             .sink { [weak self] note in self?.handleInterruption(note) }
             .store(in: &cancellables)
+        NotificationCenter.default.publisher(for: UIApplication.didEnterBackgroundNotification)
+            .sink { [weak self] _ in self?.update() }
+            .store(in: &cancellables)
         update()
     }
 
-    /// Spielt die App, gehört ihr der Ton. Pausiert sie, nimmt sie im Hintergrund noch bis zu fünf Minuten auf:
-    /// Dafür läuft Stille im Mix mit anderen Apps, sonst würde iOS die App anhalten.
-    private func configureSession(playing: Bool) {
-        let session = AVAudioSession.sharedInstance()
-        try? session.setCategory(.playback, mode: .default,
-                                 options: playing ? [] : [.mixWithOthers])
-        try? session.setActive(true)
+    /// Erst beim Abspielen gehört der Ton der App; bloßes Öffnen unterbricht keine andere.
+    /// Schon beim Puffern aktivieren, damit die Wiedergabe auch im Hintergrund beginnen kann.
+    private func activateSession() {
+        try? AVAudioSession.sharedInstance().setActive(true)
     }
 
-    /// Pausiert im Hintergrund läuft der Stream höchstens fünf Minuten weiter; danach darf iOS die App anhalten.
+    /// Pausiert im Hintergrund läuft der Stream nur noch kurz weiter (damit eine kleine Pause nichts kostet).
+    /// Die Zeit dafür gibt iOS als Hintergrundaufgabe, höchstens etwa 30 s; danach hält es die App an.
     private func enforceIdleLimit() {
         let inBackground = UIApplication.shared.applicationState == .background
         if !radio.isStreamingPaused { stoppedByLimit = false }
@@ -51,10 +51,36 @@ final class AudioSupport {
             radio.resumeStreaming()
         }
         let idle = inBackground && radio.hasStation && !radio.isPlaying && !radio.isStreamingPaused
+        if idle { beginBackgroundTask() }
         if idleLimit.isExceeded(idle: idle) {
+            stopIdling()
+        } else if !idle {
+            endBackgroundTask()
+        }
+    }
+
+    /// Wartet die Wiedergabe noch auf den Puffer, beginnt sie jetzt; sonst endet der Stream.
+    private func stopIdling() {
+        // Spielt sie inzwischen, ist nichts zu beenden.
+        if !radio.isPlaying, !(radio.isPlayingOrWaiting && radio.playWithoutWaiting()) {
+            radio.pause()
             radio.pauseStreaming()
             stoppedByLimit = true
         }
+        endBackgroundTask()
+    }
+
+    private func beginBackgroundTask() {
+        guard backgroundTask == .invalid else { return }
+        backgroundTask = UIApplication.shared.beginBackgroundTask { [weak self] in
+            MainActor.assumeIsolated { self?.stopIdling() }
+        }
+    }
+
+    private func endBackgroundTask() {
+        guard backgroundTask != .invalid else { return }
+        UIApplication.shared.endBackgroundTask(backgroundTask)
+        backgroundTask = .invalid
     }
 
     /// Play vom Sperrbildschirm, von AirPods oder nach einem Anruf: vom Zeitlimit Angehaltenes läuft wieder an.
@@ -63,18 +89,15 @@ final class AudioSupport {
             stoppedByLimit = false
             radio.resumeStreaming()
         }
+        activateSession()
         radio.play()
     }
 
     private func update() {
         enforceIdleLimit()
-        // Ohne Sender oder mit angehaltenem Stream gibt es nichts aufzunehmen: dann auch keine Stille im Hintergrund.
-        let recording = radio.hasStation && !radio.isStreamingPaused
-        if lastPlaying != radio.isPlaying || lastRecording != recording {
-            lastPlaying = radio.isPlaying
-            lastRecording = recording
-            configureSession(playing: radio.isPlaying)
-            if radio.isPlaying || !recording { keeper.stop() } else { keeper.start() }
+        if sessionActive != radio.isPlayingOrWaiting {
+            sessionActive = radio.isPlayingOrWaiting
+            if sessionActive { activateSession() }
         }
         let now = radio.nowPlaying
         var info: [String: Any] = [
@@ -133,41 +156,5 @@ final class AudioSupport {
                   AVAudioSession.InterruptionOptions(rawValue: opts).contains(.shouldResume) {
             play()
         }
-    }
-}
-
-/// Spielt lautlos weiter, solange das Radio pausiert ist und noch aufnimmt – sonst hielte iOS die App im Hintergrund an.
-final class SilenceKeeper {
-    private let engine = AVAudioEngine()
-    private let player = AVAudioPlayerNode()
-    private var running = false
-
-    init() {
-        let format = AVAudioFormat(standardFormatWithSampleRate: 44_100, channels: 2)!
-        engine.attach(player)
-        engine.connect(player, to: engine.mainMixerNode, format: format)
-        engine.mainMixerNode.outputVolume = 0
-    }
-
-    func start() {
-        guard !running else { return }
-        let format = AVAudioFormat(standardFormatWithSampleRate: 44_100, channels: 2)!
-        guard let buffer = AVAudioPCMBuffer(pcmFormat: format, frameCapacity: 44_100) else { return }
-        buffer.frameLength = 44_100          // eine Sekunde Stille, endlos wiederholt
-        do {
-            try engine.start()
-            player.scheduleBuffer(buffer, at: nil, options: .loops)
-            player.play()
-            running = true
-        } catch {
-            running = false
-        }
-    }
-
-    func stop() {
-        guard running else { return }
-        player.stop()
-        engine.stop()
-        running = false
     }
 }

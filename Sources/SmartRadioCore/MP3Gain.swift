@@ -1,12 +1,13 @@
 import Foundation
 
-extension MP3Frame {
+extension AudioFrame {
     /// Frame mit geänderter Lautstärke (linear, 0…1), ohne zu dekodieren: senkt `global_gain` in der
     /// Seiteninformation, in Schritten von 1,5 dB. Nötig für AirPlay, weil macOS `AVPlayer.volume` dort ignoriert.
-    public func scaled(by volume: Float) -> MP3Frame {
+    public func scaled(by volume: Float) -> AudioFrame {
         guard volume > 0 else { return silenced() }
         let steps = Int((-4 * log2(Double(volume))).rounded())
-        guard steps > 0 else { return self }
+        // AAC lässt sich so nicht regeln, siehe `AACVolume`.
+        guard steps > 0, header.codec == .mp3 else { return self }
 
         var bytes = [UInt8](data)
         let mpeg1 = header.mpegVersion == 1
@@ -33,7 +34,7 @@ extension MP3Frame {
             bytes[4] = UInt8(crc >> 8)
             bytes[5] = UInt8(crc & 0xFF)
         }
-        return MP3Frame(header: header, data: Data(bytes))
+        return AudioFrame(header: header, data: Data(bytes))
     }
 
     /// CRC-16 der MPEG-Audio-Frames (Polynom 0x8005, Startwert 0xFFFF).

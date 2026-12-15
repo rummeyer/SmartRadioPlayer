@@ -78,71 +78,30 @@ public struct StationProfile: Codable, Equatable, Identifiable, Sendable {
         safetyMargin = try c.decodeIfPresent(Double.self, forKey: .safetyMargin) ?? d.safetyMargin
         bufferCapacity = try c.decodeIfPresent(Double.self, forKey: .bufferCapacity) ?? d.bufferCapacity
     }
+}
 
-    // MARK: Sender (übernommen aus Eter)
-
-    private static let klassikLogo = URL(string: "https://cdn-radiotime-logos.tunein.com/s25028q.png")
-
-    /// Klassik Radio national (MP3 192 kbit/s, streamABC). Musiktitel kommen als „Komponist - Werk“.
-    public static let klassikRadio = StationProfile(
-        id: "klassikradio-live",
-        name: "Klassik Radio - Live",
-        streamURL: URL(string: "https://stream.klassikradio.de/live/mp3-192/www.klassikradio.de/")!,
-        artworkURL: klassikLogo,
-        adTitlePatterns: ["^Klassik Radio - Deutschland national$", "(?i)\\bwerbung\\b"]
-    )
-
-    public static let klassikRadioMovie = StationProfile(
-        id: "klassikradio-movie",
-        name: "Klassik Radio - Movie",
-        streamURL: URL(string: "https://live.streams.klassikradio.de/klassikradio-movie/stream/mp3")!,
-        artworkURL: klassikLogo,
-        adTitlePatterns: ["^Klassik Radio Movie national$", "(?i)\\bwerbung\\b"]
-    )
-
-    public static let klassikRadioGames = StationProfile(
-        id: "klassikradio-games",
-        name: "Klassik Radio - Games",
-        streamURL: URL(string: "https://stream.klassikradio.de/games/mp3-192/www.klassikradio.de/")!,
-        artworkURL: klassikLogo,
-        adTitlePatterns: ["^Games Music$", "(?i)\\bwerbung\\b"]
-    )
-
-    /// Weitere frei abrufbare Themenkanäle von Klassik Radio (Slug, Anzeigename, Ordner), geprüft am 14.12.2026.
-    public static let klassikRadioChannels: [(slug: String, name: String, folder: String)] = [
-        ("mozart", "Best of Mozart", "Komponisten"), ("beethoven", "Best of Beethoven", "Komponisten"),
-        ("purebach", "Best of Bach", "Komponisten"), ("barock", "Best of Barock", "Komponisten"),
-        ("opera", "Best of Oper", "Komponisten"), ("chor", "Best of Chormusik", "Komponisten"),
-        ("piano", "Piano", "Klavier & Neue Klassik"), ("pianonewclassics", "Piano Atmospheres", "Klavier & Neue Klassik"),
-        ("newclassics", "New Classics", "Klavier & Neue Klassik"),
-        ("dreams", "Klassik Dreams", "Stimmung"), ("romantik", "Romantischer Abend", "Stimmung"),
-        ("klassikammorgen", "Klassik am Morgen", "Stimmung"), ("feelgoodklassik", "Gute Laune Klassik", "Stimmung"),
-        ("klassikzumkochen", "Klassik zum Kochen", "Stimmung"), ("weinabend", "Weinabend", "Stimmung"),
-        ("healing", "Healing Spirits", "Entspannung & Lounge"), ("relax", "Easy Relax", "Entspannung & Lounge"),
-        ("lounge", "Lounge", "Entspannung & Lounge"), ("lounge-beat", "Easy Work Lounge", "Entspannung & Lounge"),
-        ("friendshome", "Friends at Home", "Entspannung & Lounge"),
-        ("filmklassiker", "Filmklassiker", "Film & Bühne"), ("musical", "Best of Musical", "Film & Bühne"),
-        ("rockclassic", "Rock meets Classic", "Rock, Jazz & mehr"), ("klassikrock", "Rock Classics", "Rock, Jazz & mehr"),
-        ("smooth", "Smooth Jazz", "Rock, Jazz & mehr"), ("dinnerjazz", "Dinner Jazz", "Rock, Jazz & mehr"),
-        ("brazil", "Brazil", "Rock, Jazz & mehr"), ("tillbroenner", "Till Brönner Show", "Rock, Jazz & mehr"),
-        ("christmas", "Christmas", "Rock, Jazz & mehr"),
-    ]
-
-    public static let defaultFolders = ["Komponisten", "Klavier & Neue Klassik", "Stimmung",
-                                        "Entspannung & Lounge", "Film & Bühne", "Rock, Jazz & mehr"]
-
-    public static func klassikRadioChannel(slug: String, name: String, folder: String? = nil) -> StationProfile {
-        StationProfile(
-            id: "klassikradio-\(slug)",
-            name: "Klassik Radio - \(name)",
-            streamURL: URL(string: "https://stream.klassikradio.de/\(slug)/mp3-192/www.klassikradio.de/")!,
-            artworkURL: klassikLogo,
-            folder: folder
-        )
+extension Array where Element == StationProfile {
+    /// Bringt die Sender `ids` in diese Reihenfolge, auf den Plätzen, die sie bisher belegen.
+    /// Alle anderen (z. B. in Ordnern oder keine Favoriten) bleiben, wo sie sind.
+    public func reordered(_ ids: [String]) -> [StationProfile] {
+        let slots = indices.filter { ids.contains(self[$0].id) }
+        let moved = ids.compactMap { id in first { $0.id == id } }
+        guard slots.count == moved.count else { return self }
+        var result = self
+        for (slot, station) in zip(slots, moved) { result[slot] = station }
+        return result
     }
+}
 
-    public static let defaultStations = [klassikRadio, klassikRadioMovie, klassikRadioGames]
-        + klassikRadioChannels.map { klassikRadioChannel(slug: $0.slug, name: $0.name, folder: $0.folder) }
+extension Array where Element == String {
+    /// Setzt `item` direkt vor oder hinter `target`.
+    public func moving(_ item: String, nextTo target: String, after: Bool) -> [String] {
+        guard item != target, contains(item) else { return self }
+        var result = filter { $0 != item }
+        guard let i = result.firstIndex(of: target) else { return self }
+        result.insert(item, at: after ? i + 1 : i)
+        return result
+    }
 }
 
 extension StationProfile {
@@ -162,37 +121,12 @@ extension StationProfile {
     /// Platzhalter, solange (z. B. in der iPhone-App) noch kein Sender angelegt ist.
     public static let none = StationProfile(id: "", name: "Smart Radio", streamURL: URL(string: "about:blank")!)
 
-    /// Lädt Sender und Ordner. Beim ersten Start mit Ordnern werden bekannte Klassik-Radio-Kanäle
-    /// einmalig in ihre Bereichsordner einsortiert. Ohne `seedDefaults` beginnt die Bibliothek leer.
-    public static func loadLibrary(seedDefaults: Bool = true) -> (stations: [StationProfile], folders: [String]) {
-        var stations = seedDefaults ? defaultStations : []
-        if let data = try? Data(contentsOf: stationsFileURL),
-           let decoded = try? JSONDecoder().decode([StationProfile].self, from: data),
-           !decoded.isEmpty || !seedDefaults {
-            stations = decoded
+    /// Lädt Sender und Ordner. Ohne gespeicherte Dateien ist die Bibliothek leer.
+    public static func loadLibrary() -> (stations: [StationProfile], folders: [String]) {
+        func load<T: Decodable>(_ url: URL) -> [T] {
+            (try? Data(contentsOf: url)).flatMap { try? JSONDecoder().decode([T].self, from: $0) } ?? []
         }
-        if let data = try? Data(contentsOf: foldersFileURL),
-           let folders = try? JSONDecoder().decode([String].self, from: data) {
-            return (stations, folders)
-        }
-        guard seedDefaults else { return (stations, []) }
-        let migrated = applyDefaultFolders(to: stations)
-        saveLibrary(stations: migrated.stations, folders: migrated.folders)
-        return migrated
-    }
-
-    /// Einmalige Erst-Einsortierung: Kanäle aus `klassikRadioChannels` ohne Ordner kommen in ihren Bereich.
-    public static func applyDefaultFolders(to stations: [StationProfile]) -> (stations: [StationProfile], folders: [String]) {
-        let folderByID = Dictionary(uniqueKeysWithValues: klassikRadioChannels.map { ("klassikradio-\($0.slug)", $0.folder) })
-        let updated = stations.map { station -> StationProfile in
-            guard station.folder == nil, let folder = folderByID[station.id] else { return station }
-            var s = station
-            s.folder = folder
-            return s
-        }
-        var folders = defaultFolders.filter { f in updated.contains { $0.folder == f } }
-        for f in updated.compactMap(\.folder) where !folders.contains(f) { folders.append(f) }
-        return (updated, folders)
+        return (load(stationsFileURL), load(foldersFileURL))
     }
 
     public static func saveLibrary(stations: [StationProfile], folders: [String]) {

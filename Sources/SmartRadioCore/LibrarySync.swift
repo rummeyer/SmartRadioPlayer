@@ -76,7 +76,7 @@ public final class LibrarySync {
     }
 
     private func reconcile() {
-        let local = StationProfile.loadLibrary(seedDefaults: false)
+        let local = StationProfile.loadLibrary()
         let decision = Self.decide(local: local, localModified: localModified, cloud: cloudLibrary, now: Self.now())
         switch decision {
         case .keep:

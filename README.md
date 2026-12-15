@@ -41,7 +41,7 @@
 
 ## Why
 
-A radio has no fast-forward. A stream does, once something keeps recording it. Smart Radio Player records the station from the moment it starts and plays it back from that recording. It knows where the ads, jingles, station slogans, news and talk are. If the end of such a section has already been recorded, it jumps there; if not, it stays quiet until the music is back. It is built first of all for [Klassik Radio](https://www.klassikradio.de), and works with other MP3 streams too.
+A radio has no fast-forward. A stream does, once something keeps recording it. Smart Radio Player records the station from the moment it starts and plays it back from that recording. It knows where the ads, jingles, station slogans, news and talk are. If the end of such a section has already been recorded, it jumps there; if not, it stays quiet until the music is back. It is built first of all for [Klassik Radio](https://www.klassikradio.de), and works with other MP3 and AAC streams too.
 
 ## Download
 
@@ -82,7 +82,8 @@ The app records from the moment it starts, so it downloads all the time, also wh
 
 Your stations as tiles or as a list (the two buttons on the top right). Point at a tile to get a pencil and a bin; its context menu also has *Move to* and the favorite star.
 
-- **Folders work as on the iPhone.** Drop one station on another and they share a new folder. Drop a station on a folder to file it, and drag within a folder to change the order. *New Folder* makes an empty one.
+- **Your own order.** Drag a station to the edge of another one; a blue line shows where it will land. This works on the start page, in folders and among the favorites. Folders can be moved the same way. They always come before the stations.
+- **Folders work as on the iPhone.** Drop a station on the middle of another one and they share a new folder. Drop a station on a folder to file it. *New Folder* makes an empty one.
 - **The filter button** (top right, as in Apple Music) shows all stations or only your favorites, sorted your own way or by name.
 - The app starts empty: add stations from the radio-browser.info directory or by stream URL, and sort them into folders.
 
@@ -105,7 +106,7 @@ Everything you actually heard, with the time, the station, the length and, once 
 - **Buffered Ahead.** When you listen behind live, the songs already recorded but not yet heard are listed on top, with how soon they come.
 - **Jump.** A click on any song that is still in the buffer plays it from its start. Songs that are no longer in the buffer are dimmed.
 - **Recording.** A small pulsing red dot marks the song being recorded right now.
-- **Save as MP3…** The context menu of a song that is completely in the buffer saves it as an MP3 file, with title, artist and station as tags. For your own listening; see [Limits](#limits).
+- **Save Song…** The context menu of a song that is completely in the buffer saves it as an MP3 file, with title, artist and station as tags, or as an AAC file without tags if the station sends AAC. For your own listening; see [Limits](#limits).
 
 ### No Music
 
@@ -162,7 +163,7 @@ Closing the window only hides it: recording and buffer go on. The radio icon in 
   - **Skip** jumps to the end of the section once it is in the buffer, and mutes until then.
   - **Detect talk and news by sound** turns the sound analysis on or off.
   - **Safety Margin** (Off to 3 s, normally 1 s) cuts that much more before and after every section without music, so no scrap of an ad or a voice slips through. In return, a song may lose a moment at its start or end. Direct changes from one song to the next are not touched.
-  - **Head Start on Launch** sets how far behind live playback starts, at least 30 seconds. Playback begins once 30 seconds of music are in the buffer; until then the player shows *Buffering… 12 of 30 s*. Going on after a pause, or jumping to live or to a song, doesn't wait.
+  - **Head Start on Launch** sets how far behind live playback starts, at least 20 seconds. Playback begins once 20 seconds of music are in the buffer; until then the player shows *Buffering… 12 of 20 s*. Going on after a pause, or jumping to live or to a song, doesn't wait.
 - **Audio Output**: *AirPlay-capable* (default) or *Direct*, which reacts faster to skips but has no AirPlay.
 - **Music**: Shazam on or off, and whether songs open in Apple Music or Shazam.
 - **Data**: open the station list, clear the history.
@@ -182,9 +183,9 @@ The same radio also runs on the iPhone (iOS 17 or later), built from the same co
 
 ### Tabs
 
-- **Stations.** A switch at the top shows **All** (Home and folders) or only **Favorites**, and the app remembers the choice. A tap plays a station, or pauses the one already playing. Swipe right to star a station, left to delete it. Its context menu has *Move to*, with *New Folder*. Swipe a folder to the left to delete it; its stations go back to Home. The gear opens Settings.
-- **Add.** Searches [radio-browser.info](https://www.radio-browser.info), the open station directory. ⊕ adds a station; streams that aren't MP3 are marked *MP3 only*. The + at the top adds a station by hand: name, stream URL and an optional cover URL. The first station you add is selected right away and starts recording.
-- **History.** *In the buffer* lists the songs already recorded ahead, with how soon they come. *Played* lists what you heard, with cover and Shazam details. The context menu jumps to a song while it is still in the buffer, opens it in Apple Music, or shares it as an MP3 with ID3 tags. *Clear History* is in the menu at the top right.
+- **Stations.** A switch at the top shows **All** (folders first, then the stations on Home) or only **Favorites**, and the app remembers the choice. A tap plays a station, or pauses the one already playing. *Edit* shows handles for changing the order of stations and folders. Swipe right to star a station, left to delete it. Its context menu has *Move to*, with *New Folder*. Swipe a folder to the left to delete it; its stations go back to Home. The gear opens Settings.
+- **Add.** Searches [radio-browser.info](https://www.radio-browser.info), the open station directory. ⊕ adds a station; other formats than MP3 and AAC are marked *not supported*. The + at the top adds a station by hand: name, stream URL and an optional cover URL. The first station you add is selected right away and starts recording.
+- **History.** *In the buffer* lists the songs already recorded ahead, with how soon they come. *Played* lists what you heard, with cover and Shazam details. The context menu jumps to a song while it is still in the buffer or opens it in Apple Music. *Clear History* is in the menu at the top right.
 - **No Music.** The sections without music found in the buffer, and the event log: titles, ads, talk found by the sound analysis, Shazam matches.
 
 ### Player
@@ -196,9 +197,9 @@ The same radio also runs on the iPhone (iOS 17 or later), built from the same co
 ### On the phone
 
 - **Lock screen and Control Center:** title, cover, play and pause, ±30 seconds and previous or next track, so AirPods and car controls work too.
-- **Background:** while you listen, the app plays and records for as long as you like. Paused in the background, it records for at most five more minutes, then stops the stream, so it no longer uses data or battery; for those minutes it plays silence mixed with other apps so iOS keeps it running. Play on the lock screen, or opening the app, starts it again, unless you had stopped recording yourself. Without a station, nothing runs in the background.
+- **Background:** while you listen, the app plays and records for as long as you like. Paused in the background, it stops recording after about 20 seconds, so it no longer uses data or battery. Play on the lock screen, or opening the app, starts it again, unless you had stopped recording yourself.
 - **Buffer:** up to one hour behind the play position (two hours in all), as it lives in memory.
-- **Interruptions:** a call or another app pauses playback, and recording goes on within the five-minute limit; when iOS allows it, playback resumes afterwards.
+- **Interruptions:** a call or another app pauses playback; when iOS allows it, playback resumes afterwards.
 
 ### Installing
 
@@ -273,7 +274,7 @@ The stations are kept in `~/Library/Application Support/SmartRadioPlayer/station
 
 | Field | What it does |
 |---|---|
-| `streamURL` | The MP3 stream. |
+| `streamURL` | The MP3 or AAC stream. |
 | `folder` | The folder it is in, or none for Home. |
 | `icyNameIsAd` | A title equal to the stream's own name (`icy-name`) counts as no music. |
 | `adTitlePatterns` | Regular expressions: a title that matches counts as no music. |
@@ -286,7 +287,7 @@ Every title, section and skip is written to `~/Library/Logs/SmartRadioPlayer/` a
 ## How it works
 
 ```
-stream ─► ICY parser ─► MP3 frames ─► time-shift buffer ◄─ cursor ─► AVPlayer (AirPlay) / AudioQueue
+stream ─► ICY parser ─► audio frames ─► time-shift buffer ◄─ cursor ─► AVPlayer (AirPlay) / AudioQueue
              │                              ▲      │
              └─ StreamTitle ─► title rules ─┤      └─► SoundAnalysis (speech) ─┐
                                             └──────── sections without music ◄─┘
@@ -294,15 +295,16 @@ stream ─► ICY parser ─► MP3 frames ─► time-shift buffer ◄─ curso
 
 All in Swift, with no dependencies.
 
-- **`SmartRadioCore`** holds the stream client, the MP3 frame parser, the buffer, the detection and the outputs. **`SmartRadioPlayer`** is the SwiftUI app.
-- **Playback.** The cleaned-up MP3 frames go either to an `AVPlayer` through a small HTTP server on `127.0.0.1` (the default, so AirPlay works) or straight to macOS's decoder through an `AudioQueue`.
+- **`SmartRadioCore`** holds the stream client, the MP3/AAC frame parser, the buffer, the detection and the outputs. **`SmartRadioPlayer`** is the SwiftUI app.
+- **Playback.** The cleaned-up MP3 or AAC frames go either to an `AVPlayer` through a small HTTP server on `127.0.0.1` (the default, so AirPlay works) or straight to macOS's decoder through an `AudioQueue`.
 - **Skipping and muting.** Skipping moves the cursor in the buffer. Muting swaps frames for silent ones of the same length, so playback never stops.
-- **Volume over AirPlay.** macOS ignores an app's player volume there, so the app lowers the gain stored in each MP3 frame instead, without decoding it.
+- **Volume over AirPlay.** macOS ignores an app's player volume there, so the app lowers the gain stored in each MP3 frame instead, without decoding it. AAC has no such simple spot, so it is decoded, scaled and encoded again.
 - **Buffer size.** Behind the play position the buffer keeps as much as it can hold ahead, so you can go back as far as forward. At most that is about four hours in all.
 
 ## Limits
 
-- **MP3 streams only.** AAC streams show up in the search but can't be added yet.
+- **Unencrypted streams.** For a station with an `http://` address the app tries `https://` first and falls back to the plain connection, as some stations offer nothing else.
+- **MP3 and AAC streams only**, HE-AAC (AAC+) included. HLS playlists, Ogg and Opus are not supported.
 - **The buffer lives in memory.** Four hours at 192 kbit/s take about 350 MB. Switching stations or quitting starts a new buffer.
 - **Detection depends on the station.** It relies on what the station sends and on how it sounds. Other stations may need rules of their own, and a rap song might be taken for talk.
 - **For your own listening.** Recording, saving or passing on a station's program may be restricted by copyright and by the station's terms.

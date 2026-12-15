@@ -11,11 +11,11 @@ public enum AudioQueuePlayerError: Error, CustomStringConvertible {
     }
 }
 
-/// Spielt MP3-Frames direkt über eine AudioQueue ab (Dekodierung durch macOS).
+/// Spielt MP3- und AAC-Frames direkt über eine AudioQueue ab (Dekodierung durch macOS).
 /// Die Frames holt sich der Player per `source` – dort entscheidet die Engine über Sprünge und Stille.
 /// Kleine Puffer (4 × 8 KB ≈ 1,3 s bei 192 kbit/s) halten die Reaktionszeit beim Springen gering.
 public final class AudioQueuePlayer: @unchecked Sendable {
-    public typealias Source = (_ maxBytes: Int, _ maxPackets: Int) -> [MP3Frame]
+    public typealias Source = (_ maxBytes: Int, _ maxPackets: Int) -> [AudioFrame]
 
     private let source: Source
     private let stateQueue = DispatchQueue(label: "AudioQueuePlayer")
@@ -23,7 +23,7 @@ public final class AudioQueuePlayer: @unchecked Sendable {
     private let bufferCount: Int
     private let maxPackets = 64
     private var queue: AudioQueueRef?
-    private var format: MP3FrameHeader?
+    private var format: AudioFrameHeader?
     private var freeBuffers: [AudioQueueBufferRef] = []
     private var timer: DispatchSourceTimer?
     private var running = false
@@ -51,12 +51,13 @@ public final class AudioQueuePlayer: @unchecked Sendable {
 
     public var isRunning: Bool { stateQueue.sync { running } }
 
-    public func start(format header: MP3FrameHeader) throws {
+    /// `sample`: ein paar Frames aus dem Puffer, an denen sich das genaue AAC-Format erkennen lässt.
+    public func start(format header: AudioFrameHeader, sample: [AudioFrame] = []) throws {
         try stateQueue.sync {
-            if let f = format, f.sampleRate != header.sampleRate || f.channels != header.channels {
+            if let f = format, f.sampleRate != header.sampleRate || f.channels != header.channels || f.codec != header.codec {
                 dispose()
             }
-            if queue == nil { try create(header) }
+            if queue == nil { try create(header, sample: sample) }
             running = true
             fill()
             let status = AudioQueueStart(queue!, nil)
@@ -88,15 +89,26 @@ public final class AudioQueuePlayer: @unchecked Sendable {
 
     // MARK: intern (nur auf stateQueue)
 
-    private func create(_ h: MP3FrameHeader) throws {
+    private func create(_ h: AudioFrameHeader, sample: [AudioFrame]) throws {
         var asbd = AudioStreamBasicDescription(
             mSampleRate: Float64(h.sampleRate), mFormatID: kAudioFormatMPEGLayer3, mFormatFlags: 0,
             mBytesPerPacket: 0, mFramesPerPacket: UInt32(h.samplesPerFrame), mBytesPerFrame: 0,
             mChannelsPerFrame: UInt32(h.channels), mBitsPerChannel: 0, mReserved: 0)
+        var cookie: Data?
+        if h.codec == .aac {
+            guard let aac = AACFormat(frames: sample) else {
+                throw AudioQueuePlayerError.status("AAC-Format", kAudioFormatUnsupportedDataFormatError)
+            }
+            asbd = aac.description
+            cookie = aac.cookie
+        }
         var newQueue: AudioQueueRef?
         var status = AudioQueueNewOutput(&asbd, playerOutputCallback, Unmanaged.passUnretained(self).toOpaque(),
                                          nil, nil, 0, &newQueue)
         guard status == noErr, let q = newQueue else { throw AudioQueuePlayerError.status("AudioQueueNewOutput", status) }
+        if let cookie {
+            _ = cookie.withUnsafeBytes { AudioQueueSetProperty(q, kAudioQueueProperty_MagicCookie, $0.baseAddress!, UInt32($0.count)) }
+        }
         for _ in 0..<bufferCount {
             var buffer: AudioQueueBufferRef?
             status = AudioQueueAllocateBufferWithPacketDescriptions(q, UInt32(bufferSize), UInt32(maxPackets), &buffer)
@@ -138,13 +150,14 @@ public final class AudioQueuePlayer: @unchecked Sendable {
             guard !frames.isEmpty, let descriptions = buffer.pointee.mPacketDescriptions else { break }
             var offset = 0
             for (i, frame) in frames.enumerated() {
-                frame.data.withUnsafeBytes { raw in
+                let payload = frame.payload
+                payload.withUnsafeBytes { raw in
                     buffer.pointee.mAudioData.advanced(by: offset)
                         .copyMemory(from: raw.baseAddress!, byteCount: raw.count)
                 }
                 descriptions[i] = AudioStreamPacketDescription(
-                    mStartOffset: Int64(offset), mVariableFramesInPacket: 0, mDataByteSize: UInt32(frame.data.count))
-                offset += frame.data.count
+                    mStartOffset: Int64(offset), mVariableFramesInPacket: 0, mDataByteSize: UInt32(payload.count))
+                offset += payload.count
             }
             buffer.pointee.mAudioDataByteSize = UInt32(offset)
             buffer.pointee.mPacketDescriptionCount = UInt32(frames.count)

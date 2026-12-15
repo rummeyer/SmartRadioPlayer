@@ -162,20 +162,4 @@ struct AirPlayButton: UIViewRepresentable {
     func updateUIView(_ uiView: AVRoutePickerView, context: Context) {}
 }
 
-/// Teilen-Dialog für eine gesicherte MP3-Datei.
-struct ShareSheet: UIViewControllerRepresentable {
-    let url: URL
-
-    func makeUIViewController(context: Context) -> UIActivityViewController {
-        UIActivityViewController(activityItems: [url], applicationActivities: nil)
-    }
-
-    func updateUIViewController(_ controller: UIActivityViewController, context: Context) {}
-}
-
-struct SharedFile: Identifiable {
-    let url: URL
-    var id: URL { url }
-}
-
 let shazamBlue = Color(red: 0.0, green: 0.53, blue: 1.0)

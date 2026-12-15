@@ -26,10 +26,10 @@ public struct RecognizedTrack: Codable, Equatable, Sendable {
 public final class ShazamRecognizer: @unchecked Sendable {
     public init() {}
 
-    public func recognize(frames: [MP3Frame]) async throws -> RecognizedTrack? {
+    public func recognize(frames: [AudioFrame]) async throws -> RecognizedTrack? {
         guard !frames.isEmpty else { return nil }
         let url = FileManager.default.temporaryDirectory
-            .appendingPathComponent("smartradio-\(UUID().uuidString).mp3")
+            .appendingPathComponent("smartradio-\(UUID().uuidString).\(frames[0].header.codec.fileExtension)")
         var data = Data()
         for frame in frames { data.append(frame.data) }
         try data.write(to: url)

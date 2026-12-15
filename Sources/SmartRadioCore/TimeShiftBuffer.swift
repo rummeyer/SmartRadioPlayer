@@ -12,7 +12,7 @@ public struct TimeShiftBuffer {
     /// Wie weit hinter dem Bezugspunkt (Wiedergabeposition, sonst Live) Audio erhalten bleibt.
     /// Insgesamt hält der Puffer höchstens das Doppelte: gleich viel zurück wie Vorlauf nach vorn.
     public let capacity: TimeInterval
-    private var frames: [MP3Frame] = []
+    private var frames: [AudioFrame] = []
     private var starts: [Double] = []
     public private(set) var baseIndex = 0
     public private(set) var liveTime: Double = 0
@@ -25,13 +25,13 @@ public struct TimeShiftBuffer {
     public var oldestTime: Double { starts.first ?? liveTime }
     public var endIndex: Int { baseIndex + frames.count }
     public var bufferedDuration: Double { liveTime - oldestTime }
-    public var format: MP3FrameHeader? { frames.last?.header }
+    public var format: AudioFrameHeader? { frames.last?.header }
     /// Größte Spanne, die der Puffer je hält.
     public var maxSpan: TimeInterval { capacity * 2 }
     /// Bezugspunkt fürs Entfernen alter Frames (Wiedergabeposition); `nil` = Live.
     public var anchor: Double?
 
-    public mutating func append(_ frame: MP3Frame) {
+    public mutating func append(_ frame: AudioFrame) {
         starts.append(liveTime)
         frames.append(frame)
         liveTime += frame.duration
@@ -42,7 +42,7 @@ public struct TimeShiftBuffer {
         titles.append(TitleEvent(time: liveTime, title: title))
     }
 
-    public func frame(at index: Int) -> MP3Frame? {
+    public func frame(at index: Int) -> AudioFrame? {
         let i = index - baseIndex
         return frames.indices.contains(i) ? frames[i] : nil
     }

@@ -126,12 +126,12 @@ public final class TimeShiftEngine: @unchecked Sendable {
         set { lock.withLock { cutMarginValue = newValue } }
     }
 
-    public var format: MP3FrameHeader? { lock.withLock { buffer.format } }
+    public var format: AudioFrameHeader? { lock.withLock { buffer.format } }
     public var isPlaybackActive: Bool { lock.withLock { cursor != nil } }
 
     // MARK: Eingang (Netzwerk-Thread)
 
-    public func ingest(frames: [MP3Frame]) {
+    public func ingest(frames: [AudioFrame]) {
         guard !frames.isEmpty else { return }
         lock.withLock {
             // Zurück bleibt so viel erhalten wie nach vorn möglich: Bezugspunkt ist die Wiedergabeposition.
@@ -175,13 +175,18 @@ public final class TimeShiftEngine: @unchecked Sendable {
         }
     }
 
+    /// Die jüngsten Frames, um das Format des Stroms zu bestimmen.
+    public func recentFrames(_ count: Int = 32) -> [AudioFrame] {
+        lock.withLock { (max(buffer.baseIndex, buffer.endIndex - count)..<buffer.endIndex).compactMap { buffer.frame(at: $0) } }
+    }
+
     public func note(_ text: String) {
         lock.withLock { record([.note(text, streamTime: buffer.liveTime)]) }
     }
 
     /// Kopie der Frames zwischen zwei Streamzeiten (für Shazam), ohne den Cursor zu bewegen.
-    public func audio(from start: Double, to end: Double) -> [MP3Frame] {
-        lock.withLock { () -> [MP3Frame] in
+    public func audio(from start: Double, to end: Double) -> [AudioFrame] {
+        lock.withLock { () -> [AudioFrame] in
             let a = buffer.index(atOrAfter: start)
             let b = buffer.index(atOrAfter: end)
             guard a < b else { return [] }
@@ -246,10 +251,10 @@ public final class TimeShiftEngine: @unchecked Sendable {
 
     // MARK: Ausgang (Audio-Thread)
 
-    public func nextFrames(maxBytes: Int, maxPackets: Int) -> [MP3Frame] {
-        lock.withLock { () -> [MP3Frame] in
+    public func nextFrames(maxBytes: Int, maxPackets: Int) -> [AudioFrame] {
+        lock.withLock { () -> [AudioFrame] in
             guard var c = cursor else { return [] }
-            var out: [MP3Frame] = []
+            var out: [AudioFrame] = []
             var bytes = 0
             var jumps = 0
             while out.count < maxPackets, let frame = buffer.frame(at: c), let t = buffer.time(at: c) {
