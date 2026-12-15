@@ -27,7 +27,7 @@ public struct StationProfile: Codable, Equatable, Identifiable, Sendable {
     public var endPadding: Double
     /// Mindestabstand des Sprungziels zum Live-Ende.
     public var safetyMargin: Double
-    /// Puffergröße in Sekunden (Standard 2 h + 5 min Reserve, ≈ 180 MB RAM bei 192 kbit/s).
+    /// Puffergröße in Sekunden (Standard 1 h, zusammen mit dem Vorlauf höchstens 2 h: ≈ 170 MB RAM bei 192 kbit/s).
     public var bufferCapacity: Double
     /// Gelernt: wie viele Sekunden nach dem Songanfang der Sender seine Titel meldet (jüngste Messungen zuletzt).
     public var titleDelays: [Double]?
@@ -42,7 +42,7 @@ public struct StationProfile: Codable, Equatable, Identifiable, Sendable {
                 adTitlePatterns: [String] = ["(?i)\\bwerbung\\b"],
                 icyNameIsAd: Bool = true, emptyTitleIsAd: Bool = false, minAdDuration: Double = 5,
                 maxAdDuration: Double = 480, startPadding: Double = 0.5, endPadding: Double = 0.5,
-                safetyMargin: Double = 1.5, bufferCapacity: Double = 7500) {
+                safetyMargin: Double = 1.5, bufferCapacity: Double = 3600) {
         self.id = id
         self.name = name
         self.streamURL = streamURL
@@ -78,7 +78,9 @@ public struct StationProfile: Codable, Equatable, Identifiable, Sendable {
         startPadding = try c.decodeIfPresent(Double.self, forKey: .startPadding) ?? d.startPadding
         endPadding = try c.decodeIfPresent(Double.self, forKey: .endPadding) ?? d.endPadding
         safetyMargin = try c.decodeIfPresent(Double.self, forKey: .safetyMargin) ?? d.safetyMargin
-        bufferCapacity = try c.decodeIfPresent(Double.self, forKey: .bufferCapacity) ?? d.bufferCapacity
+        // 7500 war bis 1.2.13 der Standard und steht in jedem gespeicherten Sender.
+        let capacity = try c.decodeIfPresent(Double.self, forKey: .bufferCapacity)
+        bufferCapacity = capacity == 7500 ? d.bufferCapacity : capacity ?? d.bufferCapacity
         titleDelays = try c.decodeIfPresent([Double].self, forKey: .titleDelays)
     }
 }

@@ -661,8 +661,15 @@ final class EngineTests: XCTestCase {
     func testStationProfileDecodesWithMissingFields() throws {
         let json = #"[{"id":"x","name":"X","streamURL":"https://example.com/s"}]"#
         let p = try JSONDecoder().decode([StationProfile].self, from: Data(json.utf8))
-        XCTAssertEqual(p[0].bufferCapacity, 7500)
+        XCTAssertEqual(p[0].bufferCapacity, 3600)
         XCTAssertTrue(p[0].icyNameIsAd)
+        // Der frühere Standard wird ersetzt, eine selbst gesetzte Größe bleibt.
+        func capacity(_ value: Int) throws -> Double {
+            let json = #"{"id":"x","name":"X","streamURL":"https://example.com/s","bufferCapacity":\#(value)}"#
+            return try JSONDecoder().decode(StationProfile.self, from: Data(json.utf8)).bufferCapacity
+        }
+        XCTAssertEqual(try capacity(7500), 3600)
+        XCTAssertEqual(try capacity(5400), 5400)
     }
 
     func testEventsAreLogged() {

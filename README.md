@@ -220,7 +220,7 @@ The iPad has the window of the Mac app, sized for fingers: the same [tabs, tiles
 
 - **Lock screen and Control Center:** title, cover, play and pause, ±30 seconds and previous or next track, so AirPods and car controls work too.
 - **Background:** while you listen, the app plays and buffers for as long as you like. Paused in the background, it stops buffering after about 20 seconds, so it no longer uses data or battery. Play on the lock screen, or opening the app, starts it again, unless you had stopped buffering yourself. Unplugging headphones or disconnecting AirPods pauses. After a call or Siri it only continues if it was playing before. If the player fails, it restarts by itself where you were.
-- **Buffer:** up to one hour behind the play position (two hours in all), as it lives in memory.
+- **Buffer:** up to one hour behind the play position (two hours in all), like on the Mac.
 - **Interruptions:** a call or another app pauses playback; when iOS allows it, playback resumes afterwards.
 
 ### Installing
@@ -323,13 +323,13 @@ All in Swift, with no dependencies.
 - **Playback.** The cleaned-up MP3 or AAC frames go either to an `AVPlayer` through a small HTTP server on `127.0.0.1` (the default, so AirPlay works) or straight to macOS's decoder through an `AudioQueue`.
 - **Skipping and muting.** Skipping moves the cursor in the buffer. Muting swaps frames for silent ones of the same length, so playback never stops.
 - **Volume over AirPlay.** macOS ignores an app's player volume there, so the app lowers the gain stored in each MP3 frame instead, without decoding it. AAC has no such simple spot, so it is decoded, scaled and encoded again.
-- **Buffer size.** Behind the play position the buffer keeps as much as it can hold ahead, so you can go back as far as forward. At most that is about four hours in all.
+- **Buffer size.** Behind the play position the buffer keeps as much as it can hold ahead, so you can go back as far as forward. At most that is one hour back and two hours in all, which is also what the buffer bar shows.
 
 ## Limits
 
 - **Unencrypted streams.** For a station with an `http://` address the app tries `https://` first and falls back to the plain connection, as some stations offer nothing else.
 - **MP3 and AAC streams only**, HE-AAC (AAC+) included. HLS playlists, Ogg and Opus are not supported.
-- **The buffer lives in memory.** Four hours at 192 kbit/s take about 350 MB. Switching stations or quitting starts a new buffer.
+- **The buffer lives in memory.** Two hours at 192 kbit/s take about 170 MB. Switching stations or quitting starts a new buffer.
 - **Detection depends on the station.** It relies on what the station sends and on how it sounds. Other stations may need rules of their own, and a rap song might be taken for talk.
 - **For your own listening.** Saving or passing on a station's program may be restricted by copyright and by the station's terms.
 
