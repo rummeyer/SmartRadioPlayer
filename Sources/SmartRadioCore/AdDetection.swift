@@ -75,6 +75,8 @@ public struct AdSegmentTracker {
     public var exactAdTitles: Set<String> = []
     private var nextID = 1
     private var suppressed = false
+    /// Zuletzt am Klang erkannter Abschnitt (für `extendDetected`).
+    private var lastDetectedID: Int?
 
     /// Markennamen des Senders (z. B. „Klassik Radio“, „SWR3“). Ein Titel, der die Marke nennt,
     /// ist kein Musiktitel, sondern Jingle, Slogan, Moderation oder Werbung.
@@ -148,14 +150,29 @@ public struct AdSegmentTracker {
 
     /// Fügt einen am Klang erkannten, abgeschlossenen Abschnitt ohne Musik hinzu (z. B. Moderation).
     /// Liegt er komplett in einem bekannten Abschnitt, passiert nichts.
-    public mutating func addDetected(start: Double, end: Double, title: String) -> [TrackerChange] {
+    /// `titleChanges`: Zeiten der schon bekannten Titelwechsel, siehe `titleGap`.
+    public mutating func addDetected(start: Double, end detectedEnd: Double, title: String,
+                                     titleChanges: [Double] = []) -> [TrackerChange] {
+        let end = titleChanges.first { $0 > detectedEnd && $0 <= detectedEnd + Self.titleGap } ?? detectedEnd
         guard end > start,
               !segments.contains(where: { $0.start <= start && ($0.end ?? .infinity) >= end }) else { return [] }
         let segment = AdSegment(id: nextID, start: start, end: end, title: title, detectedAt: start)
+        lastDetectedID = segment.id
         nextID += 1
         segments.append(segment)
         segments.sort { $0.start < $1.start }
         return [.closed(segment)]
+    }
+
+    /// Kommt so kurz nach erkannter Sprache ein neuer Titel, beginnt erst dort der Song; dazwischen liegt
+    /// meist noch ein Jingle. In Protokollen lagen diese Titelwechsel 0–7 s hinter der Sprache, andere erst ab 100 s.
+    static let titleGap = 10.0
+
+    /// Titelwechsel bei `time`: den gerade erkannten Sprachabschnitt bis dorthin verlängern.
+    public mutating func extendDetected(to time: Double) {
+        guard let i = segments.firstIndex(where: { $0.id == lastDetectedID }), let end = segments[i].end,
+              time > end, time <= end + Self.titleGap else { return }
+        segments[i].end = time
     }
 
     /// Beendet den offenen Block von außen (z. B. weil Shazam Musik erkennt, der Sender aber den
@@ -194,10 +211,13 @@ public enum SkipPolicy {
     /// - Überspringen: Ist das Ende des Blocks bereits gepuffert, direkt dorthin springen,
     ///   sonst stumm warten, bis das Ende eintrifft (dann Sprung).
     /// - Stumm: im Block stummschalten.
+    /// `margin`: Sicherheitsabstand in Sekunden, um den jeder Block vorn und hinten verlängert wird.
     public static func decide(time: Double, segments: [AdSegment], liveTime: Double,
-                              mode: SkipMode, safetyMargin: Double = 1.5) -> PlaybackDecision {
-        guard mode != .off, let segment = segments.first(where: { $0.contains(time) }) else { return .play }
-        if mode == .skip, let end = segment.end, end <= liveTime - safetyMargin {
+                              mode: SkipMode, safetyMargin: Double = 1.5, margin: Double = 0) -> PlaybackDecision {
+        guard mode != .off, let segment = segments.first(where: {
+            time >= $0.start - margin && time < ($0.end ?? .infinity) + margin
+        }) else { return .play }
+        if mode == .skip, let end = segment.end.map({ $0 + margin }), end <= liveTime - safetyMargin {
             return .jump(to: end)
         }
         return .mute

@@ -199,7 +199,7 @@ struct PlayerBar: View {
                         .help("30 s zurück")
                 }
                 Button { radio.togglePlay() } label: {
-                    Image(systemName: radio.isPlaying ? "pause.fill" : "play.fill")
+                    Image(systemName: radio.isPlayingOrWaiting ? "pause.fill" : "play.fill")
                         .font(.system(size: 20))
                         .frame(width: 22)
                 }
@@ -339,7 +339,7 @@ struct SettingsMenu: View {
             }
             Picker("Vorlauf beim Start", selection: $radio.startDelayMinutes) {
                 ForEach([0.0, 15, 30, 45, 60, 90, 120], id: \.self) { m in
-                    if m == 0 { Text("Live").tag(m) } else { Text("\(Int(m)) min").tag(m) }
+                    if m == 0 { Text(verbatim: "30 s").tag(m) } else { Text("\(Int(m)) min").tag(m) }
                 }
             }
             Button("Neu mit Vorlauf starten") { radio.restartWithDelay() }

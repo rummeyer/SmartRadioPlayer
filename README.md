@@ -161,7 +161,8 @@ Closing the window only hides it: recording and buffer go on. The radio icon in 
   - **Mute** plays silence instead.
   - **Skip** jumps to the end of the section once it is in the buffer, and mutes until then.
   - **Detect talk and news by sound** turns the sound analysis on or off.
-  - **Head Start on Launch** sets how far behind live playback starts.
+  - **Safety Margin** (Off to 3 s, normally 1 s) cuts that much more before and after every section without music, so no scrap of an ad or a voice slips through. In return, a song may lose a moment at its start or end. Direct changes from one song to the next are not touched.
+  - **Head Start on Launch** sets how far behind live playback starts, at least 30 seconds. Playback begins once 30 seconds of music are in the buffer; until then the player shows *Buffering… 12 of 30 s*. Going on after a pause, or jumping to live or to a song, doesn't wait.
 - **Audio Output**: *AirPlay-capable* (default) or *Direct*, which reacts faster to skips but has no AirPlay.
 - **Music**: Shazam on or off, and whether songs open in Apple Music or Shazam.
 - **Data**: open the station list, clear the history.
@@ -174,7 +175,7 @@ The same radio also runs on the iPhone (iOS 17 or later), built from the same co
 
 <p align="center">
   <img src="docs/screenshot-iphone-stations.png" alt="iPhone, Stations: the All/Favorites switch, My Stations with Klassik Radio Live, Movie and Games starred and SWR3, a folder below; the mini player and the tab bar at the bottom" width="200">
-  <img src="docs/screenshot-iphone-player.png" alt="iPhone, full player: the song cover from Shazam, title and artist, favorite star, buffer bar with the LIVE badge, previous, 30 seconds back, pause, 30 seconds forward, next; below Shazam in blue, Apple Music, AirPlay and quick settings" width="200">
+  <img src="docs/screenshot-iphone-player.png" alt="iPhone, full player: the song cover from Shazam, title and artist, favorite star, buffer bar, the red record button, the badge with the distance to live, previous, 30 seconds back, pause, 30 seconds forward, next; below Shazam in blue, Apple Music, AirPlay and quick settings" width="200">
   <img src="docs/screenshot-iphone-history.png" alt="iPhone, History: the songs played with cover, title, composer, time and length; the current one has a red dot" width="200">
   <img src="docs/screenshot-iphone-no-music.png" alt="iPhone, No Music: behind live, buffered and skipped, the sections without music found, and the event log with titles and Shazam matches" width="200">
 </p>
@@ -190,7 +191,7 @@ The same radio also runs on the iPhone (iOS 17 or later), built from the same co
 
 - **Mini player.** A bar above the tab bar with cover, title, play and next track, as in Apple Music. On iOS 26.1 and later it sits in the tab bar's own accessory slot and shrinks with it when you scroll; before that it floats just above the tab bar.
 - **Full player.** A tap on the mini player opens it: the large cover (song cover from Shazam, otherwise the station logo) on a blurred background, the favorite star, the buffer bar (tap or drag to jump, red parts contain no music), the head start and the **LIVE** badge, previous/next track, ±30 seconds, play and pause. The record button below the buffer bar blinks red while recording; a tap stops recording and the download and turns it black (white in dark mode), without touching playback, just [as on the Mac](#stopping-the-recording). Below: Shazam (blue once recognized), the Apple Music link, AirPlay and the quick settings.
-- **Settings.** What to do when there's no music (Off, Mute, Skip), recognizing talk by its sound, the head start and *Restart with Head Start*; Shazam on or off and whether songs open in Apple Music or Shazam; playing the last station on launch.
+- **Settings.** What to do when there's no music (Off, Mute, Skip), recognizing talk by its sound, the safety margin, the head start and *Restart with Head Start*; Shazam on or off and whether songs open in Apple Music or Shazam; playing the last station on launch.
 
 ### On the phone
 
@@ -224,7 +225,7 @@ The app combines three sources:
    - starts with `*` or says *Jingle*, *News*, *Traffic* or *Weather*;
    - is empty, once the station has sent real song titles;
    - matches one of the station's own rules.
-2. **The sound itself.** Apple's on-device sound classifier ([SoundAnalysis](https://developer.apple.com/documentation/soundanalysis)) checks the buffer just behind live in 3-second windows. Clear speech, even over a music bed, marks a section as talk. This catches presenters who talk over a song's intro, and news or ads that leave the last song title showing. Short music stings inside talk are bridged; sections under 9 seconds are ignored. Measured on Klassik Radio and SWR3, songs (sung ones too), film music and choirs stay well below the threshold.
+2. **The sound itself.** Apple's on-device sound classifier ([SoundAnalysis](https://developer.apple.com/documentation/soundanalysis)) checks the buffer just behind live in 3-second windows. Clear speech, even over a music bed, marks a section as talk. This catches presenters who talk over a song's intro, and news or ads that leave the last song title showing. Short music stings inside talk are bridged; sections under 9 seconds are ignored. If a new title follows within 10 seconds of the talk, the section reaches up to it, as there is usually still a jingle in between. Measured on Klassik Radio and SWR3, songs (sung ones too), film music and choirs stay well below the threshold.
 3. **Shazam as a safety net.** If Shazam recognizes a song inside a section marked as no music, that section ends right there.
 
 All of it runs ahead of what you hear, so the decision is made long before playback gets there.
@@ -277,7 +278,7 @@ The stations are kept in `~/Library/Application Support/SmartRadioPlayer/station
 | `icyNameIsAd` | A title equal to the stream's own name (`icy-name`) counts as no music. |
 | `adTitlePatterns` | Regular expressions: a title that matches counts as no music. |
 | `minAdDuration` / `maxAdDuration` | Shorter sections are dropped; longer ones are taken for a mistake. |
-| `startPadding` / `endPadding` | Seconds added before and after a section, as the titles and the audio don't change in exactly the same moment. |
+| `startPadding` / `endPadding` | Seconds added before and after a section, as the titles and the audio don't change in exactly the same moment. The *Safety Margin* from Settings comes on top. |
 | `bufferCapacity` | How many seconds the buffer keeps behind the play position, and the most it records ahead. |
 
 Every title, section and skip is written to `~/Library/Logs/SmartRadioPlayer/` as a tab-separated file. `research/icy_logger.py` logs a stream's titles without the app.

@@ -113,7 +113,7 @@ final class AudioSupport {
         center.pauseCommand.addTarget { [weak self] _ in self?.radio.pause(); return .success }
         center.togglePlayPauseCommand.addTarget { [weak self] _ in
             guard let self else { return .commandFailed }
-            if radio.isPlaying { radio.pause() } else { play() }
+            if radio.isPlayingOrWaiting { radio.pause() } else { play() }
             return .success
         }
         center.nextTrackCommand.addTarget { [weak self] _ in self?.radio.nextTrack(); return .success }
@@ -128,7 +128,7 @@ final class AudioSupport {
         guard let raw = note.userInfo?[AVAudioSessionInterruptionTypeKey] as? UInt,
               let type = AVAudioSession.InterruptionType(rawValue: raw) else { return }
         if type == .began {
-            if radio.isPlaying { radio.pause() }
+            if radio.isPlayingOrWaiting { radio.pause() }
         } else if let opts = note.userInfo?[AVAudioSessionInterruptionOptionKey] as? UInt,
                   AVAudioSession.InterruptionOptions(rawValue: opts).contains(.shouldResume) {
             play()

@@ -56,7 +56,7 @@ struct PlaybackCommands: Commands {
                 .disabled(updater.busy)
         }
         CommandMenu("Wiedergabe") {
-            Button(radio.isPlaying ? LocalizedStringKey("Pause") : LocalizedStringKey("Abspielen")) { radio.togglePlay() }
+            Button(radio.isPlayingOrWaiting ? LocalizedStringKey("Pause") : LocalizedStringKey("Abspielen")) { radio.togglePlay() }
                 .keyboardShortcut("p", modifiers: .command)
             Button(radio.isStreamingPaused ? LocalizedStringKey("Aufnahme fortsetzen") : LocalizedStringKey("Aufnahme anhalten")) { radio.toggleStreaming() }
                 .keyboardShortcut(".", modifiers: .command)

@@ -214,9 +214,12 @@ struct SettingsView: View {
                         ForEach(SkipMode.allCases) { Text(LocalizedStringKey($0.label)).tag($0) }
                     }
                     Toggle("Moderation und Nachrichten am Klang erkennen", isOn: $detectSpeech)
+                    Picker("Sicherheitsabstand", selection: $radio.cutMargin) { CutMarginOptions() }
+                    Text("Schneidet vor und nach Werbung und Moderation etwas mehr weg. Dafür kann ein Song kurz angeschnitten sein.")
+                        .font(.caption).foregroundStyle(.secondary)
                     Picker("Vorlauf beim Start", selection: $radio.startDelayMinutes) {
                         ForEach([0.0, 15, 30, 45, 60], id: \.self) { m in
-                            if m == 0 { Text("Live").tag(m) } else { Text("\(Int(m)) min").tag(m) }
+                            if m == 0 { Text(verbatim: "30 s").tag(m) } else { Text("\(Int(m)) min").tag(m) }
                         }
                     }
                     Button("Neu mit Vorlauf starten") { radio.restartWithDelay(); dismiss() }

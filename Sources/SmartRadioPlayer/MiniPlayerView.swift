@@ -97,7 +97,7 @@ struct MiniPlayerView: View {
                     Button { radio.seek(-30) } label: { Image(systemName: "gobackward.30") }
                         .help("30 s zurück")
                     Button { radio.togglePlay() } label: {
-                        Image(systemName: radio.isPlaying ? "pause.fill" : "play.fill")
+                        Image(systemName: radio.isPlayingOrWaiting ? "pause.fill" : "play.fill")
                             .font(.system(size: 34))
                             .frame(width: 40)
                     }

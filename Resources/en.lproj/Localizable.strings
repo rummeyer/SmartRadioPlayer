@@ -211,7 +211,10 @@
 "Fertig" = "Done";
 "Aufnahme anhalten" = "Stop Recording";
 "Aufnahme fortsetzen" = "Resume Recording";
+"Puffert … %lld von %lld s" = "Buffering… %lld of %lld s";
 "Aufnahme angehalten" = "Recording stopped";
+"Sicherheitsabstand" = "Safety Margin";
+"Schneidet vor und nach Werbung und Moderation etwas mehr weg. Dafür kann ein Song kurz angeschnitten sein." = "Cuts a little more before and after ads and talk. In return, a song may lose a moment at its start or end.";
 "Noch keine Sender" = "No Stations Yet";
 "Suche Sender im freien Verzeichnis radio-browser.info oder füge eine Stream-URL von Hand hinzu." = "Search the open directory radio-browser.info or add a stream URL by hand.";
 "Alle" = "All";

@@ -113,9 +113,17 @@ private struct GeneralSettings: View {
                 Text("Erkennt Sprache direkt auf dem Mac, auch wenn der Sender den Songtitel stehen lässt.")
                     .font(.caption).foregroundStyle(.secondary)
 
+                Picker(selection: $radio.cutMargin) {
+                    CutMarginOptions()
+                } label: {
+                    Label("Sicherheitsabstand", systemImage: "scissors")
+                }
+                Text("Schneidet vor und nach Werbung und Moderation etwas mehr weg. Dafür kann ein Song kurz angeschnitten sein.")
+                    .font(.caption).foregroundStyle(.secondary)
+
                 Picker(selection: $radio.startDelayMinutes) {
                     ForEach([0.0, 15, 30, 45, 60, 90, 120], id: \.self) { m in
-                        if m == 0 { Text("Live").tag(m) } else { Text("\(Int(m)) min").tag(m) }
+                        if m == 0 { Text(verbatim: "30 s").tag(m) } else { Text("\(Int(m)) min").tag(m) }
                     }
                 } label: {
                     Label("Vorlauf beim Start", systemImage: "clock.arrow.circlepath")

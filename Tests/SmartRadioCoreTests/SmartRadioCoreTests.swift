@@ -216,6 +216,35 @@ final class DetectionTests: XCTestCase {
         XCTAssertEqual(d(150, live: 200.5), .mute)              // Ende noch nicht sicher gepuffert
         XCTAssertEqual(d(600), .mute)                            // Block läuft noch
     }
+
+    func testCutMarginWidensBothEnds() {
+        let segments = [AdSegment(id: 1, start: 100, end: 200, title: "x", detectedAt: 100)]
+        func d(_ t: Double, live: Double = 1000, _ m: SkipMode = .skip) -> PlaybackDecision {
+            SkipPolicy.decide(time: t, segments: segments, liveTime: live, mode: m, safetyMargin: 1, margin: 2)
+        }
+        XCTAssertEqual(d(97.9), .play)
+        XCTAssertEqual(d(98), .jump(to: 202))
+        XCTAssertEqual(d(201), .jump(to: 202))
+        XCTAssertEqual(d(202), .play)
+        XCTAssertEqual(d(98, live: 202.5), .mute)
+        XCTAssertEqual(d(201, .mute), .mute)
+        XCTAssertEqual(d(150, .off), .play)
+    }
+
+    func testDetectedSpeechReachesToTheNextTitle() {
+        // Titelwechsel schon bekannt …
+        var t = AdSegmentTracker(profile: testProfile())
+        _ = t.addDetected(start: 1577, end: 1607, title: "Sprache", titleChanges: [1270, 1614, 1615])
+        XCTAssertEqual(t.segments[0].end, 1614)
+        // … oder er kommt erst danach; weit entfernte zählen nicht.
+        t = AdSegmentTracker(profile: testProfile())
+        _ = t.addDetected(start: 1577, end: 1607, title: "Sprache", titleChanges: [1270, 1700])
+        XCTAssertEqual(t.segments[0].end, 1607)
+        t.extendDetected(to: 1700)
+        XCTAssertEqual(t.segments[0].end, 1607)
+        t.extendDetected(to: 1614)
+        XCTAssertEqual(t.segments[0].end, 1614)
+    }
 }
 
 final class EngineTests: XCTestCase {
@@ -249,6 +278,19 @@ final class EngineTests: XCTestCase {
         XCTAssertTrue(frames.allSatisfy { $0.data[10] == 0x55 })   // nichts stumm
         XCTAssertEqual(engine.snapshot().skippedCount, 1)
         XCTAssertEqual(engine.snapshot().skippedSeconds, 400 * 1152.0 / 44100, accuracy: 0.01)
+    }
+
+    func testPlayableDurationLeavesOutSkippedSections() {
+        let d = 1152.0 / 44100
+        let skip = makeEngine(.skip)                             // 400 Frames Musik, 400 Werbung, 400 Musik
+        XCTAssertEqual(skip.playableDuration(delay: 10_000), 800 * d, accuracy: 0.01)
+        XCTAssertEqual(skip.playableDuration(delay: 600 * d), 400 * d, accuracy: 0.01)
+        skip.cutMargin = 1
+        XCTAssertEqual(skip.playableDuration(delay: 10_000), 800 * d - 2, accuracy: 0.01)
+        skip.ingest(title: "Klassik Radio - Deutschland national")   // laufende Werbung zählt nicht
+        skip.ingest(frames: Array(repeating: loudFrame(), count: 400))
+        XCTAssertEqual(skip.playableDuration(delay: 10_000), 800 * d - 3, accuracy: 0.01)
+        XCTAssertEqual(makeEngine(.mute).playableDuration(delay: 10_000), 1200 * d, accuracy: 0.01)
     }
 
     func testMuteSilencesAdBlock() {

@@ -98,6 +98,7 @@ public final class TimeShiftEngine: @unchecked Sendable {
     private var cursor: Int?
     private var muted = false
     private var modeValue: SkipMode
+    private var cutMarginValue = 0.0
     private var skippedCount = 0
     private var skippedSeconds = 0.0
     private var pendingEvents: [LoggedEvent] = []
@@ -117,6 +118,12 @@ public final class TimeShiftEngine: @unchecked Sendable {
     public var mode: SkipMode {
         get { lock.withLock { modeValue } }
         set { lock.withLock { modeValue = newValue } }
+    }
+
+    /// Sicherheitsabstand vor und nach jedem Abschnitt ohne Musik (Sekunden); wirkt auch auf schon erkannte.
+    public var cutMargin: Double {
+        get { lock.withLock { cutMarginValue } }
+        set { lock.withLock { cutMarginValue = newValue } }
     }
 
     public var format: MP3FrameHeader? { lock.withLock { buffer.format } }
@@ -140,6 +147,7 @@ public final class TimeShiftEngine: @unchecked Sendable {
         lock.withLock {
             let t = buffer.liveTime
             buffer.addTitle(title)
+            tracker.extendDetected(to: t)
             record([.title(title, streamTime: t)] + tracker.titleChanged(title, at: t).map(EngineEvent.segment))
         }
     }
@@ -162,7 +170,8 @@ public final class TimeShiftEngine: @unchecked Sendable {
     /// Am Klang erkannter Abschnitt ohne Musik (Streamzeiten).
     public func addSpeechSegment(start: Double, end: Double) {
         lock.withLock {
-            record(tracker.addDetected(start: start, end: end, title: "Sprache").map(EngineEvent.segment))
+            record(tracker.addDetected(start: start, end: end, title: "Sprache",
+                                       titleChanges: buffer.titles.map(\.time)).map(EngineEvent.segment))
         }
     }
 
@@ -193,6 +202,23 @@ public final class TimeShiftEngine: @unchecked Sendable {
     public func startPlayback(delay: TimeInterval) {
         lock.withLock {
             cursor = buffer.index(containing: max(buffer.oldestTime, buffer.liveTime - delay))
+        }
+    }
+
+    /// Wie viele Sekunden zu hören wären, begänne die Wiedergabe jetzt `delay` hinter Live.
+    /// Beim Überspringen zählen Abschnitte ohne Musik nicht mit.
+    public func playableDuration(delay: TimeInterval) -> TimeInterval {
+        lock.withLock {
+            let live = buffer.liveTime
+            let start = max(buffer.oldestTime, live - delay)
+            guard modeValue == .skip else { return live - start }
+            var playable = 0.0
+            var position = start
+            for s in tracker.segments.sorted(by: { $0.start < $1.start }) {
+                playable += max(0, min(live, s.start - cutMarginValue) - position)
+                position = max(position, (s.end ?? .infinity) + cutMarginValue)
+            }
+            return playable + max(0, live - position)
         }
     }
 
@@ -229,7 +255,7 @@ public final class TimeShiftEngine: @unchecked Sendable {
             while out.count < maxPackets, let frame = buffer.frame(at: c), let t = buffer.time(at: c) {
                 if bytes + frame.data.count > maxBytes { break }
                 let decision = SkipPolicy.decide(time: t, segments: tracker.segments, liveTime: buffer.liveTime,
-                                                 mode: modeValue, safetyMargin: profile.safetyMargin)
+                                                 mode: modeValue, safetyMargin: profile.safetyMargin, margin: cutMarginValue)
                 if case .jump(let target) = decision, jumps < 8 {
                     let next = buffer.index(atOrAfter: target)
                     if next > c, next < buffer.endIndex {

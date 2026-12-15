@@ -16,7 +16,7 @@ struct MenuBarView: View {
             Text("\(formatDuration(radio.snapshot.bufferedDuration)) gepuffert")
         }
         Divider()
-        Button(radio.isPlaying ? LocalizedStringKey("Pause") : LocalizedStringKey("Abspielen")) { radio.togglePlay() }
+        Button(radio.isPlayingOrWaiting ? LocalizedStringKey("Pause") : LocalizedStringKey("Abspielen")) { radio.togglePlay() }
         Button(radio.isStreamingPaused ? LocalizedStringKey("Aufnahme fortsetzen") : LocalizedStringKey("Aufnahme anhalten")) { radio.toggleStreaming() }
             .disabled(!radio.hasStation)
         Button("Vorheriger Titel") { radio.previousTrack() }

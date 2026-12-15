@@ -60,6 +60,14 @@ final class RadioController: ObservableObject {
         }
     }
 
+    /// Sicherheitsabstand vor und nach Abschnitten ohne Musik, in Sekunden.
+    @Published var cutMargin: Double {
+        didSet {
+            engine.cutMargin = cutMargin
+            UserDefaults.standard.set(cutMargin, forKey: "cutMargin")
+        }
+    }
+
     /// Gewünschter Vorlauf beim Start der Wiedergabe (begrenzt durch das bereits Gepufferte).
     @Published var startDelayMinutes: Double {
         didSet { UserDefaults.standard.set(startDelayMinutes, forKey: "startDelayMinutes") }
@@ -98,7 +106,8 @@ final class RadioController: ObservableObject {
     private var attempts: [Double: Int] = [:]
     /// Nach einem Fehler (z. B. HTTP 401 vom Shazam-Server) erst nach einer Pause erneut versuchen.
     private var shazamRetryAfter: Date?
-    private var playWhenReady = false
+    /// Wiedergabe gewünscht, aber es ist noch nicht genug gepuffert.
+    @Published private var playWhenReady = false
     private var lastHistoryEventTime: Double?
     private let speechDetector = SpeechDetector()
     private var speechAnalyzedUntil = 0.0
@@ -127,6 +136,7 @@ final class RadioController: ObservableObject {
         self.folders = library.folders
         self.station = station
         mode = savedMode
+        cutMargin = defaults.object(forKey: "cutMargin") as? Double ?? 1
         startDelayMinutes = defaults.object(forKey: "startDelayMinutes") as? Double ?? 30
         shazamEnabled = defaults.object(forKey: "shazamEnabled") as? Bool ?? true
         // Weiterspielen, wenn beim Beenden gespielt wurde – oder immer, falls so eingestellt.
@@ -135,6 +145,7 @@ final class RadioController: ObservableObject {
         volume = defaults.object(forKey: "volume") as? Double ?? 1
 
         (engine, recorder, player) = Self.makePipeline(for: station, mode: savedMode)
+        engine.cutMargin = cutMargin
         player.setVolume(effectiveVolume)
         history = Self.loadHistory()
         attachRecorder()
@@ -168,6 +179,12 @@ final class RadioController: ObservableObject {
     // MARK: Anzeige
 
     var nowPlaying: NowPlaying {
+        var now = currentNowPlaying
+        if playWhenReady, engine.format != nil { now.subtitle = bufferingText }
+        return now
+    }
+
+    private var currentNowPlaying: NowPlaying {
         guard let current = snapshot.currentTitle else {
             let sub: String
             switch connection {
@@ -192,6 +209,23 @@ final class RadioController: ObservableObject {
                           artworkURL: nil, link: nil, isAd: false, recognized: false)
     }
 
+    /// So viel Musik muss im Puffer liegen, bevor die Wiedergabe beginnt.
+    static let minimumBuffer = 30.0
+
+    /// Abstand zu Live beim Start: der gewünschte Vorlauf, mindestens aber `minimumBuffer`.
+    private var startDelay: Double { max(startDelayMinutes * 60, Self.minimumBuffer) }
+
+    /// Mit etwas Toleranz: Liegt der Start genau 30 s hinter Live, kann die Rechnung knapp darunter liegen.
+    private var hasMinimumBuffer: Bool { engine.playableDuration(delay: startDelay) >= Self.minimumBuffer - 0.1 }
+
+    /// Spielt oder wartet nur noch auf den Puffer – dann zeigt der Knopf „Pause“.
+    var isPlayingOrWaiting: Bool { isPlaying || playWhenReady }
+
+    private var bufferingText: String {
+        let have = min(Int(engine.playableDuration(delay: startDelay)), Int(Self.minimumBuffer))
+        return String(localized: "Puffert … \(have) von \(Int(Self.minimumBuffer)) s")
+    }
+
     var isLive: Bool { (snapshot.delay ?? 0) < 5 }
 
     // MARK: Takt
@@ -203,10 +237,7 @@ final class RadioController: ObservableObject {
             logger.write(events)
             recentEvents = Array((events.reversed() + recentEvents).prefix(300))
         }
-        if playWhenReady, engine.format != nil {
-            playWhenReady = false
-            play()
-        }
+        if playWhenReady { play() }
         // Aufnahme aus und Puffer leer gespielt: Wer weiterhört, will jetzt live hören.
         if isPlaying, isStreamingPaused, let delay = snapshot.delay, delay < 0.5 { resumeStreaming() }
         updateHistory()
@@ -504,6 +535,7 @@ final class RadioController: ObservableObject {
         station = newStation
         UserDefaults.standard.set(newStation.id, forKey: "lastStationID")
         (engine, recorder, player) = Self.makePipeline(for: newStation, mode: mode)
+        engine.cutMargin = cutMargin
         sessionID = UUID()
         player.setVolume(effectiveVolume)
         attachRecorder()
@@ -520,18 +552,22 @@ final class RadioController: ObservableObject {
 
     func togglePlay() {
         guard hasStation else { return }
-        isPlaying ? pause() : play()
+        isPlayingOrWaiting ? pause() : play()
     }
 
     func play() {
         guard hasStation else { return }
-        guard let format = engine.format else {
-            playWhenReady = true
-            resumeStreaming()      // noch nichts im Puffer: ohne Aufnahme gäbe es nichts zu hören
+        // Erst mit genug Puffer beginnen; bis dahin versucht es `tick()` immer wieder.
+        // Nach einer Pause geht es dagegen sofort an der alten Stelle weiter.
+        guard let format = engine.format,
+              engine.isPlaybackActive || hasMinimumBuffer else {
+            if !playWhenReady { playWhenReady = true }
+            resumeStreaming()      // ohne Aufnahme füllt sich der Puffer nicht
             return
         }
+        playWhenReady = false
         if !engine.isPlaybackActive {
-            engine.startPlayback(delay: startDelayMinutes * 60)
+            engine.startPlayback(delay: startDelay)
         }
         do {
             try player.start(format: format)
@@ -673,8 +709,10 @@ final class RadioController: ObservableObject {
             engine.seek(to: target)
             play()
         } else {
+            // Stelle ausdrücklich gewählt: dort beginnen, ohne auf den Puffer zu warten.
+            engine.startPlayback(delay: 0)
+            engine.seek(to: target)
             play()
-            seek(to: target)
         }
     }
 
@@ -704,9 +742,13 @@ final class RadioController: ObservableObject {
     }
 
     func restartWithDelay() {
-        let delay = startDelayMinutes * 60
-        reposition { $0.startPlayback(delay: delay) }
-        if !isPlaying { play() }
+        if isPlaying, hasMinimumBuffer {
+            let delay = startDelay
+            reposition { $0.startPlayback(delay: delay) }
+        } else {
+            stop()
+            play()
+        }
     }
 
     // MARK: Senderverwaltung
@@ -728,7 +770,7 @@ final class RadioController: ObservableObject {
         if let updated = stations.first(where: { $0.id == station.id }) {
             if updated.streamURL != station.streamURL || updated.adTitlePatterns != station.adTitlePatterns {
                 // Stream oder Regeln anderswo geändert: Aufnahme mit neuem Profil neu starten.
-                let wasPlaying = isPlaying
+                let wasPlaying = isPlayingOrWaiting
                 select(updated)
                 if !wasPlaying { playWhenReady = false }
             } else {
@@ -767,7 +809,7 @@ final class RadioController: ObservableObject {
         if updated.id == station.id {
             if old.streamURL != updated.streamURL || old.adTitlePatterns != updated.adTitlePatterns {
                 // Stream oder Regeln geändert: Aufnahme mit neuem Profil neu starten.
-                let wasPlaying = isPlaying
+                let wasPlaying = isPlayingOrWaiting
                 station = old
                 select(updated)
                 if !wasPlaying { playWhenReady = false }
