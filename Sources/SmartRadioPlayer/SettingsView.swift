@@ -93,7 +93,7 @@ private struct GeneralSettings: View {
                     Label {
                         VStack(alignment: .leading, spacing: 2) {
                             Text("Schließen-Knopf")
-                            Text("Aufnahme und Puffer laufen weiter. Beenden über das Menü (⌘Q).")
+                            Text("Das Puffern läuft weiter. Beenden über das Menü (⌘Q).")
                                 .font(.caption).foregroundStyle(.secondary)
                         }
                     } icon: { Image(systemName: "xmark.circle") }
@@ -202,6 +202,7 @@ private struct AboutView: View {
                 .multilineTextAlignment(.center)
                 .foregroundStyle(.secondary)
                 .frame(maxWidth: 360)
+            Link("Datenschutz", destination: AppLinks.privacy).font(.caption)
             Text("© 2026 Rummeyer Consulting GmbH").font(.caption).foregroundStyle(.tertiary)
         }
         .frame(maxWidth: .infinity, maxHeight: .infinity)

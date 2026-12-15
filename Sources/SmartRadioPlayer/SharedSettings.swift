@@ -26,6 +26,11 @@ struct CutMarginOptions: View {
     }
 }
 
+enum AppLinks {
+    /// Deutsch und Englisch; die Seite richtet sich nach der Sprache des Geräts.
+    static let privacy = URL(string: "https://rummeyer.github.io/SmartRadioPlayer/privacy.html")!
+}
+
 enum SettingsKey {
     static let appearance = "appearance"
     static let language = "language"
@@ -60,7 +65,7 @@ struct RecordButton: View {
         }
         .buttonStyle(.plain)
         .disabled(!radio.hasStation)
-        .accessibilityLabel(Text(radio.isStreamingPaused ? LocalizedStringKey("Aufnahme fortsetzen") : LocalizedStringKey("Aufnahme anhalten")))
-        .help(Text(radio.isStreamingPaused ? LocalizedStringKey("Aufnahme fortsetzen") : LocalizedStringKey("Aufnahme anhalten")))
+        .accessibilityLabel(Text(radio.isStreamingPaused ? LocalizedStringKey("Puffern fortsetzen") : LocalizedStringKey("Puffern anhalten")))
+        .help(Text(radio.isStreamingPaused ? LocalizedStringKey("Puffern fortsetzen") : LocalizedStringKey("Puffern anhalten")))
     }
 }

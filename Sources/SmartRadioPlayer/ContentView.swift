@@ -204,7 +204,7 @@ struct PlayerBar: View {
                         .frame(width: 22)
                 }
                 .keyboardShortcut(.space, modifiers: [])
-                .help("Pause lässt die Aufnahme weiterlaufen und baut Vorlauf auf")
+                .help("Pause puffert weiter und baut Vorlauf auf")
                 if !layoutWidth.isNarrow {
                     Button { radio.seek(30) } label: { Image(systemName: "goforward.30") }
                         .help("30 s vor")
@@ -435,7 +435,7 @@ struct BufferTimeline: View {
         let ago = max(0, snapshot.liveTime - time)
         return VStack(alignment: .leading, spacing: 2) {
             if !recorded {
-                Text("Hier ist nichts aufgenommen").foregroundStyle(Color.secondary)
+                Text("Hier ist nichts gepuffert").foregroundStyle(Color.secondary)
             } else {
                 if let segment {
                     HStack(spacing: 4) {

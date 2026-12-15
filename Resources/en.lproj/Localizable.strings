@@ -80,7 +80,7 @@
 "Angehalten" = "Paused";
 "30 s zurück" = "Back 30 s";
 "30 s vor" = "Forward 30 s";
-"Pause lässt die Aufnahme weiterlaufen und baut Vorlauf auf" = "Pausing keeps recording and builds up a head start";
+"Pause puffert weiter und baut Vorlauf auf" = "Pausing keeps buffering and builds up a head start";
 "Keine Musik – stumm, warte auf das Ende" = "No music – muted until it ends";
 "Abstand zu Live – klicken springt zu Live" = "Distance to live – click to jump to live";
 "Von Shazam erkannt" = "Recognized by Shazam";
@@ -109,7 +109,7 @@
 "· %@" = "· %@";
 "läuft" = "running";
 "Getrennt" = "Disconnected";
-"Nimmt auf" = "Recording";
+"Puffert" = "Buffering";
 "Neuverbindung in %lld s" = "Reconnecting in %lld s";
 "Fehler: %@" = "Error: %@";
 
@@ -142,7 +142,7 @@
 "Beim Start zuletzt gehörten Sender abspielen" = "Play last station on launch";
 "Schließen-Knopf" = "Close Button";
 "Fenster ausblenden" = "Hides the window";
-"Aufnahme und Puffer laufen weiter. Beenden über das Menü (⌘Q)." = "Recording and buffer keep running. Quit via the menu (⌘Q).";
+"Das Puffern läuft weiter. Beenden über das Menü (⌘Q)." = "Buffering keeps running. Quit via the menu (⌘Q).";
 "Überspringen & Vorlauf" = "Skipping & Head Start";
 "Musik" = "Music";
 "Shazam-Liedererkennung" = "Shazam Song Recognition";
@@ -191,7 +191,7 @@
 "Keine Musik" = "No Music";
 "Moderation und Nachrichten am Klang erkennen" = "Detect talk and news by sound";
 "Erkennt Sprache direkt auf dem Mac, auch wenn der Sender den Songtitel stehen lässt." = "Detects speech right on your Mac, even when the station leaves the song title showing.";
-"Wird gerade aufgenommen" = "Being recorded right now";
+"Wird gerade gepuffert" = "Being buffered right now";
 "Titel" = "Title";
 "Verworfen" = "Discarded";
 "Sprache erkannt" = "Speech detected";
@@ -207,10 +207,10 @@
 "Stream-URL" = "Stream URL";
 "Songs öffnen in" = "Open Songs in";
 "Letzten Sender beim Start abspielen" = "Play last station on launch";
-"Pausiert hält die App die Aufnahme im Hintergrund nach wenigen Sekunden an. Auf dem iPhone reicht der Puffer bis zu einer Stunde zurück." = "When paused in the background, the app stops recording after a few seconds. On iPhone the buffer reaches back up to one hour.";
+"Pausiert hört die App im Hintergrund nach wenigen Sekunden auf zu puffern. Auf dem iPhone reicht der Puffer bis zu einer Stunde zurück." = "When paused in the background, the app stops buffering after a few seconds. On iPhone the buffer reaches back up to one hour.";
 "Fertig" = "Done";
-"Aufnahme anhalten" = "Stop Recording";
-"Aufnahme fortsetzen" = "Resume Recording";
+"Puffern anhalten" = "Stop Buffering";
+"Puffern fortsetzen" = "Resume Buffering";
 "Puffert … %lld von %lld s" = "Buffering… %lld of %lld s";
 "Sicherheitsabstand" = "Safety Margin";
 "Schneidet vor und nach Werbung und Moderation etwas mehr weg. Dafür kann ein Song kurz angeschnitten sein." = "Cuts a little more before and after ads and talk. In return, a song may lose a moment at its start or end.";
@@ -241,5 +241,6 @@
 "Der Download ist nicht von Rummeyer Consulting GmbH signiert." = "The download is not signed by Rummeyer Consulting GmbH.";
 "Die App kann nicht nach %@ schreiben. Bitte das Update von Hand installieren." = "The app cannot write to %@. Install the update by hand.";
 "Wiedergabe ausgefallen – Player startet neu" = "Playback failed – restarting the player";
-"Hier ist nichts aufgenommen" = "Nothing recorded here";
+"Hier ist nichts gepuffert" = "Nothing buffered here";
 "· Wiedergabe ist hier" = "· You are listening here";
+"Datenschutz" = "Privacy Policy";

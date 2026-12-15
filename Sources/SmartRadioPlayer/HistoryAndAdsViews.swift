@@ -74,6 +74,9 @@ struct HistoryView: View {
     }
 }
 
+/// Cover in „Im Vorlauf“ und „Gespielt“; das Symbol im Vorlauf ist gleich breit, damit die Titel bündig stehen.
+private let historyCoverSize: CGFloat = 60
+
 private struct UpcomingRow: View {
     let event: TitleInfo
     let playTime: Double
@@ -89,7 +92,7 @@ private struct UpcomingRow: View {
             Image(systemName: "play.circle")
                 .font(.system(size: 22))
                 .foregroundStyle(.secondary)
-                .frame(width: 40, height: 40)
+                .frame(width: historyCoverSize, height: 40)
             VStack(alignment: .leading, spacing: 2) {
                 HStack(spacing: 6) {
                     if recording { RecordingDot() }
@@ -132,7 +135,7 @@ private struct RecordingDot: View {
             .onAppear {
                 withAnimation(.easeInOut(duration: 1).repeatForever(autoreverses: true)) { dim = true }
             }
-            .help("Wird gerade aufgenommen")
+            .help("Wird gerade gepuffert")
     }
 }
 
@@ -146,13 +149,13 @@ private struct HistoryRow: View {
     var body: some View {
         HStack(spacing: 12) {
             ZStack {
-                ArtworkView(url: item.track?.artworkURL, size: 40)
+                ArtworkView(url: item.track?.artworkURL, size: historyCoverSize)
                 if current {
                     Image(systemName: "speaker.wave.2.fill")
-                        .font(.system(size: 13))
+                        .font(.system(size: 18))
                         .foregroundStyle(.white)
-                        .frame(width: 40, height: 40)
-                        .background(RoundedRectangle(cornerRadius: 4).fill(.black.opacity(0.45)))
+                        .frame(width: historyCoverSize, height: historyCoverSize)
+                        .background(RoundedRectangle(cornerRadius: 6).fill(.black.opacity(0.45)))
                 }
             }
             VStack(alignment: .leading, spacing: 2) {
@@ -289,7 +292,7 @@ struct ConnectionBadge: View {
         switch state {
         case .idle: "Getrennt"
         case .connecting: "Verbinde …"
-        case .streaming: "Nimmt auf"
+        case .streaming: "Puffert"
         case .reconnecting(let s): "Neuverbindung in \(Int(s)) s"
         case .failed(let reason): "Fehler: \(reason)"
         }

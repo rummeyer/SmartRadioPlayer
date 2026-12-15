@@ -49,6 +49,11 @@ public struct LoggedEvent: Identifiable, Sendable {
     public let id = UUID()
     public let date: Date
     public let event: EngineEvent
+
+    public init(date: Date, event: EngineEvent) {
+        self.date = date
+        self.event = event
+    }
 }
 
 /// Ein Titelwechsel im Puffer, wie ihn die Oberfläche braucht.

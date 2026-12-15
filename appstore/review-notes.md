@@ -1,0 +1,29 @@
+# App Review notes
+
+Paste into App Store Connect → App Review Information → Notes.
+
+## What the app does
+
+Smart Radio plays internet radio stations the user adds: from the open directory radio-browser.info or by entering a stream address. It starts empty and ships with no stations. The stream is buffered in memory, like a time-shift recorder, so the user can pause, go back, and skip talk and commercials that are already in the buffer. The buffer is limited, is never written to a file, and is gone when the app closes or the station changes. Nothing can be saved, exported or shared.
+
+## How to test
+
+1. Open **Add**, search for any station (for example "jazz") and tap ⊕.
+2. Open **Stations** and tap it. Playback starts after about 30 seconds of music are buffered.
+3. Sections without music appear red in the buffer bar of the full player. The app skips them when playback reaches them. This can be changed in Settings (Off, Mute, Skip).
+
+No account is needed.
+
+## Why NSAllowsArbitraryLoads is set
+
+The user can add any internet radio station, so the server addresses are not known in advance and cannot be listed as exception domains. Many radio stations still offer their stream over plain HTTP only. The app always tries HTTPS first and falls back to HTTP only if the station's server does not answer over HTTPS. `NSAllowsArbitraryLoadsForMedia` is not sufficient, because the app receives the stream with URLSession to buffer it, not with AVFoundation.
+
+Only the public audio stream of a station can be loaded this way. No personal data, passwords or other user content is sent over these connections. The station search, station logos, Shazam and iCloud use HTTPS.
+
+## Background audio
+
+The app uses the audio background mode to keep playing radio when the screen is locked or another app is open. When paused in the background, it stops loading the stream after a few seconds.
+
+## Shazam
+
+Songs are identified with ShazamKit from the buffered stream. The microphone is not used.

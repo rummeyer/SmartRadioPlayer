@@ -16,7 +16,7 @@ struct HistoryView: View {
                             Button { radio.jump(to: event.time) } label: {
                                 HStack(spacing: 12) {
                                     Image(systemName: "play.circle").font(.title2).foregroundStyle(.secondary)
-                                        .frame(width: 44)
+                                        .frame(width: 66)
                                     VStack(alignment: .leading, spacing: 2) {
                                         HStack(spacing: 6) {
                                             if event.time == radio.snapshot.titleEvents.last?.time { RecordingDot() }
@@ -60,7 +60,7 @@ struct HistoryView: View {
         let current = radio.isCurrent(item)
         return Button { if jumpable { radio.jump(to: item.eventTime) } } label: {
             HStack(spacing: 12) {
-                Artwork(url: item.track?.artworkURL, size: 44, corner: 6)
+                Artwork(url: item.track?.artworkURL, size: 66, corner: 9)
                 VStack(alignment: .leading, spacing: 2) {
                     HStack(spacing: 6) {
                         if current && item.eventTime == radio.snapshot.titleEvents.last?.time { RecordingDot() }
@@ -219,8 +219,11 @@ struct SettingsView: View {
                     Toggle("Verlauf beim Start leeren", isOn: $clearHistoryOnLaunch)
                 }
                 Section {
-                    Text("Pausiert hält die App die Aufnahme im Hintergrund nach wenigen Sekunden an. Auf dem iPhone reicht der Puffer bis zu einer Stunde zurück.")
+                    Text("Pausiert hört die App im Hintergrund nach wenigen Sekunden auf zu puffern. Auf dem iPhone reicht der Puffer bis zu einer Stunde zurück.")
                         .font(.caption).foregroundStyle(.secondary)
+                }
+                Section {
+                    Link(destination: AppLinks.privacy) { Label("Datenschutz", systemImage: "hand.raised") }
                 }
             }
             .navigationTitle("Einstellungen")

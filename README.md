@@ -17,7 +17,7 @@
 <p align="center"><a href="https://rummeyer.github.io/SmartRadioPlayer/">Product page</a></p>
 
 <p align="center">
-  Internet radio for Mac and iPhone that <b>records ahead and skips everything that isn't music</b>:<br>
+  Internet radio for Mac and iPhone that <b>buffers ahead and skips everything that isn't music</b>:<br>
   listen a little behind live, and when ads, jingles or talk come along, jump straight past them — without a gap.
 </p>
 
@@ -41,7 +41,7 @@
 
 ## Why
 
-A radio has no fast-forward. A stream does, once something keeps recording it. Smart Radio Player records the station from the moment it starts and plays it back from that recording. It knows where the ads, jingles, station slogans, news and talk are. If the end of such a section has already been recorded, it jumps there; if not, it stays quiet until the music is back. It is built first of all for [Klassik Radio](https://www.klassikradio.de), and works with other MP3 and AAC streams too.
+A radio has no fast-forward. A stream does, once something keeps buffering it. Smart Radio Player buffers the station from the moment it starts and plays it back from that buffer. It knows where the ads, jingles, station slogans, news and talk are. If the end of such a section has already been buffered, it jumps there; if not, it stays quiet until the music is back. It is built first of all for [Klassik Radio](https://www.klassikradio.de), and works with other MP3 and AAC streams too.
 
 ## Download
 
@@ -59,8 +59,8 @@ The bar at the bottom is always there, whichever tab is open.
 |---|---|
 | ⏮ / ⏭ | **Previous / next track.** Back restarts the current song once it has played for more than 10 seconds; within its first 10 seconds it goes to the start of the previous song. Next only works when the next song is already in the buffer, otherwise it is greyed out. Sections without music are skipped either way. |
 | ↺30 / ↻30 | 30 seconds back or forward. |
-| ▶︎ / ❚❚ | Play and pause. Pausing doesn't stop the recording, so the head start grows while you are away. |
-| ⏺ | **Recording on or off.** Blinks red while the station is being recorded; a click stops recording and the download, and it turns black (white in dark mode). See [Stopping the recording](#stopping-the-recording). |
+| ▶︎ / ❚❚ | Play and pause. Pausing doesn't stop the buffering, so the head start grows while you are away. |
+| ⏺ | **Buffering on or off.** Blinks red while the station is being buffered; a click stops buffering and the download, and it turns black (white in dark mode). See [Stopping the buffering](#stopping-the-buffering). |
 | Cover | The song's cover from Shazam, or the station logo. A click opens the [mini player](#mini-player). |
 | Title | What is playing now, as Shazam knows it or as the station sends it. While there is no music it shows the station name and *Buffering…*; if music plays that neither the station nor Shazam can name, *Title not known yet*. |
 | **LIVE** / **−12:30** | How far behind live you are. Red **LIVE** means you are at the live edge. A click jumps there. |
@@ -70,15 +70,15 @@ The bar at the bottom is always there, whichever tab is open.
 | Sliders | Quick settings: what to do when there's no music (Off, Mute, Skip), the head start, *Restart with Head Start*, Shazam on or off, and the way to Settings. |
 | AirPlay | Picks where the sound goes, a HomePod for example. |
 | 🔈 and slider | Volume. A click on the speaker mutes and unmutes. Over AirPlay a change takes a few seconds to be heard (macOS 14.2 or later). |
-| Timeline | The whole buffer, live at the right. Blue is recorded music, red sections contain no music (orange: still going on), and the small triangle below marks where you are listening. Point at it to see the song, or how long the section without music is, and how long ago it was. A click jumps to that point. |
+| Timeline | The whole buffer, live at the right. Blue is buffered music, red sections contain no music (orange: still going on), and the small triangle below marks where you are listening. Point at it to see the song, or how long the section without music is, and how long ago it was. A click jumps to that point. |
 
-#### Stopping the recording
+#### Stopping the buffering
 
-The app records from the moment it starts, so it downloads all the time, also while paused. To stop that, press the record button, ⌘. or *Stop Recording* in the *Playback* menu or the menu bar icon.
+The app buffers from the moment it starts, so it downloads all the time, also while paused. To stop that, press the buffering button, ⌘. or *Stop Buffering* in the *Playback* menu or the menu bar icon.
 
 - **What you hear doesn't change.** Play and pause work as before, from what is already in the buffer. The head start shrinks as you listen.
-- **At the end of the buffer** the app starts recording again by itself, so the music goes on live. That also means: if you stop recording while listening at **LIVE**, it comes back on within moments. Pause first to keep it off.
-- **Press the button again** to resume recording at any time. Choosing another station starts recording too.
+- **At the end of the buffer** the app starts buffering again by itself, so the music goes on live. That also means: if you stop buffering while listening at **LIVE**, it comes back on within moments. Pause first to keep it off.
+- **Press the button again** to resume buffering at any time. Choosing another station starts buffering too.
 
 ### Home
 
@@ -100,15 +100,15 @@ Your stations as tiles or as a list (the two buttons on the top right). Point at
 ### History
 
 <p align="center">
-  <img src="docs/screenshot-history.png" alt="History: the songs played, each with cover, title, performer, Shazam mark, time, station and length; the song being recorded right now has a small red dot" width="780">
+  <img src="docs/screenshot-history.png" alt="History: the songs played, each with cover, title, performer, Shazam mark, time, station and length; the song being buffered right now has a small red dot" width="780">
 </p>
 
 Everything you actually heard, with the time, the station, the length and, once recognized, the cover and a link to the song.
 
-- **Buffered Ahead.** When you listen behind live, the songs already recorded but not yet heard are listed on top, with how soon they come.
+- **Buffered Ahead.** When you listen behind live, the songs already buffered but not yet heard are listed on top, with how soon they come.
 - **Jump.** A click on any song that is still in the buffer plays it from its start. Songs that are no longer in the buffer, such as those from before the last launch, are dimmed.
 - **Clear History** in the context menu empties the list and keeps only the song playing now. To start with an empty list every time, turn on *Clear History on Launch* in the [Settings](#settings).
-- **Recording.** A small pulsing red dot marks the song being recorded right now.
+- **Buffering.** A small pulsing red dot marks the song being buffered right now.
 
 ### No Music
 
@@ -136,12 +136,12 @@ The main window scales down to 540 × 234 points. When narrow, the tabs and butt
 
 ### Menu bar and keys
 
-Closing the window only hides it: recording and buffer go on. The radio icon in the menu bar has the main controls, and the Dock icon, ⌘0 or *Open Window* bring the window back. The app quits only from its menu (⌘Q).
+Closing the window only hides it: buffering goes on. The radio icon in the menu bar has the main controls, and the Dock icon, ⌘0 or *Open Window* bring the window back. The app quits only from its menu (⌘Q).
 
 | Key | Action |
 |---|---|
 | Space or ⌘P | Play and pause |
-| ⌘. | Stop and resume recording |
+| ⌘. | Stop and resume buffering |
 | ⌘← / ⌘→ | 30 seconds back / forward |
 | ⌥⌘← / ⌥⌘→ | Previous / next track |
 | ⌘L | Jump to live |
@@ -174,11 +174,11 @@ You can skip at most as much as you are behind live. With about ten minutes of n
 
 ## iPhone
 
-The same radio also runs on the iPhone (iOS 17 or later), built from the same core: recording ahead, skipping what isn't music, sound analysis, Shazam and the station search. Like the Mac app it starts empty; the stations sync with the Mac through iCloud (see [Stations and rules](#stations-and-rules)).
+The same radio also runs on the iPhone (iOS 17 or later), built from the same core: buffering ahead, skipping what isn't music, sound analysis, Shazam and the station search. Like the Mac app it starts empty; the stations sync with the Mac through iCloud (see [Stations and rules](#stations-and-rules)).
 
 <p align="center">
   <img src="docs/screenshot-iphone-stations.png" alt="iPhone, Stations: the All/Favorites switch, My Stations with Klassik Radio Live, Movie and Games starred and SWR3, a folder below; the mini player and the tab bar at the bottom" width="200">
-  <img src="docs/screenshot-iphone-player.png" alt="iPhone, full player: the song cover from Shazam, title and artist, favorite star, buffer bar, the red record button, the badge with the distance to live, previous, 30 seconds back, pause, 30 seconds forward, next; below Shazam in blue, Apple Music, AirPlay and quick settings" width="200">
+  <img src="docs/screenshot-iphone-player.png" alt="iPhone, full player: the song cover from Shazam, title and artist, favorite star, buffer bar, the red buffering button, the badge with the distance to live, previous, 30 seconds back, pause, 30 seconds forward, next; below Shazam in blue, Apple Music, AirPlay and quick settings" width="200">
   <img src="docs/screenshot-iphone-history.png" alt="iPhone, History: the songs played with cover, title, composer, time and length; the current one has a red dot" width="200">
   <img src="docs/screenshot-iphone-no-music.png" alt="iPhone, No Music: behind live, buffered and skipped, the sections without music found, and the event log with titles and Shazam matches" width="200">
 </p>
@@ -186,20 +186,20 @@ The same radio also runs on the iPhone (iOS 17 or later), built from the same co
 ### Tabs
 
 - **Stations.** A switch at the top shows **All** (folders first, then the stations on Home) or only **Favorites**, and the app remembers the choice. A tap plays a station, or pauses the one already playing. *Edit* shows handles for changing the order of stations and folders. Swipe right to star a station, left to delete it. Its context menu has *Move to*, with *New Folder*. Swipe a folder to the left to delete it with all the stations in it; the app asks first. The gear opens Settings.
-- **Add.** Searches [radio-browser.info](https://www.radio-browser.info), the open station directory. ⊕ adds a station; other formats than MP3 and AAC are marked *not supported*. The + at the top adds a station by hand: name, stream URL and an optional cover URL. The first station you add is selected right away and starts recording.
-- **History.** *In the buffer* lists the songs already recorded ahead, with how soon they come. *Played* lists what you heard, with cover and Shazam details. The context menu jumps to a song while it is still in the buffer or opens it in Apple Music. *Clear History* is in the menu at the top right and keeps the song playing now.
+- **Add.** Searches [radio-browser.info](https://www.radio-browser.info), the open station directory. ⊕ adds a station; other formats than MP3 and AAC are marked *not supported*. The + at the top adds a station by hand: name, stream URL and an optional cover URL. The first station you add is selected right away and starts buffering.
+- **History.** *In the buffer* lists the songs already buffered ahead, with how soon they come. *Played* lists what you heard, with cover and Shazam details. The context menu jumps to a song while it is still in the buffer or opens it in Apple Music. *Clear History* is in the menu at the top right and keeps the song playing now.
 - **No Music.** The sections without music found in the buffer, and the event log: titles, ads, talk found by the sound analysis, Shazam matches.
 
 ### Player
 
 - **Mini player.** A bar above the tab bar with cover, title, play and next track, as in Apple Music. On iOS 26.1 and later it sits in the tab bar's own accessory slot and shrinks with it when you scroll; before that it floats just above the tab bar.
-- **Full player.** A tap on the mini player opens it: the large cover (song cover from Shazam, otherwise the station logo) on a blurred background, the favorite star, the buffer bar (tap or drag to jump, red parts contain no music), the head start and the **LIVE** badge, previous/next track, ±30 seconds, play and pause. The record button below the buffer bar blinks red while recording; a tap stops recording and the download and turns it black (white in dark mode), without touching playback, just [as on the Mac](#stopping-the-recording). Below: Shazam (blue once recognized), the Apple Music link, AirPlay and the quick settings.
+- **Full player.** A tap on the mini player opens it: the large cover (song cover from Shazam, otherwise the station logo) on a blurred background, the favorite star, the buffer bar (tap or drag to jump, red parts contain no music), the head start and the **LIVE** badge, previous/next track, ±30 seconds, play and pause. The buffering button below the buffer bar blinks red while buffering; a tap stops buffering and the download and turns it black (white in dark mode), without touching playback, just [as on the Mac](#stopping-the-buffering). Below: Shazam (blue once recognized), the Apple Music link, AirPlay and the quick settings.
 - **Settings.** What to do when there's no music (Off, Mute, Skip), recognizing talk by its sound, the safety margin, the head start and *Restart with Head Start*; Shazam on or off and whether songs open in Apple Music or Shazam; playing the last station on launch, and starting with an empty history.
 
 ### On the phone
 
 - **Lock screen and Control Center:** title, cover, play and pause, ±30 seconds and previous or next track, so AirPods and car controls work too.
-- **Background:** while you listen, the app plays and records for as long as you like. Paused in the background, it stops recording after about 20 seconds, so it no longer uses data or battery. Play on the lock screen, or opening the app, starts it again, unless you had stopped recording yourself. Unplugging headphones or disconnecting AirPods pauses. After a call or Siri it only continues if it was playing before. If the player fails, it restarts by itself where you were.
+- **Background:** while you listen, the app plays and buffers for as long as you like. Paused in the background, it stops buffering after about 20 seconds, so it no longer uses data or battery. Play on the lock screen, or opening the app, starts it again, unless you had stopped buffering yourself. Unplugging headphones or disconnecting AirPods pauses. After a call or Siri it only continues if it was playing before. If the player fails, it restarts by itself where you were.
 - **Buffer:** up to one hour behind the play position (two hours in all), as it lives in memory.
 - **Interruptions:** a call or another app pauses playback; when iOS allows it, playback resumes afterwards.
 
@@ -233,7 +233,7 @@ The app combines three sources:
 
 All of it runs ahead of what you hear, so the decision is made long before playback gets there.
 
-**Shazam leads, the station's titles come second.** Shazam listens to the recorded audio, not through the microphone, about every 5 seconds just behind live. A hit that fits the station's title counts at once. Otherwise a new song starts as soon as two checks agree on it and on where it began; single hits are often wrong. As Shazam tells how far into the song it is, the song starts where it really begins, even if the station announces it much later (30 seconds on Klassik Radio). When the station's title arrives, it joins the song already found. If Shazam doesn't know a song, the station's title counts: the song then starts where the previous one ends, computed from its start and length or, if the station cut it short, from where it was last heard, or earlier than announced by the station's usual delay, which the app measures with every song it can place exactly. The measurements are stored with the station, sync through iCloud and get more accurate over time.
+**Shazam leads, the station's titles come second.** Shazam listens to the buffered audio, not through the microphone, about every 5 seconds just behind live. A hit that fits the station's title counts at once. Otherwise a new song starts as soon as two checks agree on it and on where it began; single hits are often wrong. As Shazam tells how far into the song it is, the song starts where it really begins, even if the station announces it much later (30 seconds on Klassik Radio). When the station's title arrives, it joins the song already found. If Shazam doesn't know a song, the station's title counts: the song then starts where the previous one ends, computed from its start and length or, if the station cut it short, from where it was last heard, or earlier than announced by the station's usual delay, which the app measures with every song it can place exactly. The measurements are stored with the station, sync through iCloud and get more accurate over time.
 
 ## Building
 
@@ -283,7 +283,7 @@ The stations are kept in `~/Library/Application Support/SmartRadioPlayer/station
 | `minAdDuration` / `maxAdDuration` | Shorter sections are dropped; longer ones are taken for a mistake. |
 | `startPadding` / `endPadding` | Seconds added before and after a section, as the titles and the audio don't change in exactly the same moment. The *Safety Margin* from Settings comes on top. |
 | `titleDelays` | Learned by the app: how many seconds after a song's start the station announces it (the last 25 measurements). Delete it to start over. |
-| `bufferCapacity` | How many seconds the buffer keeps behind the play position, and the most it records ahead. |
+| `bufferCapacity` | How many seconds the buffer keeps behind the play position, and the most it buffers ahead. |
 
 Every title, section and skip is written to `~/Library/Logs/SmartRadioPlayer/` as a tab-separated file. `research/icy_logger.py` logs a stream's titles without the app.
 

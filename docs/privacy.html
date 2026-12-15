@@ -1,0 +1,161 @@
+<!DOCTYPE html>
+<html lang="de" data-lang="de">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Datenschutz – Smart Radio Player</title>
+<link rel="icon" href="icon.png">
+<style>
+  :root {
+    --paper: #fbf9f5; --page: #efebe4; --ink: #1d1a17; --soft: #6b625a; --line: #ddd5c9; --card: #fff;
+    --wood: #8a3b1c; --wood-dark: #5e2611; --brass: #d9b779; --cream: #f4e6c8;
+    --mono: ui-monospace, 'SF Mono', Menlo, Consolas, monospace;
+    --sans: -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, 'Helvetica Neue', Arial, sans-serif;
+  }
+  * { box-sizing: border-box; }
+  html { scroll-behavior: smooth; }
+  body { margin: 0; background: var(--page); color: var(--ink); font: 17px/1.6 var(--sans); }
+  html[data-lang="de"] [lang="en"], html[data-lang="en"] [lang="de"] { display: none !important; }
+  a { color: inherit; }
+  .wrap { max-width: 1080px; margin: 0 auto; padding: 0 24px; }
+  .sheet { background: var(--paper); box-shadow: 0 1px 3px rgba(0,0,0,.08); }
+
+  header.top { position: sticky; top: 0; z-index: 10; background: rgba(251,249,245,.92); backdrop-filter: blur(8px); border-bottom: 1px solid var(--line); }
+  header.top .wrap { display: flex; align-items: center; gap: 28px; height: 60px; }
+  .brand { font: 600 14px var(--mono); letter-spacing: .12em; text-transform: uppercase; text-decoration: none; display: inline-flex; align-items: center; gap: 10px; white-space: nowrap; }
+  .brand img { width: 28px; height: 28px; flex: none; }
+  nav.links { display: flex; gap: 22px; margin-left: auto; }
+  nav.links a { font: 12px var(--mono); letter-spacing: .14em; text-transform: uppercase; text-decoration: none; color: var(--soft); }
+  nav.links a:hover { color: var(--ink); }
+  @media (max-width: 760px) { nav.links { display: none; } .langs { margin-left: auto; } }
+  .langs { font: 12px var(--mono); letter-spacing: .12em; color: var(--soft); white-space: nowrap; }
+  .langs button { background: none; border: 0; font: inherit; letter-spacing: inherit; color: inherit; cursor: pointer; padding: 4px; }
+  .langs button[aria-pressed="true"] { color: var(--ink); font-weight: 700; }
+
+  .hero { text-align: center; padding: 56px 0 64px; }
+  .hero .logo { width: 120px; height: 120px; filter: drop-shadow(0 8px 18px rgba(94,38,17,.25)); }
+  .kicker { font: 12px var(--mono); letter-spacing: .32em; text-transform: uppercase; color: var(--soft); margin: 18px 0 8px; }
+  h1 { font-size: clamp(34px, 5.2vw, 56px); line-height: 1.08; letter-spacing: -.02em; margin: 6px auto 18px; max-width: 18ch; }
+  .lead { font-size: clamp(17px, 2vw, 20px); color: #3d3631; max-width: 46rem; margin: 0 auto 30px; }
+  .cta { display: flex; gap: 14px; justify-content: center; flex-wrap: wrap; }
+  .btn { display: inline-block; font: 600 13px var(--mono); letter-spacing: .14em; text-transform: uppercase; text-decoration: none; padding: 14px 22px; border: 1px solid var(--wood-dark); }
+  .btn.dark { background: var(--wood); color: #fff; box-shadow: 3px 3px 0 var(--brass); }
+  .btn.dark:hover { transform: translate(1px,1px); box-shadow: 2px 2px 0 var(--brass); }
+  .btn.light:hover { background: #fff; }
+  .chips { display: flex; gap: 8px; justify-content: center; flex-wrap: wrap; margin-top: 28px; }
+  .chip { font: 11px var(--mono); letter-spacing: .1em; text-transform: uppercase; padding: 5px 10px; border: 1px dashed #c4b8a6; color: var(--soft); }
+  .shot { margin: 44px auto 0; max-width: 1000px; }
+  .shot img, .show img { width: 100%; height: auto; border: 1px solid var(--line); border-radius: 10px; box-shadow: 0 10px 30px rgba(40,24,12,.14); background: #fff; }
+
+  section { padding: 76px 0; }
+  section + section { border-top: 1px dotted var(--line); }
+  h2 { font: 600 13px var(--mono); letter-spacing: .3em; text-transform: uppercase; color: var(--wood); margin: 0 0 10px; }
+  h3.big { font-size: clamp(26px, 3.4vw, 36px); line-height: 1.18; letter-spacing: -.01em; margin: 0 0 18px; max-width: 26ch; }
+  p.intro { color: #3d3631; max-width: 44rem; margin: 0 0 34px; }
+
+  .steps { display: grid; grid-template-columns: repeat(auto-fit, minmax(220px, 1fr)); gap: 18px; counter-reset: step; }
+  .step { background: var(--card); border: 1px solid var(--line); padding: 22px; position: relative; }
+  .step::before { counter-increment: step; content: counter(step); font: 700 13px var(--mono); color: var(--wood-dark);
+                  background: var(--cream); border: 1px solid var(--brass); width: 28px; height: 28px; display: grid; place-items: center; border-radius: 50%; margin-bottom: 12px; }
+  .step h4 { margin: 0 0 6px; font-size: 18px; }
+  .step p { margin: 0; color: #3d3631; font-size: 15.5px; }
+
+  .grid { display: grid; grid-template-columns: repeat(auto-fit, minmax(300px, 1fr)); gap: 18px; }
+  .feature { background: var(--card); border: 1px solid var(--line); padding: 22px 22px 20px; position: relative; }
+  .feature::before { content: ""; position: absolute; left: -1px; top: -1px; width: 38px; height: 3px; background: var(--wood); }
+  .feature h4 { margin: 0 0 8px; font-size: 18px; }
+  .feature p { margin: 0; color: #3d3631; font-size: 15.5px; }
+  .feature .tag { font: 11px var(--mono); letter-spacing: .12em; text-transform: uppercase; color: var(--soft); display: block; margin-bottom: 8px; }
+
+  .show { display: grid; grid-template-columns: 1fr 1.6fr; gap: 44px; align-items: center; margin: 0 0 70px; }
+  .show:last-child { margin-bottom: 0; }
+  .show.flip { grid-template-columns: 1.6fr 1fr; }
+  .show.flip .text { order: 2; }
+  @media (max-width: 820px) { .show, .show.flip { grid-template-columns: 1fr; } .show.flip .text { order: 0; } }
+  .show h4 { font-size: 24px; margin: 0 0 10px; line-height: 1.25; }
+  .show p { color: #3d3631; margin: 0 0 12px; }
+  .show ul { margin: 0; padding-left: 18px; color: #3d3631; }
+  .show li { margin: 4px 0; }
+  .show .pair { display: grid; grid-template-columns: 1.7fr 1fr; gap: 18px; align-items: end; }
+
+  .phones { display: grid; grid-template-columns: repeat(4, 1fr); gap: 18px; margin-top: 10px; }
+  @media (max-width: 760px) { .phones { grid-template-columns: repeat(2, 1fr); } }
+  .phones figure { margin: 0; }
+  .phones img { width: 100%; height: auto; border-radius: 26px; border: 1px solid var(--line); box-shadow: 0 10px 24px rgba(40,24,12,.14); }
+  .phones figcaption { font: 12px var(--mono); letter-spacing: .1em; text-transform: uppercase; color: var(--soft); text-align: center; margin-top: 10px; }
+
+  .get { display: grid; grid-template-columns: repeat(auto-fit, minmax(280px, 1fr)); gap: 20px; }
+  .card { background: var(--card); border: 1px solid var(--line); padding: 26px; display: flex; flex-direction: column; }
+  .card.main { border: 2px solid var(--wood-dark); box-shadow: 6px 6px 0 var(--cream); }
+  .card h4 { font: 600 13px var(--mono); letter-spacing: .22em; text-transform: uppercase; margin: 0 0 6px; }
+  .card .what { font-size: 26px; font-weight: 700; margin: 4px 0 14px; letter-spacing: -.01em; }
+  .card .what .per { display: block; font-size: 13px; font-weight: 400; letter-spacing: 0; opacity: .7; margin-top: 2px; }
+  .card ul { padding-left: 18px; margin: 0 0 22px; color: #3d3631; flex: 1; }
+  .card li { margin: 5px 0; }
+  .card .btn { align-self: flex-start; }
+  .note { font-size: 14px; color: var(--soft); margin-top: 22px; max-width: 52rem; }
+
+  footer { padding: 34px 0 48px; font: 12px/1.8 var(--mono); color: var(--soft); letter-spacing: .04em; }
+  footer .wrap { display: flex; justify-content: space-between; gap: 24px; flex-wrap: wrap; }
+  footer a { color: var(--soft); }
+
+  .text { max-width: 46rem; margin: 0 auto; padding: 48px 0 64px; }
+  .text h1 { font-size: clamp(30px, 4.4vw, 44px); margin: 0 0 18px; max-width: none; }
+  .text h3 { margin: 30px 0 6px; font-size: 20px; }
+  .text p { margin: 0 0 12px; color: #3d3631; }
+  .text .sum { background: var(--cream); border: 1px solid var(--brass); padding: 16px 18px; }
+  .text code { font: 14px var(--mono); overflow-wrap: anywhere; }
+</style>
+</head>
+<body>
+<header class="top"><div class="wrap">
+  <a class="brand" href="index.html"><img src="icon.png" alt="">Smart Radio Player</a>
+  <div class="langs" style="margin-left:auto"><button data-set="de" aria-pressed="true">DE</button>·<button data-set="en" aria-pressed="false">EN</button></div>
+</div></header>
+<main class="sheet"><div class="wrap"><div class="text">
+<h1><span lang="de">Datenschutzerklärung</span><span lang="en">Privacy policy</span></h1>
+<p class="sum"><span lang="de"><b>Kurz:</b> Kein Konto, keine Werbung von uns, kein Tracking, keine Analyse. Wir betreiben keinen Server für die App und erhalten keine Daten aus ihr. Die App verbindet sich nur mit den Diensten, die unten stehen.</span><span lang="en"><b>In short:</b> No account, no ads of ours, no tracking, no analytics. We run no server for the app and receive no data from it. The app only connects to the services listed below.</span></p>
+<h3><span lang="de">Verantwortlicher</span><span lang="en">Controller</span></h3>
+<p>Rummeyer Consulting GmbH, Amselweg 1, 73765 Neuhausen auf den Fildern, <span lang="de">Deutschland</span><span lang="en">Germany</span><br><a href="mailto:oliver@rummeyer.com">oliver@rummeyer.com</a> · <a href="https://rummeyer.github.io/feed-my-accounting/impressum.html"><span lang="de">Impressum</span><span lang="en">Legal notice</span></a></p>
+<p><span lang="de">Diese Erklärung gilt für Smart Radio Player auf dem Mac und Smart Radio auf dem iPhone sowie für diese Website.</span><span lang="en">This policy covers Smart Radio Player on the Mac, Smart Radio on the iPhone, and this website.</span></p>
+<h3><span lang="de">Was auf deinem Gerät bleibt</span><span lang="en">What stays on your device</span></h3>
+<p><span lang="de">Der Puffer mit dem Radioprogramm liegt im Arbeitsspeicher und ist nach dem Beenden oder einem Senderwechsel weg. Verlauf (höchstens 500 Songs), Einstellungen und ein technisches Protokoll (Songtitel und übersprungene Abschnitte mit Uhrzeit) werden auf dem Gerät gespeichert. Die Erkennung von Sprache und Werbung läuft vollständig auf dem Gerät. Die App benutzt weder Mikrofon noch Standort, Kontakte oder Werbe-ID.</span><span lang="en">The buffer holding the radio program is in memory and is gone once you quit or change the station. The history (500 songs at most), the settings and a technical log (song titles and skipped sections with their time) are stored on the device. Speech and ads are detected entirely on the device. The app uses neither the microphone nor your location, contacts or advertising ID.</span></p>
+<h3><span lang="de">Radiosender</span><span lang="en">Radio stations</span></h3>
+<p><span lang="de">Zum Hören verbindet sich die App direkt mit dem Server des gewählten Senders, für Logos auch mit der Adresse, die beim Sender hinterlegt ist. Der Betreiber sieht dabei wie bei jedem Internetradio deine IP-Adresse, den Zeitpunkt und den Namen der App. Dafür gelten seine Datenschutzhinweise.</span><span lang="en">To play a station, the app connects directly to that station's server, and for logos to the address given for the station. As with any internet radio, the operator sees your IP address, the time and the app's name. The operator's own privacy policy applies.</span></p>
+<p><span lang="de">Die App versucht immer zuerst eine verschlüsselte Verbindung (HTTPS). Bietet ein Sender sie nicht an, wird sein Programm unverschlüsselt übertragen. Andere im selben Netz könnten dann sehen, welchen Sender du hörst.</span><span lang="en">The app always tries an encrypted connection (HTTPS) first. If a station does not offer one, its program is sent unencrypted. Others on the same network could then see which station you listen to.</span></p>
+<h3><span lang="de">Shazam (Apple)</span><span lang="en">Shazam (Apple)</span></h3>
+<p><span lang="de">Ist die Shazam-Erkennung eingeschaltet, berechnet die App während des Pufferns alle paar Sekunden aus dem Radioprogramm eine Signatur und schickt sie an Apple, um den Song zu finden. Die Signatur ist kein Ton und lässt sich nicht in Ton zurückverwandeln. Cover werden von Apples Servern geladen. In den Einstellungen kannst du Shazam ausschalten. Es gilt <a href="https://www.apple.com/legal/privacy/">Apples Datenschutzrichtlinie</a>.</span><span lang="en">If Shazam recognition is on, the app computes a signature from the radio program every few seconds while buffering and sends it to Apple to find the song. The signature is not audio and cannot be turned back into audio. Covers are loaded from Apple's servers. You can turn Shazam off in the settings. <a href="https://www.apple.com/legal/privacy/">Apple's privacy policy</a> applies.</span></p>
+<h3><span lang="de">Sendersuche</span><span lang="en">Station search</span></h3>
+<p><span lang="de">Suchst du einen Sender, gehen dein Suchbegriff und deine IP-Adresse an das freie Verzeichnis <a href="https://www.radio-browser.info">radio-browser.info</a>. Ohne Suche gibt es keine Verbindung dorthin.</span><span lang="en">When you search for a station, your search term and IP address go to the open directory <a href="https://www.radio-browser.info">radio-browser.info</a>. Without a search there is no connection to it.</span></p>
+<h3><span lang="de">iCloud</span><span lang="en">iCloud</span></h3>
+<p><span lang="de">Bist du bei iCloud angemeldet, gleicht die App Sender, Ordner, Favoriten und die gelernte Titelverzögerung der Sender über dein iCloud-Konto zwischen deinen Geräten ab. Verlauf und Einstellungen werden nicht abgeglichen. Wir haben keinen Zugriff darauf. Abschalten kannst du das in den iCloud-Einstellungen deines Geräts.</span><span lang="en">If you are signed in to iCloud, the app syncs stations, folders, favorites and each station's learned title delay between your devices through your iCloud account. History and settings are not synced. We have no access to any of it. You can turn this off in your device's iCloud settings.</span></p>
+<h3><span lang="de">Updates (nur Mac-Version von GitHub)</span><span lang="en">Updates (Mac version from GitHub only)</span></h3>
+<p><span lang="de">Die Mac-App fragt einmal am Tag bei GitHub nach einer neuen Version. GitHub, Inc. (USA) sieht dabei deine IP-Adresse. In den Einstellungen lässt sich das ausschalten.</span><span lang="en">The Mac app asks GitHub once a day whether there is a new version. GitHub, Inc. (USA) sees your IP address. You can turn this off in the settings.</span></p>
+<h3><span lang="de">Diese Website</span><span lang="en">This website</span></h3>
+<p><span lang="de">Die Seite liegt auf GitHub Pages. GitHub verarbeitet beim Aufruf technisch notwendige Zugriffsdaten wie die IP-Adresse, um sie auszuliefern und abzusichern. Wir setzen keine Cookies und keine Analyse ein. Nur die gewählte Sprache bleibt in deinem Browser gespeichert.</span><span lang="en">The site is hosted on GitHub Pages. On a visit GitHub processes technically necessary access data such as the IP address to deliver and secure it. We use no cookies and no analytics. Only the language you choose is kept in your browser.</span></p>
+<h3><span lang="de">Rechtsgrundlagen</span><span lang="en">Legal bases</span></h3>
+<p><span lang="de">Die Verbindungen sind nötig, damit die App das tut, was du verlangst (Art. 6 Abs. 1 lit. b DSGVO). Update-Suche und Auslieferung der Website beruhen auf unserem berechtigten Interesse an einer sicheren, aktuellen App und Website (Art. 6 Abs. 1 lit. f DSGVO). Schreibst du uns, verarbeiten wir deine Angaben nur, um zu antworten.</span><span lang="en">The connections are needed for the app to do what you ask of it (Art. 6(1)(b) GDPR). The update check and the delivery of the website rest on our legitimate interest in a secure, current app and website (Art. 6(1)(f) GDPR). If you write to us, we process what you send only to answer you.</span></p>
+<h3><span lang="de">Löschen</span><span lang="en">Deleting data</span></h3>
+<p><span lang="de">Den Verlauf leerst du in der App. Löschst du die App vom iPhone, sind alle lokalen Daten weg. Auf dem Mac liegen sie in <code>~/Library/Application Support/SmartRadioPlayer</code> und <code>~/Library/Logs/SmartRadioPlayer</code>. Die abgeglichenen Sender löschst du, indem du sie in der App entfernst.</span><span lang="en">You can clear the history in the app. Deleting the app from the iPhone removes all local data. On the Mac it is in <code>~/Library/Application Support/SmartRadioPlayer</code> and <code>~/Library/Logs/SmartRadioPlayer</code>. To delete synced stations, remove them in the app.</span></p>
+<h3><span lang="de">Deine Rechte</span><span lang="en">Your rights</span></h3>
+<p><span lang="de">Du hast das Recht auf Auskunft, Berichtigung, Löschung, Einschränkung der Verarbeitung, Datenübertragbarkeit und Widerspruch (Art. 15–21 DSGVO). Du kannst dich außerdem bei einer Aufsichtsbehörde beschweren, etwa beim Landesbeauftragten für den Datenschutz und die Informationsfreiheit Baden-Württemberg.</span><span lang="en">You have the right of access, rectification, erasure, restriction, portability and objection (Art. 15–21 GDPR). You may also complain to a supervisory authority, such as the data protection commissioner of Baden-Württemberg.</span></p>
+<p class="note"><span lang="de">Stand: Dezember 2026</span><span lang="en">As of December 2026</span></p>
+</div></div></main>
+<footer><div class="wrap"><span>© 2026 Rummeyer Consulting GmbH · <a href="index.html">Smart Radio Player</a></span></div></footer>
+<script>
+  const root = document.documentElement;
+  function setLang(lang) {
+    root.dataset.lang = lang; root.lang = lang;
+    document.querySelectorAll('.langs button').forEach((b) => b.setAttribute('aria-pressed', String(b.dataset.set === lang)));
+    document.title = (lang === 'en' ? 'Privacy' : 'Datenschutz') + ' – Smart Radio Player';
+  }
+  let saved = null;
+  try { saved = localStorage.getItem('srp-site-lang'); } catch (e) { /* private mode */ }
+  setLang(saved || ((navigator.language || 'de').toLowerCase().startsWith('de') ? 'de' : 'en'));
+  document.querySelectorAll('.langs button').forEach((b) => b.addEventListener('click', () => {
+    setLang(b.dataset.set);
+    try { localStorage.setItem('srp-site-lang', b.dataset.set); } catch (e) { /* private mode */ }
+  }));
+</script>
+</body>
+</html>

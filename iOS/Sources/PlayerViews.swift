@@ -113,12 +113,14 @@ struct PlayerView: View {
                 }
 
                 HStack(spacing: 0) {
-                    Button { radio.recognizeNow() } label: {
-                        Image(systemName: "shazam.logo.fill")
-                            .foregroundStyle(now.recognized ? shazamBlue : Color.secondary)
-                            .symbolEffect(.pulse, isActive: radio.isRecognizing)
+                    if !RadioController.isDemo {
+                        Button { radio.recognizeNow() } label: {
+                            Image(systemName: "shazam.logo.fill")
+                                .foregroundStyle(now.recognized ? shazamBlue : Color.secondary)
+                                .symbolEffect(.pulse, isActive: radio.isRecognizing)
+                        }
+                        .frame(maxWidth: .infinity)
                     }
-                    .frame(maxWidth: .infinity)
                     if let link = now.link {
                         Link(destination: link) { Image(systemName: "music.note.list") }
                             .frame(maxWidth: .infinity)

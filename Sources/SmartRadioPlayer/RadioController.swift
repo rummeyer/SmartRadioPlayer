@@ -153,6 +153,12 @@ final class RadioController: ObservableObject {
         engine.cutMargin = cutMargin
         titleDelay = TitleDelay(samples: station.titleDelays ?? [])
         player.setVolume(effectiveVolume)
+        #if DEBUG && os(iOS)
+        if let artwork = defaults.string(forKey: "demoArtwork") {
+            loadDemo(artwork: URL(fileURLWithPath: artwork))
+            return
+        }
+        #endif
         if defaults.bool(forKey: SettingsKey.clearHistoryOnLaunch) {
             saveHistory()      // leer
         } else {
@@ -170,6 +176,15 @@ final class RadioController: ObservableObject {
     }
 
     private static let wasPlayingKey = "wasPlaying"
+
+    /// App-Store-Screenshots mit erfundenen Inhalten: ohne fremde Logos.
+    static var isDemo: Bool {
+        #if DEBUG
+        UserDefaults.standard.string(forKey: "demoArtwork") != nil
+        #else
+        false
+        #endif
+    }
 
 
     private static func makePipeline(for station: StationProfile, mode: SkipMode)
@@ -1121,6 +1136,72 @@ final class RadioController: ObservableObject {
     #endif
 }
 
+#if DEBUG && os(iOS)
+extension RadioController {
+    /// Erfundene Sender und Songs für App-Store-Screenshots (Startargument `-demoArtwork <Ordner>`, siehe
+    /// scripts/store-screenshots.sh). Nichts wird geladen, gespeichert oder abgeglichen; Puffer, Abschnitte und
+    /// Überspringen rechnet die echte Engine.
+    private func loadDemo(artwork: URL) {
+        let german = Bundle.main.preferredLocalizations.first == "de"
+        func image(_ name: String) -> URL { artwork.appendingPathComponent(name + ".png") }
+        func demo(_ id: String, _ name: String, folder: String? = nil, favorite: Bool = false) -> StationProfile {
+            StationProfile(id: id, name: name, streamURL: URL(string: "https://example.com/\(id)")!, artworkURL: image(id),
+                           folder: folder, isFavorite: favorite, adTitlePatterns: ["^(Werbung|Commercials)$"])
+        }
+        let quiet = german ? "Zum Arbeiten" : "For Work", evening = german ? "Abends" : "Evenings"
+        folders = [quiet, evening]
+        stations = [demo("s1", "Kupferwelle", favorite: true), demo("s2", "Funkelfunk"),
+                    demo("s3", german ? "Radio Morgentau" : "Radio Morningdew", favorite: true),
+                    demo("s4", german ? "Kaktus & Klavier" : "Cactus & Keys"),
+                    demo("s5", german ? "Papiermond" : "Papermoon Radio", favorite: true),
+                    demo("s6", "Station 6", folder: quiet), demo("s7", "Station 7", folder: quiet),
+                    demo("s8", "Station 8", folder: evening)]
+        station = stations[0]
+        (engine, recorder, player) = Self.makePipeline(for: station, mode: .skip)
+
+        let ads = german ? "Werbung" : "Commercials"
+        let songs: [(title: String, artist: String, length: Double)] = german
+            ? [("Laternen im Regen", "Jonna Falkenried", 214), ("Zweites Frühstück", "Die Dachbodenband", 187), (ads, "", 96),
+               ("Sommer auf Kassette", "Milo Sandkorn", 241), ("Nachtzug nach Irgendwo", "Tilda Wolkenstein", 263),
+               ("Papierflieger", "Ostwindquartett", 198), (ads, "", 124), ("Kaffee um drei", "Nele Birnbaum", 226),
+               ("Zwischen den Wellen", "Arvid Moosgrün", 252), ("Letzte Straßenbahn", "Die Dachbodenband", 205)]
+            : [("Lanterns in the Rain", "Jonna Falkenried", 214), ("Second Breakfast", "The Attic Lights Club", 187), (ads, "", 96),
+               ("Summer on Cassette", "Milo Sandkorn", 241), ("Night Train to Somewhere", "Tilda Cloudstone", 263),
+               ("Paper Planes at Dawn", "Eastwind Four", 198), (ads, "", 124), ("Coffee at Three", "Nele Pearwood", 226),
+               ("Between the Tides", "Arvid Mossgreen", 252), ("Last Tram Home", "The Attic Lights Club", 205)]
+        guard let frame = AudioFrame.silent(header: [0xFF, 0xFB, 0x90, 0x64]) else { return }
+        for song in songs {
+            engine.ingest(title: song.artist.isEmpty ? song.title : "\(song.artist) - \(song.title)")
+            engine.ingest(frames: Array(repeating: frame, count: Int(song.length / frame.duration)))
+        }
+        let times = engine.snapshot().titleEvents.map(\.time)
+        engine.addSpeechSegment(start: times[4] + 2, end: times[4] + 31)
+        // Bis in den siebten Song spielen und dabei wirklich überspringen.
+        engine.startPlayback(delay: engine.snapshot().liveTime)
+        while let now = engine.snapshot().playTime, now < times[5] + 74 { _ = engine.nextFrames(maxBytes: .max, maxPackets: 200) }
+
+        snapshot = engine.snapshot()
+        // Passend zur Uhrzeit in der Statusleiste: Gehört wird um 9:41.
+        let heard = Calendar.current.date(bySettingHour: 9, minute: 41, second: 20, of: Date()) ?? Date()
+        let live = heard.addingTimeInterval(-(times[5] + 74 - snapshot.liveTime))
+        recentEvents = engine.drainEvents().map {
+            LoggedEvent(date: live.addingTimeInterval($0.event.streamTime - snapshot.liveTime), event: $0.event)
+        }.filter { $0.date <= heard }.sorted { $0.date > $1.date }
+        for (i, song) in songs.enumerated() where !song.artist.isEmpty {
+            let track = RecognizedTrack(title: song.title, artist: song.artist, artworkURL: image("c\(i)"),
+                                        appleMusicURL: nil, webURL: nil, shazamID: "demo\(i)")
+            recognized[times[i]] = track
+            guard i <= 5 else { continue }
+            history.insert(HistoryItem(date: heard.addingTimeInterval(times[i] - times[5] - 74), stationID: station.id,
+                                       stationName: station.name, streamTitle: "\(song.artist) - \(song.title)",
+                                       eventTime: times[i], track: track, session: sessionID, duration: i < 5 ? song.length : nil), at: 0)
+        }
+        connection = .streaming
+        playWhenReady = false
+        isPlaying = true
+    }
+}
+#endif
 
 /// Audioausgabe: AirPlay-fähig über AVPlayer (Standard) oder direkt über eine AudioQueue
 /// (geringste Verzögerung, aber ohne AirPlay-Auswahl in der App).
