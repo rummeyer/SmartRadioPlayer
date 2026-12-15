@@ -57,8 +57,8 @@ The bar at the bottom is always there, whichever tab is open.
 |---|---|
 | ⏮ / ⏭ | **Previous / next track.** Back restarts the current song once it has played for more than 10 seconds; within its first 10 seconds it goes to the start of the previous song. Next only works when the next song is already in the buffer, otherwise it is greyed out. Sections without music are skipped either way. |
 | ↺30 / ↻30 | 30 seconds back or forward. |
-| ▶︎ / ❚❚ | Play and pause. Pausing never stops the recording, so the head start grows while you are away. |
-| ⏺ | **Recording on or off.** Blinks red while the station is being recorded; a click stops recording and the download, and it turns black. Playback is not affected: it goes on from the buffer. If you listen to its end, recording turns itself back on and you hear the station live. |
+| ▶︎ / ❚❚ | Play and pause. Pausing doesn't stop the recording, so the head start grows while you are away. |
+| ⏺ | **Recording on or off.** Blinks red while the station is being recorded; a click stops recording and the download, and it turns black (white in dark mode). See [Stopping the recording](#stopping-the-recording). |
 | Cover | The song's cover from Shazam, or the station logo. A click opens the [mini player](#mini-player). |
 | Title | What is playing now, as Shazam knows it or as the station sends it. While there is no music it shows the station name and *Buffering…* |
 | **LIVE** / **−12:30** | How far behind live you are. Red **LIVE** means you are at the live edge. A click jumps there. |
@@ -67,8 +67,16 @@ The bar at the bottom is always there, whichever tab is open.
 | ♫ | Opens the song in Apple Music (or Shazam, see Settings). |
 | Sliders | Quick settings: what to do when there's no music (Off, Mute, Skip), the head start, *Restart with Head Start*, Shazam on or off, and the way to Settings. |
 | AirPlay | Picks where the sound goes, a HomePod for example. |
-| 🔈 and slider | Volume. A click on the speaker mutes and unmutes. |
+| 🔈 and slider | Volume. A click on the speaker mutes and unmutes. Over AirPlay a change takes a few seconds to be heard (macOS 14.2 or later). |
 | Timeline | The whole buffer, live at the right. Red sections contain no music. A click jumps to that point. |
+
+#### Stopping the recording
+
+The app records from the moment it starts, so it downloads all the time, also while paused. To stop that, press the record button, ⌘. or *Stop Recording* in the *Playback* menu or the menu bar icon.
+
+- **What you hear doesn't change.** Play and pause work as before, from what is already in the buffer. The head start shrinks as you listen.
+- **At the end of the buffer** the app starts recording again by itself, so the music goes on live. That also means: if you stop recording while listening at **LIVE**, it comes back on within moments. Pause first to keep it off.
+- **Press the button again** to resume recording at any time. Choosing another station starts recording too.
 
 ### Home
 
@@ -181,7 +189,7 @@ The same radio also runs on the iPhone (iOS 17 or later), built from the same co
 ### Player
 
 - **Mini player.** A bar above the tab bar with cover, title, play and next track, as in Apple Music. On iOS 26.1 and later it sits in the tab bar's own accessory slot and shrinks with it when you scroll; before that it floats just above the tab bar.
-- **Full player.** A tap on the mini player opens it: the large cover (song cover from Shazam, otherwise the station logo) on a blurred background, the favorite star, the buffer bar (tap or drag to jump, red parts contain no music), the head start and the **LIVE** badge, previous/next track, ±30 seconds, play and pause. The record button below the buffer bar blinks red while recording; a tap stops recording and the download and turns it black, without touching playback. Below: Shazam (blue once recognized), the Apple Music link, AirPlay and the quick settings.
+- **Full player.** A tap on the mini player opens it: the large cover (song cover from Shazam, otherwise the station logo) on a blurred background, the favorite star, the buffer bar (tap or drag to jump, red parts contain no music), the head start and the **LIVE** badge, previous/next track, ±30 seconds, play and pause. The record button below the buffer bar blinks red while recording; a tap stops recording and the download and turns it black (white in dark mode), without touching playback, just [as on the Mac](#stopping-the-recording). Below: Shazam (blue once recognized), the Apple Music link, AirPlay and the quick settings.
 - **Settings.** What to do when there's no music (Off, Mute, Skip), recognizing talk by its sound, the head start and *Restart with Head Start*; Shazam on or off and whether songs open in Apple Music or Shazam; playing the last station on launch.
 
 ### On the phone
@@ -288,6 +296,7 @@ All in Swift, with no dependencies.
 - **`SmartRadioCore`** holds the stream client, the MP3 frame parser, the buffer, the detection and the outputs. **`SmartRadioPlayer`** is the SwiftUI app.
 - **Playback.** The cleaned-up MP3 frames go either to an `AVPlayer` through a small HTTP server on `127.0.0.1` (the default, so AirPlay works) or straight to macOS's decoder through an `AudioQueue`.
 - **Skipping and muting.** Skipping moves the cursor in the buffer. Muting swaps frames for silent ones of the same length, so playback never stops.
+- **Volume over AirPlay.** macOS ignores an app's player volume there, so the app lowers the gain stored in each MP3 frame instead, without decoding it.
 - **Buffer size.** Behind the play position the buffer keeps as much as it can hold ahead, so you can go back as far as forward. At most that is about four hours in all.
 
 ## Limits
