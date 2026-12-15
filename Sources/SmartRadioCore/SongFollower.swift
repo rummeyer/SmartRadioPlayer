@@ -130,6 +130,19 @@ public struct SongFollower: Sendable {
         return end
     }
 
+    /// Was zwischen dem errechneten Ende eines Songs und dem Anfang des nächsten als Lücke gilt. Kürzer ist es
+    /// Ungenauigkeit oder eine Blende, länger könnte ein Song dazwischen liegen, den niemand gemeldet hat.
+    static let gapLength = 6.0...90.0
+
+    /// Der nächste Song beginnt nachweislich erst bei `start`, der vorige war aber schon vorher zu Ende:
+    /// der Bereich dazwischen (Moderation, Werbung, Jingles). `nil`, wenn sie aneinander anschließen.
+    public func gap(before start: Double, windowLength: Double) -> ClosedRange<Double>? {
+        guard let song = [current, previous].compactMap({ $0 }).first(where: { $0.start < start - 20 && $0.lastHeard < start }),
+              song.hits >= 2, let end = song.computedEnd(windowLength: windowLength),
+              Self.gapLength.contains(start - end) else { return nil }
+        return end...start
+    }
+
     /// Wo ein Song beginnt, den Shazam nicht kennt: wo der vorige endet, sonst frühestens dort,
     /// wo der vorige zuletzt zu hören war.
     /// `delay`: übliche Verspätung des Senders. `nil`, solange sich nichts Besseres als die Meldung sagen lässt.
@@ -141,6 +154,8 @@ public struct SongFollower: Sendable {
             guard let lastProbe, lastProbe >= announced else { return nil }
             // Am genauesten: Anfang und Länge des vorigen Songs sind bekannt.
             if let end = current.computedEnd(windowLength: windowLength) {
+                // Meldet der Sender verlässlich gleich spät, beginnt der neue Song erst dort: Dazwischen lief keine Musik.
+                if let delay, Self.gapLength.contains(announced - delay - end) { return announced - delay }
                 return end < announced - 1 && announced - end <= TitleDelay.maximum ? end : nil
             }
             heardUntil = current.lastHeard + windowLength

@@ -9,6 +9,10 @@ OUT="$ROOT/build/mac-screenshots"
 APP="$OUT/Demo.app"
 ART="$ROOT/build/demo-art"
 cd "$ROOT"
+if ioreg -n Root -d1 -a | grep -A1 CGSSessionScreenIsLocked | grep -q true; then
+  echo "Der Bildschirm ist gesperrt: so entstehen keine brauchbaren Bilder." >&2
+  exit 1
+fi
 swift build
 swift scripts/demo-art.swift "$ART"
 rm -rf "$OUT"

@@ -250,6 +250,7 @@ The app combines three sources:
    - matches one of the station's own rules.
 2. **The sound itself.** Apple's on-device sound classifier ([SoundAnalysis](https://developer.apple.com/documentation/soundanalysis)) checks the buffer just behind live in 3-second windows. Clear speech, even over a music bed, marks a section as talk. This catches presenters who talk over a song's intro, and news or ads that leave the last song title showing. Short music stings inside talk are bridged; sections under 9 seconds are ignored. If a new title follows within 10 seconds of the talk, the section reaches up to it, as there is usually still a jingle in between. Measured on real broadcasts, songs (sung ones too), film music and choirs stay well below the threshold.
 3. **Shazam as a safety net.** If Shazam recognizes a song inside a section marked as no music, that section ends right there and the song becomes the title. Stations that send no titles, or leave their own name showing while music plays, get their song titles this way: the app listens again about every 5 seconds.
+4. **The gap between two songs.** Shazam knows when a song ends, but not whether the next one starts right away. So the app checks: if talk follows, even briefly, or if the next song really starts later, the part in between is skipped, even when it doesn't sound like talk, such as an ad with music.
 
 All of it runs ahead of what you hear, so the decision is made long before playback gets there.
 

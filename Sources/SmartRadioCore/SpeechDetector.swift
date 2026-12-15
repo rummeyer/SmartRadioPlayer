@@ -64,6 +64,32 @@ public final class SpeechDetector: @unchecked Sendable {
         }
     }
 
+    /// So bald nach einem errechneten Songende muss Sprache beginnen, um zum Übergang zu gehören;
+    /// davor liegt oft noch ein Jingle oder der Ausklang.
+    public static let leadIn = 12.0
+
+    /// Sprache am Übergang zweier Songs. `boundary` ist nur errechnet (Ende des vorigen Songs): Folgt dort Moderation
+    /// oder Werbung, beginnt der nächste Song erst danach. Anders als mitten im Song zählt hier auch kurze Sprache,
+    /// und Musikbetten bis 8 s trennen nicht. `open`: Die Sprache kann noch weitergehen.
+    public static func transition(_ windows: [Window], at boundary: Double) -> (block: ClosedRange<Double>?, open: Bool) {
+        let windows = windows.filter { $0.end > boundary }.sorted { $0.start < $1.start }
+        guard let analyzed = windows.last?.end else { return (nil, true) }
+        var first: Double?, last = boundary, count = 0, clear = false
+        for w in windows where w.isSpeech {
+            guard w.start <= (first == nil ? boundary + leadIn : last + 8) else { break }
+            if first == nil { first = max(w.start, boundary) }
+            last = w.end
+            count += 1
+            clear = clear || w.music < 0.5
+        }
+        let open = analyzed < last + 8
+        guard let first else { return (nil, analyzed < boundary + leadIn + windowDuration) }
+        // Gesang klingt einzelne Fenster lang wie Sprache (gemessen: 0,64 bei Musik 0,66): Eines allein zählt nur ohne Musik.
+        guard clear || count >= 2 else { return (nil, open) }
+        // Was zwischen Songende und Sprache liegt, ist höchstens ein Ausklang.
+        return ((first - boundary <= 5 ? boundary : first)...last, open)
+    }
+
     /// Zusammenhängende Sprachabschnitte: kurze Musikfetzen (Jingle-Akzente) bis `bridge` Sekunden
     /// werden überbrückt, Abschnitte unter `minDuration` verworfen. Ein Abschnitt, der bis ans Ende
     /// der Fenster reicht, ist noch nicht abgeschlossen und wird nicht geliefert.

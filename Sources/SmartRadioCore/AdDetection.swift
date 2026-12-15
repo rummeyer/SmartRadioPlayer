@@ -75,6 +75,9 @@ public struct AdSegmentTracker {
     public var exactAdTitles: Set<String> = []
     private var nextID = 1
     private var suppressed = false
+    /// Alles, was am Klang als „keine Musik“ erkannt wurde. Ein errechneter Songanfang kann zu früh liegen:
+    /// Werden Abschnitte danach gekürzt, bleibt die Sprache trotzdem draußen (`restoreDetected`).
+    private var detected: [ClosedRange<Double>] = []
     /// Zuletzt am Klang erkannter Abschnitt (für `extendDetected`).
     private var lastDetectedID: Int?
 
@@ -142,6 +145,7 @@ public struct AdSegmentTracker {
         guard let i = openIndex else { return [] }
         if time - segments[i].detectedAt < minDuration {
             let s = segments.remove(at: i)
+            restoreDetected()
             return [.discarded(s, reason: "kürzer als \(Int(minDuration)) s")]
         }
         segments[i].end = time + endPadding
@@ -151,11 +155,18 @@ public struct AdSegmentTracker {
     /// Fügt einen am Klang erkannten, abgeschlossenen Abschnitt ohne Musik hinzu (z. B. Moderation).
     /// Liegt er komplett in einem bekannten Abschnitt, passiert nichts.
     /// `titleChanges`: Zeiten der schon bekannten Titelwechsel, siehe `titleGap`.
+    /// Beginnt er wie ein schon erkannter, wächst dieser nur: Lange Sprache wird gemeldet, während sie noch läuft.
     public mutating func addDetected(start: Double, end detectedEnd: Double, title: String,
                                      titleChanges: [Double] = []) -> [TrackerChange] {
         let end = titleChanges.first { $0 > detectedEnd && $0 <= detectedEnd + Self.titleGap } ?? detectedEnd
-        guard end > start,
-              !segments.contains(where: { $0.start <= start && ($0.end ?? .infinity) >= end }) else { return [] }
+        guard end > start else { return [] }
+        detected.removeAll { $0.lowerBound == start && $0.upperBound <= detectedEnd }
+        detected.append(start...max(start, detectedEnd))
+        if let i = segments.firstIndex(where: { $0.id == lastDetectedID && $0.start == start }), let old = segments[i].end {
+            segments[i].end = max(old, end)
+            return []
+        }
+        guard !segments.contains(where: { $0.start <= start && ($0.end ?? .infinity) >= end }) else { return [] }
         let segment = AdSegment(id: nextID, start: start, end: end, title: title, detectedAt: start)
         lastDetectedID = segment.id
         nextID += 1
@@ -184,6 +195,27 @@ public struct AdSegmentTracker {
             else if end == time + endPadding { segments[i].end = start + endPadding }
         }
         extendDetected(to: start)
+        restoreDetected()
+    }
+
+    /// Erkannte Sprache, die kein Abschnitt mehr abdeckt, wieder eintragen.
+    private mutating func restoreDetected() {
+        for range in detected where !segments.contains(where: {
+            $0.start <= range.lowerBound && ($0.end ?? .infinity) >= range.upperBound
+        }) {
+            segments.append(AdSegment(id: nextID, start: range.lowerBound, end: range.upperBound,
+                                      title: "Sprache", detectedAt: range.lowerBound))
+            nextID += 1
+        }
+        segments.sort { $0.start < $1.start }
+    }
+
+    /// Wo nach einem errechneten Songende wirklich Musik beginnt: hinter der Sprache, die dort oder kurz danach kommt.
+    public func musicStart(after time: Double) -> Double {
+        var start = time
+        for range in detected.sorted(by: { $0.lowerBound < $1.lowerBound })
+        where range.upperBound > start && range.lowerBound <= start + SpeechDetector.leadIn { start = range.upperBound }
+        return start
     }
 
     /// Beendet den offenen Block von außen (z. B. weil Shazam Musik erkennt, der Sender aber den
@@ -193,10 +225,13 @@ public struct AdSegmentTracker {
         suppressed = true
         if time - segments[i].detectedAt < minDuration {
             let s = segments.remove(at: i)
+            restoreDetected()
             return [.discarded(s, reason: "Musik erkannt")]
         }
         segments[i].end = time
-        return [.closed(segments[i])]
+        let closed = segments[i]
+        restoreDetected()
+        return [.closed(closed)]
     }
 
     /// Verwirft offene Blöcke, die unplausibel lang werden (bis zum nächsten Nicht-Werbetitel).
@@ -209,6 +244,7 @@ public struct AdSegmentTracker {
 
     public mutating func prune(before time: Double) {
         segments.removeAll { ($0.end ?? .infinity) < time }
+        detected.removeAll { $0.upperBound < time }
     }
 }
 

@@ -119,6 +119,11 @@ final class RadioController: ObservableObject {
     private var speechWindows: [SpeechDetector.Window] = []
     private var speechBusy = false
     private var speechCommittedUntil = 0.0
+    /// Songanfänge, die nur aus dem Ende des vorigen Songs folgen: Dort kann noch Moderation oder Werbung kommen.
+    private var assumedStarts: Set<Double> = []
+    /// So lange bleiben die Klangfenster erhalten: Der Sender meldet den Titel oft erst lange nach dem Übergang.
+    private static let speechMemory = 180.0
+    private var detectsSpeech: Bool { UserDefaults.standard.object(forKey: SettingsKey.detectSpeech) as? Bool ?? true }
     /// Wechselt mit jedem neuen Puffer (Senderwechsel, Neustart) – Streamzeiten gelten nur innerhalb einer Sitzung.
     private(set) var sessionID = UUID()
 
@@ -299,6 +304,7 @@ final class RadioController: ObservableObject {
         if isPlaying, isStreamingPaused, let delay = snapshot.delay, delay < 0.5 { resumeStreaming() }
         mergeAnnouncedSongs()
         placeUnknownSongs()
+        checkTransitions()
         updateHistory()
         fillHistoryDurations()
         scheduleRecognition()
@@ -350,6 +356,7 @@ final class RadioController: ObservableObject {
                     store(found.track, for: event)
                     if let start = found.start, start <= event.announced + 11 {
                         addTitleDelay(event.announced - start)
+                        skipGap(before: start)
                         moveTitle(event, to: start, located: true)
                     }
                 }
@@ -429,7 +436,37 @@ final class RadioController: ObservableObject {
             guard let start = follower.startOfUnknownSong(announced: event.announced, after: recognized[previous.time],
                                                           delay: titleDelay.estimate, windowLength: Self.probeLength)
             else { continue }
-            if moveTitle(event, to: start, located: false) { return }      // Streamzeiten haben sich geändert
+            // Erst prüfen, ob dort wirklich Musik beginnt und nicht Moderation oder Werbung.
+            var music = start
+            if detectsSpeech {
+                let (block, open) = SpeechDetector.transition(speechWindows, at: start)
+                if open { continue }
+                if let block { engine.addSpeechSegment(start: block.lowerBound, end: block.upperBound) }
+                music = engine.musicStart(after: start)
+            }
+            guard music < event.announced - 1 else { continue }
+            if titleDelay.estimate != nil { skipGap(before: music) }
+            if moveTitle(event, to: music, located: false) { return }      // Streamzeiten haben sich geändert
+        }
+    }
+
+    /// Schließt der Song bei `start` nicht an den vorigen an, lief dazwischen keine Musik – auch wenn der Klang
+    /// nicht eindeutig nach Sprache klingt (Werbung mit Musik).
+    private func skipGap(before start: Double) {
+        guard let gap = follower.gap(before: start, windowLength: Self.probeLength),
+              !snapshot.titleEvents.contains(where: { !$0.isAd && $0.time > gap.lowerBound + 1 && $0.time < start - 1 }) else { return }
+        engine.addSpeechSegment(start: gap.lowerBound, end: gap.upperBound)
+        engine.note("Lücke zwischen zwei Songs: \(Int(gap.upperBound - gap.lowerBound)) s")
+    }
+
+    /// Ein Songanfang, der nur aus dem Ende des vorigen Songs folgt, sagt nicht, ob dort schon Musik läuft:
+    /// Folgt Moderation oder Werbung, wird sie zum übersprungenen Abschnitt.
+    private func checkTransitions() {
+        guard detectsSpeech else { return }
+        for start in assumedStarts {
+            let (block, open) = SpeechDetector.transition(speechWindows, at: start)
+            if let block { engine.addSpeechSegment(start: block.lowerBound, end: block.upperBound) }
+            if !open { assumedStarts.remove(start) }
         }
     }
 
@@ -523,7 +560,11 @@ final class RadioController: ObservableObject {
                         let start = place?.track.isSameSong(as: song.track) == true ? place?.start : nil
                         // Beim Einstieg mitten im Song beginnt er mit dem Puffer: Daraus lässt sich keine Verspätung lernen.
                         let exact = start.map { abs($0 - song.start) <= 2 } ?? false
-                        let fallback = follower.startAfterPrevious(windowLength: Self.probeLength) ?? song.firstHeard
+                        let end = follower.startAfterPrevious(windowLength: Self.probeLength)
+                        if start == nil, let end { assumedStarts.insert(end) }
+                        // Nach Moderation oder Werbung beginnt er erst dort, spätestens aber, wo er zu hören war.
+                        let fallback = end.map { min(engine.musicStart(after: $0), max($0, song.firstHeard)) } ?? song.firstHeard
+                        if let start { skipGap(before: start) }
                         songHeard(song.track, at: start ?? fallback, located: start != nil, exact: exact)
                     }
                 }
@@ -574,6 +615,11 @@ final class RadioController: ObservableObject {
             let stillHeard = follower.current.map { $0.track.isSameSong(as: track) && $0.lastHeard >= event.announced } ?? false
             let sameSong = recognized[event.time]?.isSameSong(as: track)
                 ?? (stillHeard || Self.track(track, matches: event.title))
+            // Nur vermuteter Anfang, der Sender meldet aber verlässlich gleich spät: Davor lief keine Musik.
+            if sameSong, !locatedSongs.contains(heard.time), let delay = titleDelay.estimate {
+                let heardFrom = follower.current.flatMap { $0.track.isSameSong(as: track) ? $0.firstHeard : nil }
+                skipGap(before: min(event.announced - delay, heardFrom ?? .infinity))
+            }
             guard sameSong, event.announced - heard.time <= TitleDelay.maximum,
                   moveTitle(event, to: heard.time, located: true) else { continue }
             if locatedSongs.contains(heard.time) { addTitleDelay(event.announced - heard.time) }
@@ -853,10 +899,10 @@ final class RadioController: ObservableObject {
     /// Analysiert neu eingetroffenes Audio in Stücken von 15–60 s auf Sprache und meldet abgeschlossene
     /// Sprachabschnitte als „keine Musik“. Läuft am Live-Ende, also weit vor der Wiedergabe.
     private func analyzeSpeech() {
-        guard !speechBusy, UserDefaults.standard.object(forKey: SettingsKey.detectSpeech) as? Bool ?? true else { return }
+        guard !speechBusy, detectsSpeech else { return }
         let s = snapshot
         let from = max(speechAnalyzedUntil, s.oldestTime)
-        guard s.liveTime - from >= 15 else { return }
+        guard s.liveTime - from >= 9 else { return }
         let to = min(s.liveTime, from + 60)
         let frames = engine.audio(from: from, to: to)
         guard !frames.isEmpty else { return }
@@ -875,8 +921,12 @@ final class RadioController: ObservableObject {
                     engine.addSpeechSegment(start: run.lowerBound, end: run.upperBound)
                     self.speechCommittedUntil = run.upperBound
                 }
-                // Nur behalten, was für einen noch offenen Abschnitt gebraucht wird.
-                let keepFrom = pending ?? (to - 6)
+                // Lange Sprache schon melden, während sie noch läuft: Sonst wäre sie bei kurzem Puffer längst zu hören.
+                if let pending, pending >= self.speechCommittedUntil,
+                   let end = self.speechWindows.last(where: \.isSpeech)?.end, end - pending >= 9 {
+                    engine.addSpeechSegment(start: pending, end: end)
+                }
+                let keepFrom = min(pending ?? to, to - Self.speechMemory)
                 self.speechWindows.removeAll { $0.end < keepFrom }
             }
         }
@@ -887,6 +937,7 @@ final class RadioController: ObservableObject {
         speechWindows.removeAll()
         speechBusy = false
         speechCommittedUntil = 0
+        assumedStarts.removeAll()
     }
 
     // MARK: Titel überspringen

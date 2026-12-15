@@ -213,6 +213,51 @@ final class DetectionTests: XCTestCase {
         XCTAssertEqual(open.pendingStart, 15)
     }
 
+    /// Nach dem errechneten Songende kommt erst Moderation: Der nächste Song beginnt dahinter.
+    func testSpeechBetweenTwoSongs() {
+        func w(_ t: Double, _ speech: Double) -> SpeechDetector.Window {
+            SpeechDetector.Window(start: t, duration: 3, speech: speech, music: 0.6)
+        }
+        func windows(speechAt: [Int], until: Int = 20) -> [SpeechDetector.Window] {
+            (0..<until).map { w(Double($0) * 3, speechAt.contains($0) ? 0.8 : 0.1) }
+        }
+        // Kurze Sprache (6 s) nach 2 s Ausklang, dann ein Musikbett und noch ein Satz.
+        var t = SpeechDetector.transition(windows(speechAt: [5, 6, 9]), at: 13)
+        XCTAssertEqual(t.block, 13...30)
+        XCTAssertFalse(t.open)
+        // Der Song beginnt sofort; Sprache viel später gehört nicht zum Übergang.
+        t = SpeechDetector.transition(windows(speechAt: [15]), at: 13)
+        XCTAssertNil(t.block)
+        XCTAssertFalse(t.open)
+        // Ein einzelnes Fenster mit Musik ist meist Gesang.
+        XCTAssertNil(SpeechDetector.transition(windows(speechAt: [5]), at: 13).block)
+        // Noch nicht weit genug geprüft.
+        XCTAssertTrue(SpeechDetector.transition(windows(speechAt: [5, 6], until: 7), at: 13).open)
+        XCTAssertTrue(SpeechDetector.transition(windows(speechAt: [], until: 6), at: 13).open)
+    }
+
+    func testDetectedSpeechSurvivesAnAssumedSongStart() {
+        // Werbetitel bis 160, Sprache darin erkannt; der Songanfang wird zu früh errechnet.
+        var t = AdSegmentTracker(profile: testProfile())
+        t.exactAdTitles = ["Werbung X"]
+        _ = t.titleChanged("Werbung X", at: 100)
+        _ = t.addDetected(start: 103, end: 140, title: "Sprache")
+        _ = t.titleChanged("A - Eins", at: 160)
+        t.titleMoved(from: 160, to: 110)
+        XCTAssertTrue(t.segments.contains { $0.contains(139) })
+        XCTAssertFalse(t.segments.contains { $0.contains(141) })
+        XCTAssertEqual(t.musicStart(after: 98), 140)
+        XCTAssertEqual(t.musicStart(after: 80), 80)
+        XCTAssertEqual(t.musicStart(after: 141), 141)
+    }
+
+    func testLongSpeechGrowsWhileItRuns() {
+        var t = AdSegmentTracker(profile: testProfile())
+        XCTAssertEqual(t.addDetected(start: 60, end: 69, title: "Sprache").count, 1)
+        XCTAssertEqual(t.addDetected(start: 60, end: 90, title: "Sprache"), [])
+        XCTAssertEqual(t.segments.map(\.end), [90])
+    }
+
     func testForceCloseEndsBlockAndSuppressesUntilTitleChange() {
         var t = AdSegmentTracker(profile: testProfile())
         _ = t.titleChanged("Games Music", at: 0)            // kein Regex-Treffer …
@@ -459,6 +504,25 @@ final class EngineTests: XCTestCase {
         XCTAssertNil(f.add(match("A", 55), window: 55))                         // halb derselbe Ton
         XCTAssertEqual(f.add(match("A", 60), window: 60)?.firstHeard, 50)
         XCTAssertNotNil(f.add(match("B", 1), window: 65, trusted: true))        // passt zum Sendertitel
+    }
+
+    /// Vom iPad: Der vorige Song endet bei 921, der Sender meldet den nächsten bei 981,7 und liegt sonst stets 30,6 s
+    /// zu spät. Der Song beginnt also erst bei 951, dazwischen lief Werbung.
+    func testGapBetweenTwoSongs() throws {
+        var f = SongFollower()
+        for w in stride(from: 745.0, through: 905, by: 10) {
+            _ = f.add(match("Crysis", w - 732.3, duration: 190.7), window: w)
+        }
+        for w in stride(from: 915.0, through: 985, by: 5) { _ = f.add(nil, window: w) }
+        let known = match("Crysis", 0).track
+        let start = try XCTUnwrap(f.startOfUnknownSong(announced: 981.7, after: known, delay: 30.6, windowLength: 10))
+        XCTAssertEqual(start, 951.1, accuracy: 0.1)
+        let gap = try XCTUnwrap(f.gap(before: start, windowLength: 10))
+        XCTAssertEqual(gap.lowerBound, 921, accuracy: 0.1)
+        XCTAssertEqual(gap.upperBound, start)
+        // Schließt der Song an, gibt es keine Lücke; ohne verlässliche Verspätung gilt das Songende.
+        XCTAssertNil(f.gap(before: 924, windowLength: 10))
+        XCTAssertEqual(try XCTUnwrap(f.startOfUnknownSong(announced: 981.7, after: known, delay: nil, windowLength: 10)), 921, accuracy: 0.1)
     }
 
     func testUnknownSongStartsWhereThePreviousOneEnded() {

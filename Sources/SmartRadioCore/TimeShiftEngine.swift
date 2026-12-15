@@ -217,6 +217,9 @@ public final class TimeShiftEngine: @unchecked Sendable {
         }
     }
 
+    /// Siehe `AdSegmentTracker.musicStart`.
+    public func musicStart(after time: Double) -> Double { lock.withLock { tracker.musicStart(after: time) } }
+
     /// Die jüngsten Frames, um das Format des Stroms zu bestimmen.
     public func recentFrames(_ count: Int = 32) -> [AudioFrame] {
         lock.withLock { (max(buffer.baseIndex, buffer.endIndex - count)..<buffer.endIndex).compactMap { buffer.frame(at: $0) } }

@@ -591,6 +591,7 @@ private struct PanelRowStyle: ButtonStyle {
 /// entlangfahren und loslassen.
 struct BufferTimeline: View {
     @EnvironmentObject private var radio: RadioController
+    @Environment(\.displayScale) private var displayScale
     @State private var hoverX: CGFloat?
     let snapshot: EngineSnapshot
     var onSeek: ((Double) -> Void)?
@@ -604,6 +605,7 @@ struct BufferTimeline: View {
     var body: some View {
         GeometryReader { geo in
             let width = geo.size.width
+            let barHeight = geo.size.height + 6      // ragt unten etwas in den Rand der Leiste
             let capacity = max(snapshot.capacity, 1)
             let x: (Double) -> CGFloat = { t in width - CGFloat((snapshot.liveTime - t) / capacity) * width }
             ZStack(alignment: .leading) {
@@ -620,12 +622,8 @@ struct BufferTimeline: View {
                         .frame(width: max(2, x1 - x0))
                         .offset(x: x0)
                 }
-                if let play = snapshot.playTime {
-                    Capsule().fill(.primary)      // folgt der Schriftfarbe: im Mini-Player weiß
-                        .frame(width: pt(3), height: geo.size.height + 6)
-                        .offset(x: x(play) - 1.5)
-                }
             }
+            .frame(height: barHeight)
             .clipShape(Capsule())
             // Der Strahl ist nur wenige Punkte hoch: Maus und Klick auch knapp darüber und darunter annehmen.
             .padding(touchMargins)
@@ -649,12 +647,13 @@ struct BufferTimeline: View {
             }
             .padding(.top, -touchMargins.top)
             .padding(.bottom, -touchMargins.bottom)
-            .overlay(alignment: .bottomLeading) {
+            .overlay(alignment: .topLeading) {
                 // Wie ein Tabstopp in Word: zeigt von unten auf die Stelle, die gerade zu hören ist.
                 if let play = snapshot.playTime {
-                    PlayheadMarker().fill(.primary)
-                        .frame(width: pt(9), height: pt(6))
-                        .offset(x: x(play) - 4.5, y: 7)
+                    PlayheadMarker().fill(.primary)      // folgt der Schriftfarbe: im Mini-Player weiß
+                        .frame(width: PlayheadMarker.width, height: barHeight + PlayheadMarker.tipHeight)
+                        // Auf ganze Bildpunkte, damit der dünne Strich scharf bleibt.
+                        .offset(x: ((x(play) - PlayheadMarker.width / 2) * displayScale).rounded() / displayScale)
                         .allowsHitTesting(false)
                 }
             }
@@ -716,10 +715,22 @@ struct BufferTimeline: View {
     }
 }
 
+/// Strich über die ganze Höhe des Strahls und Dreieck darunter, in einer Form: So sitzt der Strich immer genau
+/// auf der Spitze.
 private struct PlayheadMarker: Shape {
+    #if os(macOS)
+    static let width: CGFloat = 9
+    static let tipHeight: CGFloat = 6
+    #else
+    static let width: CGFloat = 11
+    static let tipHeight: CGFloat = 7
+    #endif
+
     func path(in rect: CGRect) -> Path {
-        Path { p in
-            p.move(to: CGPoint(x: rect.midX, y: rect.minY))
+        let tip = rect.maxY - Self.tipHeight
+        return Path { p in
+            p.addRect(CGRect(x: rect.midX - 0.5, y: rect.minY, width: 1, height: tip - rect.minY + 1))
+            p.move(to: CGPoint(x: rect.midX, y: tip))
             p.addLine(to: CGPoint(x: rect.maxX, y: rect.maxY))
             p.addLine(to: CGPoint(x: rect.minX, y: rect.maxY))
             p.closeSubpath()
