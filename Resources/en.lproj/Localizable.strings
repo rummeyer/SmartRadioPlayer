@@ -42,7 +42,7 @@
 "„%@“ löschen?" = "Delete “%@”?";
 "Der Sender wird aus deiner Liste entfernt." = "The station will be removed from your list.";
 "Ordner „%@“ löschen?" = "Delete folder “%@”?";
-"Die Sender darin bleiben erhalten und wandern auf die Startseite." = "Its stations are kept and move to Home.";
+"Alle Sender darin werden mitgelöscht, auch Favoriten." = "All stations in it are deleted too, including favorites.";
 
 /* Sender bearbeiten / hinzufügen */
 "Sender bearbeiten" = "Edit Station";

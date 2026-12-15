@@ -12,6 +12,7 @@ struct StationsView: View {
     @State private var showSettings = false
     @State private var newFolderFor: StationProfile?
     @State private var showNewFolder = false
+    @State private var folderToDelete: String?
     @State private var folderName = ""
     @AppStorage("libraryFilter") private var filter: StationFilter = .all
     /// Wechselt zum Reiter „Hinzufügen“.
@@ -49,7 +50,8 @@ struct StationsView: View {
                                     } icon: { Image(systemName: "folder") }
                                 }
                                 .swipeActions {
-                                    Button("Ordner löschen", role: .destructive) { radio.deleteFolder(folder) }
+                                    // Ohne `.destructive`: Sonst verschwindet die Zeile schon vor der Rückfrage.
+                                    Button("Ordner löschen") { folderToDelete = folder }.tint(.red)
                                 }
                             }
                             .onMove { radio.moveFolders(from: $0, to: $1) }
@@ -76,6 +78,13 @@ struct StationsView: View {
                     ContentUnavailableView("Keine Favoriten", systemImage: "star",
                                            description: Text("Wische einen Sender nach rechts oder tippe im Player auf den Stern."))
                 }
+            }
+            .alert("Ordner „\(folderToDelete ?? "")“ löschen?", isPresented: Binding(
+                get: { folderToDelete != nil }, set: { if !$0 { folderToDelete = nil } }), presenting: folderToDelete) { folder in
+                Button("Ordner löschen", role: .destructive) { radio.deleteFolder(folder) }
+                Button("Abbrechen", role: .cancel) {}
+            } message: { _ in
+                Text("Alle Sender darin werden mitgelöscht, auch Favoriten.")
             }
             .navigationTitle("Sender")
             .toolbar {

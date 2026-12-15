@@ -75,7 +75,7 @@ struct LibraryView: View {
                 folderToDelete = nil
             }
         } message: {
-            Text("Die Sender darin bleiben erhalten und wandern auf die Startseite.")
+            Text("Alle Sender darin werden mitgelöscht, auch Favoriten.")
         }
         .alert(renamingFolder == nil ? LocalizedStringKey("Neuer Ordner") : LocalizedStringKey("Ordner umbenennen"), isPresented: $showFolderAlert) {
             TextField("Name", text: $folderName)

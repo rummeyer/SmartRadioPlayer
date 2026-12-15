@@ -825,7 +825,12 @@ final class RadioController: ObservableObject {
     func deleteStation(_ id: String) {
         stations.removeAll { $0.id == id }
         persistLibrary()
-        guard id == station.id else { return }
+        leaveDeletedStation()
+    }
+
+    /// Wurde der aktuelle Sender gelöscht: ersten verbliebenen auswählen, nicht abspielen.
+    private func leaveDeletedStation() {
+        guard hasStation, !stations.contains(where: { $0.id == station.id }) else { return }
         if let next = stations.first {
             select(next)
             pause()
@@ -923,12 +928,12 @@ final class RadioController: ObservableObject {
         persistLibrary()
     }
 
-    /// Löscht den Ordner; seine Sender wandern auf die oberste Ebene.
+    /// Löscht den Ordner mit allen Sendern darin.
     func deleteFolder(_ name: String) {
         folders.removeAll { $0 == name }
-        for j in stations.indices where stations[j].folder == name { stations[j].folder = nil }
-        if station.folder == name { station.folder = nil }
+        stations.removeAll { $0.folder == name }
         persistLibrary()
+        leaveDeletedStation()
     }
 
     #if os(macOS)

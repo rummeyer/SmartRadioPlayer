@@ -82,7 +82,7 @@ The app records from the moment it starts, so it downloads all the time, also wh
 
 Your stations as tiles or as a list (the two buttons on the top right). Point at a tile to get a pencil and a bin; its context menu also has *Move to* and the favorite star.
 
-- **Your own order.** Drag a station to the edge of another one; a blue line shows where it will land. This works on the start page, in folders and among the favorites. Folders can be moved the same way. They always come before the stations.
+- **Your own order.** Drag a station to the edge of another one; a blue line shows where it will land. This works on the start page, in folders and among the favorites. Folders can be moved the same way. They always come before the stations. Deleting a folder also deletes the stations in it, after asking.
 - **Folders work as on the iPhone.** Drop a station on the middle of another one and they share a new folder. Drop a station on a folder to file it. *New Folder* makes an empty one.
 - **The filter button** (top right, as in Apple Music) shows all stations or only your favorites, sorted your own way or by name.
 - The app starts empty: add stations from the radio-browser.info directory or by stream URL, and sort them into folders.
