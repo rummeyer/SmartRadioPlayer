@@ -198,7 +198,7 @@ The same radio also runs on the iPhone and iPad (iOS or iPadOS 17 or later), bui
 
 ### iPad
 
-The iPad has the window of the Mac app, sized for fingers: the same [tabs, tiles and folders](#home), [History](#history), [No Music](#no-music) and the [player bar](#the-player-bar), full screen or in a window, upright or sideways.
+The iPad has the window of the Mac app, sized for fingers: the same [tabs, tiles and folders](#home), [History](#history), [No Music](#no-music) and the [player bar](#the-player-bar), full screen or in a window, upright or sideways. The status bar is hidden to leave the space to the app.
 
 <p align="center">
   <img src="docs/screenshot-ipad-home.png" alt="iPad, Home: folders and stations as tiles, the playing station outlined in red, and the player bar at the bottom with previous, 30 seconds back, pause, 30 seconds forward, next, cover, title, buffering button, distance to live, favorite star, settings, AirPlay and the timeline" width="780">

@@ -24,6 +24,7 @@ struct RootView: View {
     var body: some View {
         if UIDevice.current.userInterfaceIdiom == .pad && sizeClass == .regular {
             ContentView()
+                .statusBarHidden()
                 .sheet(isPresented: $showPlayer) { PlayerSheet() }
         } else {
             PhoneRootView()
