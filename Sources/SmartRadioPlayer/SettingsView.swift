@@ -22,6 +22,7 @@ private struct GeneralSettings: View {
     @AppStorage(SettingsKey.playOnLaunch) private var playOnLaunch = true
     @AppStorage(Updater.automaticKey) private var checkForUpdates = true
     @AppStorage(SettingsKey.detectSpeech) private var detectSpeech = true
+    @AppStorage(SettingsKey.clearHistoryOnLaunch) private var clearHistoryOnLaunch = false
     @AppStorage(SettingsKey.songLinkTarget) private var songLinkTarget: SongLinkTarget = .appleMusic
     @AppStorage(SettingsKey.audioOutput) private var audioOutput = PlaybackOutput.Kind.airplay.rawValue
     @State private var languageChanged = false
@@ -156,6 +157,9 @@ private struct GeneralSettings: View {
             }
 
             Section("Daten") {
+                Toggle(isOn: $clearHistoryOnLaunch) {
+                    Label("Verlauf beim Start leeren", systemImage: "clock.badge.xmark")
+                }
                 LabeledContent {
                     Button("Löschen", role: .destructive) { confirmClearHistory = true }
                 } label: {

@@ -35,6 +35,7 @@ enum SettingsKey {
     static let audioOutput = "audioOutput"
     static let miniPlayerOnTop = "miniPlayerOnTop"
     static let detectSpeech = "detectSpeech"
+    static let clearHistoryOnLaunch = "clearHistoryOnLaunch"
 }
 
 /// Aufnahme an/aus: rot blinkend, solange aufgenommen wird, sonst schwarz (im dunklen Modus weiß).

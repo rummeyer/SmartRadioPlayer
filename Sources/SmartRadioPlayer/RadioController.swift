@@ -147,7 +147,11 @@ final class RadioController: ObservableObject {
         (engine, recorder, player) = Self.makePipeline(for: station, mode: savedMode)
         engine.cutMargin = cutMargin
         player.setVolume(effectiveVolume)
-        history = Self.loadHistory()
+        if defaults.bool(forKey: SettingsKey.clearHistoryOnLaunch) {
+            saveHistory()      // leer
+        } else {
+            history = Self.loadHistory()
+        }
         attachRecorder()
         if station.id != StationProfile.none.id { recorder.start() } else { playWhenReady = false }
 
@@ -542,8 +546,9 @@ final class RadioController: ObservableObject {
         try? encoder.encode(history).write(to: Self.historyURL)
     }
 
+    /// Leert den Verlauf bis auf den Titel, der gerade läuft.
     func clearHistory() {
-        history.removeAll()
+        history.removeAll { !isCurrent($0) }
         saveHistory()
     }
 

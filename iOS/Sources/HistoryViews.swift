@@ -187,6 +187,7 @@ struct SettingsView: View {
     @Environment(\.dismiss) private var dismiss
     @AppStorage(SettingsKey.detectSpeech) private var detectSpeech = true
     @AppStorage(SettingsKey.playOnLaunch) private var playOnLaunch = true
+    @AppStorage(SettingsKey.clearHistoryOnLaunch) private var clearHistoryOnLaunch = false
     @AppStorage(SettingsKey.songLinkTarget) private var songLink = SongLinkTarget.appleMusic.rawValue
 
     var body: some View {
@@ -215,6 +216,7 @@ struct SettingsView: View {
                 }
                 Section("Verhalten") {
                     Toggle("Letzten Sender beim Start abspielen", isOn: $playOnLaunch)
+                    Toggle("Verlauf beim Start leeren", isOn: $clearHistoryOnLaunch)
                 }
                 Section {
                     Text("Pausiert hält die App die Aufnahme im Hintergrund nach wenigen Sekunden an. Auf dem iPhone reicht der Puffer bis zu einer Stunde zurück.")

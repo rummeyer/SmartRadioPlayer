@@ -150,6 +150,7 @@
 "Apple Music" = "Apple Music";
 "Daten" = "Data";
 "Verlauf löschen" = "Clear History";
+"Verlauf beim Start leeren" = "Clear History on Launch";
 "Senderliste (JSON)" = "Station List (JSON)";
 "Protokolle" = "Logs";
 "Wiedergabeverlauf löschen?" = "Clear playback history?";

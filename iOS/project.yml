@@ -32,8 +32,8 @@ targets:
       properties:
         CFBundleDisplayName: Smart Radio
         CFBundleName: Smart Radio
-        CFBundleShortVersionString: "1.2.5"
-        CFBundleVersion: "14"
+        CFBundleShortVersionString: "1.2.6"
+        CFBundleVersion: "15"
         CFBundleDevelopmentRegion: de
         CFBundleLocalizations: [de, en]
         UIBackgroundModes: [audio]
