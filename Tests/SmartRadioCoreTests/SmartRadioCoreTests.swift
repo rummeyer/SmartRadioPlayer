@@ -312,6 +312,49 @@ final class EngineTests: XCTestCase {
         XCTAssertTrue(engine.snapshot().titleEvents.allSatisfy { $0.recognized && !$0.isAd })
     }
 
+    /// Der Sender meldet den Titel zu spät: Er rückt an den Songanfang, der schon am Klang erkannte geht darin auf.
+    func testLateTitleMovesToSongStart() throws {
+        let engine = TimeShiftEngine(profile: testProfile(), mode: .skip)
+        let ten = Array(repeating: loudFrame(), count: Int(10 / loudFrame().duration))
+        engine.ingest(title: "A - Eins")
+        for _ in 0..<5 { engine.ingest(frames: ten) }
+        engine.ingest(title: "B - Zwei")
+        for _ in 0..<5 { engine.ingest(frames: ten) }
+        let announced = engine.snapshot().titleEvents[1].time
+        XCTAssertEqual(engine.moveTitle(at: announced, to: 20, located: true), [])
+        let moved = engine.snapshot().titleEvents[1]
+        XCTAssertEqual(moved.time, 20)
+        XCTAssertEqual(moved.announced, announced)
+        XCTAssertNil(engine.moveTitle(at: 20, to: 0, located: true))            // nicht vor den vorigen Titel
+
+        var buffer = TimeShiftBuffer(capacity: 1000)
+        for _ in 0..<5 { ten.forEach { buffer.append($0) } }
+        buffer.insertRecognizedTitle("B", at: 19)
+        buffer.addTitle("B - Zwei")
+        XCTAssertEqual(buffer.moveTitle(at: buffer.liveTime, to: 20, located: true), [19])
+        XCTAssertEqual(buffer.titles.map(\.title), ["B - Zwei"])
+    }
+
+    func testMovedTitleShortensTheSectionBeforeIt() {
+        var t = AdSegmentTracker(profile: testProfile())
+        _ = t.addDetected(start: 60, end: 92, title: "Sprache", titleChanges: [100])
+        t.titleMoved(from: 100, to: 94)
+        XCTAssertEqual(t.segments[0].end, 94)
+        t.titleMoved(from: 94, to: 50)                                          // vor dem Abschnitt: unverändert
+        XCTAssertEqual(t.segments[0].end, 94)
+    }
+
+    func testTitleDelayNeedsConsistentMeasurements() {
+        var d = TitleDelay()
+        d.add(31.2); d.add(31.4)
+        XCTAssertNil(d.estimate)
+        d.add(30.5)
+        XCTAssertEqual(d.estimate, 31.2)
+        var swr = TitleDelay()
+        for x in [8.7, 18.7, 5.1] { swr.add(x) }
+        XCTAssertNil(swr.estimate)
+    }
+
     func testRecognizedMusicDoesNotReplaceStationTitle() {
         let engine = TimeShiftEngine(profile: testProfile(), mode: .skip)
         engine.ingest(title: "Johann Sebastian Bach - Air")

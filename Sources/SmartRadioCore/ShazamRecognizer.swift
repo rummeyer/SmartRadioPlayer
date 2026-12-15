@@ -27,6 +27,12 @@ public final class ShazamRecognizer: @unchecked Sendable {
     public init() {}
 
     public func recognize(frames: [AudioFrame]) async throws -> RecognizedTrack? {
+        try await match(frames: frames)?.track
+    }
+
+    /// `offset`: Stelle in der Originalaufnahme, an der der Ausschnitt beginnt (Sekunden);
+    /// negativ, wenn der Song erst im Ausschnitt anfängt.
+    func match(frames: [AudioFrame]) async throws -> (track: RecognizedTrack, offset: Double)? {
         guard !frames.isEmpty else { return nil }
         let url = FileManager.default.temporaryDirectory
             .appendingPathComponent("smartradio-\(UUID().uuidString).\(frames[0].header.codec.fileExtension)")
@@ -40,9 +46,10 @@ public final class ShazamRecognizer: @unchecked Sendable {
         switch result {
         case .match(let match):
             guard let item = match.mediaItems.first else { return nil }
-            return RecognizedTrack(title: item.title ?? "Unbekannter Titel", artist: item.artist,
+            let track = RecognizedTrack(title: item.title ?? "Unbekannter Titel", artist: item.artist,
                                    artworkURL: item.artworkURL, appleMusicURL: item.appleMusicURL,
                                    webURL: item.webURL, shazamID: item.shazamID)
+            return (track, item.matchOffset)
         case .noMatch:
             return nil
         case .error(let error, _):

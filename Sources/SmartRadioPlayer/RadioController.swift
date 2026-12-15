@@ -106,6 +106,10 @@ final class RadioController: ObservableObject {
     private var attempts: [Double: Int] = [:]
     /// Nach einem Fehler (z. B. HTTP 401 vom Shazam-Server) erst nach einer Pause erneut versuchen.
     private var shazamRetryAfter: Date?
+    private var shazamErrors = 0
+    private var titleDelay = TitleDelay()
+    /// Bis hierhin war der zuletzt am Klang erkannte Song sicher noch zu hören.
+    private var lastHeardSong = 0.0
     /// Wiedergabe gewünscht, aber es ist noch nicht genug gepuffert.
     @Published private var playWhenReady = false
     private var nextPlayerRecovery = Date.distantPast
@@ -273,6 +277,7 @@ final class RadioController: ObservableObject {
         }
         // Aufnahme aus und Puffer leer gespielt: Wer weiterhört, will jetzt live hören.
         if isPlaying, isStreamingPaused, let delay = snapshot.delay, delay < 0.5 { resumeStreaming() }
+        applyTitleDelay()
         updateHistory()
         fillHistoryDurations()
         scheduleRecognition()
@@ -304,39 +309,102 @@ final class RadioController: ObservableObject {
         guard let event = ordered.first(where: { candidate($0) != nil }), let c = candidate(event) else { return }
 
         attempts[event.time] = c.attempt + 1
-        let frames = engine.audio(from: c.start, to: c.start + 11)
-        let eventTime = event.time
-        let streamTitle = event.title
+        let previous = events.last { $0.time < event.time && !$0.recognized }
+        let previousTrack = events.last { $0.time < event.time }.flatMap { $0.recognized ? nil : recognized[$0.time] }
+        let earliest = max(s.oldestTime, previous?.time ?? 0, event.announced - TitleDelay.maximum)
         let engine = engine
         isRecognizing = true
         Task { [weak self] in
             guard let self else { return }
             do {
-                let track = try await shazam.recognize(frames: frames)
+                let found = try await shazam.locate(in: engine, from: c.start, to: c.start + 11,
+                                                    earliest: earliest, clamp: false)
                 // Inzwischen anderer Sender: Streamzeiten gelten dort nicht.
-                if let track, self.engine === engine {
-                    recognized[eventTime] = track
-                    for i in history.indices where history[i].eventTime == eventTime && history[i].session == sessionID {
-                        history[i].track = track
+                // Noch der vorige Song: Der Titel kam früher als der Song, später erneut versuchen.
+                if let found, self.engine === engine, previousTrack.map({ !$0.isSameSong(as: found.track) }) ?? true {
+                    store(found.track, for: event)
+                    if let start = found.start, start <= event.announced + 11 {
+                        titleDelay.add(event.announced - start)
+                        moveTitle(event, to: start, located: true)
                     }
-                    saveHistory()
-                    engine.note("Shazam: \(track.title) – \(track.artist ?? "?") (\(streamTitle))")
                 }
-                shazamStatus = nil
+                shazamSucceeded()
             } catch {
-                shazamStatus = String(localized: "Shazam nicht verfügbar: \(error.localizedDescription)")
-                shazamRetryAfter = Date().addingTimeInterval(120)
-                attempts[eventTime] = max(0, (attempts[eventTime] ?? 1) - 1)   // Fehlversuch nicht mitzählen
-                engine.note(shazamStatus!)
+                attempts[event.time] = c.attempt   // Fehlversuch nicht mitzählen
+                shazamFailed(error)
             }
             isRecognizing = false
+        }
+    }
+
+    private func shazamSucceeded() {
+        shazamErrors = 0
+        shazamStatus = nil
+    }
+
+    /// Einzelne Fehler kommen immer wieder vor (Code 102) und sind beim nächsten Versuch weg;
+    /// erst wenn es mehrmals nacheinander scheitert, melden und länger warten.
+    private func shazamFailed(_ error: Error) {
+        shazamErrors += 1
+        let persistent = shazamErrors >= 3
+        shazamRetryAfter = Date().addingTimeInterval(persistent ? 120 : 5)
+        let text = String(localized: "Shazam nicht verfügbar: \(error.localizedDescription)")
+        if persistent { shazamStatus = text }
+        engine.note(text)
+    }
+
+    /// Sender melden Titel oft erst lange nach dem Songanfang: Titel dorthin verlegen, wo der Song beginnt.
+    /// Alles, was sich den Titel über seine Streamzeit merkt, zieht mit um.
+    private func moveTitle(_ event: TitleInfo, to start: Double, located: Bool) {
+        guard let absorbed = engine.moveTitle(at: event.time, to: start, located: located) else { return }
+        snapshot = engine.snapshot()
+        let old = Set(absorbed + [event.time])
+        let track = recognized[event.time] ?? absorbed.compactMap { recognized[$0] }.last
+        let tries = attempts[event.time]
+        for time in old {
+            recognized[time] = nil
+            attempts[time] = nil
+        }
+        recognized[start] = track
+        attempts[start] = tries
+        if let last = lastHistoryEventTime, old.contains(last) { lastHistoryEventTime = start }
+        // Verlauf: neueste zuerst; der älteste Eintrag des Songs bleibt, mit dem Titel des Senders.
+        let entries = history.indices.filter { history[$0].session == sessionID && old.contains(history[$0].eventTime) }
+        if let keep = entries.last {
+            history[keep].eventTime = start
+            history[keep].streamTitle = event.title
+            history[keep].duration = nil
+            history[keep].track = track ?? history[keep].track
+            for i in entries.dropLast().reversed() { history.remove(at: i) }
+        }
+        // Die Länge des vorigen Titels ändert sich mit.
+        if let i = snapshot.titleEvents.firstIndex(where: { $0.time == start }), i > 0 {
+            let before = snapshot.titleEvents[i - 1].time
+            for j in history.indices where history[j].session == sessionID && history[j].eventTime == before {
+                history[j].duration = start - before
+            }
+        }
+        saveHistory()
+        if abs(event.announced - start) >= 1 {
+            engine.note("Songanfang \(String(format: "%.1f", event.announced - start)) s vor der Meldung: \(event.title)")
+        }
+    }
+
+    /// Meldet der Sender seine Titel immer gleich spät, gilt das auch für Songs, die Shazam (noch) nicht kennt.
+    /// Nicht direkt nach einem Abschnitt ohne Musik: Dort würde ungeprüft Werbung zum Song.
+    private func applyTitleDelay() {
+        guard let delay = titleDelay.estimate, delay >= 1, !isRecognizing else { return }
+        let events = snapshot.titleEvents
+        for (previous, event) in zip(events, events.dropFirst())
+        where !event.isAd && !event.recognized && !event.located && event.time == event.announced && !previous.isAd {
+            moveTitle(event, to: event.announced - delay, located: false)
         }
     }
 
     private var nextAdProbe = Date.distantPast
 
     /// Manche Sender lassen nach einem Pre-Roll den Werbetitel stehen, obwohl längst wieder Musik läuft.
-    /// Deshalb während eines offenen Werbeblocks alle 20 s die jüngsten 10 s per Shazam prüfen:
+    /// Deshalb während eines offenen Werbeblocks alle 10 s die jüngsten 10 s per Shazam prüfen:
     /// erkennt Shazam Musik, endet der Block dort.
     /// Ebenso, wenn der Sender gar keine Titel schickt – und danach weiter, um den nächsten Song zu bemerken.
     private func recognizeUntitledMusic() {
@@ -348,28 +416,36 @@ final class RadioController: ObservableObject {
         guard open != nil || latest.map({ $0.isAd || $0.recognized }) ?? true,
               s.liveTime - (open?.detectedAt ?? latest?.time ?? 0) >= 15 else { return }
         // Wartet jemand auf den Start, öfter prüfen: Vorher zählt der Abschnitt nicht als Musik.
-        nextAdProbe = Date().addingTimeInterval(playWhenReady && open != nil ? 4 : 20)
+        nextAdProbe = Date().addingTimeInterval(playWhenReady && open != nil ? 4 : 10)
         let start = s.liveTime - 11
         let engine = engine
-        let frames = engine.audio(from: start, to: s.liveTime - 1)
+        let earliest = min(start, max(s.oldestTime, lastHeardSong, s.titleEvents.last { $0.time <= start }?.time ?? 0))
         isRecognizing = true
         Task { [weak self] in
             guard let self else { return }
-            if let track = try? await shazam.recognize(frames: frames), self.engine === engine {
-                storeMusic(track, at: start)
+            do {
+                let found = try await shazam.locate(in: engine, from: start, to: s.liveTime - 1,
+                                                    earliest: earliest, clamp: true)
+                if let found, self.engine === engine {
+                    storeMusic(found.track, at: start, songStart: found.start)
+                    lastHeardSong = start
+                }
+                shazamSucceeded()
+            } catch {
+                shazamFailed(error)
             }
             isRecognizing = false
         }
     }
 
     /// Song gefunden, zu dem der Sender keinen Titel schickt: Er wird selbst zum Titel.
-    private func storeMusic(_ track: RecognizedTrack, at time: Double) {
+    private func storeMusic(_ track: RecognizedTrack, at time: Double, songStart: Double? = nil) {
         // Derselbe Song läuft noch.
         if let current = engine.snapshot().titleEvents.last(where: { $0.time <= time }), current.recognized,
            let known = recognized[current.time],
            known.title == track.title || (known.shazamID != nil && known.shazamID == track.shazamID) { return }
         let title = [track.artist, track.title].compactMap { $0 }.joined(separator: " - ")
-        guard let start = engine.musicRecognized(title, at: time) else { return }
+        guard let start = engine.musicRecognized(title, at: songStart ?? time) else { return }
         recognized[start] = track
         engine.note(String(localized: "Shazam erkennt Musik ohne Sendertitel: \(track.title) – \(track.artist ?? "?")"))
     }
@@ -412,11 +488,9 @@ final class RadioController: ObservableObject {
                 } else {
                     engine.note(String(localized: "Shazam: kein Treffer für die letzten Sekunden"))
                 }
-                shazamStatus = nil
+                shazamSucceeded()
             } catch {
-                shazamStatus = String(localized: "Shazam nicht verfügbar: \(error.localizedDescription)")
-                shazamRetryAfter = Date().addingTimeInterval(120)
-                engine.note(shazamStatus!)
+                shazamFailed(error)
             }
             isRecognizing = false
         }
@@ -589,6 +663,8 @@ final class RadioController: ObservableObject {
         if hasStation { recorder.start() }
         recognized.removeAll()
         attempts.removeAll()
+        titleDelay = TitleDelay()
+        lastHeardSong = 0
         lastHistoryEventTime = nil
         resetSpeech()
         snapshot = EngineSnapshot()

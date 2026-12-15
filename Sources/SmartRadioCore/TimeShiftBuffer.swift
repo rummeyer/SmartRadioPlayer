@@ -5,6 +5,18 @@ public struct TitleEvent: Equatable, Sendable {
     public let title: String
     /// Nicht vom Sender, sondern am Klang erkannt (Shazam).
     public var recognized = false
+    /// Streamzeit, zu der der Sender den Titel gemeldet hat – oft erst lange nach dem Songanfang.
+    public var announced: Double
+    /// `time` ist der tatsächliche Songanfang (per Shazam bestimmt), nicht nur die Meldung.
+    public var located = false
+
+    public init(time: Double, title: String, recognized: Bool = false, announced: Double? = nil, located: Bool = false) {
+        self.time = time
+        self.title = title
+        self.recognized = recognized
+        self.announced = announced ?? time
+        self.located = located
+    }
 }
 
 /// Puffer der zuletzt empfangenen MP3-Frames. Zeiten sind "Streamzeit" in Sekunden
@@ -48,6 +60,22 @@ public struct TimeShiftBuffer {
     public mutating func insertRecognizedTitle(_ title: String, at time: Double) {
         let i = titles.firstIndex { $0.time > time } ?? titles.count
         titles.insert(TitleEvent(time: time, title: title, recognized: true), at: i)
+    }
+
+    /// Verlegt den vom Sender gemeldeten Titel bei `time` nach `start`. Am Klang erkannte Titel, die damit
+    /// denselben Song bezeichnen, gehen in ihm auf (Ergebnis: deren Zeiten). `nil`, wenn der Platz nicht passt.
+    public mutating func moveTitle(at time: Double, to start: Double, located: Bool) -> [Double]? {
+        guard let i = titles.firstIndex(where: { $0.time == time && !$0.recognized }) else { return nil }
+        let absorbed = titles[..<i].filter { $0.recognized && $0.time >= start - 5 }.map(\.time)
+        var rest = titles
+        let old = rest.remove(at: i)
+        rest.removeAll { absorbed.contains($0.time) }
+        let place = i - absorbed.count
+        guard place == 0 || rest[place - 1].time < start,
+              place == rest.count || rest[place].time > start else { return nil }
+        rest.insert(TitleEvent(time: start, title: old.title, announced: old.announced, located: located), at: place)
+        titles = rest
+        return absorbed
     }
 
     public func frame(at index: Int) -> AudioFrame? {

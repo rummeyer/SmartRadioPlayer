@@ -230,11 +230,11 @@ The app combines three sources:
    - is empty, once the station has sent real song titles;
    - matches one of the station's own rules.
 2. **The sound itself.** Apple's on-device sound classifier ([SoundAnalysis](https://developer.apple.com/documentation/soundanalysis)) checks the buffer just behind live in 3-second windows. Clear speech, even over a music bed, marks a section as talk. This catches presenters who talk over a song's intro, and news or ads that leave the last song title showing. Short music stings inside talk are bridged; sections under 9 seconds are ignored. If a new title follows within 10 seconds of the talk, the section reaches up to it, as there is usually still a jingle in between. Measured on Klassik Radio and SWR3, songs (sung ones too), film music and choirs stay well below the threshold.
-3. **Shazam as a safety net.** If Shazam recognizes a song inside a section marked as no music, that section ends right there and the song becomes the title. Stations that send no titles, or leave their own name showing while music plays, get their song titles this way: the app listens again about every 20 seconds.
+3. **Shazam as a safety net.** If Shazam recognizes a song inside a section marked as no music, that section ends right there and the song becomes the title. Stations that send no titles, or leave their own name showing while music plays, get their song titles this way: the app listens again about every 10 seconds.
 
 All of it runs ahead of what you hear, so the decision is made long before playback gets there.
 
-**Shazam** recognizes each song from the recorded audio, not through the microphone. As the buffer runs ahead, a song is often known before it plays.
+**Shazam** recognizes each song from the recorded audio, not through the microphone. As the buffer runs ahead, a song is often known before it plays. Many stations announce a title long after the song began (30 to 40 seconds on some); Shazam also tells how far into the song it is, so the app moves the title back to where the song really starts, once it has checked that the song can be heard there. If a station is always equally late, songs Shazam does not know are corrected by the same amount.
 
 ## Building
 
@@ -267,7 +267,7 @@ Shazam answers only apps it knows.
 2. Tick **ShazamKit** under **App Services**.
 3. Sign the app with the same team. With another team, Shazam's server answers *401 – Missing entitlements*, and the app shows *ShazamCore error 102*.
 
-Right after switching the service on, Apple may take a while to know it everywhere. Until then some requests fail, and the app tries again two minutes later. Without Shazam, everything else works and the app shows the titles the station sends.
+Right after switching the service on, Apple may take a while to know it everywhere. Until then some requests fail, and the app tries again after a few seconds, or after two minutes if it fails three times in a row. Without Shazam, everything else works and the app shows the titles the station sends.
 
 ## Stations and rules
 

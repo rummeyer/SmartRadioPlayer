@@ -175,6 +175,17 @@ public struct AdSegmentTracker {
         segments[i].end = time
     }
 
+    /// Der Song, dessen Titel bei `time` gemeldet wurde, begann schon bei `start`: Abschnitte, die erst
+    /// mit der Meldung endeten, entsprechend kürzen.
+    public mutating func titleMoved(from time: Double, to start: Double) {
+        for i in segments.indices {
+            guard let end = segments[i].end, start > segments[i].start else { continue }
+            if end == time { segments[i].end = start }
+            else if end == time + endPadding { segments[i].end = start + endPadding }
+        }
+        extendDetected(to: start)
+    }
+
     /// Beendet den offenen Block von außen (z. B. weil Shazam Musik erkennt, der Sender aber den
     /// Titel nach einem Pre-Roll nicht zurücksetzt). Bis zum nächsten Nicht-Werbetitel kein neuer Block.
     public mutating func forceClose(at time: Double) -> [TrackerChange] {

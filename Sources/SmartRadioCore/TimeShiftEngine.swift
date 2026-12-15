@@ -58,6 +58,9 @@ public struct TitleInfo: Equatable, Identifiable, Sendable {
     public let isAd: Bool
     /// Am Klang erkannt statt vom Sender gemeldet.
     public var recognized = false
+    /// Wann der Sender den Titel gemeldet hat; `time` kann davor liegen (tatsächlicher Songanfang).
+    public var announced = 0.0
+    public var located = false
     public var id: Double { time }
 }
 
@@ -181,6 +184,20 @@ public final class TimeShiftEngine: @unchecked Sendable {
             }
             buffer.insertRecognizedTitle(title, at: start)
             return start
+        }
+    }
+
+    /// Verlegt einen gemeldeten Titel an den Songanfang. `located`: Dort wurde der Song auch gehört.
+    /// Ergebnis: Zeiten der dabei zusammengefassten, am Klang erkannten Titel; `nil`, wenn nichts geändert wurde.
+    public func moveTitle(at time: Double, to start: Double, located: Bool) -> [Double]? {
+        lock.withLock { () -> [Double]? in
+            guard start >= buffer.oldestTime,
+                  let absorbed = buffer.moveTitle(at: time, to: start, located: located) else { return nil }
+            if located, let announced = buffer.titles.first(where: { $0.time == start })?.announced {
+                // Abschnitte enden an der Meldung, auch wenn der Titel inzwischen schon einmal verlegt wurde.
+                tracker.titleMoved(from: announced, to: start)
+            }
+            return absorbed
         }
     }
 
@@ -320,7 +337,8 @@ public final class TimeShiftEngine: @unchecked Sendable {
                 s.playTitle = buffer.title(at: t)
             }
             s.liveTitle = buffer.titles.last?.title
-            s.titleEvents = buffer.titles.map { TitleInfo(time: $0.time, title: $0.title, isAd: isAd($0), recognized: $0.recognized) }
+            s.titleEvents = buffer.titles.map { TitleInfo(time: $0.time, title: $0.title, isAd: isAd($0), recognized: $0.recognized,
+                                                           announced: $0.announced, located: $0.located) }
             s.isMuted = muted && cursor != nil
             s.segments = tracker.segments
             s.skippedCount = skippedCount
