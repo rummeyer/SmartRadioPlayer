@@ -196,15 +196,6 @@ final class DetectionTests: XCTestCase {
         XCTAssertNil(AdSegmentTracker.brand(from: "Live"))
     }
 
-    func testID3Tag() {
-        let tag = ID3Tag.make(title: "Clair de lune", artist: "Debussy", album: "Klassik Radio")
-        XCTAssertEqual(Array(tag.prefix(5)), [0x49, 0x44, 0x33, 3, 0])            // "ID3", v2.3
-        let size = tag[6..<10].reduce(0) { ($0 << 7) | Int($1) }
-        XCTAssertEqual(size, tag.count - 10)
-        XCTAssertNotNil(tag.range(of: Data("TIT2".utf8)))
-        XCTAssertTrue(ID3Tag.make(title: nil, artist: "", album: nil).isEmpty)
-    }
-
     func testSpeechRuns() {
         func w(_ t: Double, _ speech: Double, _ music: Double) -> SpeechDetector.Window {
             SpeechDetector.Window(start: t, duration: 3, speech: speech, music: music)
@@ -344,6 +335,26 @@ final class EngineTests: XCTestCase {
         XCTAssertEqual(t.segments[0].end, 94)
     }
 
+    func testTitleDelayIsKeptWithStationAndImproves() throws {
+        var d = TitleDelay(samples: [30.2, 31.4, 30.7])
+        XCTAssertEqual(d.estimate, 30.7)
+        [30.3, 30.4, 30.3, 30.4].forEach { d.add($0) }
+        XCTAssertEqual(d.estimate, 30.4)
+        [6.1, 6.0, 6.2, 6.1, 6.1].forEach { d.add($0) }                         // Sender hat umgestellt
+        XCTAssertEqual(d.estimate, 6.1)
+
+        var station = testProfile()
+        station.titleDelays = d.samples
+        let decoded = try JSONDecoder().decode(StationProfile.self, from: JSONEncoder().encode(station))
+        XCTAssertEqual(decoded.titleDelays, d.samples)
+
+        var other = station
+        other.titleDelays = nil
+        XCTAssertEqual([other].keepingTitleDelays(from: [station])[0].titleDelays, d.samples)
+        other.streamURL = URL(string: "https://example.com/other")!
+        XCTAssertNil([other].keepingTitleDelays(from: [station])[0].titleDelays)
+    }
+
     func testTitleDelayNeedsConsistentMeasurements() {
         var d = TitleDelay()
         d.add(31.2); d.add(31.4)
@@ -353,6 +364,93 @@ final class EngineTests: XCTestCase {
         var swr = TitleDelay()
         for x in [8.7, 18.7, 5.1] { swr.add(x) }
         XCTAssertNil(swr.estimate)
+    }
+
+    private func match(_ title: String, _ offset: Double, skew: Double = 0, duration: Double? = nil) -> ShazamMatch {
+        ShazamMatch(track: RecognizedTrack(title: title, artist: nil, artworkURL: nil, appleMusicURL: nil,
+                                           webURL: nil, shazamID: title, duration: duration), offset: offset, skew: skew)
+    }
+
+    /// Werte aus einer Aufnahme von Klassik Radio Games: lauter falsche Treffer.
+    func testFollowerIgnoresFalseMatches() {
+        var f = SongFollower()
+        XCTAssertNil(f.add(match("Life", 66.31), window: 180))
+        XCTAssertNil(f.add(match("Folding into the Sky", 73.81), window: 190))
+        XCTAssertNil(f.add(match("Life", 140.17), window: 195))
+        XCTAssertNil(f.add(match("Music 4/6", 30.73), window: 240))
+        XCTAssertNil(f.add(match("Music 4/6", 185.06), window: 245))            // gleicher Name, anderer Anfang
+        XCTAssertNil(f.current)
+        XCTAssertTrue(match("Resurgam", 0, skew: -0.00008).isExact)
+        XCTAssertFalse(match("Relaja Tu Vida", 0, skew: -0.0027).isExact)
+    }
+
+    func testFollowerStartsSongAfterTwoHits() {
+        var f = SongFollower()
+        XCTAssertNil(f.add(match("A", 91), window: 0))
+        XCTAssertEqual(f.add(match("A", 101), window: 10)?.start, -91)
+        XCTAssertNil(f.add(match("A", 111), window: 20))
+        XCTAssertNil(f.add(match("B", -5), window: 30))
+        XCTAssertNil(f.add(nil, window: 40))                                    // eine Lücke ist erlaubt
+        XCTAssertEqual(f.add(match("B", 15), window: 50)?.start, 35)
+        XCTAssertEqual(f.current?.hits, 2)
+    }
+
+    /// Werte aus einer Aufnahme von Klassik Radio Movie.
+    func testSongEndComesFromStartAndLength() throws {
+        var f = SongFollower()
+        for w in stride(from: 3.0, through: 98, by: 5) {
+            _ = f.add(match("Resurgam", w + 91.1, duration: 205.8), window: w)
+        }
+        _ = f.add(nil, window: 118)
+        let start = f.startOfUnknownSong(announced: 117.1, after: match("Resurgam", 0).track, delay: nil, windowLength: 10)
+        XCTAssertEqual(try XCTUnwrap(start), 111.3, accuracy: 2)                // dort beginnt „Rose“ wirklich
+        // Der nächste Song ohne sein Intro: beginnt am Ende des vorigen.
+        _ = f.add(match("Sacrifice", 30), window: 113)
+        XCTAssertNotNil(f.add(match("Sacrifice", 40), window: 123))
+        XCTAssertEqual(try XCTUnwrap(f.startAfterPrevious(windowLength: 10)), 112.7, accuracy: 0.1)
+        // Vom Sender gekürzt: Die Rechnung passt nicht, es zählt, bis wann er zu hören war.
+        var cut = SongFollower()
+        for w in stride(from: 0.0, through: 50, by: 5) { _ = cut.add(match("A", w, duration: 200), window: w) }
+        _ = cut.add(nil, window: 80)
+        XCTAssertEqual(cut.startOfUnknownSong(announced: 75, after: match("A", 0).track, delay: nil, windowLength: 10), 60)
+    }
+
+    func testOverlappingHitsDoNotConfirmEachOther() {
+        var f = SongFollower()
+        XCTAssertNil(f.add(match("A", 50), window: 50))
+        XCTAssertNil(f.add(match("A", 55), window: 55))                         // halb derselbe Ton
+        XCTAssertEqual(f.add(match("A", 60), window: 60)?.firstHeard, 50)
+        XCTAssertNotNil(f.add(match("B", 1), window: 65, trusted: true))        // passt zum Sendertitel
+    }
+
+    func testUnknownSongStartsWhereThePreviousOneEnded() {
+        var f = SongFollower()
+        for w in stride(from: 60.0, through: 100, by: 10) { _ = f.add(match("A", w + 91), window: w) }
+        let a = match("A", 0).track
+        func start(_ delay: Double?) -> Double? {
+            f.startOfUnknownSong(announced: 130, after: a, delay: delay, windowLength: 10)
+        }
+        _ = f.add(nil, window: 120)
+        XCTAssertNil(start(nil))                                                // noch nicht hinter der Meldung geprüft
+        _ = f.add(nil, window: 131)
+        XCTAssertEqual(start(nil), 110)
+        XCTAssertEqual(start(15), 115)                                          // übliche Verspätung
+        XCTAssertEqual(start(40), 110)                                          // aber nie in den vorigen Song hinein
+        XCTAssertNil(f.startOfUnknownSong(announced: 130, after: nil, delay: nil, windowLength: 10))
+        XCTAssertEqual(f.startOfUnknownSong(announced: 130, after: nil, delay: 30, windowLength: 10), 100)
+        _ = f.add(match("A", 222), window: 131)
+        XCTAssertNil(start(nil))                                                // Titel kam zu früh
+    }
+
+    func testNewSongIsInsertedAfterStationTitle() {
+        let engine = TimeShiftEngine(profile: testProfile(), mode: .skip)
+        engine.ingest(title: "Johann Sebastian Bach - Air")
+        engine.ingest(frames: Array(repeating: loudFrame(), count: 400))
+        XCTAssertEqual(engine.musicRecognized("B", at: 5, newSong: true), 5)
+        engine.ingest(title: "B - Zwei")
+        let announced = engine.snapshot().titleEvents.last!.time
+        XCTAssertEqual(engine.moveTitle(at: announced, to: 5, located: true), [5])
+        XCTAssertEqual(engine.snapshot().titleEvents.map(\.title), ["Johann Sebastian Bach - Air", "B - Zwei"])
     }
 
     func testRecognizedMusicDoesNotReplaceStationTitle() {

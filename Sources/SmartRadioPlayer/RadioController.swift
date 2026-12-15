@@ -4,7 +4,6 @@ import AppKit
 import Foundation
 import SmartRadioCore
 import SwiftUI
-import UniformTypeIdentifiers
 
 /// Ein tatsächlich gehörter Titel (für den Wiedergabeverlauf).
 struct HistoryItem: Codable, Identifiable, Equatable {
@@ -108,8 +107,9 @@ final class RadioController: ObservableObject {
     private var shazamRetryAfter: Date?
     private var shazamErrors = 0
     private var titleDelay = TitleDelay()
-    /// Bis hierhin war der zuletzt am Klang erkannte Song sicher noch zu hören.
-    private var lastHeardSong = 0.0
+    private var follower = SongFollower()
+    /// Selbst eingetragene Songs, deren Anfang genau bestimmt ist.
+    private var locatedSongs: Set<Double> = []
     /// Wiedergabe gewünscht, aber es ist noch nicht genug gepuffert.
     @Published private var playWhenReady = false
     private var nextPlayerRecovery = Date.distantPast
@@ -151,6 +151,7 @@ final class RadioController: ObservableObject {
 
         (engine, recorder, player) = Self.makePipeline(for: station, mode: savedMode)
         engine.cutMargin = cutMargin
+        titleDelay = TitleDelay(samples: station.titleDelays ?? [])
         player.setVolume(effectiveVolume)
         if defaults.bool(forKey: SettingsKey.clearHistoryOnLaunch) {
             saveHistory()      // leer
@@ -277,29 +278,32 @@ final class RadioController: ObservableObject {
         }
         // Aufnahme aus und Puffer leer gespielt: Wer weiterhört, will jetzt live hören.
         if isPlaying, isStreamingPaused, let delay = snapshot.delay, delay < 0.5 { resumeStreaming() }
-        applyTitleDelay()
+        mergeAnnouncedSongs()
+        placeUnknownSongs()
         updateHistory()
         fillHistoryDurations()
         scheduleRecognition()
-        recognizeUntitledMusic()
+        followMusic()
         analyzeSpeech()
     }
 
     // MARK: Shazam
 
     /// Erkennt jeden Musiktitel im Puffer einmal – bevorzugt den gerade gehörten, dann die,
-    /// die als Nächstes kommen. Zwei Versuche: 3 s und 45 s nach dem Titelwechsel.
-    private func scheduleRecognition(force: Bool = false) {
+    /// die als Nächstes kommen. Mehrere Versuche an verschiedenen Stellen: Intros und leise Passagen erkennt Shazam oft nicht.
+    private static let attemptOffsets = [3.0, 20, 45, 75, 110, 150]
+
+    private func scheduleRecognition() {
         guard shazamEnabled, !isRecognizing else { return }
-        if let retry = shazamRetryAfter, Date() < retry, !force { return }
+        if let retry = shazamRetryAfter, Date() < retry { return }
         let s = snapshot
         let reference = s.referenceTime
         let events = s.titleEvents
         func candidate(_ e: TitleInfo) -> (start: Double, attempt: Int)? {
             guard !e.isAd, recognized[e.time] == nil else { return nil }
             let attempt = attempts[e.time, default: 0]
-            guard attempt < 2 || force else { return nil }
-            let start = e.time + (attempt == 0 ? 3 : 45)
+            guard attempt < Self.attemptOffsets.count else { return nil }
+            let start = e.time + Self.attemptOffsets[attempt]
             guard s.liveTime >= start + 11 else { return nil }
             if let next = events.first(where: { $0.time > e.time }), next.time < start + 11 { return nil }
             return (start, attempt)
@@ -321,10 +325,12 @@ final class RadioController: ObservableObject {
                                                     earliest: earliest, clamp: false)
                 // Inzwischen anderer Sender: Streamzeiten gelten dort nicht.
                 // Noch der vorige Song: Der Titel kam früher als der Song, später erneut versuchen.
-                if let found, self.engine === engine, previousTrack.map({ !$0.isSameSong(as: found.track) }) ?? true {
+                // Ein einzelner Treffer, der nicht zum Sendertitel passt, kann falsch sein: `followMusic` klärt es.
+                if let found, self.engine === engine, previousTrack.map({ !$0.isSameSong(as: found.track) }) ?? true,
+                   (found.confirmed && found.isExact) || Self.track(found.track, matches: event.title) {
                     store(found.track, for: event)
                     if let start = found.start, start <= event.announced + 11 {
-                        titleDelay.add(event.announced - start)
+                        addTitleDelay(event.announced - start)
                         moveTitle(event, to: start, located: true)
                     }
                 }
@@ -355,8 +361,9 @@ final class RadioController: ObservableObject {
 
     /// Sender melden Titel oft erst lange nach dem Songanfang: Titel dorthin verlegen, wo der Song beginnt.
     /// Alles, was sich den Titel über seine Streamzeit merkt, zieht mit um.
-    private func moveTitle(_ event: TitleInfo, to start: Double, located: Bool) {
-        guard let absorbed = engine.moveTitle(at: event.time, to: start, located: located) else { return }
+    @discardableResult
+    private func moveTitle(_ event: TitleInfo, to start: Double, located: Bool) -> Bool {
+        guard let absorbed = engine.moveTitle(at: event.time, to: start, located: located) else { return false }
         snapshot = engine.snapshot()
         let old = Set(absorbed + [event.time])
         let track = recognized[event.time] ?? absorbed.compactMap { recognized[$0] }.last
@@ -388,47 +395,90 @@ final class RadioController: ObservableObject {
         if abs(event.announced - start) >= 1 {
             engine.note("Songanfang \(String(format: "%.1f", event.announced - start)) s vor der Meldung: \(event.title)")
         }
+        return true
     }
 
-    /// Meldet der Sender seine Titel immer gleich spät, gilt das auch für Songs, die Shazam (noch) nicht kennt.
+    /// Songs, die Shazam (noch) nicht kennt: Der Titel des Senders gilt, beginnt aber dort, wo der vorige Song
+    /// zuletzt zu hören war bzw. um die übliche Verspätung des Senders früher.
     /// Nicht direkt nach einem Abschnitt ohne Musik: Dort würde ungeprüft Werbung zum Song.
-    private func applyTitleDelay() {
-        guard let delay = titleDelay.estimate, delay >= 1, !isRecognizing else { return }
+    private func placeUnknownSongs() {
+        guard !isRecognizing else { return }
         let events = snapshot.titleEvents
         for (previous, event) in zip(events, events.dropFirst())
-        where !event.isAd && !event.recognized && !event.located && event.time == event.announced && !previous.isAd {
-            moveTitle(event, to: event.announced - delay, located: false)
+        where !event.isAd && !event.recognized && !event.located && event.time == event.announced && !previous.isAd
+            && recognized[event.time] == nil {
+            guard let start = follower.startOfUnknownSong(announced: event.announced, after: recognized[previous.time],
+                                                          delay: titleDelay.estimate, windowLength: Self.probeLength)
+            else { continue }
+            if moveTitle(event, to: start, located: false) { return }      // Streamzeiten haben sich geändert
         }
     }
 
-    private var nextAdProbe = Date.distantPast
+    private static let probeLength = 10.0
 
-    /// Manche Sender lassen nach einem Pre-Roll den Werbetitel stehen, obwohl längst wieder Musik läuft.
-    /// Deshalb während eines offenen Werbeblocks alle 10 s die jüngsten 10 s per Shazam prüfen:
-    /// erkennt Shazam Musik, endet der Block dort.
-    /// Ebenso, wenn der Sender gar keine Titel schickt – und danach weiter, um den nächsten Song zu bemerken.
-    private func recognizeUntitledMusic() {
-        guard shazamEnabled, !isStreamingPaused, !isRecognizing, Date() >= nextAdProbe else { return }
+    /// Speichert die Messung beim Sender. In die iCloud geht sie nur, wenn sich die Schätzung spürbar ändert –
+    /// sonst würde jeder Song die Bibliothek der anderen Geräte überschreiben.
+    private func addTitleDelay(_ delay: Double) {
+        let before = titleDelay.estimate
+        titleDelay.add(delay)
+        guard let i = stations.firstIndex(where: { $0.id == station.id }) else { return }
+        stations[i].titleDelays = titleDelay.samples
+        station = stations[i]
+        let after = titleDelay.estimate
+        let changed = (before == nil) != (after == nil) || abs((before ?? 0) - (after ?? 0)) >= 0.5
+        if changed { persistLibrary() } else { StationProfile.saveLibrary(stations: stations, folders: folders) }
+    }
+
+    private var nextProbe = Date.distantPast
+
+    /// Shazam führt: Alle 5 s die jüngsten 10 s prüfen, gleich was der Sender meldet. Ein neuer Song beginnt,
+    /// sobald er feststeht – auch wenn der Sender noch den vorigen Titel, Werbung oder gar nichts zeigt.
+    private func followMusic() {
+        guard shazamEnabled, !isStreamingPaused, !isRecognizing, Date() >= nextProbe else { return }
         if let retry = shazamRetryAfter, Date() < retry { return }
         let s = snapshot
-        let open = s.segments.last(where: { $0.end == nil })
-        let latest = s.titleEvents.last
-        guard open != nil || latest.map({ $0.isAd || $0.recognized }) ?? true,
-              s.liveTime - (open?.detectedAt ?? latest?.time ?? 0) >= 15 else { return }
+        let window = s.liveTime - Self.probeLength - 1
+        guard window >= max(s.oldestTime, 3) else { return }
+        let open = s.segments.contains { $0.end == nil }
         // Wartet jemand auf den Start, öfter prüfen: Vorher zählt der Abschnitt nicht als Musik.
-        nextAdProbe = Date().addingTimeInterval(playWhenReady && open != nil ? 4 : 10)
-        let start = s.liveTime - 11
+        nextProbe = Date().addingTimeInterval(playWhenReady && open ? 4 : 5)
+        let boundary = s.titleEvents.last { $0.isAd && $0.time <= window }?.time ?? 0
+        // Nach einem Abschnitt ohne Musik zählt auch derselbe Song neu.
+        if let heard = follower.current?.lastHeard, heard < boundary { follower = SongFollower() }
+        let earliest = max(s.oldestTime, boundary, follower.current?.lastHeard ?? 0)
         let engine = engine
-        let earliest = min(start, max(s.oldestTime, lastHeardSong, s.titleEvents.last { $0.time <= start }?.time ?? 0))
         isRecognizing = true
         Task { [weak self] in
             guard let self else { return }
             do {
-                let found = try await shazam.locate(in: engine, from: start, to: s.liveTime - 1,
-                                                    earliest: earliest, clamp: true)
-                if let found, self.engine === engine {
-                    storeMusic(found.track, at: start, songStart: found.start)
-                    lastHeardSong = start
+                var found = try await shazam.match(frames: engine.audio(from: window, to: window + Self.probeLength))
+                var trusted = false
+                if self.engine === engine {
+                    // Verstimmte Treffer tragen oft einen falschen Namen: Da ist der Sendertitel besser, falls es einen gibt.
+                    let titles = engine.snapshot().titleEvents.filter { !$0.isAd && !$0.recognized }
+                    if let match = found, !match.isExact, !titles.isEmpty,
+                       !titles.suffix(2).contains(where: { Self.track(match.track, matches: $0.title) }) { found = nil }
+                    // Schon bekannter Song (Einstieg kurz vor Schluss): auch der braucht keine zweite Prüfung.
+                    if let match = found, let latest = engine.snapshot().titleEvents.last,
+                       recognized[latest.time]?.isSameSong(as: match.track) == true { trusted = true }
+                    // Passt der Treffer zum Sendertitel, reicht einer: Cover und Titel sofort zeigen.
+                    if let match = found, let latest = engine.snapshot().titleEvents.last, !latest.isAd, !latest.recognized,
+                       latest.time <= window + Self.probeLength, recognized[latest.time] == nil,
+                       Self.track(match.track, matches: latest.title) {
+                        trusted = true
+                        if follower.current?.track.isSameSong(as: match.track) == true { store(match.track, for: latest) }
+                    }
+                }
+                if self.engine === engine, let song = follower.add(found, window: window, trusted: trusted) {
+                    let place = try? await shazam.locate(in: engine, from: window, to: window + Self.probeLength,
+                                                         earliest: min(earliest, song.firstHeard), clamp: true)
+                    if self.engine === engine {
+                        let start = place?.track.isSameSong(as: song.track) == true ? place?.start : nil
+                        // Beim Einstieg mitten im Song beginnt er mit dem Puffer: Daraus lässt sich keine Verspätung lernen.
+                        let exact = start.map { abs($0 - song.start) <= 2 } ?? false
+                        let fallback = follower.startAfterPrevious(windowLength: Self.probeLength) ?? song.firstHeard
+                        songHeard(song.track, at: start ?? fallback, located: start != nil, exact: exact)
+                    }
                 }
                 shazamSucceeded()
             } catch {
@@ -438,16 +488,60 @@ final class RadioController: ObservableObject {
         }
     }
 
-    /// Song gefunden, zu dem der Sender keinen Titel schickt: Er wird selbst zum Titel.
-    private func storeMusic(_ track: RecognizedTrack, at time: Double, songStart: Double? = nil) {
+    /// Ein neuer Song steht fest. Hat der Sender ihn schon gemeldet, rückt dessen Titel an den Songanfang;
+    /// sonst wird der Song selbst zum Titel.
+    private func songHeard(_ track: RecognizedTrack, at start: Double, located: Bool, exact: Bool) {
+        snapshot = engine.snapshot()
+        let events = snapshot.titleEvents
+        if let latest = events.last, !latest.isAd {
+            if let known = recognized[latest.time] {
+                if known.isSameSong(as: track) { return }
+            }
+            let nearStart = recognized[latest.time] == nil && latest.announced >= start - 15
+            if !latest.recognized, nearStart || Self.track(track, matches: latest.title) {
+                store(track, for: latest)
+                if located || start < latest.time - 1 {
+                    if exact { addTitleDelay(latest.announced - start) }
+                    moveTitle(latest, to: start, located: located)
+                }
+                return
+            }
+            // Andere Fassung desselben Songs: kein neuer Song.
+            if let known = recognized[latest.time], known.title == track.title, start - latest.time < 15 { return }
+        }
+        if let time = storeMusic(track, at: start), exact { locatedSongs.insert(time) }
+    }
+
+    /// Der Sender meldet einen Song, den Shazam schon selbst eingetragen hat: zusammenfassen.
+    private func mergeAnnouncedSongs() {
+        guard !isRecognizing else { return }
+        let events = snapshot.titleEvents
+        for (heard, event) in zip(events, events.dropFirst())
+        where heard.recognized && !event.recognized && !event.isAd && event.announced == event.time {
+            guard let track = recognized[heard.time] else { continue }
+            // Gleicher Name, oder der Song läuft nach der Meldung noch.
+            let stillHeard = follower.current.map { $0.track.isSameSong(as: track) && $0.lastHeard >= event.announced } ?? false
+            let sameSong = recognized[event.time]?.isSameSong(as: track)
+                ?? (stillHeard || Self.track(track, matches: event.title))
+            guard sameSong, event.announced - heard.time <= TitleDelay.maximum,
+                  moveTitle(event, to: heard.time, located: true) else { continue }
+            if locatedSongs.contains(heard.time) { addTitleDelay(event.announced - heard.time) }
+            return
+        }
+    }
+
+    /// Song gefunden, zu dem der Sender (noch) keinen Titel schickt: Er wird selbst zum Titel.
+    @discardableResult
+    private func storeMusic(_ track: RecognizedTrack, at time: Double) -> Double? {
         // Derselbe Song läuft noch.
-        if let current = engine.snapshot().titleEvents.last(where: { $0.time <= time }), current.recognized,
-           let known = recognized[current.time],
-           known.title == track.title || (known.shazamID != nil && known.shazamID == track.shazamID) { return }
+        if let current = engine.snapshot().titleEvents.last(where: { $0.time <= time }), !current.isAd,
+           recognized[current.time]?.isSameSong(as: track) == true { return nil }
         let title = [track.artist, track.title].compactMap { $0 }.joined(separator: " - ")
-        guard let start = engine.musicRecognized(title, at: songStart ?? time) else { return }
+        guard let start = engine.musicRecognized(title, at: time, newSong: true) else { return nil }
         recognized[start] = track
-        engine.note(String(localized: "Shazam erkennt Musik ohne Sendertitel: \(track.title) – \(track.artist ?? "?")"))
+        snapshot = engine.snapshot()
+        engine.note(String(localized: "Shazam erkennt neuen Song: \(track.title) – \(track.artist ?? "?")"))
+        return start
     }
 
     /// Manuelle Erkennung des aktuellen Titels (auch nach erfolglosen Versuchen).
@@ -513,59 +607,6 @@ final class RadioController: ObservableObject {
         guard let i = events.firstIndex(where: { $0.time == time }), i + 1 < events.count else { return nil }
         return events[i + 1].time - time
     }
-
-    // MARK: Als MP3 sichern
-
-    /// Liegt der Titel vollständig im Puffer (nächster Titel hat schon begonnen)?
-    func canSave(eventTime: Double) -> Bool {
-        let s = snapshot
-        return eventTime >= s.oldestTime && titleDuration(at: eventTime) != nil
-    }
-
-    func canSave(_ item: HistoryItem) -> Bool {
-        item.session == sessionID && item.stationID == station.id && canSave(eventTime: item.eventTime)
-    }
-
-    #if os(macOS)
-    /// Audiodaten eines Titels (MP3 mit ID3-Tag, bei AAC-Sendern AAC) aus dem Puffer und ein passender Dateiname.
-    func mp3File(eventTime: Double, title: String, artist: String?) -> (data: Data, name: String)? {
-        guard let duration = titleDuration(at: eventTime) else { return nil }
-        let frames = engine.audio(from: eventTime, to: eventTime + duration)
-        guard !frames.isEmpty else { return nil }
-        let codec = frames[0].header.codec
-        var data = codec == .mp3 ? ID3Tag.make(title: title, artist: artist, album: station.name) : Data()
-        for frame in frames { data.append(frame.data) }
-        let base = [artist, title].compactMap { $0?.isEmpty == false ? $0 : nil }.joined(separator: " - ")
-        let name = base.replacingOccurrences(of: "/", with: "-").replacingOccurrences(of: ":", with: "-") + "." + codec.fileExtension
-        return (data, name)
-    }
-
-    /// Speichert einen Titel aus dem Puffer als MP3 (mit ID3-Tag) über „Sichern unter“.
-    func saveMP3(eventTime: Double, title: String, artist: String?) {
-        guard let file = mp3File(eventTime: eventTime, title: title, artist: artist) else { return }
-        let panel = NSSavePanel()
-        panel.allowedContentTypes = [UTType(filenameExtension: (file.name as NSString).pathExtension) ?? .audio]
-        panel.nameFieldStringValue = file.name
-        panel.canCreateDirectories = true
-        NSApp.activate(ignoringOtherApps: true)
-        guard panel.runModal() == .OK, let url = panel.url else { return }
-        do {
-            try file.data.write(to: url)
-        } catch {
-            errorMessage = "Speichern fehlgeschlagen: \(error.localizedDescription)"
-        }
-    }
-    #endif
-
-    func artist(of item: HistoryItem) -> String? {
-        item.track?.artist ?? splitStreamTitle(item.streamTitle).secondary
-    }
-
-    #if os(macOS)
-    func saveMP3(_ item: HistoryItem) {
-        saveMP3(eventTime: item.eventTime, title: item.title, artist: artist(of: item))
-    }
-    #endif
 
     /// Trägt Längen nach, sobald der nächste Titel begonnen hat.
     private func fillHistoryDurations() {
@@ -663,8 +704,9 @@ final class RadioController: ObservableObject {
         if hasStation { recorder.start() }
         recognized.removeAll()
         attempts.removeAll()
-        titleDelay = TitleDelay()
-        lastHeardSong = 0
+        titleDelay = TitleDelay(samples: newStation.titleDelays ?? [])
+        follower = SongFollower()
+        locatedSongs.removeAll()
         lastHistoryEventTime = nil
         resetSpeech()
         snapshot = EngineSnapshot()
@@ -911,6 +953,7 @@ final class RadioController: ObservableObject {
                 if !wasPlaying { playWhenReady = false }
             } else {
                 station = updated
+                if let samples = updated.titleDelays { titleDelay = TitleDelay(samples: samples) }
             }
         } else if let first = stations.first {
             // Aktueller Sender anderswo gelöscht, oder bisher gar keiner: ersten auswählen, nicht abspielen.
@@ -936,9 +979,12 @@ final class RadioController: ObservableObject {
         }
     }
 
-    func updateStation(_ updated: StationProfile) {
-        guard let i = stations.firstIndex(where: { $0.id == updated.id }) else { return }
+    func updateStation(_ edited: StationProfile) {
+        guard let i = stations.firstIndex(where: { $0.id == edited.id }) else { return }
         let old = stations[i]
+        // Während des Bearbeitens kann die App weitergelernt haben; bei neuem Stream beginnt sie von vorn.
+        var updated = edited
+        updated.titleDelays = old.streamURL == edited.streamURL ? old.titleDelays : nil
         stations[i] = updated
         if let f = updated.folder, !folders.contains(f) { folders.append(f) }
         persistLibrary()

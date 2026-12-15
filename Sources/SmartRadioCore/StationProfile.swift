@@ -29,10 +29,12 @@ public struct StationProfile: Codable, Equatable, Identifiable, Sendable {
     public var safetyMargin: Double
     /// Puffergröße in Sekunden (Standard 2 h + 5 min Reserve, ≈ 180 MB RAM bei 192 kbit/s).
     public var bufferCapacity: Double
+    /// Gelernt: wie viele Sekunden nach dem Songanfang der Sender seine Titel meldet (jüngste Messungen zuletzt).
+    public var titleDelays: [Double]?
 
     enum CodingKeys: String, CodingKey {
         case id, name, streamURL, artworkURL, folder, isFavorite, adTitlePatterns, icyNameIsAd, emptyTitleIsAd
-        case minAdDuration, maxAdDuration, startPadding, endPadding, safetyMargin, bufferCapacity
+        case minAdDuration, maxAdDuration, startPadding, endPadding, safetyMargin, bufferCapacity, titleDelays
     }
 
     public init(id: String, name: String, streamURL: URL, artworkURL: URL? = nil, folder: String? = nil,
@@ -77,10 +79,23 @@ public struct StationProfile: Codable, Equatable, Identifiable, Sendable {
         endPadding = try c.decodeIfPresent(Double.self, forKey: .endPadding) ?? d.endPadding
         safetyMargin = try c.decodeIfPresent(Double.self, forKey: .safetyMargin) ?? d.safetyMargin
         bufferCapacity = try c.decodeIfPresent(Double.self, forKey: .bufferCapacity) ?? d.bufferCapacity
+        titleDelays = try c.decodeIfPresent([Double].self, forKey: .titleDelays)
     }
 }
 
 extension Array where Element == StationProfile {
+    /// Übernimmt gelernte Verspätungen aus `known` für Sender, die keine mitbringen (z. B. von einer älteren
+    /// App-Version abgeglichen oder gerade bearbeitet) – nur bei unverändertem Stream.
+    public func keepingTitleDelays(from known: [StationProfile]) -> [StationProfile] {
+        map { station in
+            guard station.titleDelays == nil,
+                  let old = known.first(where: { $0.id == station.id && $0.streamURL == station.streamURL }) else { return station }
+            var station = station
+            station.titleDelays = old.titleDelays
+            return station
+        }
+    }
+
     /// Bringt die Sender `ids` in diese Reihenfolge, auf den Plätzen, die sie bisher belegen.
     /// Alle anderen (z. B. in Ordnern oder keine Favoriten) bleiben, wo sie sind.
     public func reordered(_ ids: [String]) -> [StationProfile] {

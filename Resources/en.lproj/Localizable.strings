@@ -192,13 +192,12 @@
 "Moderation und Nachrichten am Klang erkennen" = "Detect talk and news by sound";
 "Erkennt Sprache direkt auf dem Mac, auch wenn der Sender den Songtitel stehen lässt." = "Detects speech right on your Mac, even when the station leaves the song title showing.";
 "Wird gerade aufgenommen" = "Being recorded right now";
-"Song sichern …" = "Save Song…";
 "Titel" = "Title";
 "Verworfen" = "Discarded";
 "Sprache erkannt" = "Speech detected";
 "nach %@" = "after %@";
 "Shazam: kein Treffer für die letzten Sekunden" = "Shazam: no match for the last seconds";
-"Shazam erkennt Musik ohne Sendertitel: %@ – %@" = "Shazam recognizes music without a station title: %@ – %@";
+"Shazam erkennt neuen Song: %@ – %@" = "Shazam recognizes a new song: %@ – %@";
 "Hinweis" = "Note";
 /* iPhone */
 "Verlauf" = "History";

@@ -6,21 +6,33 @@ import Foundation
 public struct TitleDelay: Sendable {
     /// Größerer Abstand zwischen Songanfang und Meldung gilt als Fehlmessung.
     public static let maximum = 75.0
-    private var samples: [Double] = []
+    /// Wird mit dem Sender gespeichert und mit jedem genau bestimmten Song genauer.
+    public private(set) var samples: [Double]
+    private static let maxSamples = 25
+    private static let tolerance = 2.0
 
-    public init() {}
+    public init(samples: [Double] = []) { self.samples = samples.suffix(Self.maxSamples) }
 
     public mutating func add(_ delay: Double) {
-        samples.append(delay)
-        if samples.count > 9 { samples.removeFirst() }
+        samples.append((delay * 10).rounded() / 10)
+        if samples.count > Self.maxSamples { samples.removeFirst() }
     }
 
     /// Median, sofern mindestens drei Messungen und davon zwei Drittel eng beieinander liegen.
+    /// Sind sich die letzten fünf einig, zählen sie allein: Der Sender kann seine Technik umstellen.
     public var estimate: Double? {
-        guard samples.count >= 3 else { return nil }
-        let median = samples.sorted()[samples.count / 2]
-        let close = samples.filter { abs($0 - median) <= 2 }.count
+        let recent = samples.suffix(5)
+        if recent.count == 5, let median = Self.median(recent), recent.allSatisfy({ abs($0 - median) <= Self.tolerance }) {
+            let close = samples.filter { abs($0 - median) <= Self.tolerance }
+            return max(0, Self.median(close[...]) ?? median)
+        }
+        guard samples.count >= 3, let median = Self.median(samples[...]) else { return nil }
+        let close = samples.filter { abs($0 - median) <= Self.tolerance }.count
         return close * 3 >= samples.count * 2 ? max(0, median) : nil
+    }
+
+    private static func median(_ values: ArraySlice<Double>) -> Double? {
+        values.isEmpty ? nil : values.sorted()[values.count / 2]
     }
 }
 
@@ -28,6 +40,9 @@ public struct LocatedTrack: Sendable {
     public let track: RecognizedTrack
     /// Streamzeit des Songanfangs; `nil`, wenn er sich nicht sicher bestimmen ließ.
     public let start: Double?
+    /// An zwei Stellen mit gleichem Songanfang gehört, also kein Zufallstreffer.
+    public let confirmed: Bool
+    public let isExact: Bool
 }
 
 extension ShazamRecognizer {
@@ -39,11 +54,12 @@ extension ShazamRecognizer {
                        earliest: Double, clamp: Bool) async throws -> LocatedTrack? {
         guard let match = try await match(frames: engine.audio(from: from, to: to)) else { return nil }
         let computed = from - match.offset
-        guard computed >= earliest || clamp else { return LocatedTrack(track: match.track, start: nil) }
+        guard computed >= earliest || clamp else { return LocatedTrack(track: match.track, start: nil, confirmed: false, isExact: match.isExact) }
         let start = min(max(computed, earliest), to)
-        if start >= from - 1 { return LocatedTrack(track: match.track, start: start) }
+        if start >= from - 1 { return LocatedTrack(track: match.track, start: start, confirmed: false, isExact: match.isExact) }
         let check = try? await self.match(frames: engine.audio(from: start, to: start + 10))
-        return LocatedTrack(track: match.track, start: check?.track.isSameSong(as: match.track) == true ? start : nil)
+        let same = check.map { $0.track.isSameSong(as: match.track) && abs(start - $0.offset - computed) <= SongFollower.tolerance } ?? false
+        return LocatedTrack(track: match.track, start: same ? start : nil, confirmed: same, isExact: match.isExact)
     }
 }
 

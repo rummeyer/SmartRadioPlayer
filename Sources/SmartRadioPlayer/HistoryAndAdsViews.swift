@@ -36,11 +36,6 @@ struct HistoryView: View {
                                 .help("Hierhin springen")
                                 .contextMenu {
                                     Button("Hierhin springen") { radio.jump(to: event.time) }
-                                    Button("Song sichern …") {
-                                        let parts = splitStreamTitle(event.title)
-                                        radio.saveMP3(eventTime: event.time, title: parts.main, artist: parts.secondary)
-                                    }
-                                    .disabled(event.isAd || !radio.canSave(eventTime: event.time))
                                 }
                         }
                     }
@@ -69,8 +64,6 @@ struct HistoryView: View {
                             .contextMenu {
                                 Button("Hierhin springen") { radio.jump(to: item.eventTime) }
                                     .disabled(!radio.canJump(to: item))
-                                Button("Song sichern …") { radio.saveMP3(item) }
-                                    .disabled(!radio.canSave(item))
                                 if let url = item.track?.appleMusicURL ?? item.track?.webURL {
                                     Link("In Apple Music öffnen", destination: url)
                                 }

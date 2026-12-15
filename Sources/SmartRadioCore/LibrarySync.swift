@@ -92,7 +92,9 @@ public final class LibrarySync {
         }
     }
 
-    private func apply(_ library: SyncedLibrary) {
+    private func apply(_ remote: SyncedLibrary) {
+        var library = remote
+        library.stations = remote.stations.keepingTitleDelays(from: StationProfile.loadLibrary().stations)
         StationProfile.saveLibrary(stations: library.stations, folders: library.folders)
         defaults.set(library.modified, forKey: Self.modifiedKey)
         onRemoteChange(library)

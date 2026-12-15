@@ -169,12 +169,13 @@ public final class TimeShiftEngine: @unchecked Sendable {
 
     /// Musik erkannt, obwohl der Sender keinen Titel oder noch seinen Werbetitel zeigt: beendet den laufenden Werbeblock bei `time`
     /// und trägt den Song dort als Titel ein. Ergebnis: Streamzeit des neuen Titels;
-    /// `nil`, wenn dort inzwischen ein richtiger Titel steht.
-    public func musicRecognized(_ title: String, at time: Double) -> Double? {
+    /// `nil`, wenn dort inzwischen ein richtiger Titel steht – außer mit `newSong`: Dann ist sicher, dass
+    /// der Titel des Senders zum vorigen Song gehört.
+    public func musicRecognized(_ title: String, at time: Double, newSong: Bool = false) -> Double? {
         lock.withLock { () -> Double? in
             var start = time
             if let current = buffer.titles.last(where: { $0.time <= time }) ?? buffer.titles.first {
-                guard isAd(current) || (current.recognized && current.title != title) else { return nil }
+                guard newSong || isAd(current) || (current.recognized && current.title != title) else { return nil }
                 // Genau auf dem Werbetitel läge der neue Titel vor oder hinter ihm, je nach Suche.
                 start = max(time, current.time + 0.01)
                 if let next = buffer.titles.first(where: { $0.time > current.time }), next.time <= start { return nil }

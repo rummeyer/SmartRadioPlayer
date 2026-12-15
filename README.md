@@ -109,7 +109,6 @@ Everything you actually heard, with the time, the station, the length and, once 
 - **Jump.** A click on any song that is still in the buffer plays it from its start. Songs that are no longer in the buffer, such as those from before the last launch, are dimmed.
 - **Clear History** in the context menu empties the list and keeps only the song playing now. To start with an empty list every time, turn on *Clear History on Launch* in the [Settings](#settings).
 - **Recording.** A small pulsing red dot marks the song being recorded right now.
-- **Save Song…** The context menu of a song that is completely in the buffer saves it as an MP3 file, with title, artist and station as tags, or as an AAC file without tags if the station sends AAC. For your own listening; see [Limits](#limits).
 
 ### No Music
 
@@ -230,11 +229,11 @@ The app combines three sources:
    - is empty, once the station has sent real song titles;
    - matches one of the station's own rules.
 2. **The sound itself.** Apple's on-device sound classifier ([SoundAnalysis](https://developer.apple.com/documentation/soundanalysis)) checks the buffer just behind live in 3-second windows. Clear speech, even over a music bed, marks a section as talk. This catches presenters who talk over a song's intro, and news or ads that leave the last song title showing. Short music stings inside talk are bridged; sections under 9 seconds are ignored. If a new title follows within 10 seconds of the talk, the section reaches up to it, as there is usually still a jingle in between. Measured on Klassik Radio and SWR3, songs (sung ones too), film music and choirs stay well below the threshold.
-3. **Shazam as a safety net.** If Shazam recognizes a song inside a section marked as no music, that section ends right there and the song becomes the title. Stations that send no titles, or leave their own name showing while music plays, get their song titles this way: the app listens again about every 10 seconds.
+3. **Shazam as a safety net.** If Shazam recognizes a song inside a section marked as no music, that section ends right there and the song becomes the title. Stations that send no titles, or leave their own name showing while music plays, get their song titles this way: the app listens again about every 5 seconds.
 
 All of it runs ahead of what you hear, so the decision is made long before playback gets there.
 
-**Shazam** recognizes each song from the recorded audio, not through the microphone. As the buffer runs ahead, a song is often known before it plays. Many stations announce a title long after the song began (30 to 40 seconds on some); Shazam also tells how far into the song it is, so the app moves the title back to where the song really starts, once it has checked that the song can be heard there. If a station is always equally late, songs Shazam does not know are corrected by the same amount.
+**Shazam leads, the station's titles come second.** Shazam listens to the recorded audio, not through the microphone, about every 5 seconds just behind live. A hit that fits the station's title counts at once. Otherwise a new song starts as soon as two checks agree on it and on where it began; single hits are often wrong. As Shazam tells how far into the song it is, the song starts where it really begins, even if the station announces it much later (30 seconds on Klassik Radio). When the station's title arrives, it joins the song already found. If Shazam doesn't know a song, the station's title counts: the song then starts where the previous one ends, computed from its start and length or, if the station cut it short, from where it was last heard, or earlier than announced by the station's usual delay, which the app measures with every song it can place exactly. The measurements are stored with the station, sync through iCloud and get more accurate over time.
 
 ## Building
 
@@ -283,6 +282,7 @@ The stations are kept in `~/Library/Application Support/SmartRadioPlayer/station
 | `adTitlePatterns` | Regular expressions: a title that matches counts as no music. |
 | `minAdDuration` / `maxAdDuration` | Shorter sections are dropped; longer ones are taken for a mistake. |
 | `startPadding` / `endPadding` | Seconds added before and after a section, as the titles and the audio don't change in exactly the same moment. The *Safety Margin* from Settings comes on top. |
+| `titleDelays` | Learned by the app: how many seconds after a song's start the station announces it (the last 25 measurements). Delete it to start over. |
 | `bufferCapacity` | How many seconds the buffer keeps behind the play position, and the most it records ahead. |
 
 Every title, section and skip is written to `~/Library/Logs/SmartRadioPlayer/` as a tab-separated file. `research/icy_logger.py` logs a stream's titles without the app.

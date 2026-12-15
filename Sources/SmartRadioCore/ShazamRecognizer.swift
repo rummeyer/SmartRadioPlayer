@@ -1,5 +1,6 @@
 import AVFoundation
 import Foundation
+import MusicKit
 import ShazamKit
 
 public struct RecognizedTrack: Codable, Equatable, Sendable {
@@ -9,14 +10,34 @@ public struct RecognizedTrack: Codable, Equatable, Sendable {
     public var appleMusicURL: URL?
     public var webURL: URL?
     public var shazamID: String?
+    /// Länge der Originalaufnahme in Sekunden.
+    public var duration: Double?
 
-    public init(title: String, artist: String?, artworkURL: URL?, appleMusicURL: URL?, webURL: URL?, shazamID: String?) {
+    public init(title: String, artist: String?, artworkURL: URL?, appleMusicURL: URL?, webURL: URL?, shazamID: String?,
+                duration: Double? = nil) {
         self.title = title
         self.artist = artist
         self.artworkURL = artworkURL
         self.appleMusicURL = appleMusicURL
         self.webURL = webURL
         self.shazamID = shazamID
+        self.duration = duration
+    }
+}
+
+public struct ShazamMatch: Sendable {
+    public let track: RecognizedTrack
+    /// Stelle in der Originalaufnahme, an der der Ausschnitt beginnt (Sekunden);
+    /// negativ, wenn der Song erst im Ausschnitt anfängt.
+    public let offset: Double
+    /// Tonhöhe wie im Original. Gemessen: echte Treffer unter 0,0001 Abweichung, falsche (oder verstimmte
+    /// Kopien unter fremdem Namen) fast immer über 0,0015.
+    public let isExact: Bool
+
+    public init(track: RecognizedTrack, offset: Double, skew: Double) {
+        self.track = track
+        self.offset = offset
+        isExact = abs(skew) < 0.001
     }
 }
 
@@ -30,9 +51,7 @@ public final class ShazamRecognizer: @unchecked Sendable {
         try await match(frames: frames)?.track
     }
 
-    /// `offset`: Stelle in der Originalaufnahme, an der der Ausschnitt beginnt (Sekunden);
-    /// negativ, wenn der Song erst im Ausschnitt anfängt.
-    func match(frames: [AudioFrame]) async throws -> (track: RecognizedTrack, offset: Double)? {
+    public func match(frames: [AudioFrame]) async throws -> ShazamMatch? {
         guard !frames.isEmpty else { return nil }
         let url = FileManager.default.temporaryDirectory
             .appendingPathComponent("smartradio-\(UUID().uuidString).\(frames[0].header.codec.fileExtension)")
@@ -48,8 +67,9 @@ public final class ShazamRecognizer: @unchecked Sendable {
             guard let item = match.mediaItems.first else { return nil }
             let track = RecognizedTrack(title: item.title ?? "Unbekannter Titel", artist: item.artist,
                                    artworkURL: item.artworkURL, appleMusicURL: item.appleMusicURL,
-                                   webURL: item.webURL, shazamID: item.shazamID)
-            return (track, item.matchOffset)
+                                   webURL: item.webURL, shazamID: item.shazamID,
+                                   duration: item.songs.first?.duration)
+            return ShazamMatch(track: track, offset: item.matchOffset, skew: Double(item.frequencySkew))
         case .noMatch:
             return nil
         case .error(let error, _):
