@@ -58,6 +58,7 @@ The bar at the bottom is always there, whichever tab is open.
 | ⏮ / ⏭ | **Previous / next track.** Back restarts the current song once it has played for more than 10 seconds; within its first 10 seconds it goes to the start of the previous song. Next only works when the next song is already in the buffer, otherwise it is greyed out. Sections without music are skipped either way. |
 | ↺30 / ↻30 | 30 seconds back or forward. |
 | ▶︎ / ❚❚ | Play and pause. Pausing never stops the recording, so the head start grows while you are away. |
+| ⏺ | **Recording on or off.** Blinks red while the station is being recorded; a click stops recording and the download, and it turns black. Playback is not affected: it goes on from the buffer. If you listen to its end, recording turns itself back on and you hear the station live. |
 | Cover | The song's cover from Shazam, or the station logo. A click opens the [mini player](#mini-player). |
 | Title | What is playing now, as Shazam knows it or as the station sends it. While there is no music it shows the station name and *Buffering…* |
 | **LIVE** / **−12:30** | How far behind live you are. Red **LIVE** means you are at the live edge. A click jumps there. |
@@ -129,6 +130,7 @@ Closing the window only hides it: recording and buffer go on. The radio icon in 
 | Key | Action |
 |---|---|
 | Space or ⌘P | Play and pause |
+| ⌘. | Stop and resume recording |
 | ⌘← / ⌘→ | 30 seconds back / forward |
 | ⌥⌘← / ⌥⌘→ | Previous / next track |
 | ⌘L | Jump to live |
@@ -179,15 +181,15 @@ The same radio also runs on the iPhone (iOS 17 or later), built from the same co
 ### Player
 
 - **Mini player.** A bar above the tab bar with cover, title, play and next track, as in Apple Music. On iOS 26.1 and later it sits in the tab bar's own accessory slot and shrinks with it when you scroll; before that it floats just above the tab bar.
-- **Full player.** A tap on the mini player opens it: the large cover (song cover from Shazam, otherwise the station logo) on a blurred background, the favorite star, the buffer bar (tap or drag to jump, red parts contain no music), the head start and the **LIVE** badge, previous/next track, ±30 seconds, play and pause. Below: Shazam (blue once recognized), the Apple Music link, AirPlay and the quick settings.
+- **Full player.** A tap on the mini player opens it: the large cover (song cover from Shazam, otherwise the station logo) on a blurred background, the favorite star, the buffer bar (tap or drag to jump, red parts contain no music), the head start and the **LIVE** badge, previous/next track, ±30 seconds, play and pause. The record button below the buffer bar blinks red while recording; a tap stops recording and the download and turns it black, without touching playback. Below: Shazam (blue once recognized), the Apple Music link, AirPlay and the quick settings.
 - **Settings.** What to do when there's no music (Off, Mute, Skip), recognizing talk by its sound, the head start and *Restart with Head Start*; Shazam on or off and whether songs open in Apple Music or Shazam; playing the last station on launch.
 
 ### On the phone
 
 - **Lock screen and Control Center:** title, cover, play and pause, ±30 seconds and previous or next track, so AirPods and car controls work too.
-- **Background:** recording goes on in the background, also while paused; the app then plays silence mixed with other apps so iOS keeps it running. Without a station, nothing runs in the background.
+- **Background:** while you listen, the app plays and records for as long as you like. Paused in the background, it records for at most five more minutes, then stops the stream, so it no longer uses data or battery; for those minutes it plays silence mixed with other apps so iOS keeps it running. Play on the lock screen, or opening the app, starts it again, unless you had stopped recording yourself. Without a station, nothing runs in the background.
 - **Buffer:** up to one hour behind the play position (two hours in all), as it lives in memory.
-- **Interruptions:** a call or another app pauses playback and recording goes on; when iOS allows it, playback resumes afterwards.
+- **Interruptions:** a call or another app pauses playback, and recording goes on within the five-minute limit; when iOS allows it, playback resumes afterwards.
 
 ### Installing
 

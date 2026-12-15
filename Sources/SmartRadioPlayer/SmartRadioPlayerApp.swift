@@ -58,6 +58,9 @@ struct PlaybackCommands: Commands {
         CommandMenu("Wiedergabe") {
             Button(radio.isPlaying ? LocalizedStringKey("Pause") : LocalizedStringKey("Abspielen")) { radio.togglePlay() }
                 .keyboardShortcut("p", modifiers: .command)
+            Button(radio.isStreamingPaused ? LocalizedStringKey("Aufnahme fortsetzen") : LocalizedStringKey("Aufnahme anhalten")) { radio.toggleStreaming() }
+                .keyboardShortcut(".", modifiers: .command)
+                .disabled(!radio.hasStation)
             Button("30 s zurück") { radio.seek(-30) }
                 .keyboardShortcut(.leftArrow, modifiers: .command)
             Button("30 s vor") { radio.seek(30) }

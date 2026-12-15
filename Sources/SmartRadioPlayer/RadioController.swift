@@ -44,6 +44,8 @@ final class RadioController: ObservableObject {
     @Published private(set) var snapshot = EngineSnapshot()
     @Published private(set) var connection: ICYStreamClient.State = .idle
     @Published private(set) var isPlaying = false
+    /// Der Stream ist angehalten: keine Verbindung, keine Aufnahme. Der Puffer bleibt erhalten.
+    @Published private(set) var isStreamingPaused = false
     @Published private(set) var recentEvents: [LoggedEvent] = []
     @Published private(set) var history: [HistoryItem] = []
     @Published private(set) var recognized: [Double: RecognizedTrack] = [:]
@@ -205,6 +207,8 @@ final class RadioController: ObservableObject {
             playWhenReady = false
             play()
         }
+        // Aufnahme aus und Puffer leer gespielt: Wer weiterhört, will jetzt live hören.
+        if isPlaying, isStreamingPaused, let delay = snapshot.delay, delay < 0.5 { resumeStreaming() }
         updateHistory()
         fillHistoryDurations()
         scheduleRecognition()
@@ -269,7 +273,7 @@ final class RadioController: ObservableObject {
     /// Deshalb während eines offenen Werbeblocks alle 20 s die jüngsten 10 s per Shazam prüfen:
     /// erkennt Shazam Musik, endet der Block dort.
     private func probeOpenAdBlock() {
-        guard shazamEnabled, !isRecognizing, Date() >= nextAdProbe else { return }
+        guard shazamEnabled, !isStreamingPaused, !isRecognizing, Date() >= nextAdProbe else { return }
         if let retry = shazamRetryAfter, Date() < retry { return }
         let s = snapshot
         guard let open = s.segments.last(where: { $0.end == nil }),
@@ -503,6 +507,7 @@ final class RadioController: ObservableObject {
         sessionID = UUID()
         player.setVolume(effectiveVolume)
         attachRecorder()
+        isStreamingPaused = false
         if hasStation { recorder.start() }
         recognized.removeAll()
         attempts.removeAll()
@@ -522,6 +527,7 @@ final class RadioController: ObservableObject {
         guard hasStation else { return }
         guard let format = engine.format else {
             playWhenReady = true
+            resumeStreaming()      // noch nichts im Puffer: ohne Aufnahme gäbe es nichts zu hören
             return
         }
         if !engine.isPlaybackActive {
@@ -543,6 +549,24 @@ final class RadioController: ObservableObject {
         player.pause()
         isPlaying = false
         UserDefaults.standard.set(false, forKey: Self.wasPlayingKey)
+    }
+
+    /// Hält nur die Aufnahme an: Es wird nichts mehr geladen. Die Wiedergabe läuft aus dem Puffer weiter.
+    func pauseStreaming() {
+        guard hasStation, !isStreamingPaused else { return }
+        isStreamingPaused = true
+        recorder.stop()
+    }
+
+    /// Verbindet wieder und nimmt weiter auf; die Wiedergabe bleibt, wie sie ist.
+    func resumeStreaming() {
+        guard hasStation, isStreamingPaused else { return }
+        isStreamingPaused = false
+        recorder.start()
+    }
+
+    func toggleStreaming() {
+        isStreamingPaused ? resumeStreaming() : pauseStreaming()
     }
 
     func stop() {
@@ -852,6 +876,7 @@ final class RadioController: ObservableObject {
         if let delay = snapshot.delay, isPlaying {
             return delay < 5 ? String(localized: "Live") : "−\(formatDuration(delay))"
         }
+        if isStreamingPaused { return String(localized: "Aufnahme angehalten") }
         return String(localized: "\(formatDuration(snapshot.bufferedDuration)) gepuffert")
     }
 

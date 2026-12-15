@@ -92,6 +92,10 @@ struct PlayerView: View {
                     HStack {
                         Text(formatDuration(radio.snapshot.bufferedDuration))
                         Spacer()
+                        RecordButton()
+                            .font(.title3)
+                            .padding(.vertical, 4)
+                        Spacer()
                         DelayBadge()
                     }
                     .font(.caption.monospacedDigit())

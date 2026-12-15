@@ -1,3 +1,4 @@
+import SmartRadioCore
 import SwiftUI
 
 // Von der Mac- und der iPhone-App gemeinsam genutzt.
@@ -23,4 +24,31 @@ enum SettingsKey {
     static let audioOutput = "audioOutput"
     static let miniPlayerOnTop = "miniPlayerOnTop"
     static let detectSpeech = "detectSpeech"
+}
+
+/// Aufnahme an/aus: rot blinkend, solange aufgenommen wird, sonst schwarz (im dunklen Modus weiß).
+/// Die Wiedergabe bleibt davon unberührt.
+struct RecordButton: View {
+    @EnvironmentObject private var radio: RadioController
+    @Environment(\.accessibilityReduceMotion) private var reduceMotion
+
+    private var recording: Bool { radio.hasStation && !radio.isStreamingPaused }
+
+    var body: some View {
+        Button { radio.toggleStreaming() } label: {
+            TimelineView(.periodic(from: .distantPast, by: 0.7)) { context in
+                let dimmed = recording && !reduceMotion
+                    && Int(context.date.timeIntervalSinceReferenceDate / 0.7) % 2 == 0
+                Image(systemName: "record.circle")
+                    .foregroundStyle(recording ? Color.red : Color.primary)
+                    .opacity(dimmed ? 0.2 : 1)
+                    .animation(.easeInOut(duration: 0.3), value: dimmed)
+            }
+            .contentShape(Rectangle())
+        }
+        .buttonStyle(.plain)
+        .disabled(!radio.hasStation)
+        .accessibilityLabel(Text(radio.isStreamingPaused ? LocalizedStringKey("Aufnahme fortsetzen") : LocalizedStringKey("Aufnahme anhalten")))
+        .help(Text(radio.isStreamingPaused ? LocalizedStringKey("Aufnahme fortsetzen") : LocalizedStringKey("Aufnahme anhalten")))
+    }
 }

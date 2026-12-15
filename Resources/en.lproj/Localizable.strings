@@ -207,8 +207,11 @@
 "Als MP3 teilen" = "Share as MP3";
 "Songs öffnen in" = "Open Songs in";
 "Letzten Sender beim Start abspielen" = "Play last station on launch";
-"Pausiert nimmt die App im Hintergrund weiter auf. Auf dem iPhone reicht der Puffer bis zu einer Stunde zurück." = "When paused, the app keeps recording in the background. On iPhone the buffer reaches back up to one hour.";
+"Pausiert nimmt die App im Hintergrund noch bis zu fünf Minuten auf, dann hält sie den Stream an. Auf dem iPhone reicht der Puffer bis zu einer Stunde zurück." = "When paused, the app keeps recording in the background for up to five minutes, then stops the stream. On iPhone the buffer reaches back up to one hour.";
 "Fertig" = "Done";
+"Aufnahme anhalten" = "Stop Recording";
+"Aufnahme fortsetzen" = "Resume Recording";
+"Aufnahme angehalten" = "Recording stopped";
 "Noch keine Sender" = "No Stations Yet";
 "Suche Sender im freien Verzeichnis radio-browser.info oder füge eine Stream-URL von Hand hinzu." = "Search the open directory radio-browser.info or add a stream URL by hand.";
 "Alle" = "All";

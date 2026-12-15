@@ -15,6 +15,9 @@ final class AudioSupport {
     private var artwork: MPMediaItemArtwork?
     private var lastPlaying: Bool?
     private var lastRecording: Bool?
+    private var idleLimit = IdleStreamLimit()
+    /// Der Stream wurde vom Zeitlimit angehalten (nicht von Hand): beim Öffnen der App läuft er wieder an.
+    private var stoppedByLimit = false
 
     init(radio: RadioController) {
         self.radio = radio
@@ -30,7 +33,7 @@ final class AudioSupport {
         update()
     }
 
-    /// Spielt die App, gehört ihr der Ton. Pausiert sie, nimmt sie im Hintergrund weiter auf:
+    /// Spielt die App, gehört ihr der Ton. Pausiert sie, nimmt sie im Hintergrund noch bis zu fünf Minuten auf:
     /// Dafür läuft Stille im Mix mit anderen Apps, sonst würde iOS die App anhalten.
     private func configureSession(playing: Bool) {
         let session = AVAudioSession.sharedInstance()
@@ -39,9 +42,34 @@ final class AudioSupport {
         try? session.setActive(true)
     }
 
+    /// Pausiert im Hintergrund läuft der Stream höchstens fünf Minuten weiter; danach darf iOS die App anhalten.
+    private func enforceIdleLimit() {
+        let inBackground = UIApplication.shared.applicationState == .background
+        if !radio.isStreamingPaused { stoppedByLimit = false }
+        if stoppedByLimit, !inBackground {
+            stoppedByLimit = false
+            radio.resumeStreaming()
+        }
+        let idle = inBackground && radio.hasStation && !radio.isPlaying && !radio.isStreamingPaused
+        if idleLimit.isExceeded(idle: idle) {
+            radio.pauseStreaming()
+            stoppedByLimit = true
+        }
+    }
+
+    /// Play vom Sperrbildschirm, von AirPods oder nach einem Anruf: vom Zeitlimit Angehaltenes läuft wieder an.
+    private func play() {
+        if stoppedByLimit {
+            stoppedByLimit = false
+            radio.resumeStreaming()
+        }
+        radio.play()
+    }
+
     private func update() {
-        // Ohne Sender gibt es nichts aufzunehmen: dann auch keine Stille im Hintergrund.
-        let recording = radio.hasStation
+        enforceIdleLimit()
+        // Ohne Sender oder mit angehaltenem Stream gibt es nichts aufzunehmen: dann auch keine Stille im Hintergrund.
+        let recording = radio.hasStation && !radio.isStreamingPaused
         if lastPlaying != radio.isPlaying || lastRecording != recording {
             lastPlaying = radio.isPlaying
             lastRecording = recording
@@ -81,9 +109,13 @@ final class AudioSupport {
 
     private func setUpRemoteCommands() {
         let center = MPRemoteCommandCenter.shared()
-        center.playCommand.addTarget { [weak self] _ in self?.radio.play(); return .success }
+        center.playCommand.addTarget { [weak self] _ in self?.play(); return .success }
         center.pauseCommand.addTarget { [weak self] _ in self?.radio.pause(); return .success }
-        center.togglePlayPauseCommand.addTarget { [weak self] _ in self?.radio.togglePlay(); return .success }
+        center.togglePlayPauseCommand.addTarget { [weak self] _ in
+            guard let self else { return .commandFailed }
+            if radio.isPlaying { radio.pause() } else { play() }
+            return .success
+        }
         center.nextTrackCommand.addTarget { [weak self] _ in self?.radio.nextTrack(); return .success }
         center.previousTrackCommand.addTarget { [weak self] _ in self?.radio.previousTrack(); return .success }
         center.skipForwardCommand.preferredIntervals = [30]
@@ -99,12 +131,12 @@ final class AudioSupport {
             if radio.isPlaying { radio.pause() }
         } else if let opts = note.userInfo?[AVAudioSessionInterruptionOptionKey] as? UInt,
                   AVAudioSession.InterruptionOptions(rawValue: opts).contains(.shouldResume) {
-            radio.play()
+            play()
         }
     }
 }
 
-/// Spielt lautlos weiter, solange das Radio pausiert ist – damit die Aufnahme im Hintergrund weiterläuft.
+/// Spielt lautlos weiter, solange das Radio pausiert ist und noch aufnimmt – sonst hielte iOS die App im Hintergrund an.
 final class SilenceKeeper {
     private let engine = AVAudioEngine()
     private let player = AVAudioPlayerNode()

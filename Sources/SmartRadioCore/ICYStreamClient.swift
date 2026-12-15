@@ -37,6 +37,7 @@ public final class ICYStreamClient: NSObject, URLSessionDataDelegate, @unchecked
         delegateQueue.addOperation { [self] in
             guard !shouldRun else { return }
             shouldRun = true
+            retryDelay = 1
             connect()
         }
     }
@@ -69,6 +70,11 @@ public final class ICYStreamClient: NSObject, URLSessionDataDelegate, @unchecked
 
     public func urlSession(_ session: URLSession, dataTask: URLSessionDataTask, didReceive response: URLResponse,
                            completionHandler: @escaping (URLSession.ResponseDisposition) -> Void) {
+        // Nach stop() können noch Rückrufe der alten Verbindung anstehen.
+        guard dataTask === self.task else {
+            completionHandler(.cancel)
+            return
+        }
         guard let http = response as? HTTPURLResponse, (200..<300).contains(http.statusCode) else {
             onStateChange?(.failed("HTTP \((response as? HTTPURLResponse)?.statusCode ?? -1)"))
             completionHandler(.cancel)
@@ -99,7 +105,8 @@ public final class ICYStreamClient: NSObject, URLSessionDataDelegate, @unchecked
         DispatchQueue.global().asyncAfter(deadline: .now() + delay) { [weak self] in
             guard let self else { return }
             self.delegateQueue.addOperation {
-                guard self.shouldRun else { return }
+                // Inzwischen angehalten und neu gestartet? Dann läuft schon eine andere Verbindung.
+                guard self.shouldRun, self.task === task else { return }
                 self.connect()
             }
         }

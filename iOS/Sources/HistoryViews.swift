@@ -231,7 +231,7 @@ struct SettingsView: View {
                     Toggle("Letzten Sender beim Start abspielen", isOn: $playOnLaunch)
                 }
                 Section {
-                    Text("Pausiert nimmt die App im Hintergrund weiter auf. Auf dem iPhone reicht der Puffer bis zu einer Stunde zurück.")
+                    Text("Pausiert nimmt die App im Hintergrund noch bis zu fünf Minuten auf, dann hält sie den Stream an. Auf dem iPhone reicht der Puffer bis zu einer Stunde zurück.")
                         .font(.caption).foregroundStyle(.secondary)
                 }
             }

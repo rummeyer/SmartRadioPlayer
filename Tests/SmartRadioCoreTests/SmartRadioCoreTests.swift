@@ -293,6 +293,20 @@ final class EngineTests: XCTestCase {
     }
 }
 
+final class IdleStreamLimitTests: XCTestCase {
+    func testExceededOnlyAfterFiveUninterruptedMinutes() {
+        var limit = IdleStreamLimit()
+        let t = Date(timeIntervalSince1970: 0)
+        XCTAssertFalse(limit.isExceeded(idle: true, now: t))
+        XCTAssertFalse(limit.isExceeded(idle: true, now: t + 299))
+        XCTAssertTrue(limit.isExceeded(idle: true, now: t + 300))
+        XCTAssertFalse(limit.isExceeded(idle: false, now: t + 301))
+        XCTAssertFalse(limit.isExceeded(idle: true, now: t + 302))
+        XCTAssertFalse(limit.isExceeded(idle: true, now: t + 601))
+        XCTAssertTrue(limit.isExceeded(idle: true, now: t + 602))
+    }
+}
+
 final class StationListTests: XCTestCase {
     func testDefaultStationsAreUniqueAndValid() {
         let stations = StationProfile.defaultStations

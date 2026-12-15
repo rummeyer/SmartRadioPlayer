@@ -236,6 +236,8 @@ struct PlayerBar: View {
                         .help("Keine Musik – stumm, warte auf das Ende")
                 }
 
+                RecordButton()
+
                 DelayBadge()
 
                 Button { radio.toggleFavorite() } label: {

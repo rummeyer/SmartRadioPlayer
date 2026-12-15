@@ -17,6 +17,8 @@ struct MenuBarView: View {
         }
         Divider()
         Button(radio.isPlaying ? LocalizedStringKey("Pause") : LocalizedStringKey("Abspielen")) { radio.togglePlay() }
+        Button(radio.isStreamingPaused ? LocalizedStringKey("Aufnahme fortsetzen") : LocalizedStringKey("Aufnahme anhalten")) { radio.toggleStreaming() }
+            .disabled(!radio.hasStation)
         Button("Vorheriger Titel") { radio.previousTrack() }
             .disabled(radio.previousTrackStart == nil)
         Button("Nächster Titel") { radio.nextTrack() }
