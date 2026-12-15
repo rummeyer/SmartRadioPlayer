@@ -89,14 +89,16 @@ struct PlayerView: View {
 
                 VStack(spacing: 4) {
                     BufferBar(snapshot: radio.snapshot) { radio.jump(to: $0) }
-                    HStack {
-                        Text(formatDuration(radio.snapshot.bufferedDuration))
-                        Spacer()
+                    // Eigene Ebene: So bleibt der Knopf mittig, egal wie breit die Zeiten links und rechts sind.
+                    ZStack {
+                        HStack {
+                            Text(formatDuration(radio.snapshot.bufferedDuration))
+                            Spacer()
+                            DelayBadge()
+                        }
                         RecordButton()
                             .font(.title3)
                             .padding(.vertical, 4)
-                        Spacer()
-                        DelayBadge()
                     }
                     .font(.caption.monospacedDigit())
                     .foregroundStyle(.secondary)

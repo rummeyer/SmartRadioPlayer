@@ -59,6 +59,13 @@ public final class LoopbackStreamServer: @unchecked Sendable {
         return port
     }
 
+    /// Beendet auch den Listener; der nächste Start öffnet einen neuen Port.
+    public func shutDown() {
+        disconnect()
+        listener?.cancel()
+        listener = nil
+    }
+
     /// Lautstärke, die in den ausgelieferten Strom eingerechnet wird (1 = unverändert).
     public func setGain(_ value: Float) {
         queue.async { self.gain = value }
@@ -157,7 +164,11 @@ public final class LoopbackStreamServer: @unchecked Sendable {
 /// Der AVPlayer hört den bereinigten Strom vom LoopbackStreamServer.
 public final class AVPlayerOutput: @unchecked Sendable {
     public let server: LoopbackStreamServer
-    private let player = AVPlayer()
+    private var player = AVPlayer()
+    private var endObservers: [NSObjectProtocol] = []
+    /// Der Strom endet nie von selbst: Ist das Item zu Ende, ist die Verbindung abgerissen.
+    private var ended = false
+    private var lastPlayed = 0.0
     private var port: UInt16 = 0
     private var volume: Float = 1
     #if os(macOS)
@@ -175,7 +186,48 @@ public final class AVPlayerOutput: @unchecked Sendable {
         player.automaticallyWaitsToMinimizeStalling = true
     }
 
+    deinit { removeEndObservers() }
+
     public var isPlaying: Bool { player.timeControlStatus != .paused }
+
+    /// Regelmäßig während der Wiedergabe aufrufen; wahr, wenn der Player nicht von selbst weiterspielen wird.
+    /// Bloß angehalten (z. B. Kopfhörer abgezogen) zählt nicht: Sonst ginge es am Lautsprecher weiter.
+    public func checkFailed() -> Bool {
+        if ended || player.status == .failed || player.currentItem?.status == .failed { return true }
+        lastPlayed = max(lastPlayed, playedSeconds)
+        return false
+    }
+
+    private var playedSeconds: Double {
+        let seconds = player.currentItem?.currentTime().seconds ?? 0
+        return seconds.isFinite ? seconds : 0
+    }
+
+    /// Verwirft Player und lokalen Server; `start` beginnt mit neuen. Liefert wie `interrupt()` die ungehörten Sekunden.
+    public func rebuild() -> Double {
+        let unheard = interrupt()
+        server.shutDown()
+        port = 0
+        player = AVPlayer()
+        player.automaticallyWaitsToMinimizeStalling = true
+        applyVolume()
+        ended = true      // bis `start` gelingt
+        return unheard
+    }
+
+    private func observeEnd(of item: AVPlayerItem) {
+        removeEndObservers()
+        endObservers = [AVPlayerItem.didPlayToEndTimeNotification, AVPlayerItem.failedToPlayToEndTimeNotification].map {
+            NotificationCenter.default.addObserver(forName: $0, object: item, queue: .main) { [weak self] _ in
+                self?.ended = true
+            }
+        }
+    }
+
+    private func removeEndObservers() {
+        endObservers.forEach(NotificationCenter.default.removeObserver)
+        endObservers = []
+    }
 
     public func start(codec: AudioCodec) throws {
         if port == 0 { port = try server.start() }
@@ -185,6 +237,9 @@ public final class AVPlayerOutput: @unchecked Sendable {
         let url = URL(string: "http://127.0.0.1:\(port)/stream/\(UUID().uuidString).\(codec.fileExtension)")!
         let item = AVPlayerItem(url: url)
         item.preferredForwardBufferDuration = 2
+        ended = false
+        lastPlayed = 0
+        observeEnd(of: item)
         player.replaceCurrentItem(with: item)
         player.play()
         #if os(macOS)
@@ -220,7 +275,10 @@ public final class AVPlayerOutput: @unchecked Sendable {
     /// um die der Wiedergabe-Cursor zurückgesetzt werden muss, damit nichts verloren geht.
     @discardableResult
     public func interrupt() -> Double {
-        let played = player.currentItem.map { CMTimeGetSeconds($0.currentTime()) } ?? 0
+        // Ein ausgefallener Player meldet evtl. 0: dann zählt die zuletzt gesehene Position.
+        let played = max(playedSeconds, lastPlayed)
+        lastPlayed = 0
+        removeEndObservers()
         #if os(macOS)
         routeTimer?.invalidate()
         routeTimer = nil
@@ -228,7 +286,7 @@ public final class AVPlayerOutput: @unchecked Sendable {
         player.pause()
         player.replaceCurrentItem(with: nil)
         let served = server.disconnect()
-        return max(0, served - (played.isFinite ? played : 0))
+        return max(0, served - played)
     }
 
     public func stop() {

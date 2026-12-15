@@ -17,10 +17,12 @@ final class AudioSupport {
     private var backgroundTask = UIBackgroundTaskIdentifier.invalid
     /// Der Stream wurde vom Zeitlimit angehalten (nicht von Hand): beim Öffnen der App läuft er wieder an.
     private var stoppedByLimit = false
+    /// Ein Anruf o. Ä. hat die Wiedergabe unterbrochen: Nur dann geht es danach von selbst weiter.
+    private var resumeAfterInterruption = false
 
     init(radio: RadioController) {
         self.radio = radio
-        try? AVAudioSession.sharedInstance().setCategory(.playback, mode: .default)
+        configureSession()
         setUpRemoteCommands()
         radio.objectWillChange
             .throttle(for: .seconds(1), scheduler: RunLoop.main, latest: true)
@@ -29,10 +31,23 @@ final class AudioSupport {
         NotificationCenter.default.publisher(for: AVAudioSession.interruptionNotification)
             .sink { [weak self] note in self?.handleInterruption(note) }
             .store(in: &cancellables)
+        // Diese beiden kommen nicht unbedingt auf dem Hauptthread.
+        NotificationCenter.default.publisher(for: AVAudioSession.routeChangeNotification)
+            .receive(on: DispatchQueue.main)
+            .sink { [weak self] note in self?.handleRouteChange(note) }
+            .store(in: &cancellables)
+        NotificationCenter.default.publisher(for: AVAudioSession.mediaServicesWereResetNotification)
+            .receive(on: DispatchQueue.main)
+            .sink { [weak self] _ in self?.handleMediaServicesReset() }
+            .store(in: &cancellables)
         NotificationCenter.default.publisher(for: UIApplication.didEnterBackgroundNotification)
             .sink { [weak self] _ in self?.update() }
             .store(in: &cancellables)
         update()
+    }
+
+    private func configureSession() {
+        try? AVAudioSession.sharedInstance().setCategory(.playback, mode: .default)
     }
 
     /// Erst beim Abspielen gehört der Ton der App; bloßes Öffnen unterbricht keine andere.
@@ -95,6 +110,7 @@ final class AudioSupport {
 
     private func update() {
         enforceIdleLimit()
+        if radio.isPlayingOrWaiting { resumeAfterInterruption = false }
         if sessionActive != radio.isPlayingOrWaiting {
             sessionActive = radio.isPlayingOrWaiting
             if sessionActive { activateSession() }
@@ -151,10 +167,33 @@ final class AudioSupport {
         guard let raw = note.userInfo?[AVAudioSessionInterruptionTypeKey] as? UInt,
               let type = AVAudioSession.InterruptionType(rawValue: raw) else { return }
         if type == .began {
-            if radio.isPlayingOrWaiting { radio.pause() }
-        } else if let opts = note.userInfo?[AVAudioSessionInterruptionOptionKey] as? UInt,
-                  AVAudioSession.InterruptionOptions(rawValue: opts).contains(.shouldResume) {
-            play()
+            guard radio.isPlayingOrWaiting else { return }
+            radio.pause()
+            // Kopfhörer weg: angehalten bleiben, nicht am Lautsprecher weiterspielen.
+            let reason = note.userInfo?[AVAudioSessionInterruptionReasonKey] as? UInt
+            resumeAfterInterruption = reason != AVAudioSession.InterruptionReason.routeDisconnected.rawValue
+        } else {
+            let resume = resumeAfterInterruption && !radio.isPlayingOrWaiting
+            resumeAfterInterruption = false
+            if resume, let opts = note.userInfo?[AVAudioSessionInterruptionOptionKey] as? UInt,
+               AVAudioSession.InterruptionOptions(rawValue: opts).contains(.shouldResume) {
+                play()
+            }
         }
+    }
+
+    /// Kopfhörer abgezogen oder AirPods getrennt: iOS hält den Player an, die App muss es auch tun.
+    private func handleRouteChange(_ note: Notification) {
+        guard let raw = note.userInfo?[AVAudioSessionRouteChangeReasonKey] as? UInt,
+              AVAudioSession.RouteChangeReason(rawValue: raw) == .oldDeviceUnavailable,
+              radio.isPlayingOrWaiting else { return }
+        radio.pause()
+    }
+
+    /// iOS hat seinen Audiodienst neu gestartet: Session und Player sind unbrauchbar und müssen neu entstehen.
+    private func handleMediaServicesReset() {
+        configureSession()
+        if radio.isPlayingOrWaiting { activateSession() }
+        radio.rebuildPlayer()
     }
 }

@@ -108,6 +108,7 @@ final class RadioController: ObservableObject {
     private var shazamRetryAfter: Date?
     /// Wiedergabe gewünscht, aber es ist noch nicht genug gepuffert.
     @Published private var playWhenReady = false
+    private var nextPlayerRecovery = Date.distantPast
     private var lastHistoryEventTime: Double?
     private let speechDetector = SpeechDetector()
     private var speechAnalyzedUntil = 0.0
@@ -254,6 +255,11 @@ final class RadioController: ObservableObject {
             recentEvents = Array((events.reversed() + recentEvents).prefix(300))
         }
         if playWhenReady { play() }
+        if isPlaying, player.checkFailed(), Date() >= nextPlayerRecovery {
+            nextPlayerRecovery = Date().addingTimeInterval(5)
+            engine.note(String(localized: "Wiedergabe ausgefallen – Player startet neu"))
+            rebuildPlayer()
+        }
         // Aufnahme aus und Puffer leer gespielt: Wer weiterhört, will jetzt live hören.
         if isPlaying, isStreamingPaused, let delay = snapshot.delay, delay < 0.5 { resumeStreaming() }
         updateHistory()
@@ -614,6 +620,12 @@ final class RadioController: ObservableObject {
         player.pause()
         isPlaying = false
         UserDefaults.standard.set(false, forKey: Self.wasPlayingKey)
+    }
+
+    /// Neuer Player an derselben Stelle: nach einem Ausfall oder wenn iOS seinen Audiodienst neu gestartet hat.
+    func rebuildPlayer() {
+        player.rebuild()
+        if isPlaying { play() }
     }
 
     /// Beginnt mit dem, was da ist, statt weiter auf den Puffer zu warten. Falsch, wenn noch gar nichts da ist.
@@ -1031,6 +1043,14 @@ final class PlaybackOutput {
         direct.stop()
         av.stop()
         active = nil
+    }
+
+    func checkFailed() -> Bool { active == .airplay && av.checkFailed() }
+
+    /// Verwirft die Ausgabe samt Player; der Cursor steht danach auf dem zuletzt Gehörten.
+    func rebuild() {
+        direct.stop()
+        engine.seek(by: -av.rebuild())
     }
 
     func setVolume(_ value: Float) {

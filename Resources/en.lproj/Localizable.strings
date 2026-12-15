@@ -241,3 +241,4 @@
 "Diese App ist nicht signiert und kann das Update nicht prüfen. Bitte von Hand installieren." = "This copy is not signed, so it cannot check the update. Install it by hand.";
 "Der Download ist nicht von Rummeyer Consulting GmbH signiert." = "The download is not signed by Rummeyer Consulting GmbH.";
 "Die App kann nicht nach %@ schreiben. Bitte das Update von Hand installieren." = "The app cannot write to %@. Install the update by hand.";
+"Wiedergabe ausgefallen – Player startet neu" = "Playback failed – restarting the player";
