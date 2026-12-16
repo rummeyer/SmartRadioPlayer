@@ -65,7 +65,7 @@ The bar at the bottom is always there, whichever tab is open.
 | Title | What is playing now, as Shazam knows it or as the station sends it. While there is no music it shows the station name and *Buffering…*; if music plays that neither the station nor Shazam can name, *Title not known yet*. |
 | **LIVE** / **−12:30** | How far behind live you are. Red **LIVE** means you are at the live edge. A click jumps there. Before playback starts, it shows how far behind live it would begin. While you listen it stands still, and drops when something is skipped. |
 | ★ | Marks the station as a favorite. |
-| Shazam | Recognizes the last 11 seconds you actually heard. **Blue**: the song is recognized. **Red**: not (yet). **Grey**: Shazam is off or its server refused the request. |
+| Shazam | Recognizes the last 12 seconds you actually heard. **Blue**: the song is recognized. **Red**: not (yet). **Grey**: Shazam is off or its server refused the request. |
 | ♫ | Opens the song in Apple Music (or Shazam, see Settings). |
 | Sliders | Quick settings: what to do when there's no music (Off, Mute, Skip), the head start, *Restart with Head Start*, Shazam on or off, and the way to Settings. |
 | AirPlay | Picks where the sound goes, a HomePod for example. |

@@ -57,7 +57,7 @@ extension ShazamRecognizer {
         guard computed >= earliest || clamp else { return LocatedTrack(track: match.track, start: nil, confirmed: false, isExact: match.isExact) }
         let start = min(max(computed, earliest), to)
         if start >= from - 1 { return LocatedTrack(track: match.track, start: start, confirmed: false, isExact: match.isExact) }
-        let check = try? await self.match(frames: engine.audio(from: start, to: start + 10))
+        let check = try? await self.match(frames: engine.audio(from: start, to: start + Self.pieceLength))
         let same = check.map { $0.track.isSameSong(as: match.track) && abs(start - $0.offset - computed) <= SongFollower.tolerance } ?? false
         return LocatedTrack(track: match.track, start: same ? start : nil, confirmed: same, isExact: match.isExact)
     }

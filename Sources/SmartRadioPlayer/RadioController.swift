@@ -377,8 +377,8 @@ final class RadioController: ObservableObject {
             let attempt = attempts[e.time, default: 0]
             guard attempt < Self.attemptOffsets.count else { return nil }
             let start = e.time + Self.attemptOffsets[attempt]
-            guard s.liveTime >= start + 11 else { return nil }
-            if let next = events.first(where: { $0.time > e.time }), next.time < start + 11 { return nil }
+            guard s.liveTime >= start + ShazamRecognizer.pieceLength else { return nil }
+            if let next = events.first(where: { $0.time > e.time }), next.time < start + ShazamRecognizer.pieceLength { return nil }
             return (start, attempt)
         }
         let current = s.currentTitle
@@ -394,7 +394,7 @@ final class RadioController: ObservableObject {
         Task { [weak self] in
             guard let self else { return }
             do {
-                let found = try await shazam.locate(in: engine, from: c.start, to: c.start + 11,
+                let found = try await shazam.locate(in: engine, from: c.start, to: c.start + ShazamRecognizer.pieceLength,
                                                     earliest: earliest, clamp: false)
                 // Inzwischen anderer Sender: Streamzeiten gelten dort nicht.
                 // Noch der vorige Song: Der Titel kam früher als der Song, später erneut versuchen.
@@ -402,7 +402,7 @@ final class RadioController: ObservableObject {
                 if let found, self.engine === engine, previousTrack.map({ !$0.isSameSong(as: found.track) }) ?? true,
                    (found.confirmed && found.isExact) || Self.track(found.track, matches: event.title) {
                     store(found.track, for: event)
-                    if let start = found.start, start <= event.announced + 11 {
+                    if let start = found.start, start <= event.announced + ShazamRecognizer.pieceLength {
                         if !event.postponed { addTitleDelay(event.announced - start) }
                         skipGap(before: start)
                         moveTitle(event, to: start, located: true)
@@ -434,7 +434,7 @@ final class RadioController: ObservableObject {
         }
         rechecks[event.time] = count + 1
         let engine = engine
-        let start = heard - 11
+        let start = heard - ShazamRecognizer.pieceLength
         isRecognizing = true
         Task { [weak self] in
             guard let self else { return }
@@ -477,7 +477,7 @@ final class RadioController: ObservableObject {
             return
         }
         let next = i + 1 < events.count ? events[i + 1].time : nil
-        let length = 11.0
+        let length = ShazamRecognizer.pieceLength
         func isKnown(at time: Double) async throws -> Bool {
             try await shazam.match(frames: engine.audio(from: time, to: time + length))?.track.isSameSong(as: known) == true
         }
@@ -624,7 +624,7 @@ final class RadioController: ObservableObject {
         }
     }
 
-    private static let probeLength = 10.0
+    private static let probeLength = ShazamRecognizer.pieceLength
 
     /// Speichert die Messung beim Sender. In die iCloud geht sie nur, wenn sich die Schätzung spürbar ändert –
     /// sonst würde jeder Song die Bibliothek der anderen Geräte überschreiben.
@@ -650,7 +650,7 @@ final class RadioController: ObservableObject {
         return track.isSameSong(as: current.track)
     }
 
-    /// Shazam führt: Die jüngsten 10 s prüfen, gleich was der Sender meldet – alle 5 s, mitten in einem sicher
+    /// Shazam führt: Die jüngsten 12 s prüfen, gleich was der Sender meldet – alle 5 s, mitten in einem sicher
     /// erkannten Song seltener (`SongFollower.interval`). Maßgeblich ist das Live-Ende, nicht die Wiedergabe. Ein neuer Song beginnt,
     /// sobald er feststeht – auch wenn der Sender noch den vorigen Titel, Werbung oder gar nichts zeigt.
     private func followMusic() {
@@ -796,7 +796,7 @@ final class RadioController: ObservableObject {
     }
 
     /// Manuelle Erkennung des aktuellen Titels (auch nach erfolglosen Versuchen).
-    /// Manuelle Erkennung: nimmt die letzten 11 s, die tatsächlich zu hören waren –
+    /// Manuelle Erkennung: nimmt die letzten 12 s, die tatsächlich zu hören waren –
     /// nicht den Anfang des Titels (der kann Moderation oder ein Jingle sein).
     func recognizeNow() {
         guard hasStation else { return }
@@ -806,7 +806,7 @@ final class RadioController: ObservableObject {
         let s = snapshot
         // Was gerade aus dem Lautsprecher kommt; ohne Wiedergabe: Live.
         let heard = isPlaying ? heardTime ?? s.liveTime : s.liveTime
-        let start = max(s.oldestTime, heard - 11)
+        let start = max(s.oldestTime, heard - ShazamRecognizer.pieceLength)
         guard heard - start >= 5 else { return }
         let event = s.titleEvents.last(where: { $0.time <= heard })
         let engine = engine
@@ -815,7 +815,12 @@ final class RadioController: ObservableObject {
         Task { [weak self] in
             guard let self else { return }
             do {
-                let track = try await shazam.recognize(frames: frames)
+                var match = try await shazam.match(frames: frames)
+                // Verstimmte Treffer tragen oft einen falschen Namen; gibt es einen Sendertitel, muss er dazu passen.
+                if let found = match, !found.isExact, let event, !event.isAd, !event.recognized,
+                   !Self.track(found.track, matches: event.title),
+                   previousSong(of: event)?.isSameSong(as: found.track) != true { match = nil }
+                let track = match?.track
                 if self.engine !== engine {
                     // Inzwischen anderer Sender: Ergebnis verwerfen.
                 } else if let track {

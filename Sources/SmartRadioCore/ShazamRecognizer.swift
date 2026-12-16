@@ -45,18 +45,24 @@ public struct ShazamMatch: Sendable {
 /// der Ausgabe. Weil der Puffer der Wiedergabe vorausläuft, ist ein Titel oft schon erkannt,
 /// bevor er zu hören ist.
 public final class ShazamRecognizer: @unchecked Sendable {
-    public init() {}
+    /// Länge der Ausschnitte in Sekunden, so lang wie erlaubt: Über 12 s lehnt Shazam ab (Fehler 201), unter 11,5 s
+    /// erkennt es viele Songs gar nicht. Gemessen an zwei Spielmusiken: mit 11 s 0 von 23, mit 11,5–12 s 22 bis 23 Treffer.
+    public static let pieceLength = 11.8
+    private static let maximumLength = 11.95
 
-    public func recognize(frames: [AudioFrame]) async throws -> RecognizedTrack? {
-        try await match(frames: frames)?.track
-    }
+    public init() {}
 
     public func match(frames: [AudioFrame]) async throws -> ShazamMatch? {
         guard !frames.isEmpty else { return nil }
         let url = FileManager.default.temporaryDirectory
             .appendingPathComponent("smartradio-\(UUID().uuidString).\(frames[0].header.codec.fileExtension)")
         var data = Data()
-        for frame in frames { data.append(frame.data) }
+        var duration = 0.0
+        for frame in frames {
+            duration += frame.duration
+            guard duration <= Self.maximumLength else { break }
+            data.append(frame.data)
+        }
         try data.write(to: url)
         defer { try? FileManager.default.removeItem(at: url) }
 

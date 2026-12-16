@@ -28,7 +28,7 @@ public struct SongFollower: Sendable {
     /// So weit dürfen zwei Treffer auseinanderliegen, um sich zu bestätigen.
     static let confirmation = 35.0
     /// So weit müssen sie mindestens auseinanderliegen: Derselbe Ton bestätigt sich sonst selbst.
-    static let independence = 8.0
+    static let independence = 10.0
     /// So genau müssen die errechneten Songanfänge übereinstimmen (echte Treffer: auf 0,1 s).
     static let tolerance = 2.0
 
