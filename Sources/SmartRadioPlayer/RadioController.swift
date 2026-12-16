@@ -103,6 +103,7 @@ final class RadioController: ObservableObject {
     private let shazam = ShazamRecognizer()
     private var timer: Timer?
     private var attempts: [Double: Int] = [:]
+    private var rechecks: [Double: Int] = [:]
     /// Nach einem Fehler (z. B. HTTP 401 vom Shazam-Server) erst nach einer Pause erneut versuchen.
     private var shazamRetryAfter: Date?
     private var shazamErrors = 0
@@ -302,15 +303,39 @@ final class RadioController: ObservableObject {
     }
 
     /// Nur während einer begonnenen Wiedergabe: Vor dem Start beginnt sie ja hinter Live.
-    var isLive: Bool { snapshot.delay.map { $0 < 5 } ?? false }
+    var isLive: Bool { (isPlaying ? cursorDelay.value : nil).map { $0 < 5 } ?? snapshot.delay.map { $0 < 5 } ?? false }
 
     /// Abstand zu Live für die Anzeige, auch schon vor dem Start.
-    var displayedDelay: Double { snapshot.delay(startDelay: startDelay) }
+    var displayedDelay: Double {
+        (isPlaying ? heardDelay.value : nil) ?? snapshot.delay(startDelay: startDelay)
+    }
+
+    /// Abstand der hörbaren Stelle und des Wiedergabe-Cursors zu Live, beide ohne Schwankungen.
+    private var heardDelay = SteadyDelay()
+    private var cursorDelay = SteadyDelay()
+    /// Gespult oder neu angesetzt: Der neue Abstand gilt sofort.
+    private var delayJumped = false
+
+    private func measureDelay(_ s: EngineSnapshot) {
+        guard isPlaying, let delay = s.delay else {
+            heardDelay = SteadyDelay()
+            cursorDelay = SteadyDelay()
+            delayJumped = false
+            return
+        }
+        let jumped = delayJumped || s.jumps != snapshot.jumps
+        let steady = !isStreamingPaused
+        heardDelay.update(delay + player.unheard, steady: steady, jumped: jumped)
+        cursorDelay.update(delay, steady: steady, jumped: jumped)
+        delayJumped = false
+    }
 
     // MARK: Takt
 
     private func tick() {
-        snapshot = engine.snapshot()
+        let current = engine.snapshot()
+        measureDelay(current)
+        snapshot = current
         let events = engine.drainEvents()
         if !events.isEmpty {
             logger.write(events)
@@ -329,6 +354,7 @@ final class RadioController: ObservableObject {
         checkTransitions()
         updateHistory()
         fillHistoryDurations()
+        recheckSong()
         scheduleRecognition()
         followMusic()
         analyzeSpeech()
@@ -377,7 +403,7 @@ final class RadioController: ObservableObject {
                    (found.confirmed && found.isExact) || Self.track(found.track, matches: event.title) {
                     store(found.track, for: event)
                     if let start = found.start, start <= event.announced + 11 {
-                        addTitleDelay(event.announced - start)
+                        if !event.postponed { addTitleDelay(event.announced - start) }
                         skipGap(before: start)
                         moveTitle(event, to: start, located: true)
                     }
@@ -389,6 +415,112 @@ final class RadioController: ObservableObject {
             }
             isRecognizing = false
         }
+    }
+
+    /// So lange muss ein Titel zu hören gewesen sein, bevor geprüft wird, ob er es wirklich ist.
+    private static let recheckOffsets = [30.0, 50, 75]
+
+    /// Der Anfang eines Titels kann falsch bestimmt sein: Dann läuft noch der vorige Song, obwohl schon der neue
+    /// angezeigt wird. Deshalb hört Shazam nach 30 s nach, was wirklich zu hören ist.
+    private func recheckSong() {
+        guard shazamEnabled, isPlaying, !isRecognizing, let heard = heardTime,
+              let event = snapshot.currentTitle, !event.isAd else { return }
+        if let retry = shazamRetryAfter, Date() < retry { return }
+        let count = rechecks[event.time, default: 0]
+        guard count < Self.recheckOffsets.count, heard - event.time >= Self.recheckOffsets[count] else { return }
+        guard let known = previousSong(of: event) else {
+            rechecks[event.time] = Self.recheckOffsets.count
+            return
+        }
+        rechecks[event.time] = count + 1
+        let engine = engine
+        let start = heard - 11
+        isRecognizing = true
+        Task { [weak self] in
+            guard let self else { return }
+            do {
+                let match = try await shazam.match(frames: engine.audio(from: start, to: heard))
+                if let match, self.engine === engine, snapshot.titleEvents.contains(where: { $0.time == event.time }) {
+                    if match.track.isSameSong(as: known) {
+                        try await previousSongContinues(known, into: event, heardFrom: start)
+                    } else if match.isExact {
+                        rechecks[event.time] = Self.recheckOffsets.count
+                        if recognized[event.time].map({ $0.isSameSong(as: known) }) ?? true { store(match.track, for: event) }
+                    }
+                }
+                shazamSucceeded()
+            } catch {
+                if self.engine === engine { rechecks[event.time] = count }
+                shazamFailed(error)
+            }
+            isRecognizing = false
+        }
+    }
+
+    /// Der Song vor einem Titel, sofern Shazam ihn kennt.
+    private func previousSong(of event: TitleInfo) -> RecognizedTrack? {
+        snapshot.titleEvents.last { !$0.isAd && $0.time < event.time }.flatMap { recognized[$0.time] }
+    }
+
+    /// Stelle, die gerade zu hören ist: Die Ausgabe hat schon mehr bekommen, als sie abgespielt hat.
+    private var heardTime: Double? { snapshot.playTime.map { $0 - player.ahead } }
+
+    /// `known` war ab `start` noch zu hören, obwohl dort schon `event` gilt: Ende suchen und den Titel dorthin
+    /// verlegen. Läuft `known` bis zum nächsten Titel oder ist `event` derselbe Song, entfällt der Titel.
+    private func previousSongContinues(_ known: RecognizedTrack, into event: TitleInfo, heardFrom start: Double) async throws {
+        let engine = engine
+        let events = snapshot.titleEvents
+        guard let i = events.firstIndex(where: { $0.time == event.time }), i > 0 else { return }
+        // Dazwischen lag ein Abschnitt ohne Musik: Der Song geht danach weiter und bleibt ein Eintrag im Verlauf.
+        guard !events[i - 1].isAd else {
+            if recognized[event.time] == nil { store(known, for: event) }
+            return
+        }
+        let next = i + 1 < events.count ? events[i + 1].time : nil
+        let length = 11.0
+        func isKnown(at time: Double) async throws -> Bool {
+            try await shazam.match(frames: engine.audio(from: time, to: time + length))?.track.isSameSong(as: known) == true
+        }
+        var low = start
+        var high = (next ?? snapshot.liveTime) - length
+        if high > low {
+            if try await isKnown(at: high) { low = high }
+            while high - low > SongFollower.shortInterval {
+                let middle = (low + high) / 2
+                if try await isKnown(at: middle) { low = middle } else { high = middle }
+            }
+        }
+        guard self.engine === engine else { return }
+        let end = low + length
+        let duplicate = event.recognized && recognized[event.time]?.isSameSong(as: known) == true
+        let target = min(end, engine.snapshot().liveTime)
+        if duplicate || next.map({ $0 - end < 15 }) ?? false {
+            guard engine.removeTitle(at: event.time) else { return }
+            forget(event, track: nil)
+        } else {
+            guard engine.postponeTitle(at: event.time, to: target) else { return }
+            let track = recognized[event.time].flatMap { $0.isSameSong(as: known) ? nil : $0 }
+            forget(event, track: track.map { (target, $0) })
+        }
+        engine.note("\(known.title) läuft noch: \(event.title) beginnt \(Int(target - event.time)) s später")
+    }
+
+    /// Der Titel gilt an dieser Stelle nicht mehr; `track` zieht an die neue Stelle um.
+    private func forget(_ event: TitleInfo, track: (time: Double, track: RecognizedTrack)?) {
+        recognized[event.time] = nil
+        attempts[event.time] = nil
+        rechecks[event.time] = nil
+        locatedSongs.remove(event.time)
+        if let track { recognized[track.time] = track.track }
+        snapshot = engine.snapshot()
+        history.removeAll { $0.session == sessionID && $0.eventTime == event.time }
+        if let previous = snapshot.titleEvents.last(where: { $0.time < event.time })?.time {
+            if lastHistoryEventTime == event.time { lastHistoryEventTime = previous }
+            for i in history.indices where history[i].session == sessionID && history[i].eventTime == previous {
+                history[i].duration = nil
+            }
+        }
+        saveHistory()
     }
 
     private func shazamSucceeded() {
@@ -615,7 +747,7 @@ final class RadioController: ObservableObject {
             if !latest.recognized, nearStart || Self.track(track, matches: latest.title) {
                 store(track, for: latest)
                 if located || start < latest.time - 1 {
-                    if exact { addTitleDelay(latest.announced - start) }
+                    if exact, !latest.postponed { addTitleDelay(latest.announced - start) }
                     moveTitle(latest, to: start, located: located)
                 }
                 return
@@ -631,7 +763,7 @@ final class RadioController: ObservableObject {
         guard !isRecognizing else { return }
         let events = snapshot.titleEvents
         for (heard, event) in zip(events, events.dropFirst())
-        where heard.recognized && !event.recognized && !event.isAd && event.announced == event.time {
+        where heard.recognized && !event.recognized && !event.isAd && !event.postponed && event.announced == event.time {
             guard let track = recognized[heard.time] else { continue }
             // Gleicher Name, oder der Song läuft nach der Meldung noch.
             let stillHeard = follower.current.map { $0.track.isSameSong(as: track) && $0.lastHeard >= event.announced } ?? false
@@ -672,14 +804,8 @@ final class RadioController: ObservableObject {
         shazamRetryAfter = nil
         guard !isRecognizing else { return }
         let s = snapshot
-        // Was gerade aus dem Lautsprecher kommt: Wiedergabeposition minus das, was die Ausgabe
-        // schon bekommen, aber noch nicht abgespielt hat. Ohne Wiedergabe: Live.
-        let heard: Double
-        if isPlaying, let play = s.playTime {
-            heard = play - (PlaybackOutput.preferredKind == .airplay ? 4 : 1.5)
-        } else {
-            heard = s.liveTime
-        }
+        // Was gerade aus dem Lautsprecher kommt; ohne Wiedergabe: Live.
+        let heard = isPlaying ? heardTime ?? s.liveTime : s.liveTime
         let start = max(s.oldestTime, heard - 11)
         guard heard - start >= 5 else { return }
         let event = s.titleEvents.last(where: { $0.time <= heard })
@@ -693,7 +819,10 @@ final class RadioController: ObservableObject {
                 if self.engine !== engine {
                     // Inzwischen anderer Sender: Ergebnis verwerfen.
                 } else if let track {
-                    if let event, !event.isAd, !event.recognized {
+                    if let event, !event.isAd, let known = previousSong(of: event), known.isSameSong(as: track) {
+                        // Noch der vorige Song: nicht den neuen Titel danach benennen.
+                        try await previousSongContinues(known, into: event, heardFrom: start)
+                    } else if let event, !event.isAd, !event.recognized {
                         store(track, for: event)
                     } else {
                         storeMusic(track, at: max(start, event?.time ?? start))
@@ -714,6 +843,7 @@ final class RadioController: ObservableObject {
         for i in history.indices where history[i].eventTime == event.time && history[i].session == sessionID {
             history[i].track = track
         }
+        mergeRepeatedSong()
         saveHistory()
         engine.note("Shazam: \(track.title) – \(track.artist ?? "?") (\(event.title))")
     }
@@ -739,6 +869,16 @@ final class RadioController: ObservableObject {
         if changed { saveHistory() }
     }
 
+    /// Derselbe Song steht zweimal hintereinander im Verlauf (etwa nach einer Unterbrechung): ein Eintrag genügt.
+    private func mergeRepeatedSong() {
+        guard history.count > 1, history[0].session == sessionID, history[1].session == sessionID,
+              let track = history[0].track, history[1].track?.isSameSong(as: track) == true,
+              history[0].date.timeIntervalSince(history[1].date) < 15 * 60 else { return }
+        history[1].eventTime = history[0].eventTime
+        history[1].duration = nil
+        history.removeFirst()
+    }
+
     private func updateHistory() {
         guard isPlaying, let current = snapshot.currentTitle, !current.isAd,
               current.time != lastHistoryEventTime else { return }
@@ -746,7 +886,8 @@ final class RadioController: ObservableObject {
         // Beim Zurückspringen keinen zweiten Eintrag für denselben Titel anlegen.
         guard !history.contains(where: { $0.session == sessionID && $0.eventTime == current.time }) else { return }
         // Derselbe Titel kurz nach einem Neustart oder Senderwechsel: Eintrag weiterverwenden statt doppeln.
-        if let first = history.first, first.stationID == station.id, first.streamTitle == current.title,
+        if let first = history.first, first.stationID == station.id, first.streamTitle == current.title
+            || recognized[current.time].map({ first.track?.isSameSong(as: $0) == true }) ?? false,
            Date().timeIntervalSince(first.date) < 15 * 60 {
             history[0].session = sessionID
             history[0].eventTime = current.time
@@ -829,6 +970,7 @@ final class RadioController: ObservableObject {
         if hasStation { bufferer.start() }
         recognized.removeAll()
         attempts.removeAll()
+        rechecks.removeAll()
         titleDelay = TitleDelay(samples: station.titleDelays ?? [])
         follower = SongFollower()
         nextProbe = .distantPast
@@ -1048,6 +1190,7 @@ final class RadioController: ObservableObject {
     /// Sprünge: Bei AirPlay-Ausgabe erst das schon Ausgelieferte zurücknehmen, dann springen.
     private func reposition(_ change: @escaping (TimeShiftEngine) -> Void) {
         let engine = engine
+        delayJumped = true
         if isPlaying { player.reposition { change(engine) } } else { change(engine) }
     }
 
@@ -1400,6 +1543,12 @@ final class PlaybackOutput {
         av.stop()
         active = nil
     }
+
+    /// Siehe `AVPlayerOutput.unheard`; bei direkter Ausgabe vernachlässigbar.
+    var unheard: Double { active == .airplay ? av.unheard : 0 }
+
+    /// Wie weit der Cursor der hörbaren Stelle voraus ist, auch bei direkter Ausgabe (dort geschätzt).
+    var ahead: Double { active == .airplay ? av.unheard : 1.5 }
 
     func checkFailed() -> Bool { active == .airplay && av.checkFailed() }
 

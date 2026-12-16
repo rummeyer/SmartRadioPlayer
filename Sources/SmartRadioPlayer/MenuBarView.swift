@@ -10,8 +10,8 @@ struct MenuBarView: View {
         let now = radio.nowPlaying
         Text(now.title)
         Text(now.subtitle)
-        if let delay = radio.snapshot.delay {
-            Text("\(delay < 5 ? "Live" : "−" + formatDuration(delay)) · \(radio.snapshot.skippedCount)× übersprungen")
+        if radio.snapshot.delay != nil {
+            Text("\(radio.isLive ? "Live" : "−" + formatDuration(radio.displayedDelay)) · \(radio.snapshot.skippedCount)× übersprungen")
         } else {
             Text("\(formatDuration(radio.snapshot.bufferedDuration)) gepuffert")
         }

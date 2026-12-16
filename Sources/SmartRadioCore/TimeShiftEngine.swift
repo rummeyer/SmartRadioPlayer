@@ -66,6 +66,7 @@ public struct TitleInfo: Equatable, Identifiable, Sendable {
     /// Wann der Sender den Titel gemeldet hat; `time` kann davor liegen (tatsächlicher Songanfang).
     public var announced = 0.0
     public var located = false
+    public var postponed = false
     public var id: Double { time }
 }
 
@@ -79,8 +80,11 @@ public struct EngineSnapshot: Sendable {
     public var liveTitle: String?
     public var playTitle: String?
     public var segments: [AdSegment] = []
+    /// Übersprungene Abschnitte ohne Musik; jeder zählt einmal, auch wenn man zurückspult und ihn erneut überspringt.
     public var skippedCount = 0
     public var skippedSeconds = 0.0
+    /// Alle Sprünge der Wiedergabe über solche Abschnitte, auch wiederholte.
+    public var jumps = 0
 
     public init() {}
 
@@ -114,6 +118,8 @@ public final class TimeShiftEngine: @unchecked Sendable {
     private var cutMarginValue = 0.0
     private var skippedCount = 0
     private var skippedSeconds = 0.0
+    private var skippedRanges: [ClosedRange<Double>] = []
+    private var jumps = 0
     private var pendingEvents: [LoggedEvent] = []
 
     public init(profile: StationProfile, mode: SkipMode = .skip) {
@@ -210,6 +216,13 @@ public final class TimeShiftEngine: @unchecked Sendable {
         }
     }
 
+    /// Siehe `TimeShiftBuffer.postponeTitle`.
+    public func postponeTitle(at time: Double, to start: Double) -> Bool {
+        lock.withLock { buffer.postponeTitle(at: time, to: start) }
+    }
+
+    public func removeTitle(at time: Double) -> Bool { lock.withLock { buffer.removeTitle(at: time) } }
+
     private func isAd(_ event: TitleEvent) -> Bool { !event.recognized && tracker.isAdTitle(event.title) }
 
     /// Am Klang erkannter Abschnitt ohne Musik (Streamzeiten).
@@ -304,18 +317,16 @@ public final class TimeShiftEngine: @unchecked Sendable {
             guard var c = cursor else { return [] }
             var out: [AudioFrame] = []
             var bytes = 0
-            var jumps = 0
+            var tries = 0
             while out.count < maxPackets, let frame = buffer.frame(at: c), let t = buffer.time(at: c) {
                 if bytes + frame.data.count > maxBytes { break }
                 let decision = SkipPolicy.decide(time: t, segments: tracker.segments, liveTime: buffer.liveTime,
                                                  mode: modeValue, safetyMargin: profile.safetyMargin, margin: cutMarginValue)
-                if case .jump(let target) = decision, jumps < 8 {
+                if case .jump(let target) = decision, tries < 8 {
                     let next = buffer.index(atOrAfter: target)
                     if next > c, next < buffer.endIndex {
-                        jumps += 1
-                        skippedCount += 1
-                        skippedSeconds += (buffer.time(at: next) ?? target) - t
-                        emit([.skipped(from: t, to: target, title: buffer.title(at: t) ?? "")])
+                        tries += 1
+                        countSkip(from: t, to: buffer.time(at: next) ?? target)
                         c = next
                         continue
                     }
@@ -335,6 +346,22 @@ public final class TimeShiftEngine: @unchecked Sendable {
         }
     }
 
+    /// Zählt nur, was noch nicht übersprungen wurde. Grenzt ein Sprung an einen früheren, ist es derselbe Abschnitt.
+    private func countSkip(from start: Double, to end: Double) {
+        jumps += 1
+        let known = skippedRanges.filter { $0.upperBound >= start - 1 && $0.lowerBound <= end + 1 }
+        let covered = known.reduce(0) { $0 + max(0, min(end, $1.upperBound) - max(start, $1.lowerBound)) }
+        skippedSeconds += max(0, end - start - covered)
+        if known.isEmpty {
+            skippedCount += 1
+            // Was danach zu hören ist; ein Werbetitel sagt darüber nichts.
+            let next = buffer.titles.last { $0.time <= end + 1 }
+            emit([.skipped(from: start, to: end, title: next.map { isAd($0) ? "" : $0.title } ?? "")])
+        }
+        skippedRanges.removeAll { known.contains($0) }
+        skippedRanges.append((known.map(\.lowerBound) + [start]).min()!...(known.map(\.upperBound) + [end]).max()!)
+    }
+
     // MARK: Zustand
 
     public func snapshot() -> EngineSnapshot {
@@ -350,11 +377,12 @@ public final class TimeShiftEngine: @unchecked Sendable {
             }
             s.liveTitle = buffer.titles.last?.title
             s.titleEvents = buffer.titles.map { TitleInfo(time: $0.time, title: $0.title, isAd: isAd($0), recognized: $0.recognized,
-                                                           announced: $0.announced, located: $0.located) }
+                                                           announced: $0.announced, located: $0.located, postponed: $0.postponed) }
             s.isMuted = muted && cursor != nil
             s.segments = tracker.segments
             s.skippedCount = skippedCount
             s.skippedSeconds = skippedSeconds
+            s.jumps = jumps
             return s
         }
     }

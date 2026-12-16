@@ -76,6 +76,9 @@ public final class LoopbackStreamServer: @unchecked Sendable {
         queue.sync { codec = value }
     }
 
+    /// So viele Sekunden Audio hat der aktuelle Client bekommen.
+    public var served: Double { queue.sync { servedDuration } }
+
     /// Trennt den aktuellen Client und liefert, wie viele Sekunden Audio an ihn ausgeliefert wurden.
     @discardableResult
     public func disconnect() -> Double {
@@ -197,6 +200,9 @@ public final class AVPlayerOutput: @unchecked Sendable {
         lastPlayed = max(lastPlayed, playedSeconds)
         return false
     }
+
+    /// Ausgeliefert, aber noch nicht zu hören: um so viel ist der Wiedergabe-Cursor voraus.
+    public var unheard: Double { max(0, server.served - playedSeconds) }
 
     private var playedSeconds: Double {
         let seconds = player.currentItem?.currentTime().seconds ?? 0

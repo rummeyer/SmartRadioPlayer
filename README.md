@@ -63,7 +63,7 @@ The bar at the bottom is always there, whichever tab is open.
 | ⏺ | **Buffering on or off.** Blinks red while the station is being buffered; a click stops buffering and the download, and it turns black (white in dark mode). See [Stopping the buffering](#stopping-the-buffering). |
 | Cover | The song's cover from Shazam, or the station logo. A click opens the [mini player](#mini-player). |
 | Title | What is playing now, as Shazam knows it or as the station sends it. While there is no music it shows the station name and *Buffering…*; if music plays that neither the station nor Shazam can name, *Title not known yet*. |
-| **LIVE** / **−12:30** | How far behind live you are. Red **LIVE** means you are at the live edge. A click jumps there. Before playback starts, it shows how far behind live it would begin. |
+| **LIVE** / **−12:30** | How far behind live you are. Red **LIVE** means you are at the live edge. A click jumps there. Before playback starts, it shows how far behind live it would begin. While you listen it stands still, and drops when something is skipped. |
 | ★ | Marks the station as a favorite. |
 | Shazam | Recognizes the last 11 seconds you actually heard. **Blue**: the song is recognized. **Red**: not (yet). **Grey**: Shazam is off or its server refused the request. |
 | ♫ | Opens the song in Apple Music (or Shazam, see Settings). |
@@ -116,7 +116,7 @@ Everything you actually heard, with the time, the station, the length and, once 
   <img src="docs/screenshot-no-music.png" alt="No Music tab: how far behind live, how much is buffered and how much was skipped; the detected sections without music; and a list of events: titles, sections and skips" width="780">
 </p>
 
-What the app found and did: how far you are behind live, how much is buffered, how often and how long it skipped. Below that, the sections without music it detected, and a log of events: title changes, sections, skips, Shazam results. Handy to see what a station sends.
+What the app found and did: how far you are behind live, how much is buffered, how often and how long it skipped (each section without music counts once, jumping around by hand doesn't). Below that, the sections without music it detected, and a log of events: titles, sections, Shazam results. Handy to see what a station sends.
 
 ### Mini player
 
@@ -255,6 +255,8 @@ The app combines three sources:
 All of it runs ahead of what you hear, so the decision is made long before playback gets there.
 
 **Shazam leads, the station's titles come second.** Shazam listens to the buffered audio, not through the microphone, just behind live: every 5 seconds, but only every 30 seconds in the middle of a song it knows, because start and length tell when the song ends. A new title from the station, a break or a reconnect brings it back to 5 seconds; during songs Shazam doesn't know it listens every 15 seconds. A hit that fits the station's title counts at once. Otherwise a new song starts as soon as two checks agree on it and on where it began; single hits are often wrong. As Shazam tells how far into the song it is, the song starts where it really begins, even if the station announces it much later (30 seconds on some stations). When the station's title arrives, it joins the song already found. If Shazam doesn't know a song, the station's title counts: the song then starts where the previous one ends, computed from its start and length or, if the station cut it short, from where it was last heard, or earlier than announced by the station's usual delay, which the app measures with every song it can place exactly. The measurements are stored with the station, sync through iCloud and get more accurate over time.
+
+**A second look while you listen.** 30 seconds into a title, Shazam checks what is really playing. If it is still the previous song, the app looks for its end and moves the new title there, instead of listing the same song twice.
 
 ## Building
 

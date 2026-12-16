@@ -621,6 +621,60 @@ final class EngineTests: XCTestCase {
         XCTAssertEqual(engine.snapshot().delay(startDelay: 10), 5, accuracy: 0.03)
     }
 
+    func testEachSectionCountsAsSkippedOnce() {
+        let engine = makeEngine(.skip)
+        engine.startPlayback(delay: 10_000)
+        _ = drain(engine)
+        let first = engine.snapshot()
+        XCTAssertEqual(first.skippedCount, 1)
+        for start in [0.0, 12, 15] {                               // zurück, auch mitten in den Abschnitt
+            engine.seek(to: start)
+            _ = drain(engine)
+        }
+        let again = engine.snapshot()
+        XCTAssertEqual(again.skippedCount, 1)
+        XCTAssertEqual(again.skippedSeconds, first.skippedSeconds, accuracy: 0.05)
+        XCTAssertGreaterThan(again.jumps, first.jumps)
+        let events = engine.drainEvents().filter { if case .skipped = $0.event { true } else { false } }
+        XCTAssertEqual(events.count, 1)
+    }
+
+    func testTitleIsPostponedWhileThePreviousSongContinues() {
+        var buffer = TimeShiftBuffer(capacity: 1000)
+        buffer.addTitle("A")
+        for _ in 0..<1000 { buffer.append(loudFrame()) }
+        buffer.addTitle("B")
+        let announced = buffer.liveTime
+        for _ in 0..<4000 { buffer.append(loudFrame()) }
+        XCTAssertFalse(buffer.postponeTitle(at: announced, to: announced - 5))
+        XCTAssertTrue(buffer.postponeTitle(at: announced, to: announced + 40))
+        XCTAssertEqual(buffer.title(at: announced + 39), "A")
+        XCTAssertEqual(buffer.titles.last?.time, announced + 40)
+        XCTAssertEqual(buffer.titles.last?.postponed, true)
+        XCTAssertNotNil(buffer.moveTitle(at: announced + 40, to: announced + 30, located: true))   // später genau gefunden
+        XCTAssertTrue(buffer.removeTitle(at: announced + 30))
+        XCTAssertEqual(buffer.title(at: buffer.liveTime), "A")
+        XCTAssertFalse(buffer.removeTitle(at: 0))
+    }
+
+    func testSteadyDelayHoldsStillWhilePlaying() {
+        var delay = SteadyDelay()
+        let start = Date(timeIntervalSince1970: 0)
+        func measure(_ value: Double, at t: Double, steady: Bool = true, jumped: Bool = false) -> Double? {
+            delay.update(value, steady: steady, jumped: jumped, now: start.addingTimeInterval(t))
+            return delay.value
+        }
+        XCTAssertEqual(measure(60, at: 0), 60)
+        XCTAssertEqual(measure(61.8, at: 1), 60)                   // Schwankung
+        XCTAssertEqual(measure(58.3, at: 2), 60)
+        XCTAssertEqual(measure(55, at: 3), 60)                     // kurzer Ausreißer
+        XCTAssertEqual(measure(60.5, at: 4), 60)
+        XCTAssertEqual(measure(55, at: 5), 60)
+        XCTAssertEqual(measure(55, at: 8), 55)                     // hält an
+        XCTAssertEqual(measure(20, at: 9, jumped: true), 20)       // Werbung übersprungen
+        XCTAssertEqual(measure(19.7, at: 10, steady: false), 19.7) // Puffern aus: läuft mit
+    }
+
     func testMuteSilencesAdBlock() {
         let engine = makeEngine(.mute)
         engine.startPlayback(delay: 10_000)

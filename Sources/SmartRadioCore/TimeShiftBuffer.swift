@@ -9,6 +9,8 @@ public struct TitleEvent: Equatable, Sendable {
     public var announced: Double
     /// `time` ist der tatsächliche Songanfang (per Shazam bestimmt), nicht nur die Meldung.
     public var located = false
+    /// Nach hinten verlegt, weil zu dieser Zeit noch der vorige Song lief (`postponeTitle`).
+    public var postponed = false
 
     public init(time: Double, title: String, recognized: Bool = false, announced: Double? = nil, located: Bool = false) {
         self.time = time
@@ -76,6 +78,24 @@ public struct TimeShiftBuffer {
         rest.insert(TitleEvent(time: start, title: old.title, announced: old.announced, located: located), at: place)
         titles = rest
         return absorbed
+    }
+
+    /// Bei `time` lief noch der vorige Song: Der Titel beginnt frühestens bei `start`. Falsch, wenn der Platz nicht passt.
+    public mutating func postponeTitle(at time: Double, to start: Double) -> Bool {
+        guard let i = titles.firstIndex(where: { $0.time == time }), start > time, start <= liveTime,
+              i + 1 == titles.count || titles[i + 1].time > start else { return false }
+        let old = titles[i]
+        titles[i] = TitleEvent(time: start, title: old.title, recognized: old.recognized,
+                               announced: max(old.announced, start), located: true)
+        titles[i].postponed = true
+        return true
+    }
+
+    /// Entfernt einen Titel, der nur den vorigen fortsetzt. Der erste bleibt immer.
+    public mutating func removeTitle(at time: Double) -> Bool {
+        guard let i = titles.firstIndex(where: { $0.time == time }), i > 0 else { return false }
+        titles.remove(at: i)
+        return true
     }
 
     public func frame(at index: Int) -> AudioFrame? {
