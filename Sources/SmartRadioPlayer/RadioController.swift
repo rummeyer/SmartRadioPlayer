@@ -225,9 +225,17 @@ final class RadioController: ObservableObject {
                    artworkURL: nil, link: nil, isAd: false, recognized: false)
     }
 
+    /// Weder Wiedergabe noch Puffern.
+    private func pausedStation(isAd: Bool) -> NowPlaying {
+        NowPlaying(title: station.name, subtitle: String(localized: "Angehalten"),
+                   artworkURL: nil, link: nil, isAd: isAd, recognized: false)
+    }
+
     private var currentNowPlaying: NowPlaying {
         guard let current = snapshot.currentTitle else {
-            if isPlaying, connection == .streaming, !snapshot.isMuted { return unknownTitle }
+            // Bei angehaltenem Puffern spielt der Rest des Puffers, ohne dass eine Verbindung besteht.
+            if isPlaying, connection == .streaming || isStreamingPaused, !snapshot.isMuted { return unknownTitle }
+            if isStreamingPaused, !isPlaying { return pausedStation(isAd: false) }
             let sub: String
             switch connection {
             case .streaming: sub = String(localized: "Puffert …")
@@ -242,6 +250,7 @@ final class RadioController: ObservableObject {
             if isPlaying, !snapshot.isMuted, !snapshot.segments.contains(where: { $0.contains(snapshot.referenceTime) }) {
                 return unknownTitle
             }
+            if isStreamingPaused, !isPlaying { return pausedStation(isAd: true) }
             return NowPlaying(title: station.name, subtitle: String(localized: "Puffert …"), artworkURL: nil, link: nil, isAd: true, recognized: false)
         }
         return song(current)
