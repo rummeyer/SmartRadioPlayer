@@ -88,6 +88,9 @@ public struct EngineSnapshot: Sendable {
     public var delay: Double? { playTime.map { liveTime - $0 } }
     public var bufferedDuration: Double { liveTime - oldestTime }
 
+    /// Abstand zu Live; vor dem Start der, mit dem die Wiedergabe jetzt begänne (`startDelay`, begrenzt durch das Gepufferte).
+    public func delay(startDelay: Double) -> Double { delay ?? min(startDelay, bufferedDuration) }
+
     /// Bezugspunkt für "was gerade läuft": Wiedergabeposition, sonst Live.
     public var referenceTime: Double { playTime ?? liveTime }
 

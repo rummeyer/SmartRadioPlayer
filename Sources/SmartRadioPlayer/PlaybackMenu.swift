@@ -6,8 +6,9 @@ struct PlaybackMenu: View {
     @ObservedObject var radio: RadioController
 
     var body: some View {
-        Button(radio.isPlayingOrWaiting ? LocalizedStringKey("Pause") : LocalizedStringKey("Abspielen")) { radio.togglePlay() }
+        Button(radio.showsPause ? LocalizedStringKey("Pause") : LocalizedStringKey("Abspielen")) { radio.togglePlay() }
             .keyboardShortcut("p", modifiers: .command)
+            .disabled(radio.isPreloading)
         Button(radio.isStreamingPaused ? LocalizedStringKey("Puffern fortsetzen") : LocalizedStringKey("Puffern anhalten")) { radio.toggleStreaming() }
             .keyboardShortcut(".", modifiers: .command)
             .disabled(!radio.hasStation)

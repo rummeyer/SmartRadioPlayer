@@ -316,12 +316,13 @@ struct PlayerBar: View {
                 .help("30 s zurück")
         }
         Button { radio.togglePlay() } label: {
-            Image(systemName: radio.isPlayingOrWaiting ? "pause.fill" : "play.fill")
+            Image(systemName: radio.showsPause ? "pause.fill" : "play.fill")
                 .font(.system(size: pt(20)))
                 .frame(width: pt(22))
                 .barTouchArea()
         }
         .keyboardShortcut(.space, modifiers: [])
+        .disabled(radio.isPreloading)
         .help("Pause puffert weiter und baut Vorlauf auf")
         if !layoutWidth.isNarrow {
             Button { radio.seek(30) } label: { Image(systemName: "goforward.30").barTouchArea() }
@@ -451,8 +452,7 @@ struct DelayBadge: View {
     }
 
     private var text: String {
-        guard let delay = radio.snapshot.delay else { return "LIVE" }
-        return delay < 5 ? "LIVE" : "−\(formatDuration(delay))"
+        radio.isLive ? "LIVE" : "−\(formatDuration(radio.displayedDelay))"
     }
 }
 

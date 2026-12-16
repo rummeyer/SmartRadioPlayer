@@ -100,7 +100,7 @@ struct NoMusicView: View {
             List {
                 Section {
                     HStack {
-                        stat("Hinter Live", radio.snapshot.delay.map(formatDuration) ?? "—")
+                        stat("Hinter Live", radio.hasStation ? formatDuration(radio.displayedDelay) : "—")
                         stat("Gepuffert", formatDuration(radio.snapshot.bufferedDuration))
                         stat("Übersprungen", "\(radio.snapshot.skippedCount)× · \(formatDuration(radio.snapshot.skippedSeconds))")
                     }

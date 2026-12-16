@@ -59,11 +59,11 @@ The bar at the bottom is always there, whichever tab is open.
 |---|---|
 | ⏮ / ⏭ | **Previous / next track.** Back restarts the current song once it has played for more than 10 seconds; within its first 10 seconds it goes to the start of the previous song. Next only works when the next song is already in the buffer, otherwise it is greyed out. Sections without music are skipped either way. |
 | ↺30 / ↻30 | 30 seconds back or forward. |
-| ▶︎ / ❚❚ | Play and pause. Pausing doesn't stop the buffering, so the head start grows while you are away. |
+| ▶︎ / ❚❚ | Play and pause. Pausing doesn't stop the buffering, so the head start grows while you are away. Greyed out while the first 30 seconds are being buffered. |
 | ⏺ | **Buffering on or off.** Blinks red while the station is being buffered; a click stops buffering and the download, and it turns black (white in dark mode). See [Stopping the buffering](#stopping-the-buffering). |
 | Cover | The song's cover from Shazam, or the station logo. A click opens the [mini player](#mini-player). |
 | Title | What is playing now, as Shazam knows it or as the station sends it. While there is no music it shows the station name and *Buffering…*; if music plays that neither the station nor Shazam can name, *Title not known yet*. |
-| **LIVE** / **−12:30** | How far behind live you are. Red **LIVE** means you are at the live edge. A click jumps there. |
+| **LIVE** / **−12:30** | How far behind live you are. Red **LIVE** means you are at the live edge. A click jumps there. Before playback starts, it shows how far behind live it would begin. |
 | ★ | Marks the station as a favorite. |
 | Shazam | Recognizes the last 11 seconds you actually heard. **Blue**: the song is recognized. **Red**: not (yet). **Grey**: Shazam is off or its server refused the request. |
 | ♫ | Opens the song in Apple Music (or Shazam, see Settings). |
@@ -78,7 +78,7 @@ The app buffers from the moment it starts, so it downloads all the time, also wh
 
 - **What you hear doesn't change.** Play and pause work as before, from what is already in the buffer. The head start shrinks as you listen.
 - **At the end of the buffer** the app starts buffering again by itself, so the music goes on live. That also means: if you stop buffering while listening at **LIVE**, it comes back on within moments. Pause first to keep it off.
-- **Press the button again** to resume buffering at any time. Choosing another station starts buffering too.
+- **Press the button again** to start a new, empty buffer: what was buffered before is gone, because a piece is missing in between. If music was playing, it goes on once 30 seconds are buffered. Choosing another station starts buffering too.
 
 ### Home
 

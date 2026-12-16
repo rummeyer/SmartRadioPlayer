@@ -608,6 +608,19 @@ final class EngineTests: XCTestCase {
         XCTAssertEqual(makeEngine(.mute).playableDuration(delay: 10_000), 1200 * d, accuracy: 0.01)
     }
 
+    func testDelayBeforePlaybackIsTheOneItWouldStartWith() {
+        let total = 1200 * 1152.0 / 44100
+        let engine = makeEngine(.skip)
+        XCTAssertEqual(EngineSnapshot().delay(startDelay: 30), 0)
+        XCTAssertEqual(engine.snapshot().delay(startDelay: 10_000), total, accuracy: 0.01)   // nur das Gepufferte
+        let expected = engine.snapshot().delay(startDelay: 10)
+        XCTAssertEqual(expected, 10)
+        engine.startPlayback(delay: 10)
+        XCTAssertEqual(engine.snapshot().delay ?? 0, expected, accuracy: 0.03)
+        engine.startPlayback(delay: 5)                             // läuft sie, zählt die Wiedergabeposition
+        XCTAssertEqual(engine.snapshot().delay(startDelay: 10), 5, accuracy: 0.03)
+    }
+
     func testMuteSilencesAdBlock() {
         let engine = makeEngine(.mute)
         engine.startPlayback(delay: 10_000)

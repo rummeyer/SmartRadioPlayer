@@ -204,7 +204,7 @@ struct AdsView: View {
 
     private func stats(spacing: CGFloat) -> some View {
         HStack(spacing: spacing) {
-            Stat(label: "Hinter Live", value: radio.snapshot.delay.map(formatDuration) ?? "—")
+            Stat(label: "Hinter Live", value: radio.hasStation ? formatDuration(radio.displayedDelay) : "—")
             Stat(label: "Gepuffert", value: formatDuration(radio.snapshot.bufferedDuration))
             Stat(label: "Übersprungen",
                  value: "\(radio.snapshot.skippedCount)× · \(formatDuration(radio.snapshot.skippedSeconds))")

@@ -215,7 +215,7 @@ final class RadioController: ObservableObject {
 
     var nowPlaying: NowPlaying {
         var now = currentNowPlaying
-        if playWhenReady, engine.format != nil { now.subtitle = bufferingText }
+        if playWhenReady || isPreloading, engine.format != nil { now.subtitle = bufferingText }
         return now
     }
 
@@ -279,12 +279,24 @@ final class RadioController: ObservableObject {
     /// Spielt oder wartet nur noch auf den Puffer – dann zeigt der Knopf „Pause“.
     var isPlayingOrWaiting: Bool { isPlaying || playWhenReady }
 
+    /// Es ist noch zu wenig gepuffert, um zu beginnen: Der Wiedergabeknopf ist so lange inaktiv.
+    /// Nicht bei angehaltenem Puffern – dann startet der Knopf es wieder.
+    var isPreloading: Bool {
+        hasStation && !isPlaying && !isStreamingPaused && !engine.isPlaybackActive && !hasMinimumBuffer
+    }
+
+    var showsPause: Bool { isPlayingOrWaiting && !isPreloading }
+
     private var bufferingText: String {
         let have = min(Int(engine.playableDuration(delay: startDelay)), Int(Self.minimumBuffer))
         return String(localized: "Puffert … \(have) von \(Int(Self.minimumBuffer)) s")
     }
 
-    var isLive: Bool { (snapshot.delay ?? 0) < 5 }
+    /// Nur während einer begonnenen Wiedergabe: Vor dem Start beginnt sie ja hinter Live.
+    var isLive: Bool { snapshot.delay.map { $0 < 5 } ?? false }
+
+    /// Abstand zu Live für die Anzeige, auch schon vor dem Start.
+    var displayedDelay: Double { snapshot.delay(startDelay: startDelay) }
 
     // MARK: Takt
 
@@ -789,11 +801,17 @@ final class RadioController: ObservableObject {
             togglePlay()
             return
         }
-        player.stop()
-        bufferer.stop()
         station = newStation
         UserDefaults.standard.set(newStation.id, forKey: "lastStationID")
-        (engine, bufferer, player) = Self.makePipeline(for: newStation, mode: mode)
+        startNewBuffer()
+        playWhenReady = true
+    }
+
+    /// Verwirft den Puffer und beginnt für den aktuellen Sender einen neuen. Die Wiedergabe endet dabei.
+    private func startNewBuffer() {
+        player.stop()
+        bufferer.stop()
+        (engine, bufferer, player) = Self.makePipeline(for: station, mode: mode)
         engine.cutMargin = cutMargin
         sessionID = UUID()
         player.setVolume(effectiveVolume)
@@ -802,16 +820,15 @@ final class RadioController: ObservableObject {
         if hasStation { bufferer.start() }
         recognized.removeAll()
         attempts.removeAll()
-        titleDelay = TitleDelay(samples: newStation.titleDelays ?? [])
+        titleDelay = TitleDelay(samples: station.titleDelays ?? [])
         follower = SongFollower()
         nextProbe = .distantPast
         seenTitle = nil
         locatedSongs.removeAll()
         lastHistoryEventTime = nil
         resetSpeech()
-        snapshot = EngineSnapshot()
+        snapshot = engine.snapshot()
         isPlaying = false
-        playWhenReady = true
     }
 
     func togglePlay() {
@@ -826,7 +843,7 @@ final class RadioController: ObservableObject {
         guard let format = engine.format,
               engine.isPlaybackActive || hasMinimumBuffer else {
             if !playWhenReady { playWhenReady = true }
-            resumeStreaming()      // ohne Puffern füllt sich der Puffer nicht
+            if isStreamingPaused { startNewBuffer() }      // ohne Puffern füllt sich der Puffer nicht
             return
         }
         playWhenReady = false
@@ -879,8 +896,18 @@ final class RadioController: ObservableObject {
         bufferer.start()
     }
 
+    /// Wieder eingeschaltet, beginnt ein neuer Puffer: Zwischen altem und neuem Ton fehlt ein Stück, der Abstand
+    /// zu Live wäre falsch. Lief die Wiedergabe, geht sie weiter, sobald genug gepuffert ist.
     func toggleStreaming() {
-        isStreamingPaused ? resumeStreaming() : pauseStreaming()
+        guard hasStation else { return }
+        if isStreamingPaused {
+            let resume = isPlayingOrWaiting
+            startNewBuffer()
+            playWhenReady = resume
+        } else {
+            playWhenReady = false      // sonst schaltete das Warten auf den Puffer ihn gleich wieder ein
+            pauseStreaming()
+        }
     }
 
     func stop() {

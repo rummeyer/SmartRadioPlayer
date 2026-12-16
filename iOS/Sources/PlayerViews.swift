@@ -20,10 +20,11 @@ struct MiniPlayerBar: View {
             }
             .frame(maxWidth: .infinity, alignment: .leading)
             Button { radio.togglePlay() } label: {
-                Image(systemName: radio.isPlayingOrWaiting ? "pause.fill" : "play.fill")
+                Image(systemName: radio.showsPause ? "pause.fill" : "play.fill")
                     .font(.title2)
                     .frame(width: 40, height: 40)
             }
+            .disabled(radio.isPreloading)
             Button { radio.nextTrack() } label: {
                 Image(systemName: "forward.end.fill")
                     .font(.title3)
@@ -116,7 +117,7 @@ struct PlayerView: View {
                 HStack {
                     control("backward.end.fill", size: 26, disabled: radio.previousTrackStart == nil) { radio.previousTrack() }
                     control("gobackward.30", size: 26) { radio.seek(-30) }
-                    control(radio.isPlayingOrWaiting ? "pause.fill" : "play.fill", size: 46) { radio.togglePlay() }
+                    control(radio.showsPause ? "pause.fill" : "play.fill", size: 46, disabled: radio.isPreloading) { radio.togglePlay() }
                     control("goforward.30", size: 26) { radio.seek(30) }
                     control("forward.end.fill", size: 26, disabled: radio.nextTrackStart == nil) { radio.nextTrack() }
                 }
