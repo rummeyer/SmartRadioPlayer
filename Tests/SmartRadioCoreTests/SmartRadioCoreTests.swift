@@ -657,6 +657,27 @@ final class EngineTests: XCTestCase {
         XCTAssertFalse(buffer.removeTitle(at: 0))
     }
 
+    func testSongPositionFollowsTheNearestMatch() {
+        func track(_ title: String, _ duration: Double?) -> RecognizedTrack {
+            RecognizedTrack(title: title, artist: nil, artworkURL: nil, appleMusicURL: nil, webURL: nil, shazamID: nil, duration: duration)
+        }
+        let song = track("A", 200)
+        var positions = SongPositions()
+        XCTAssertNil(positions.progress(of: song, at: 100))
+        positions.add(ShazamMatch(track: song, offset: 30, skew: 0.01), window: 100)            // verstimmt: zählt nicht
+        positions.add(ShazamMatch(track: track("B", nil), offset: 30, skew: 0), window: 100)    // Länge unbekannt
+        XCTAssertNil(positions.progress(of: song, at: 100))
+        XCTAssertNil(positions.progress(of: track("B", nil), at: 100))
+        positions.add(ShazamMatch(track: song, offset: 30, skew: 0), window: 100)
+        XCTAssertEqual(positions.progress(of: song, at: 120)?.position, 50)
+        XCTAssertEqual(positions.progress(of: song, at: 120)?.duration, 200)
+        XCTAssertNil(positions.progress(of: song, at: 60))                                      // vor dem Song
+        XCTAssertNil(positions.progress(of: song, at: 300))                                     // danach
+        positions.add(ShazamMatch(track: song, offset: 90, skew: 0), window: 140)               // der Sender hat 20 s gekürzt
+        XCTAssertEqual(positions.progress(of: song, at: 145)?.position, 95)
+        XCTAssertEqual(positions.progress(of: song, at: 110)?.position, 40)
+    }
+
     func testSteadyDelayHoldsStillWhilePlaying() {
         var delay = SteadyDelay()
         let start = Date(timeIntervalSince1970: 0)

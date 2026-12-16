@@ -20,12 +20,15 @@ final class NowPlayingCenter {
         var isPlaying: Bool
         var artworkURL: URL?
         var hasArtwork: Bool
+        var duration: Double?
     }
 
     private let radio: RadioController
     private let play: () -> Void
     private var cancellable: AnyCancellable?
     private var published: Entry?
+    /// Zuletzt gemeldete Position; von dort zählt das System selbst weiter.
+    private var publishedPosition: (seconds: Double, date: Date)?
     private var artworkURL: URL?
     private var artwork: MPMediaItemArtwork?
 
@@ -67,21 +70,35 @@ final class NowPlayingCenter {
             artwork = nil
             if let url { loadArtwork(url) }
         }
+        let progress = radio.songProgress
         let entry = Entry(title: now.title, artist: now.subtitle, station: radio.station.name,
-                          isPlaying: radio.isPlaying, artworkURL: url, hasArtwork: artwork != nil)
-        guard entry != published else { return }
+                          isPlaying: radio.isPlaying, artworkURL: url, hasArtwork: artwork != nil,
+                          duration: progress?.duration)
+        guard entry != published || hasJumped(to: progress?.position) else { return }
         published = entry
+        publishedPosition = progress.map { ($0.position, Date()) }
         var info: [String: Any] = [
             MPMediaItemPropertyTitle: entry.title,
             MPMediaItemPropertyArtist: entry.artist,
             MPMediaItemPropertyAlbumTitle: entry.station,
             MPNowPlayingInfoPropertyMediaType: MPNowPlayingInfoMediaType.audio.rawValue,
-            MPNowPlayingInfoPropertyIsLiveStream: true,
             MPNowPlayingInfoPropertyPlaybackRate: entry.isPlaying ? 1.0 : 0.0,
         ]
+        // Nur vom Song, sonst leer: Als Livestream gemeldet stünde dort „Live“, und das stimmt beim Zeitversatz nicht.
+        if let progress {
+            info[MPMediaItemPropertyPlaybackDuration] = progress.duration
+            info[MPNowPlayingInfoPropertyElapsedPlaybackTime] = progress.position
+        }
         if let artwork { info[MPMediaItemPropertyArtwork] = artwork }
         center.nowPlayingInfo = info
         center.playbackState = entry.isPlaying ? .playing : .paused
+    }
+
+    /// Weicht die Position von dem ab, was das System inzwischen anzeigt?
+    private func hasJumped(to position: Double?) -> Bool {
+        guard let position, let last = publishedPosition else { return false }
+        let shown = last.seconds + (published?.isPlaying == true ? Date().timeIntervalSince(last.date) : 0)
+        return abs(position - shown) > 2
     }
 
     private func loadArtwork(_ url: URL) {

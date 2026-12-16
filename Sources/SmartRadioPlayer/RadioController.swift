@@ -104,6 +104,7 @@ final class RadioController: ObservableObject {
     private var timer: Timer?
     private var attempts: [Double: Int] = [:]
     private var rechecks: [Double: Int] = [:]
+    private var songPositions = SongPositions()
     /// Nach einem Fehler (z. B. HTTP 401 vom Shazam-Server) erst nach einer Pause erneut versuchen.
     private var shazamRetryAfter: Date?
     private var shazamErrors = 0
@@ -224,6 +225,13 @@ final class RadioController: ObservableObject {
     private var unknownTitle: NowPlaying {
         NowPlaying(title: station.name, subtitle: String(localized: "Titel noch unbekannt"),
                    artworkURL: nil, link: nil, isAd: false, recognized: false)
+    }
+
+    /// Position und Länge des Songs, der gerade zu hören ist, sofern Shazam beides kennt.
+    var songProgress: (position: Double, duration: Double)? {
+        guard !playWhenReady, let heard = heardTime, let current = snapshot.currentTitle, !current.isAd,
+              let track = recognized[current.time] else { return nil }
+        return songPositions.progress(of: track, at: heard)
     }
 
     /// Weder Wiedergabe noch Puffern.
@@ -396,6 +404,7 @@ final class RadioController: ObservableObject {
             do {
                 let found = try await shazam.locate(in: engine, from: c.start, to: c.start + ShazamRecognizer.pieceLength,
                                                     earliest: earliest, clamp: false)
+                if let found, self.engine === engine { songPositions.add(found.match, window: c.start) }
                 // Inzwischen anderer Sender: Streamzeiten gelten dort nicht.
                 // Noch der vorige Song: Der Titel kam früher als der Song, später erneut versuchen.
                 // Ein einzelner Treffer, der nicht zum Sendertitel passt, kann falsch sein: `followMusic` klärt es.
@@ -440,6 +449,7 @@ final class RadioController: ObservableObject {
             guard let self else { return }
             do {
                 let match = try await shazam.match(frames: engine.audio(from: start, to: heard))
+                if let match, self.engine === engine { songPositions.add(match, window: start) }
                 if let match, self.engine === engine, snapshot.titleEvents.contains(where: { $0.time == event.time }) {
                     if match.track.isSameSong(as: known) {
                         try await previousSongContinues(known, into: event, heardFrom: start)
@@ -681,6 +691,7 @@ final class RadioController: ObservableObject {
                 var found = try await shazam.match(frames: engine.audio(from: window, to: window + Self.probeLength))
                 var trusted = false
                 if self.engine === engine {
+                    if let found { songPositions.add(found, window: window) }
                     // Verstimmte Treffer tragen oft einen falschen Namen: Da ist der Sendertitel besser, falls es einen gibt.
                     let titles = engine.snapshot().titleEvents.filter { !$0.isAd && !$0.recognized }
                     if let match = found, !match.isExact, !titles.isEmpty,
@@ -821,6 +832,7 @@ final class RadioController: ObservableObject {
                    !Self.track(found.track, matches: event.title),
                    previousSong(of: event)?.isSameSong(as: found.track) != true { match = nil }
                 let track = match?.track
+                if let match, self.engine === engine { songPositions.add(match, window: start) }
                 if self.engine !== engine {
                     // Inzwischen anderer Sender: Ergebnis verwerfen.
                 } else if let track {
@@ -976,6 +988,7 @@ final class RadioController: ObservableObject {
         recognized.removeAll()
         attempts.removeAll()
         rechecks.removeAll()
+        songPositions = SongPositions()
         titleDelay = TitleDelay(samples: station.titleDelays ?? [])
         follower = SongFollower()
         nextProbe = .distantPast

@@ -38,6 +38,7 @@ public struct TitleDelay: Sendable {
 
 public struct LocatedTrack: Sendable {
     public let track: RecognizedTrack
+    public let match: ShazamMatch
     /// Streamzeit des Songanfangs; `nil`, wenn er sich nicht sicher bestimmen ließ.
     public let start: Double?
     /// An zwei Stellen mit gleichem Songanfang gehört, also kein Zufallstreffer.
@@ -54,12 +55,12 @@ extension ShazamRecognizer {
                        earliest: Double, clamp: Bool) async throws -> LocatedTrack? {
         guard let match = try await match(frames: engine.audio(from: from, to: to)) else { return nil }
         let computed = from - match.offset
-        guard computed >= earliest || clamp else { return LocatedTrack(track: match.track, start: nil, confirmed: false, isExact: match.isExact) }
+        guard computed >= earliest || clamp else { return LocatedTrack(track: match.track, match: match, start: nil, confirmed: false, isExact: match.isExact) }
         let start = min(max(computed, earliest), to)
-        if start >= from - 1 { return LocatedTrack(track: match.track, start: start, confirmed: false, isExact: match.isExact) }
+        if start >= from - 1 { return LocatedTrack(track: match.track, match: match, start: start, confirmed: false, isExact: match.isExact) }
         let check = try? await self.match(frames: engine.audio(from: start, to: start + Self.pieceLength))
         let same = check.map { $0.track.isSameSong(as: match.track) && abs(start - $0.offset - computed) <= SongFollower.tolerance } ?? false
-        return LocatedTrack(track: match.track, start: same ? start : nil, confirmed: same, isExact: match.isExact)
+        return LocatedTrack(track: match.track, match: match, start: same ? start : nil, confirmed: same, isExact: match.isExact)
     }
 }
 

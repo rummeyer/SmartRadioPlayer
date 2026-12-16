@@ -218,7 +218,7 @@ The iPad has the window of the Mac app, sized for fingers: the same [tabs, tiles
 
 ### On the phone
 
-- **Lock screen and Control Center:** title, cover, play and pause, ±30 seconds and previous or next track, so AirPods and car controls work too.
+- **Lock screen and Control Center:** title, cover, length and position of songs Shazam knows, play and pause, ±30 seconds and previous or next track, so AirPods and car controls work too.
 - **Background:** while you listen, the app plays and buffers for as long as you like. Paused in the background, it stops buffering after about 20 seconds, so it no longer uses data or battery. Play on the lock screen, or opening the app, starts it again, unless you had stopped buffering yourself. Unplugging headphones or disconnecting AirPods pauses. After a call or Siri it only continues if it was playing before. If the player fails, it restarts by itself where you were.
 - **Buffer:** up to one hour behind the play position (two hours in all), like on the Mac.
 - **Interruptions:** a call or another app pauses playback; when iOS allows it, playback resumes afterwards.
