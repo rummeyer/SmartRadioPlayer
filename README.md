@@ -22,7 +22,7 @@
 </p>
 
 <p align="center">
-  <img src="docs/screenshot-home.png" alt="Home: two folders and five station tiles, three of them starred as favorites, the playing one outlined in red; below, the floating player bar with previous track, 30 seconds back, pause, 30 seconds forward, next track, the cover, the title, the buffering button, the delay badge, favorite star, settings, AirPlay, volume and the buffer timeline" width="780">
+  <img src="docs/screenshot-home.png" alt="Home: two folders and five station tiles, three of them starred as favorites, the playing one outlined in red; below, the floating player bar with previous track, 30 seconds back, pause, 30 seconds forward, next track, the cover, the title, the song time, the buffering button, the delay badge, favorite star, settings, AirPlay, volume and the buffer timeline" width="780">
 </p>
 
 ---
@@ -122,7 +122,7 @@ What the app found and did: how far you are behind live, how much is buffered, h
 ### Mini player
 
 <p align="center">
-  <img src="docs/screenshot-mini-player.png" alt="Mini player: a square window filled by the song's cover, with title and performer at the bottom" width="240">
+  <img src="docs/screenshot-mini-player.png" alt="Mini player: a square window filled by the song's cover, with title, performer, song time and buffer bar at the bottom" width="240">
 </p>
 
 ⌥⌘M, the cover in the player bar, or *Window → Mini Player* switch to a small square window filled by the cover, like the mini player of Apple Music. Title and buffer bar stay visible. Point at it for the controls: previous and next track, ±30 seconds, play, favorite, Shazam, volume. The pin keeps it on top of other windows, and the arrows return to the full window. It resizes freely and always stays square.
@@ -179,7 +179,7 @@ The same radio also runs on the iPhone and iPad (iOS or iPadOS 17 or later), bui
 
 <p align="center">
   <img src="docs/screenshot-iphone-stations.png" alt="iPhone, Stations: the All/Favorites switch, two folders, and My Stations with the playing one on light red; the mini player and the tab bar at the bottom" width="200">
-  <img src="docs/screenshot-iphone-player.png" alt="iPhone, full player: the station, the song cover, title and artist, favorite star, buffer bar, the red buffering button, the badge with the distance to live, previous, 30 seconds back, pause, 30 seconds forward, next; below AirPlay and quick settings" width="200">
+  <img src="docs/screenshot-iphone-player.png" alt="iPhone, full player: the station, the song cover, title and artist, favorite star, song time, buffer bar, the red buffering button, the badge with the distance to live, previous, 30 seconds back, pause, 30 seconds forward, next; below AirPlay and quick settings" width="200">
   <img src="docs/screenshot-iphone-history.png" alt="iPhone, History: the songs played with cover, title, artist, time and length, and above them the songs buffered ahead" width="200">
   <img src="docs/screenshot-iphone-no-music.png" alt="iPhone, No Music: behind live, buffered and skipped, the sections without music found, and the event log with titles and skips" width="200">
 </p>
@@ -206,7 +206,7 @@ The iPad has the window of the Mac app, sized for fingers: the same [tabs, tiles
 </p>
 <p align="center">
   <img src="docs/screenshot-ipad-history.png" alt="iPad, History: the songs buffered ahead with how soon they come, below them the songs played with cover, title, artist, time, station and length" width="256">
-  <img src="docs/screenshot-ipad-player.png" alt="iPad, full player: the station, the large cover, title and artist, the buffer bar and the controls" width="256">
+  <img src="docs/screenshot-ipad-player.png" alt="iPad, full player: the station, the large cover, title and artist, the song time, the buffer bar and the controls" width="256">
   <img src="docs/screenshot-ipad-no-music.png" alt="iPad, No Music: behind live, buffered and skipped, the sections without music found, and the event log" width="256">
 </p>
 
