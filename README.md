@@ -68,7 +68,7 @@ The bar at the bottom is always there, whichever tab is open.
 | Shazam | Recognizes the last 12 seconds you actually heard. **Blue**: the song is recognized. **Red**: not (yet). **Grey**: Shazam is off or its server refused the request. |
 | ♫ | Opens the song in Apple Music (or Shazam, see Settings). |
 | Sliders | Quick settings: what to do when there's no music (Off, Mute, Skip), the head start, *Restart with Head Start*, Shazam on or off, and the way to Settings. |
-| AirPlay | Picks where the sound goes, a HomePod for example. |
+| AirPlay | Picks where the sound goes, a HomePod for example. Artist, title, station and cover go to macOS's *Now Playing* too, so Control Center and the media keys work. |
 | 🔈 and slider | Volume. A click on the speaker mutes and unmutes. Over AirPlay a change takes a few seconds to be heard (macOS 14.2 or later). |
 | Timeline | The whole buffer, live at the right. Blue is buffered music, red sections contain no music (orange: still going on), and the small triangle below marks where you are listening. Point at it to see the song, or how long the section without music is, and how long ago it was. A click jumps to that point. |
 

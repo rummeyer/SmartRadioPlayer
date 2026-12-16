@@ -1,17 +1,15 @@
 import AVFoundation
 import Combine
-import MediaPlayer
 import SmartRadioCore
 import UIKit
 
-/// Alles, was ein Radio auf dem iPhone braucht: Audio-Session, Sperrbildschirm und Kontrollzentrum,
-/// Fernbedienung (AirPods, Auto) und Weiterlaufen im Hintergrund.
+/// Alles, was ein Radio auf dem iPhone braucht: Audio-Session, Unterbrechungen und Weiterlaufen im Hintergrund.
+/// Sperrbildschirm, Kontrollzentrum und Fernbedienung übernimmt `NowPlayingCenter`.
 @MainActor
 final class AudioSupport {
     private let radio: RadioController
     private var cancellables: Set<AnyCancellable> = []
-    private var artworkURL: URL?
-    private var artwork: MPMediaItemArtwork?
+    private var nowPlaying: NowPlayingCenter?
     private var sessionActive = false
     private var idleLimit = IdleStreamLimit(limit: 20)
     private var backgroundTask = UIBackgroundTaskIdentifier.invalid
@@ -23,7 +21,7 @@ final class AudioSupport {
     init(radio: RadioController) {
         self.radio = radio
         configureSession()
-        setUpRemoteCommands()
+        nowPlaying = NowPlayingCenter(radio: radio) { [weak self] in self?.play() }
         radio.objectWillChange
             .throttle(for: .seconds(1), scheduler: RunLoop.main, latest: true)
             .sink { [weak self] _ in DispatchQueue.main.async { self?.update() } }
@@ -115,52 +113,6 @@ final class AudioSupport {
             sessionActive = radio.isPlayingOrWaiting
             if sessionActive { activateSession() }
         }
-        let now = radio.nowPlaying
-        var info: [String: Any] = [
-            MPMediaItemPropertyTitle: now.title,
-            MPMediaItemPropertyArtist: now.subtitle,
-            MPMediaItemPropertyAlbumTitle: radio.station.name,
-            MPNowPlayingInfoPropertyIsLiveStream: true,
-            MPNowPlayingInfoPropertyPlaybackRate: radio.isPlaying ? 1.0 : 0.0,
-        ]
-        let url = now.artworkURL ?? radio.station.artworkURL
-        if url != artworkURL {
-            artworkURL = url
-            artwork = nil
-            if let url { loadArtwork(url) }
-        }
-        if let artwork { info[MPMediaItemPropertyArtwork] = artwork }
-        MPNowPlayingInfoCenter.default().nowPlayingInfo = info
-        MPNowPlayingInfoCenter.default().playbackState = radio.isPlaying ? .playing : .paused
-        let center = MPRemoteCommandCenter.shared()
-        center.nextTrackCommand.isEnabled = radio.nextTrackStart != nil
-        center.previousTrackCommand.isEnabled = radio.previousTrackStart != nil
-    }
-
-    private func loadArtwork(_ url: URL) {
-        Task {
-            guard let (data, _) = try? await URLSession.shared.data(from: url),
-                  let image = UIImage(data: data), url == artworkURL else { return }
-            artwork = MPMediaItemArtwork(boundsSize: image.size) { _ in image }
-            update()
-        }
-    }
-
-    private func setUpRemoteCommands() {
-        let center = MPRemoteCommandCenter.shared()
-        center.playCommand.addTarget { [weak self] _ in self?.play(); return .success }
-        center.pauseCommand.addTarget { [weak self] _ in self?.radio.pause(); return .success }
-        center.togglePlayPauseCommand.addTarget { [weak self] _ in
-            guard let self else { return .commandFailed }
-            if radio.isPlayingOrWaiting { radio.pause() } else { play() }
-            return .success
-        }
-        center.nextTrackCommand.addTarget { [weak self] _ in self?.radio.nextTrack(); return .success }
-        center.previousTrackCommand.addTarget { [weak self] _ in self?.radio.previousTrack(); return .success }
-        center.skipForwardCommand.preferredIntervals = [30]
-        center.skipBackwardCommand.preferredIntervals = [30]
-        center.skipForwardCommand.addTarget { [weak self] _ in self?.radio.seek(30); return .success }
-        center.skipBackwardCommand.addTarget { [weak self] _ in self?.radio.seek(-30); return .success }
     }
 
     private func handleInterruption(_ note: Notification) {
@@ -195,5 +147,6 @@ final class AudioSupport {
         configureSession()
         if radio.isPlayingOrWaiting { activateSession() }
         radio.rebuildPlayer()
+        nowPlaying?.republish()
     }
 }

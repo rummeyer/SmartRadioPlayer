@@ -15,6 +15,7 @@ targets:
       - path: Assets.xcassets
       - path: PrivacyInfo.xcprivacy
       - path: ../Sources/SmartRadioPlayer/RadioController.swift
+      - path: ../Sources/SmartRadioPlayer/NowPlayingCenter.swift
       - path: ../Sources/SmartRadioPlayer/SharedSettings.swift
       # Oberfläche der Mac-App, auf dem iPad genutzt.
       - path: ../Sources/SmartRadioPlayer/ContentView.swift
@@ -38,8 +39,8 @@ targets:
       properties:
         CFBundleDisplayName: Smart Radio
         CFBundleName: Smart Radio
-        CFBundleShortVersionString: "1.2.18"
-        CFBundleVersion: "27"
+        CFBundleShortVersionString: "1.2.19"
+        CFBundleVersion: "28"
         CFBundleDevelopmentRegion: de
         CFBundleLocalizations: [de, en]
         UIBackgroundModes: [audio]

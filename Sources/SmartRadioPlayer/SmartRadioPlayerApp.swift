@@ -5,7 +5,15 @@ import SwiftUI
 @main
 struct SmartRadioPlayerApp: App {
     @NSApplicationDelegateAdaptor(AppDelegate.self) private var appDelegate
-    @StateObject private var radio = RadioController()
+    @StateObject private var radio: RadioController
+    private let nowPlaying: NowPlayingCenter
+
+    init() {
+        // Nicht erst mit dem Fenster: Es kann beim Start ausgeblendet sein.
+        let radio = RadioController()
+        _radio = StateObject(wrappedValue: radio)
+        nowPlaying = NowPlayingCenter(radio: radio)
+    }
 
     var body: some Scene {
         Window("Smart Radio Player", id: "main") {
