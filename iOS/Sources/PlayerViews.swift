@@ -16,13 +16,22 @@ struct MiniPlayerBar: View {
                     isLogo: now.artworkURL == nil)
             VStack(alignment: .leading, spacing: 2) {
                 Text(now.title).font(.subheadline.weight(.semibold)).lineLimit(1)
-                Text(subtitle(now)).font(.caption).foregroundStyle(.secondary).lineLimit(1)
+                HStack(spacing: 6) {
+                    Text(subtitle(now)).lineLimit(1)
+                    if let progress = radio.songProgress {
+                        Spacer(minLength: 0)
+                        let times = SongTimes(progress)
+                        Text(verbatim: "\(times.elapsed) / \(times.remaining)").monospacedDigit().fixedSize()
+                    }
+                }
+                .font(.caption).foregroundStyle(.secondary)
             }
             .frame(maxWidth: .infinity, alignment: .leading)
             Button { radio.togglePlay() } label: {
                 Image(systemName: radio.showsPause ? "pause.fill" : "play.fill")
-                    .font(.title2)
+                    .font(radio.songProgress == nil ? .title2 : .body)
                     .frame(width: 40, height: 40)
+                    .overlay { progressRing }
             }
             .disabled(radio.isPreloading)
             Button { radio.nextTrack() } label: {
@@ -38,9 +47,25 @@ struct MiniPlayerBar: View {
         .onTapGesture(perform: open)
     }
 
-    /// Während eines Songs auch der Sender; sonst steht er schon im Titel.
+    /// Für einen Balken ist die Leiste zu flach: Der Ring um Play zeigt, wie weit der Song ist.
+    @ViewBuilder
+    private var progressRing: some View {
+        if let progress = radio.songProgress {
+            ZStack {
+                Circle().stroke(Color.primary.opacity(0.15), lineWidth: 2.5)
+                Circle().trim(from: 0, to: SongTimes(progress).fraction)
+                    .stroke(Color.accentColor, style: StrokeStyle(lineWidth: 2.5, lineCap: .round))
+                    .rotationEffect(.degrees(-90))
+            }
+            .frame(width: 34, height: 34)
+            .accessibilityHidden(true)
+        }
+    }
+
+    /// Während eines Songs auch der Sender, sofern neben der Laufzeit Platz ist; sonst steht er schon im Titel.
     private func subtitle(_ now: NowPlaying) -> String {
-        [now.title, now.subtitle].contains(radio.station.name) ? now.subtitle : "\(radio.station.name) · \(now.subtitle)"
+        if radio.songProgress != nil { return now.subtitle }
+        return [now.title, now.subtitle].contains(radio.station.name) ? now.subtitle : "\(radio.station.name) · \(now.subtitle)"
     }
 }
 
@@ -96,6 +121,10 @@ struct PlayerView: View {
                             .foregroundStyle(radio.isCurrentFavorite ? Color.yellow : Color.secondary)
                     }
                 }
+
+                SongProgressView(keepsSpace: true, barHeight: 4)
+                    .font(.caption)
+                    .foregroundStyle(.secondary)
 
                 VStack(spacing: 4) {
                     BufferBar(snapshot: radio.snapshot) { radio.jump(to: $0) }
@@ -162,10 +191,10 @@ struct PlayerView: View {
         .sheet(isPresented: $showSettings) { SettingsView() }
     }
 
-    /// So groß wie möglich, aber alle Knöpfe darunter und der Sender darüber (rund 430 pt) bleiben sichtbar: iPad-Fenster, kleine iPhones.
+    /// So groß wie möglich, aber alle Knöpfe darunter und der Sender darüber (rund 470 pt) bleiben sichtbar: iPad-Fenster, kleine iPhones.
     private static func coverSize(in size: CGSize) -> CGFloat {
         let limit: CGFloat = UIDevice.current.userInterfaceIdiom == .pad ? 560 : 380
-        return max(120, min(size.width - 56, limit, size.height - 430))
+        return max(120, min(size.width - 56, limit, size.height - 470))
     }
 
     private func control(_ symbol: String, size: CGFloat, disabled: Bool = false,

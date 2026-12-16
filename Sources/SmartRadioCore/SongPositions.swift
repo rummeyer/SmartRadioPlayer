@@ -27,6 +27,7 @@ public struct SongPositions: Sendable {
         guard let point = points.filter({ $0.track.isSameSong(as: track) }).min(by: { abs($0.heard - time) < abs($1.heard - time) }),
               let duration = point.track.duration else { return nil }
         let position = time - point.start
-        return position >= -1 && position <= duration ? (max(0, position), duration) : nil
+        // Der Titel wechselt schon, während die letzten Sekunden davor noch zu hören sind.
+        return position >= -5 && position <= duration ? (max(0, position), duration) : nil
     }
 }

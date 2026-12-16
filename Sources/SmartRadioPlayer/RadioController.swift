@@ -229,7 +229,7 @@ final class RadioController: ObservableObject {
 
     /// Position und Länge des Songs, der gerade zu hören ist, sofern Shazam beides kennt.
     var songProgress: (position: Double, duration: Double)? {
-        guard !playWhenReady, let heard = heardTime, let current = snapshot.currentTitle, !current.isAd,
+        guard !playWhenReady, let heard = songClock.value.map({ $0 + Date().timeIntervalSince1970 }) ?? heardTime, let current = snapshot.currentTitle, !current.isAd,
               let track = recognized[current.time] else { return nil }
         return songPositions.progress(of: track, at: heard)
     }
@@ -321,6 +321,8 @@ final class RadioController: ObservableObject {
     /// Abstand der hörbaren Stelle und des Wiedergabe-Cursors zu Live, beide ohne Schwankungen.
     private var heardDelay = SteadyDelay()
     private var cursorDelay = SteadyDelay()
+    /// Gehörte Streamzeit minus Uhrzeit: bleibt beim Abspielen gleich, so laufen die Sekunden der Songzeit gleichmäßig.
+    private var songClock = SteadyDelay()
     /// Gespult oder neu angesetzt: Der neue Abstand gilt sofort.
     private var delayJumped = false
 
@@ -328,12 +330,17 @@ final class RadioController: ObservableObject {
         guard isPlaying, let delay = s.delay else {
             heardDelay = SteadyDelay()
             cursorDelay = SteadyDelay()
+            songClock = SteadyDelay()
             delayJumped = false
             return
         }
         let jumped = delayJumped || s.jumps != snapshot.jumps
         let steady = !isStreamingPaused
-        heardDelay.update(delay + player.unheard, steady: steady, jumped: jumped)
+        let unheard = player.unheard
+        heardDelay.update(delay + unheard, steady: steady, jumped: jumped)
+        if let play = s.playTime {
+            songClock.update(play - player.ahead - Date().timeIntervalSince1970, steady: true, jumped: jumped)
+        }
         cursorDelay.update(delay, steady: steady, jumped: jumped)
         delayJumped = false
     }
@@ -1492,8 +1499,9 @@ extension RadioController {
         }.filter { $0.date <= heard }.sorted { $0.date > $1.date }
         for (i, song) in songs.enumerated() where !song.artist.isEmpty {
             let track = RecognizedTrack(title: song.title, artist: song.artist, artworkURL: image("c\(i)"),
-                                        appleMusicURL: nil, webURL: nil, shazamID: "demo\(i)")
+                                        appleMusicURL: nil, webURL: nil, shazamID: "demo\(i)", duration: song.length)
             recognized[times[i]] = track
+            songPositions.add(ShazamMatch(track: track, offset: 0, skew: 0), window: times[i])
             guard i <= 5 else { continue }
             history.insert(HistoryItem(date: heard.addingTimeInterval(times[i] - times[5] - 74), stationID: station.id,
                                        stationName: station.name, streamTitle: "\(song.artist) - \(song.title)",

@@ -65,6 +65,7 @@ The bar at the bottom is always there, whichever tab is open.
 | Title | What is playing now, as Shazam knows it or as the station sends it. While there is no music it shows the station name and *Buffering…*; if music plays that neither the station nor Shazam can name, *Title not known yet*. |
 | **LIVE** / **−12:30** | How far behind live you are. Red **LIVE** means you are at the live edge. A click jumps there. Before playback starts, it shows how far behind live it would begin. While you listen it stands still, and drops when something is skipped. |
 | ★ | Marks the station as a favorite. |
+| **1:14** ▬▬ **−2:04** | Song time: elapsed, progress and remaining, also in the mini player. Shown when Shazam knows the song's length and where in the song you are. |
 | Shazam | Recognizes the last 12 seconds you actually heard. **Blue**: the song is recognized. **Red**: not (yet). **Grey**: Shazam is off or its server refused the request. |
 | ♫ | Opens the song in Apple Music (or Shazam, see Settings). |
 | Sliders | Quick settings: what to do when there's no music (Off, Mute, Skip), the head start, *Restart with Head Start*, Shazam on or off, and the way to Settings. |
@@ -193,7 +194,7 @@ The same radio also runs on the iPhone and iPad (iOS or iPadOS 17 or later), bui
 ### Player
 
 - **Mini player.** A bar above the tab bar with cover, title, station and artist, play and next track, as in Apple Music. On iOS 26.1 and later it sits in the tab bar's own accessory slot and shrinks with it when you scroll; before that it floats just above the tab bar.
-- **Full player.** A tap on the mini player opens it: the station, the large cover (song cover from Shazam, otherwise the station logo) on a blurred background, the favorite star, the buffer bar (tap or drag to jump, red parts contain no music), the head start and the **LIVE** badge, previous/next track, ±30 seconds, play and pause. The buffering button below the buffer bar blinks red while buffering; a tap stops buffering and the download and turns it black (white in dark mode), without touching playback, just [as on the Mac](#stopping-the-buffering). Below: Shazam (blue once recognized), the Apple Music link, AirPlay and the quick settings.
+- **Full player.** A tap on the mini player opens it: the station, the large cover (song cover from Shazam, otherwise the station logo) on a blurred background, the favorite star, the song time (when Shazam knows it), the buffer bar (tap or drag to jump, red parts contain no music), the head start and the **LIVE** badge, previous/next track, ±30 seconds, play and pause. The buffering button below the buffer bar blinks red while buffering; a tap stops buffering and the download and turns it black (white in dark mode), without touching playback, just [as on the Mac](#stopping-the-buffering). Below: Shazam (blue once recognized), the Apple Music link, AirPlay and the quick settings.
 - **Settings.** What to do when there's no music (Off, Mute, Skip), recognizing talk by its sound, the safety margin, the head start and *Restart with Head Start*; Shazam on or off and whether songs open in Apple Music or Shazam; playing the last station on launch, and starting with an empty history.
 
 ### iPad

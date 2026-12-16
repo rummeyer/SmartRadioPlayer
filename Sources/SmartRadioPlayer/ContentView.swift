@@ -351,8 +351,12 @@ struct PlayerBar: View {
                 .font(.system(size: pt(11)))
                 .foregroundStyle(.secondary)
                 .lineLimit(1)
+            SongProgressView()
+                .font(.system(size: pt(10)))
+                .foregroundStyle(.secondary)
+                .frame(maxWidth: 320)
         }
-        .frame(maxWidth: .infinity, alignment: .leading)
+        .frame(maxWidth: .infinity, minHeight: pt(46), alignment: .leading)
         #if os(iOS)
         .contentShape(Rectangle())
         .onTapGesture(perform: openLargeCover)

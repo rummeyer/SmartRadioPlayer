@@ -209,6 +209,7 @@
 "Letzten Sender beim Start abspielen" = "Play last station on launch";
 "Pausiert hört die App im Hintergrund nach wenigen Sekunden auf zu puffern. Auf dem iPhone reicht der Puffer bis zu einer Stunde zurück." = "When paused in the background, the app stops buffering after a few seconds. On iPhone the buffer reaches back up to one hour.";
 "Fertig" = "Done";
+"Laufzeit des Songs" = "Song Time";
 "Puffern anhalten" = "Stop Buffering";
 "Puffern fortsetzen" = "Resume Buffering";
 "Puffert … %lld von %lld s" = "Buffering… %lld of %lld s";

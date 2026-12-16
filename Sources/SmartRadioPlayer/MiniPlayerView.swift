@@ -57,6 +57,8 @@ struct MiniPlayerView: View {
                     .opacity(0.8)
                     .lineLimit(1)
             }
+            SongProgressView()
+                .font(.system(size: 10))
             BufferTimeline(snapshot: radio.snapshot) { radio.seek(to: $0) }
                 .frame(height: 4)
         }
@@ -142,7 +144,7 @@ struct MiniPlayerView: View {
                         .opacity(radio.isMuted ? 0.4 : 1)
                 }
                 .padding(.horizontal, 12)
-                .padding(.bottom, 78)
+                .padding(.bottom, radio.songProgress == nil ? 78 : 96)
             }
         }
         .buttonStyle(.plain)
