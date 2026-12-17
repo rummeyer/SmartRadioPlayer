@@ -101,14 +101,14 @@ Your stations as tiles or as a list (the two buttons on the top right). Point at
 ### History
 
 <p align="center">
-  <img src="docs/screenshot-history.png" alt="History: the songs buffered ahead with how soon they come, the one being buffered right now with a small red dot; below them the songs played, with cover, title, performer, time, station and length" width="780">
+  <img src="docs/screenshot-history.png" alt="History: the songs buffered ahead with how soon they come, the one being buffered right now with a small red dot; below them the songs played, with cover, title, performer, time, station and length, and the button Add Songs to Playlist" width="780">
 </p>
 
 Everything you actually heard, with the time, the station, the length and, once recognized, the cover and a link to the song.
 
 - **Buffered Ahead.** When you listen behind live, the songs already buffered but not yet heard are listed on top, with how soon they come.
 - **Jump.** A click on any song that is still in the buffer plays it from its start. Songs that are no longer in the buffer, such as those from before the last launch, are dimmed.
-- **Add Songs to Playlist** next to *Played*, shown when songs open in Apple Music (see [Settings](#settings)), adds the recognized songs to the playlist *My Radio Songs* in your Apple Music library, much like Shazam keeps its own. The first time it creates the playlist; after that it only adds songs heard since the last one it added, in the order they played. A song you remove from the playlist stays out, even when the station plays it again, and you can rename the playlist. It needs an Apple Music subscription with library syncing on. Songs without an Apple Music link are left out.
+- **Add Songs to Playlist** next to *Played*, shown when songs open in Apple Music (see [Settings](#settings)), adds the recognized songs to the playlist *My Radio Songs* in your Apple Music library, much like Shazam keeps its own. The first time it creates the playlist; after that it only adds songs heard since you last used the command, in the order they played. Songs you removed from the playlist are not added again unless you hear them again. Each device remembers this for its own history. You can rename the playlist. It needs an Apple Music subscription with library syncing on. Songs without an Apple Music link are left out.
 - **Clear History** in the context menu empties the list and keeps only the song playing now. To start with an empty list every time, turn on *Clear History on Launch* in the [Settings](#settings).
 - **Buffering.** A small pulsing red dot marks the song being buffered right now.
 
@@ -169,7 +169,7 @@ Closing the window only hides it: buffering goes on. The radio icon in the menu 
   - **Safety Margin** (Off to 3 s, normally 1 s) cuts that much more before and after every section without music, so no scrap of an ad or a voice slips through. In return, a song may lose a moment at its start or end. Direct changes from one song to the next are not touched.
 - **Audio Output**: *AirPlay-capable* (default) or *Direct*, which reacts faster to skips but has no AirPlay.
 - **Music**: Shazam on or off, and whether songs open in Apple Music, Spotify or Shazam.
-- **Data**: start with an empty history on every launch (off by default), clear the history now (the song playing stays), open the station list or the folder with the logs.
+- **Data**: start with an empty history on every launch (off by default), clear the history now (the song playing stays), export the station list with its folders to a JSON file or import one (only stations you don't have yet are added, nothing is replaced), open the folder with the logs.
 
 You can skip at most as much as you are behind live. With about ten minutes of non-music an hour, half an hour of head start lasts some three hours. When ads have used up part of it, *Restart with Head Start* goes back to the time you set, as soon as that much is in the buffer: set to 15 minutes and 10 minutes behind live, it jumps to 15 and plays the 5 minutes in between again.
 
@@ -253,6 +253,8 @@ The app combines three sources:
 3. **Shazam as a safety net.** If Shazam recognizes a song inside a section marked as no music, that section ends right there and the song becomes the title. Stations that send no titles, or leave their own name showing while music plays, get their song titles this way: the app listens again about every 5 seconds.
 4. **The gap between two songs.** Shazam knows when a song ends, but not whether the next one starts right away. So the app checks: if talk follows, even briefly, or if the next song really starts later, the part in between is skipped, even when it doesn't sound like talk, such as an ad with music.
 
+Where Shazam hears the song itself, nothing counts as *no music*, so a sung or spoken intro is kept. If the station doesn't play a song from its beginning or fades it in early, the app looks for the place where it can first be heard and starts it there.
+
 All of it runs ahead of what you hear, so the decision is made long before playback gets there.
 
 **Shazam leads, the station's titles come second.** Shazam listens to the buffered audio, not through the microphone, just behind live: every 5 seconds, but only every 30 seconds in the middle of a song it knows, because start and length tell when the song ends. A new title from the station, a break or a reconnect brings it back to 5 seconds; during songs Shazam doesn't know it listens every 15 seconds. A hit that fits the station's title counts at once. Otherwise a new song starts as soon as two checks agree on it and on where it began; single hits are often wrong. As Shazam tells how far into the song it is, the song starts where it really begins, even if the station announces it much later (30 seconds on some stations). When the station's title arrives, it joins the song already found. If Shazam doesn't know a song, the station's title counts: the song then starts where the previous one ends, computed from its start and length or, if the station cut it short, from where it was last heard, or earlier than announced by the station's usual delay, which the app measures with every song it can place exactly. The measurements are stored with the station, sync through iCloud and get more accurate over time.
@@ -296,7 +298,7 @@ Right after switching the service on, Apple may take a while to know it everywhe
 
 Stations, folders and favourites sync between the Mac and the iPhone through iCloud (the key-value store of the iCloud account both devices are signed in to). The newest change wins; when a device syncs for the first time, its stations are added to those already in iCloud. Edits made directly in the JSON files are synced with the next change in the app. The history, the last station, the settings and the volume stay on each device.
 
-The stations are kept in `~/Library/Application Support/SmartRadioPlayer/stations.json`, the folders in `folders.json` next to it. Both are readable JSON, and Settings → Data opens the station list. Per station:
+The stations are kept in `~/Library/Application Support/SmartRadioPlayer/stations.json`, the folders in `folders.json` next to it. Both are readable JSON. *Export* in Settings → Data writes both to one file; *Import* reads that file or a `stations.json`. Per station:
 
 | Field | What it does |
 |---|---|

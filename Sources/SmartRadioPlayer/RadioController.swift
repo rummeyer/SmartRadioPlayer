@@ -1336,6 +1336,25 @@ final class RadioController: ObservableObject {
         }
     }
 
+    /// Alle Sender und Ordner als JSON.
+    func exportStations() throws -> Data { try StationList(stations: stations, folders: folders).json() }
+
+    /// Ergänzt die Sender aus einer JSON-Datei und meldet, wie viele neu sind. Vorhandene bleiben unverändert.
+    func importStations(_ json: Data) throws -> Int {
+        let current = StationList(stations: stations, folders: folders)
+        let merged = current.adding(try StationList(json: json))
+        guard merged != current else { return 0 }
+        let count = merged.stations.count - stations.count
+        stations = merged.stations
+        folders = merged.folders
+        persistLibrary()
+        if !hasStation, let first = stations.first {
+            select(first)
+            pause()
+        }
+        return count
+    }
+
     func addStation(_ newStation: StationProfile) {
         var s = newStation
         if stations.contains(where: { $0.id == s.id }) { s.id = UUID().uuidString }
@@ -1488,7 +1507,6 @@ final class RadioController: ObservableObject {
 
     #if os(macOS)
     func openLogFolder() { NSWorkspace.shared.open(logger.directory) }
-    func openStationsFile() { NSWorkspace.shared.open(StationProfile.stationsFileURL) }
     #endif
 }
 
@@ -1560,7 +1578,8 @@ extension RadioController {
         }.filter { $0.date <= heard }.sorted { $0.date > $1.date }
         for (i, song) in songs.enumerated() where !song.artist.isEmpty {
             let track = RecognizedTrack(title: song.title, artist: song.artist, artworkURL: image("c\(i)"),
-                                        appleMusicURL: nil, webURL: nil, shazamID: "demo\(i)", duration: song.length)
+                                        appleMusicURL: URL(string: "https://music.apple.com/us/song/demo/\(i + 1)"),
+                                        webURL: nil, shazamID: "demo\(i)", duration: song.length)
             recognized[times[i]] = track
             songPositions.add(ShazamMatch(track: track, offset: 0, skew: 0), window: times[i])
             guard i <= 5 else { continue }

@@ -950,31 +950,23 @@ final class AppleMusicPlaylistTests: XCTestCase {
         XCTAssertEqual(urls.compactMap(AppleMusicPlaylist.songID), ["1", "2", "1"])
     }
 
-    /// Nur Neues kommt dazu; was schon einmal drin war und gelöscht wurde, bleibt draußen.
-    func testMissing() {
-        func heard(_ ids: String) -> [AppleMusicPlaylist.Heard] {
-            ids.enumerated().map { .init(id: String($1), date: Date(timeIntervalSince1970: Double($0))) }
+    /// Es zählt nur, wann zuletzt hinzugefügt wurde.
+    func testOnlySongsSinceLastUse() {
+        let songs = "121343".enumerated().map { AppleMusicPlaylist.Heard(id: String($1), date: Date(timeIntervalSince1970: Double($0))) }
+        func ids(_ last: Double?) -> [String] {
+            AppleMusicPlaylist.heard(songs, after: last.map(Date.init(timeIntervalSince1970:))).map(\.id)
         }
-        func memory(_ added: [String], mark: Double? = nil) -> AppleMusicPlaylist.Memory {
-            .init(id: "p", created: .distantPast, added: added, mark: mark.map(Date.init(timeIntervalSince1970:)))
-        }
-        // Neue Playlist: alles, jeder Song einmal.
-        XCTAssertEqual(AppleMusicPlaylist.missing(heard("12312"), memory: nil), ["1", "2", "3"])
-        // Nur was nach der Marke lief; der gelöschte Song 2 kommt auch dann nicht wieder, wenn er noch einmal läuft.
-        XCTAssertEqual(AppleMusicPlaylist.missing(heard("1234251"), memory: memory(["1", "2", "3"], mark: 2)), ["4", "5"])
-        // Vor der Marke nie nachtragen, auch wenn die App den Song nicht kennt (gelöscht, bevor sie ihn sich gemerkt hat).
-        XCTAssertEqual(AppleMusicPlaylist.missing(heard("91234"), memory: memory(["3"], mark: 3)), ["4"])
-        // Ohne Marke (ältere Version): ab dem jüngsten Song, der schon drin war.
-        XCTAssertEqual(AppleMusicPlaylist.missing(heard("91234"), memory: memory(["1", "3"])), ["4"])
-        // Zweites Gerät: Sein Verlauf zählt ganz, außer was schon drin ist.
-        XCTAssertEqual(AppleMusicPlaylist.missing(heard("9123"), memory: memory(["1", "3"]), isFirstTime: true), ["9", "2"])
-        XCTAssertEqual(AppleMusicPlaylist.mark(heard("1234"), memory: memory(["1", "3"])), Date(timeIntervalSince1970: 2))
+        XCTAssertEqual(ids(nil), ["1", "2", "3", "4"])      // noch nie benutzt: der ganze Verlauf
+        XCTAssertEqual(ids(1), ["1", "3", "4"])             // 1 lief danach noch einmal
+        XCTAssertEqual(ids(5), [])
     }
 
-    /// Gespeichertes aus 1.2.25–1.2.27 bleibt lesbar.
-    func testOldMemoryWithoutMark() throws {
-        let old = Data(#"{"id":"p.1","created":0,"added":["1"]}"#.utf8)
-        XCTAssertEqual(try JSONDecoder().decode(AppleMusicPlaylist.Memory.self, from: old).mark, nil)
+    /// Gespeichertes aus 1.2.28 gilt weiter.
+    func testOldMemory() throws {
+        let old = Data(#"{"id":"p.1","created":0,"added":["1"],"mark":5}"#.utf8)
+        let memory = try JSONDecoder().decode(AppleMusicPlaylist.Memory.self, from: old)
+        XCTAssertEqual(memory, .init(id: "p.1", lastUsed: Date(timeIntervalSinceReferenceDate: 5)))
+        XCTAssertEqual(try JSONDecoder().decode(AppleMusicPlaylist.Memory.self, from: JSONEncoder().encode(memory)), memory)
     }
 
     func testBatches() {
@@ -1037,5 +1029,34 @@ final class SongStartTests: XCTestCase {
         XCTAssertEqual(whole, 730)
         let late = await SongOnset.find(from: 800, heard: 790, songStart: 780) { _ in true }
         XCTAssertEqual(late, 790)
+    }
+}
+
+final class StationExportTests: XCTestCase {
+    private func station(_ id: String, _ url: String, folder: String? = nil) -> StationProfile {
+        StationProfile(id: id, name: "Sender \(id)", streamURL: URL(string: url)!, folder: folder)
+    }
+
+    func testExportAndImport() throws {
+        let list = StationList(stations: [station("a", "http://a", folder: "F"), station("b", "https://b")], folders: ["F", "leer"])
+        XCTAssertEqual(try StationList(json: list.json()), list)
+        XCTAssertEqual(StationList(stations: [], folders: []).adding(list), list)
+        // Auch die stations.json aus dem Programmordner geht.
+        XCTAssertEqual(try StationList(json: JSONEncoder().encode(list.stations)).stations, list.stations)
+        XCTAssertThrowsError(try StationList(json: Data(#"{"foo":1}"#.utf8)))
+        XCTAssertThrowsError(try StationList(json: Data("kein JSON".utf8)))
+    }
+
+    /// Nichts wird ersetzt oder doppelt angelegt.
+    func testImportOnlyAdds() {
+        let mine = StationList(stations: [station("a", "http://a", folder: "Mein")], folders: ["Mein"])
+        let other = StationList(stations: [station("a", "http://neu"), station("x", "http://a"),
+                                           station("b", "http://b", folder: "G"), station("c", "http://b"),
+                                           station("d", "file:///etc/passwd"), station("", "http://e")], folders: [])
+        let merged = mine.adding(other)
+        XCTAssertEqual(merged.stations.map(\.streamURL.absoluteString), ["http://a", "http://b", "http://e"])
+        XCTAssertEqual(merged.stations[0], mine.stations[0])
+        XCTAssertFalse(merged.stations[2].id.isEmpty)
+        XCTAssertEqual(merged.folders, ["Mein", "G"])
     }
 }

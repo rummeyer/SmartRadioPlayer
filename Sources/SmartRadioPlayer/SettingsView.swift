@@ -1,5 +1,6 @@
 import SmartRadioCore
 import SwiftUI
+import UniformTypeIdentifiers
 
 /// Einstellungen im Stil von Eter: Reiter „Einstellungen“ und „Info“, gruppierte Abschnitte.
 struct SettingsView: View {
@@ -27,6 +28,9 @@ private struct GeneralSettings: View {
     @AppStorage(SettingsKey.audioOutput) private var audioOutput = PlaybackOutput.Kind.airplay.rawValue
     @State private var languageChanged = false
     @State private var confirmClearHistory = false
+    @State private var showsStationsResult = false
+    @State private var stationsHeading: LocalizedStringKey = ""
+    @State private var stationsResult = ""
 
     var body: some View {
         Form {
@@ -172,9 +176,12 @@ private struct GeneralSettings: View {
                     Label("Verlauf löschen", systemImage: "clock.arrow.circlepath")
                 }
                 LabeledContent {
-                    Button("Öffnen") { radio.openStationsFile() }
+                    HStack {
+                        Button("Exportieren …", action: exportStations).disabled(radio.stations.isEmpty)
+                        Button("Importieren …", action: importStations)
+                    }
                 } label: {
-                    Label("Senderliste (JSON)", systemImage: "doc.text")
+                    Label("Senderliste", systemImage: "doc.text")
                 }
                 LabeledContent {
                     Button("Öffnen") { radio.openLogFolder() }
@@ -187,6 +194,39 @@ private struct GeneralSettings: View {
         .confirmationDialog("Wiedergabeverlauf löschen?", isPresented: $confirmClearHistory) {
             Button("Löschen", role: .destructive) { radio.clearHistory() }
         }
+        .alert(stationsHeading, isPresented: $showsStationsResult) { Button("OK") {} } message: { Text(stationsResult) }
+    }
+
+    private func exportStations() {
+        let panel = NSSavePanel()
+        panel.allowedContentTypes = [.json]
+        panel.nameFieldStringValue = String(localized: "Meine Radiosender") + ".json"
+        guard panel.runModal() == .OK, let url = panel.url else { return }
+        do { try radio.exportStations().write(to: url, options: .atomic) } catch {
+            showResult("Das hat nicht geklappt", error.localizedDescription)
+        }
+    }
+
+    private func importStations() {
+        let panel = NSOpenPanel()
+        panel.allowedContentTypes = [.json]
+        guard panel.runModal() == .OK, let url = panel.url else { return }
+        do {
+            let count = try radio.importStations(Data(contentsOf: url))
+            showResult(count == 0 ? "Keine neuen Sender" : "Sender importiert",
+                       count == 0 ? String(localized: "Alle Sender aus der Datei sind schon in deiner Senderliste.")
+                                  : String(localized: "Neu in deiner Senderliste: \(count)."))
+        } catch is DecodingError {
+            showResult("Das hat nicht geklappt", String(localized: "Die Datei enthält keine Senderliste."))
+        } catch {
+            showResult("Das hat nicht geklappt", error.localizedDescription)
+        }
+    }
+
+    private func showResult(_ heading: LocalizedStringKey, _ text: String) {
+        stationsHeading = heading
+        stationsResult = text
+        showsStationsResult = true
     }
 }
 

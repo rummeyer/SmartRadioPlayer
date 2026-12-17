@@ -37,25 +37,24 @@ public enum AppleMusicPlaylist {
         }
     }
 
-    /// Die Playlist vom letzten Mal, zum Merken in den Einstellungen.
+    /// Was sich dieses Gerät merkt. Bewusst nicht über iCloud: Jedes Gerät hat seinen eigenen Verlauf.
     public struct Memory: Codable, Equatable, Sendable {
         public var id: String
-        public var created: Date
-        /// Alle Songs, die je in der Playlist waren: Wer einen davon löscht, will ihn nicht wiederhaben.
-        public var added: [String]
-        /// Bis hierhin ist der Verlauf erledigt: Nur danach gehörte Songs kommen noch dazu.
-        public var mark: Date?
+        /// Wann zuletzt Songs hinzugefügt wurden: Nur danach gehörte kommen beim nächsten Mal dazu.
+        public var lastUsed: Date?
 
-        public init(id: String, created: Date, added: [String], mark: Date? = nil) {
+        /// „mark“ hieß das Datum in 1.2.28.
+        enum CodingKeys: String, CodingKey { case id, lastUsed = "mark" }
+
+        public init(id: String, lastUsed: Date?) {
             self.id = id
-            self.created = created
-            self.added = added
-            self.mark = mark
+            self.lastUsed = lastUsed
         }
     }
 
     public struct Outcome: Sendable {
-        public var memory: Memory
+        /// `nil`: Es gibt noch keine Playlist und nichts, womit sie anfangen könnte.
+        public var memory: Memory?
         public var added = 0
         public var unavailable = 0
         /// Falsch, wenn Apple Music unterwegs nicht mehr geantwortet hat.
@@ -66,76 +65,64 @@ public enum AppleMusicPlaylist {
     /// - Parameter songs: der Verlauf, ältester Song zuerst.
     /// - Parameter names: Der erste Name gilt beim Anlegen, gefunden wird sie unter jedem (z. B. vom iPhone in anderer Sprache).
     public static func add(songs: [Heard], names: [String], description: String, memory: Memory?) async throws -> Outcome {
+        let now = Date()
         guard await MusicAuthorization.request() == .authorized else { throw Failure.notAuthorized }
         guard try await MusicSubscription.current.hasCloudLibraryEnabled else { throw Failure.noLibrary }
 
-        var present: [String] = []
-        var playlist: Memory?
-        if let memory, try await exists(memory) {
-            playlist = memory
-        } else if let id = try await find(names) {
-            playlist = Memory(id: id, created: .distantPast, added: [])
+        let new = heard(songs, after: memory?.lastUsed)
+        guard !new.isEmpty else {
+            return Outcome(memory: memory.map { Memory(id: $0.id, lastUsed: now) })
         }
-        if let id = playlist?.id {
-            present = try await tracks(of: id)
-            let known = Set(playlist?.added ?? [])
-            playlist?.added += present.filter { !known.contains($0) }
-        }
-        let wanted = missing(songs, memory: playlist, isFirstTime: memory?.id != playlist?.id)
 
         // Eine einzige unbekannte Nummer ließe die ganze Anfrage scheitern: nur nehmen, was es im eigenen Land gibt.
         let country = try await MusicDataRequest.currentCountryCode
         var known = Set<String>()
-        for ids in batches(wanted) {
-            known.formUnion(try await items("catalog/\(country)/songs?ids=\(ids.joined(separator: ","))").map(\.id))
+        for group in batches(new) {
+            known.formUnion(try await items("catalog/\(country)/songs?ids=\(group.map(\.id).joined(separator: ","))").map(\.id))
         }
-        var groups = batches(wanted.filter(known.contains))
+        var groups = batches(new.filter { known.contains($0.id) })
+        guard !groups.isEmpty else { throw Failure.noSongs }
 
-        var added = 0
-        if playlist == nil {
-            guard !groups.isEmpty else { throw Failure.noSongs }
+        var outcome = Outcome(unavailable: new.count - known.count)
+        var id: String
+        if let memory, try await exists(memory) {
+            id = memory.id
+        } else if let found = try await find(names) {
+            id = found
+        } else {
             let first = groups.removeFirst()
             let body = NewPlaylist(attributes: .init(name: names[0], description: description),
-                                   relationships: .init(tracks: Tracks(first)))
+                                   relationships: .init(tracks: Tracks(first.map(\.id))))
             let data = try await send("me/library/playlists", body: body)
-            guard let id = try JSONDecoder().decode(Items.self, from: data).data.first?.id else { throw Failure.rejected(status: 200) }
-            playlist = Memory(id: id, created: Date(), added: first)
-            added = first.count
+            guard let created = try JSONDecoder().decode(Items.self, from: data).data.first?.id else { throw Failure.rejected(status: 200) }
+            id = created
+            outcome.added = first.count
+            outcome.memory = Memory(id: id, lastUsed: first.last?.date)
         }
-        var outcome = Outcome(memory: playlist!, added: added, unavailable: wanted.count - known.count)
-        for ids in groups {
-            do { try await send("me/library/playlists/\(outcome.memory.id)/tracks", body: Tracks(ids)) } catch {
+        for group in groups {
+            do { try await send("me/library/playlists/\(id)/tracks", body: Tracks(group.map(\.id))) } catch {
                 if outcome.added == 0 { throw error }
+                // Die übrigen kommen beim nächsten Mal dazu.
                 outcome.complete = false
-                break
+                return outcome
             }
-            outcome.added += ids.count
-            outcome.memory.added += ids
+            outcome.added += group.count
+            outcome.memory = Memory(id: id, lastUsed: group.last?.date)
         }
-        // Nach einem Abbruch bleibt die Marke stehen, damit die übrigen beim nächsten Mal dazukommen.
-        if outcome.complete { outcome.memory.mark = mark(songs, memory: outcome.memory) }
+        outcome.memory = Memory(id: id, lastUsed: now)
         return outcome
     }
 
-    /// Songs nach der Marke, die noch nie in der Playlist waren, jeder nur einmal.
-    /// Fehlt die Marke (Playlist aus Version 1.2.25–1.2.27), gilt der jüngste Song, der schon drin war.
-    /// `isFirstTime`: Dieses Gerät hat noch nichts beigetragen, also zählt sein ganzer Verlauf.
-    static func missing(_ songs: [Heard], memory: Memory?, isFirstTime: Bool = false) -> [String] {
-        let start = memory.flatMap { isFirstTime ? nil : $0.mark ?? mark(songs, memory: $0) } ?? .distantPast
-        var seen = Set(memory?.added ?? [])
-        return songs.filter { $0.date > start }.map(\.id).filter { seen.insert($0).inserted }
-    }
-
-    /// Wann der jüngste Song gehört wurde, der schon in der Playlist war; nie vor der bisherigen Marke.
-    static func mark(_ songs: [Heard], memory: Memory) -> Date? {
-        let added = Set(memory.added)
-        return (songs.filter { added.contains($0.id) }.map(\.date) + [memory.mark].compactMap { $0 }).max()
+    /// Songs, die nach `date` gehört wurden; was in dieser Zeit mehrmals lief, nur einmal.
+    static func heard(_ songs: [Heard], after date: Date?) -> [Heard] {
+        var seen = Set<String>()
+        return songs.filter { $0.date > date ?? .distantPast }.filter { seen.insert($0.id).inserted }
     }
 
     private static func exists(_ memory: Memory) async throws -> Bool {
         do { return try await !items("me/library/playlists/\(memory.id)").isEmpty } catch Failure.rejected(status: 404) {
             // Eine neue Playlist zeigt Apple erst nach einer Weile; ein zweiter Klick soll keine zweite anlegen.
-            return Date().timeIntervalSince(memory.created) < 600
+            return memory.lastUsed.map { Date().timeIntervalSince($0) < 600 } ?? false
         }
     }
 
@@ -145,12 +132,6 @@ public enum AppleMusicPlaylist {
             if let name = item.attributes?.name, item.attributes?.canEdit != false, found[name] == nil { found[name] = item.id }
         }
         return names.lazy.compactMap { found[$0] }.first
-    }
-
-    private static func tracks(of id: String) async throws -> [String] {
-        // Eine leere Playlist beantwortet Apple mit 404.
-        do { return try await items("me/library/playlists/\(id)/tracks?limit=100").compactMap { $0.attributes?.playParams?.catalogId } }
-        catch Failure.rejected(status: 404) { return [] }
     }
 
     /// Alle Einträge einer Liste, über alle Seiten.
@@ -165,7 +146,7 @@ public enum AppleMusicPlaylist {
         return all
     }
 
-    static func batches(_ ids: [String]) -> [[String]] {
+    static func batches<T>(_ ids: [T]) -> [[T]] {
         stride(from: 0, to: ids.count, by: batch).map { Array(ids[$0..<min($0 + batch, ids.count)]) }
     }
 
@@ -187,10 +168,8 @@ public enum AppleMusicPlaylist {
     private struct Items: Decodable {
         struct Item: Decodable {
             struct Attributes: Decodable {
-                struct PlayParams: Decodable { let catalogId: String? }
                 let name: String?
                 let canEdit: Bool?
-                let playParams: PlayParams?
             }
             let id: String
             let attributes: Attributes?

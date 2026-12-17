@@ -157,7 +157,15 @@
 "Daten" = "Data";
 "Verlauf löschen" = "Clear History";
 "Verlauf beim Start leeren" = "Clear History on Launch";
-"Senderliste (JSON)" = "Station List (JSON)";
+"Senderliste" = "Station List";
+"Exportieren …" = "Export…";
+"Importieren …" = "Import…";
+"Meine Radiosender" = "My Radio Stations";
+"Sender importiert" = "Stations Imported";
+"Keine neuen Sender" = "No New Stations";
+"Neu in deiner Senderliste: %lld." = "New in your station list: %lld.";
+"Alle Sender aus der Datei sind schon in deiner Senderliste." = "All stations in the file are already in your station list.";
+"Die Datei enthält keine Senderliste." = "The file doesn’t contain a station list.";
 "Protokolle" = "Logs";
 "Wiedergabeverlauf löschen?" = "Clear playback history?";
 "Version %@" = "Version %@";

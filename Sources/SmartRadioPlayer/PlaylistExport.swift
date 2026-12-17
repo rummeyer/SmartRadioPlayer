@@ -32,7 +32,7 @@ final class PlaylistExport: ObservableObject {
                                                                names: [name] + Self.names.filter { $0 != name },
                                                                description: String(localized: "Im Radio gehört mit Smart Radio Player"),
                                                                memory: memory)
-                defaults.set(try? JSONEncoder().encode(outcome.memory), forKey: Self.memoryKey)
+                if let memory = outcome.memory { defaults.set(try? JSONEncoder().encode(memory), forKey: Self.memoryKey) }
                 heading = outcome.added == 0 ? "Keine neuen Songs" : "Songs hinzugefügt"
                 result = outcome.added == 0
                     ? String(localized: "Seit dem letzten Mal ist kein neuer Song dazugekommen.")
