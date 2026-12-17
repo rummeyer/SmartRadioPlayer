@@ -4,13 +4,42 @@ import SwiftUI
 // Von der Mac- und der iPhone-App gemeinsam genutzt.
 
 enum SongLinkTarget: String, CaseIterable, Identifiable {
-    case appleMusic, shazam
+    case appleMusic, spotify, shazam
     var id: String { rawValue }
 
     var label: LocalizedStringKey {
         switch self {
         case .appleMusic: "Apple Music"
+        case .spotify: "Spotify"
         case .shazam: "Shazam"
+        }
+    }
+
+    static var current: SongLinkTarget {
+        UserDefaults.standard.string(forKey: SettingsKey.songLinkTarget).flatMap(SongLinkTarget.init) ?? .appleMusic
+    }
+
+    /// Link zum Song und die App, in der er sich öffnet: Fehlt der gewünschte, gilt der andere von Shazam.
+    func link(to track: RecognizedTrack) -> SongLink? {
+        let apple = track.appleMusicURL.map { SongLink(url: $0, target: .appleMusic) }
+        let shazam = track.webURL.map { SongLink(url: $0, target: .shazam) }
+        return switch self {
+        case .appleMusic: apple ?? shazam
+        case .shazam: shazam ?? apple
+        case .spotify: spotifySearch(title: track.title, artist: track.artist).map { SongLink(url: $0, target: .spotify) }
+        }
+    }
+}
+
+struct SongLink: Equatable {
+    let url: URL
+    let target: SongLinkTarget
+
+    var label: LocalizedStringKey {
+        switch target {
+        case .appleMusic: "In Apple Music öffnen"
+        case .spotify: "In Spotify suchen"
+        case .shazam: "In Shazam öffnen"
         }
     }
 }

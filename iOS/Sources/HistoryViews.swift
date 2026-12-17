@@ -4,6 +4,8 @@ import SwiftUI
 /// Verlauf: Titel im Vorlauf (zum Hinspringen) und gespielte Titel.
 struct PhoneHistoryView: View {
     @EnvironmentObject private var radio: RadioController
+    @StateObject private var export = PlaylistExport()
+    @AppStorage(SettingsKey.songLinkTarget) private var songLink: SongLinkTarget = .appleMusic
 
     var body: some View {
         NavigationStack {
@@ -45,9 +47,14 @@ struct PhoneHistoryView: View {
                 }
             }
             .navigationTitle("Verlauf")
+            .playlistExport(export)
             .toolbar {
                 ToolbarItem(placement: .topBarTrailing) {
                     Menu {
+                        Button { export.add(radio.history) } label: {
+                            Label("Songs zur Apple-Music-Playlist hinzufügen", systemImage: "text.badge.plus")
+                        }
+                        .disabled(export.running || PlaylistExport.songIDs(radio.history).isEmpty)
                         Button("Verlauf leeren", role: .destructive) { radio.clearHistory() }
                     } label: { Image(systemName: "ellipsis.circle") }
                 }
@@ -83,8 +90,8 @@ struct PhoneHistoryView: View {
         .contextMenu {
             Button { radio.jump(to: item.eventTime) } label: { Label("Hierhin springen", systemImage: "play") }
                 .disabled(!jumpable)
-            if let url = item.track?.appleMusicURL ?? item.track?.webURL {
-                Link(destination: url) { Label("In Apple Music öffnen", systemImage: "music.note") }
+            if let link = item.track.flatMap(songLink.link) {
+                Link(destination: link.url) { Label(link.label, systemImage: "music.note") }
             }
         }
     }

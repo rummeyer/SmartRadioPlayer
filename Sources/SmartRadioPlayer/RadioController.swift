@@ -30,7 +30,7 @@ struct NowPlaying {
     var title: String
     var subtitle: String
     var artworkURL: URL?
-    var link: URL?
+    var link: SongLink?
     var isAd: Bool
     var recognized: Bool
 }
@@ -292,10 +292,8 @@ final class RadioController: ObservableObject {
     /// Musiktitel: von Shazam, sonst wie der Sender ihn schickt.
     private func song(_ current: TitleInfo) -> NowPlaying {
         if let track = recognized[current.time] {
-            let preferShazam = UserDefaults.standard.string(forKey: SettingsKey.songLinkTarget) == SongLinkTarget.shazam.rawValue
-            let link = preferShazam ? (track.webURL ?? track.appleMusicURL) : (track.appleMusicURL ?? track.webURL)
             return NowPlaying(title: track.title, subtitle: track.artist ?? station.name,
-                              artworkURL: track.artworkURL, link: link,
+                              artworkURL: track.artworkURL, link: SongLinkTarget.current.link(to: track),
                               isAd: false, recognized: true)
         }
         let parts = splitStreamTitle(current.title)

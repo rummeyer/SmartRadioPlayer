@@ -138,8 +138,8 @@ struct MiniPlayerView: View {
             }
             .help("Mit Shazam erkennen")
             if let link = now.link {
-                Link(destination: link) { Image(systemName: "music.note.list") }
-                    .help("In Apple Music öffnen")
+                Link(destination: link.url) { Image(systemName: "music.note.list") }
+                    .help(link.label)
             }
             HStack(spacing: 6) {
                 Button { radio.toggleMute() } label: {

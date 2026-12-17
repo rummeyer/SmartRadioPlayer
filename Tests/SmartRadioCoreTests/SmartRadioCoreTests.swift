@@ -939,3 +939,36 @@ final class UpdatesTests: XCTestCase {
         XCTAssertEqual(try FileManager.default.contentsOfDirectory(atPath: old.deletingLastPathComponent().path), [old.lastPathComponent])
     }
 }
+
+final class AppleMusicPlaylistTests: XCTestCase {
+    func testSongIDs() {
+        let urls = ["https://music.apple.com/de/album/lied/100?i=1&itscg=30201&itsct=bglsk",
+                    "https://music.apple.com/de/song/anderes/2",
+                    "https://music.apple.com/us/album/lied/100?i=1",       // schon dabei
+                    "https://music.apple.com/de/album/nur-album/100",
+                    "https://www.shazam.com/track/3?i=3"].map { URL(string: $0)! }
+        XCTAssertEqual(AppleMusicPlaylist.songIDs(urls), ["1", "2"])
+    }
+
+    /// Nur Neues kommt dazu; was schon einmal drin war und gelöscht wurde, bleibt draußen.
+    func testMissing() {
+        XCTAssertEqual(AppleMusicPlaylist.missing(["1", "2", "3", "4"], present: ["2"], added: ["2", "3"]), ["1", "4"])
+    }
+
+    func testBatches() {
+        XCTAssertEqual(AppleMusicPlaylist.batches([]).count, 0)
+        let groups = AppleMusicPlaylist.batches((0..<250).map(String.init))
+        XCTAssertEqual(groups.map(\.count), [100, 100, 50])
+        XCTAssertEqual(groups.flatMap { $0 }, (0..<250).map(String.init))
+    }
+}
+
+final class SpotifyLinkTests: XCTestCase {
+    func testSearch() {
+        XCTAssertEqual(spotifySearch(title: "Thunder/Rock? (feat. X & Y)", artist: "AC/DC")?.absoluteString,
+                       "https://open.spotify.com/search/Thunder%2FRock%3F%20AC%2FDC")
+        XCTAssertEqual(spotifySearch(title: "Für Elise (Live)", artist: nil)?.absoluteString,
+                       "https://open.spotify.com/search/F%C3%BCr%20Elise%20%28Live%29")
+        XCTAssertNil(spotifySearch(title: " ", artist: nil))
+    }
+}

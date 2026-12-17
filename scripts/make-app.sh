@@ -56,11 +56,12 @@ cat > "$APP/Contents/Info.plist" <<'PLIST'
     <key>CFBundleIconFile</key><string>AppIcon</string>
     <key>CFBundleIconName</key><string>AppIcon</string>
     <key>CFBundlePackageType</key><string>APPL</string>
-    <key>CFBundleShortVersionString</key><string>1.2.24</string>
-    <key>CFBundleVersion</key><string>33</string>
+    <key>CFBundleShortVersionString</key><string>1.2.25</string>
+    <key>CFBundleVersion</key><string>34</string>
     <key>LSMinimumSystemVersion</key><string>14.0</string>
     <key>LSApplicationCategoryType</key><string>public.app-category.music</string>
     <key>NSHighResolutionCapable</key><true/>
+    <key>NSAppleMusicUsageDescription</key><string>Fügt gehörte Songs einer Playlist in deiner Mediathek hinzu, wenn du es möchtest.</string>
     <key>NSAppTransportSecurity</key>
     <!-- Viele Sender gibt es nur über http. -->
     <dict><key>NSAllowsArbitraryLoads</key><true/></dict>

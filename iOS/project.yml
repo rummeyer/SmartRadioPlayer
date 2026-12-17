@@ -24,6 +24,7 @@ targets:
       - path: ../Sources/SmartRadioPlayer/LibraryDragDrop.swift
       - path: ../Sources/SmartRadioPlayer/HistoryAndAdsViews.swift
       - path: ../Sources/SmartRadioPlayer/PlaybackMenu.swift
+      - path: ../Sources/SmartRadioPlayer/PlaylistExport.swift
       - path: ../Resources
         includes:
           - "**/*.strings"
@@ -40,8 +41,8 @@ targets:
       properties:
         CFBundleDisplayName: Smart Radio
         CFBundleName: Smart Radio
-        CFBundleShortVersionString: "1.2.24"
-        CFBundleVersion: "33"
+        CFBundleShortVersionString: "1.2.25"
+        CFBundleVersion: "34"
         CFBundleDevelopmentRegion: de
         CFBundleLocalizations: [de, en]
         UIBackgroundModes: [audio]
@@ -53,6 +54,7 @@ targets:
           - UIInterfaceOrientationPortraitUpsideDown
           - UIInterfaceOrientationLandscapeLeft
           - UIInterfaceOrientationLandscapeRight
+        NSAppleMusicUsageDescription: "Fügt gehörte Songs einer Playlist in deiner Mediathek hinzu, wenn du es möchtest."
         ITSAppUsesNonExemptEncryption: false
         NSAppTransportSecurity:
           NSAllowsArbitraryLoads: true # viele Sender gibt es nur über http

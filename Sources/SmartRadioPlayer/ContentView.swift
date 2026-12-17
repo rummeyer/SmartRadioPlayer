@@ -404,8 +404,8 @@ struct PlayerBar: View {
         }
 
         if let link = now.link, !layoutWidth.isNarrow {
-            Link(destination: link) { Image(systemName: "music.note.list").barTouchArea() }
-                .help("In Apple Music öffnen")
+            Link(destination: link.url) { Image(systemName: "music.note.list").barTouchArea() }
+                .help(link.label)
         }
 
         SettingsMenu()

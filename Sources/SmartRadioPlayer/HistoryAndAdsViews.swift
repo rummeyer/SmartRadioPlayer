@@ -4,6 +4,8 @@ import SwiftUI
 struct HistoryView: View {
     @EnvironmentObject private var radio: RadioController
     @Environment(\.layoutWidth) private var layoutWidth
+    @StateObject private var export = PlaylistExport()
+    @AppStorage(SettingsKey.songLinkTarget) private var songLink: SongLinkTarget = .appleMusic
 
     /// Titel im Vorlauf; läuft am Live-Ende gerade keine Musik, trotzdem zeigen, wo gepuffert wird.
     private var upcomingWithBuffering: [TitleInfo] {
@@ -44,16 +46,47 @@ struct HistoryView: View {
                     // Flaches Fenster: ohne Überschrift, nur die Titel.
                     playedRows
                 } else {
-                    Section("Gespielt") { playedRows }
+                    Section {
+                        playedRows
+                    } header: {
+                        HStack {
+                            Text("Gespielt")
+                            Spacer()
+                            playlistButton
+                        }
+                    }
                 }
             }
             .libraryListStyle()
             .scrollContentBackground(.hidden)
             .padding(.horizontal, 10)
             #if os(macOS)      // auf dem iPad höbe langes Drücken die ganze Liste an; dort steht es bei jedem Titel
-            .contextMenu { Button("Verlauf leeren") { radio.clearHistory() } }
+            .contextMenu {
+                exportMenuItem
+                Button("Verlauf leeren") { radio.clearHistory() }
+            }
             #endif
+            .playlistExport(export)
         }
+    }
+
+    @ViewBuilder
+    private var playlistButton: some View {
+        if export.running {
+            ProgressView().controlSize(.small)
+        } else {
+            Button { export.add(radio.history) } label: {
+                Label("Zur Playlist hinzufügen", systemImage: "text.badge.plus").font(.system(size: pt(11)))
+            }
+            .buttonStyle(.borderless)
+            .disabled(PlaylistExport.songIDs(radio.history).isEmpty)
+            .help("Neue Songs zu „Meine Radio-Titel“ in Apple Music hinzufügen")
+        }
+    }
+
+    private var exportMenuItem: some View {
+        Button("Songs zur Apple-Music-Playlist hinzufügen") { export.add(radio.history) }
+            .disabled(export.running || PlaylistExport.songIDs(radio.history).isEmpty)
     }
 
     private var playedRows: some View {
@@ -67,10 +100,11 @@ struct HistoryView: View {
                             .contextMenu {
                                 Button("Hierhin springen") { radio.jump(to: item.eventTime) }
                                     .disabled(!radio.canJump(to: item))
-                                if let url = item.track?.appleMusicURL ?? item.track?.webURL {
-                                    Link("In Apple Music öffnen", destination: url)
+                                if let link = item.track.flatMap(songLink.link) {
+                                    Link(link.label, destination: link.url)
                                 }
                                 Divider()
+                                exportMenuItem
                                 Button("Verlauf leeren") { radio.clearHistory() }
                             }
                     }
@@ -148,6 +182,7 @@ private struct HistoryRow: View {
     let current: Bool
     /// Läuft gerade und wird zugleich noch gepuffert (Wiedergabe nahe Live).
     var buffering = false
+    @AppStorage(SettingsKey.songLinkTarget) private var songLink: SongLinkTarget = .appleMusic
 
     var body: some View {
         HStack(spacing: 12) {
@@ -186,10 +221,10 @@ private struct HistoryRow: View {
             DurationLabel(seconds: item.duration, running: item.duration == nil && current)
             // Feste Breite, damit Uhrzeit und Länge in allen Zeilen bündig stehen.
             Group {
-                if let url = item.track?.appleMusicURL ?? item.track?.webURL {
-                    Link(destination: url) { Image(systemName: "arrow.up.right.square") }
+                if let link = item.track.flatMap(songLink.link) {
+                    Link(destination: link.url) { Image(systemName: "arrow.up.right.square") }
                         .buttonStyle(.borderless)     // sonst löst auf dem iPad die ganze Zeile den Link aus
-                        .help("In Apple Music öffnen")
+                        .help(link.label)
                 }
             }
             .frame(width: pt(18))

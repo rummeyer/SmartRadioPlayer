@@ -161,7 +161,7 @@ struct PlayerView: View {
                         .frame(maxWidth: .infinity)
                     }
                     if let link = now.link {
-                        Link(destination: link) { Image(systemName: "music.note.list") }
+                        Link(destination: link.url) { Image(systemName: "music.note.list") }
                             .frame(maxWidth: .infinity)
                     }
                     AirPlayButton()

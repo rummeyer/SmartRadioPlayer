@@ -67,7 +67,7 @@ The bar at the bottom is always there, whichever tab is open.
 | ★ | Marks the station as a favorite. |
 | **1:14** ▬▬ **−2:04** | Song time: elapsed, progress and remaining, also in the mini player. Shown when Shazam knows the song's length and where in the song you are. Drag the bar to move within the song, as far as it is buffered (the brighter part). |
 | Shazam | Recognizes the last 12 seconds you actually heard. **Blue**: the song is recognized. **Red**: not (yet). **Grey**: Shazam is off or its server refused the request. |
-| ♫ | Opens the song in Apple Music (or Shazam, see Settings). |
+| ♫ | Opens the song in Apple Music, or in Spotify or Shazam (see Settings). For Spotify it opens a search for title and artist. |
 | Sliders | Quick settings: what to do when there's no music (Off, Mute, Skip), *Restart with Head Start*, Shazam on or off, and the way to Settings. |
 | AirPlay | Picks where the sound goes, a HomePod for example. Artist, title, station and cover go to macOS's *Now Playing* too, so Control Center and the media keys work. |
 | 🔈 and slider | Volume. A click on the speaker mutes and unmutes. Over AirPlay a change takes a few seconds to be heard (macOS 14.2 or later). |
@@ -108,6 +108,7 @@ Everything you actually heard, with the time, the station, the length and, once 
 
 - **Buffered Ahead.** When you listen behind live, the songs already buffered but not yet heard are listed on top, with how soon they come.
 - **Jump.** A click on any song that is still in the buffer plays it from its start. Songs that are no longer in the buffer, such as those from before the last launch, are dimmed.
+- **Add to Playlist** next to *Played* adds the recognized songs to the playlist *My Radio Songs* in your Apple Music library, much like Shazam keeps its own. The first time it creates the playlist; after that it only adds what is missing, in the order the songs played. A song you remove from the playlist stays out, and you can rename the playlist. It needs an Apple Music subscription with library syncing on. Songs without an Apple Music link are left out.
 - **Clear History** in the context menu empties the list and keeps only the song playing now. To start with an empty list every time, turn on *Clear History on Launch* in the [Settings](#settings).
 - **Buffering.** A small pulsing red dot marks the song being buffered right now.
 
@@ -167,7 +168,7 @@ Closing the window only hides it: buffering goes on. The radio icon in the menu 
   - **Detect talk and news by sound** turns the sound analysis on or off.
   - **Safety Margin** (Off to 3 s, normally 1 s) cuts that much more before and after every section without music, so no scrap of an ad or a voice slips through. In return, a song may lose a moment at its start or end. Direct changes from one song to the next are not touched.
 - **Audio Output**: *AirPlay-capable* (default) or *Direct*, which reacts faster to skips but has no AirPlay.
-- **Music**: Shazam on or off, and whether songs open in Apple Music or Shazam.
+- **Music**: Shazam on or off, and whether songs open in Apple Music, Spotify or Shazam.
 - **Data**: start with an empty history on every launch (off by default), clear the history now (the song playing stays), open the station list or the folder with the logs.
 
 You can skip at most as much as you are behind live. With about ten minutes of non-music an hour, half an hour of head start lasts some three hours. When ads have used up part of it, *Restart with Head Start* goes back to the time you set, as soon as that much is in the buffer: set to 15 minutes and 10 minutes behind live, it jumps to 15 and plays the 5 minutes in between again.
@@ -187,14 +188,14 @@ The same radio also runs on the iPhone and iPad (iOS or iPadOS 17 or later), bui
 
 - **Stations.** A switch at the top shows **All** (folders first, then the stations on Home) or only **Favorites**, and the app remembers the choice. A tap plays a station, or pauses the one already playing. The selected station has a light red background, as on the Mac, also while it is paused or buffering; so does the folder it is in. *Edit* shows handles for changing the order of stations and folders. Swipe right to star a station, left to delete it. Its context menu has *Move to*, with *New Folder*. Swipe a folder to the left to delete it with all the stations in it; the app asks first. The gear opens Settings.
 - **Add.** Searches [radio-browser.info](https://www.radio-browser.info), the open station directory. ⊕ adds a station; other formats than MP3 and AAC are marked *not supported*. The + at the top adds a station by hand: name, stream URL and an optional cover URL. The first station you add is selected right away and starts buffering.
-- **History.** *In the buffer* lists the songs already buffered ahead, with how soon they come. *Played* lists what you heard, with cover and Shazam details. The context menu jumps to a song while it is still in the buffer or opens it in Apple Music. *Clear History* is in the menu at the top right and keeps the song playing now.
+- **History.** *In the buffer* lists the songs already buffered ahead, with how soon they come. *Played* lists what you heard, with cover and Shazam details. The context menu jumps to a song while it is still in the buffer or opens it in the music app you chose. The menu at the top right adds the songs to your [Apple Music playlist](#history); *Clear History* is there too and keeps the song playing now.
 - **No Music.** The sections without music found in the buffer, and the event log: titles, ads, talk found by the sound analysis, Shazam matches.
 
 ### Player
 
 - **Mini player.** A bar above the tab bar with cover, title, station and artist, play and next track, as in Apple Music. On iOS 26.1 and later it sits in the tab bar's own accessory slot and shrinks with it when you scroll; before that it floats just above the tab bar.
 - **Full player.** A tap on the mini player opens it: the station, the large cover (song cover from Shazam, otherwise the station logo) on a blurred background, the favorite star, the song time (when Shazam knows it; drag to move within the song), the buffer bar (tap or drag to jump, red parts contain no music), the head start and the **LIVE** badge, previous/next track, ±30 seconds, play and pause. The buffering button below the buffer bar blinks red while buffering; a tap stops buffering and the download and turns it black (white in dark mode), without touching playback, just [as on the Mac](#stopping-the-buffering). Below: Shazam (blue once recognized), the Apple Music link, AirPlay and the quick settings.
-- **Settings.** What to do when there's no music (Off, Mute, Skip), recognizing talk by its sound, the safety margin, and *Restart with Head Start*; Shazam on or off and whether songs open in Apple Music or Shazam; playing the last station on launch and how long to buffer before that, and starting with an empty history.
+- **Settings.** What to do when there's no music (Off, Mute, Skip), recognizing talk by its sound, the safety margin, and *Restart with Head Start*; Shazam on or off and whether songs open in Apple Music, Spotify or Shazam; playing the last station on launch and how long to buffer before that, and starting with an empty history.
 
 ### iPad
 
@@ -228,7 +229,7 @@ The iPad has the window of the Mac app, sized for fingers: the same [tabs, tiles
 The app is coming soon to the App Store. Until then, or if you want to build it yourself, this puts it on your own iPhone:
 
 1. Install [XcodeGen](https://github.com/yonaskolb/XcodeGen) (`brew install xcodegen`).
-2. Set `DEVELOPMENT_TEAM` (and, if needed, `PRODUCT_BUNDLE_IDENTIFIER`) in `iOS/project.yml` to your own team. For Shazam, the bundle identifier needs the ShazamKit service, as described under [Shazam](#shazam).
+2. Set `DEVELOPMENT_TEAM` (and, if needed, `PRODUCT_BUNDLE_IDENTIFIER`) in `iOS/project.yml` to your own team. For Shazam, the bundle identifier needs the ShazamKit service, as described under [Shazam](#shazam); for playlists in Apple Music it needs MusicKit as well.
 3. Connect the iPhone to the Mac, turn on Developer Mode on the phone, and run:
 
 ```sh
