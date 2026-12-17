@@ -76,6 +76,12 @@ private struct GeneralSettings: View {
                 Toggle(isOn: $playOnLaunch) {
                     Label("Beim Start zuletzt gehörten Sender abspielen", systemImage: "play.circle")
                 }
+                Picker(selection: $radio.initialBufferMinutes) {
+                    InitialBufferOptions()
+                } label: {
+                    Label("Puffern beim Start", systemImage: "clock.arrow.circlepath")
+                }
+                InitialBufferHint()
 
                 Toggle(isOn: $checkForUpdates) {
                     Label {
@@ -102,7 +108,7 @@ private struct GeneralSettings: View {
                 }
             }
 
-            Section("Überspringen & Vorlauf") {
+            Section("Überspringen") {
                 Picker(selection: $radio.mode) {
                     ForEach(SkipMode.allCases) { Text(LocalizedStringKey($0.label)).tag($0) }
                 } label: {
@@ -123,14 +129,6 @@ private struct GeneralSettings: View {
                 }
                 Text("Schneidet vor und nach Werbung und Moderation etwas mehr weg. Dafür kann ein Song kurz angeschnitten sein.")
                     .font(.caption).foregroundStyle(.secondary)
-
-                Picker(selection: $radio.startDelayMinutes) {
-                    ForEach([0.0, 15, 30, 45, 60, 90], id: \.self) { m in
-                        if m == 0 { Text(verbatim: "\(Int(RadioController.minimumBuffer)) s").tag(m) } else { Text("\(Int(m)) min").tag(m) }
-                    }
-                } label: {
-                    Label("Vorlauf beim Start", systemImage: "clock.arrow.circlepath")
-                }
             }
 
             Section("Audioausgabe") {

@@ -158,7 +158,7 @@ struct SettingsView: View {
     var body: some View {
         NavigationStack {
             Form {
-                Section("Überspringen & Vorlauf") {
+                Section("Überspringen") {
                     Picker("Wenn keine Musik läuft", selection: $radio.mode) {
                         ForEach(SkipMode.allCases) { Text(LocalizedStringKey($0.label)).tag($0) }
                     }
@@ -166,12 +166,8 @@ struct SettingsView: View {
                     Picker("Sicherheitsabstand", selection: $radio.cutMargin) { CutMarginOptions() }
                     Text("Schneidet vor und nach Werbung und Moderation etwas mehr weg. Dafür kann ein Song kurz angeschnitten sein.")
                         .font(.caption).foregroundStyle(.secondary)
-                    Picker("Vorlauf beim Start", selection: $radio.startDelayMinutes) {
-                        ForEach([0.0, 15, 30, 45, 60], id: \.self) { m in
-                            if m == 0 { Text(verbatim: "\(Int(RadioController.minimumBuffer)) s").tag(m) } else { Text("\(Int(m)) min").tag(m) }
-                        }
-                    }
                     Button("Neu mit Vorlauf starten") { radio.restartWithDelay(); dismiss() }
+                        .disabled(!radio.canRestartWithDelay)
                 }
                 Section("Musik") {
                     Toggle("Shazam-Erkennung", isOn: $radio.shazamEnabled)
@@ -181,6 +177,8 @@ struct SettingsView: View {
                 }
                 Section("Verhalten") {
                     Toggle("Letzten Sender beim Start abspielen", isOn: $playOnLaunch)
+                    Picker("Puffern beim Start", selection: $radio.initialBufferMinutes) { InitialBufferOptions() }
+                    InitialBufferHint()
                     Toggle("Verlauf beim Start leeren", isOn: $clearHistoryOnLaunch)
                 }
                 Section {

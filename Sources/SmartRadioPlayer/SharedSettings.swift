@@ -70,6 +70,22 @@ struct BufferButton: View {
     }
 }
 
+/// Auswahl der Pufferzeit vor dem Start; 0 steht für das Minimum.
+struct InitialBufferOptions: View {
+    var body: some View {
+        ForEach([0.0, 1, 2, 5, 10, 15, 20, 30], id: \.self) { m in
+            if m == 0 { Text(verbatim: "\(Int(RadioController.minimumBuffer)) s").tag(m) } else { Text("\(Int(m)) min").tag(m) }
+        }
+    }
+}
+
+struct InitialBufferHint: View {
+    var body: some View {
+        Text("So lange puffert die App, bevor der letzte Sender von selbst losspielt. Mehr Puffer heißt mehr Werbung überspringen. Von Hand kannst du schon nach 30 s starten.")
+            .font(.caption).foregroundStyle(.secondary)
+    }
+}
+
 enum LaunchOption {
     /// Nur im Debug-Build: Startansicht per Startargument (`-screenshotTab history`), für Screenshots.
     static func value(_ key: String) -> String? {

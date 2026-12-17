@@ -3,12 +3,13 @@ import SmartRadioCore
 import SwiftUI
 
 /// Kleines Fenster mit großem Cover, wie der Mini-Player in Apple Music.
-/// Steuerelemente erscheinen beim Darüberfahren über dem Cover.
+/// Die Steuerung erscheint beim Darüberfahren unten über dem Cover.
 struct MiniPlayerView: View {
     @EnvironmentObject private var radio: RadioController
     @Environment(\.dismissWindow) private var dismissWindow
     @AppStorage(SettingsKey.miniPlayerOnTop) private var onTop = false
-    @State private var hovering = false
+    @AppStorage(SettingsKey.audioOutput) private var audioOutput = PlaybackOutput.Kind.airplay.rawValue
+    @State private var hovering = LaunchOption.value("screenshotHover") == "1"
     @State private var window: NSWindow?
     static let minSide: CGFloat = 240
     @State private var titleBarInset: CGFloat = 28
@@ -24,13 +25,15 @@ struct MiniPlayerView: View {
         // damit das Fenster am Minimum genau quadratisch ist.
         .frame(minWidth: Self.minSide, maxWidth: .infinity,
                minHeight: Self.minSide - titleBarInset, maxHeight: .infinity)
-        .overlay(alignment: .bottom) { infoStrip(now) }
-        .overlay { if hovering { overlay(now).transition(.opacity) } }
+        .overlay(alignment: .bottom) { panel(now).environment(\.colorScheme, .dark) }
+        .overlay(alignment: .topTrailing) {
+            if hovering { windowButtons.environment(\.colorScheme, .dark).transition(.opacity) }
+        }
         .clipped()
         .background(Color.black)
         .ignoresSafeArea()
         .onHover { h in
-            withAnimation(.easeInOut(duration: 0.15)) { hovering = h }
+            withAnimation(.smooth(duration: 0.25)) { hovering = h }
             if let window { setButtonsVisible(h, in: window) }
         }
         .background(WindowAccessor { w in
@@ -45,111 +48,137 @@ struct MiniPlayerView: View {
         .onChange(of: onTop) { _, _ in if let window { configure(window) } }
     }
 
-    /// Titel und Pufferleiste bleiben immer sichtbar, unten über dem Cover.
-    private func infoStrip(_ now: NowPlaying) -> some View {
-        VStack(alignment: .leading, spacing: 6) {
-            VStack(alignment: .leading, spacing: 1) {
-                Text(now.title)
-                    .font(.system(size: 13, weight: .semibold))
-                    .lineLimit(1)
-                Text(now.subtitle)
-                    .font(.system(size: 11))
-                    .opacity(0.8)
-                    .lineLimit(1)
-            }
-            SongProgressView()
-                .font(.system(size: 10))
-            BufferTimeline(snapshot: radio.snapshot) { radio.seek(to: $0) }
-                .frame(height: 4)
-        }
-        .foregroundStyle(.white)
-        .frame(maxWidth: .infinity, alignment: .leading)
-        .padding(.horizontal, 14)
-        .padding(.top, 28)
-        .padding(.bottom, 12)
-        .background(LinearGradient(colors: [.clear, .black.opacity(0.7)], startPoint: .top, endPoint: .bottom))
-    }
-
-    private func overlay(_ now: NowPlaying) -> some View {
-        ZStack {
-            Color.black.opacity(0.35)
-            VStack {
-                HStack(spacing: 14) {
-                    Spacer()
-                    DelayBadge()
-                    Button { onTop.toggle() } label: {
-                        Image(systemName: onTop ? "pin.fill" : "pin")
-                    }
-                    .help("Immer im Vordergrund")
-                    Button { expand() } label: {
-                        Image(systemName: "arrow.up.left.and.arrow.down.right")
-                    }
-                    .help("Großes Fenster")
+    /// Unten über dem Cover: immer Titel und Laufzeit, beim Darüberfahren schiebt sich die Steuerung darunter auf.
+    private func panel(_ now: NowPlaying) -> some View {
+        VStack(spacing: 10) {
+            HStack(spacing: 12) {
+                VStack(alignment: .leading, spacing: 1) {
+                    Text(now.title)
+                        .font(.system(size: 13, weight: .semibold))
+                    Text(now.subtitle)
+                        .font(.system(size: 12))
+                        .foregroundStyle(.secondary)
                 }
-                .padding(.top, 8)
-                .padding(.horizontal, 12)
-
-                Spacer()
-
-                HStack(spacing: 18) {
-                    Button { radio.previousTrack() } label: { Image(systemName: "backward.end.fill").accessibilityLabel(Text("Vorheriger Titel")) }
-                        .disabled(radio.previousTrackStart == nil)
-                        .opacity(radio.previousTrackStart == nil ? 0.35 : 1)
-                        .help("Vorheriger Titel")
-                    Button { radio.seek(-30) } label: { Image(systemName: "gobackward.30") }
-                        .help("30 s zurück")
-                    Button { radio.togglePlay() } label: {
-                        Image(systemName: radio.showsPause ? "pause.fill" : "play.fill")
-                            .font(.system(size: 34))
-                            .frame(width: 40)
-                    }
-                    .keyboardShortcut(.space, modifiers: [])
-                    .disabled(radio.isPreloading)
-                    .opacity(radio.isPreloading ? 0.35 : 1)
-                    Button { radio.seek(30) } label: { Image(systemName: "goforward.30") }
-                        .help("30 s vor")
-                    Button { radio.nextTrack() } label: { Image(systemName: "forward.end.fill").accessibilityLabel(Text("Nächster Titel")) }
-                        .disabled(radio.nextTrackStart == nil)
-                        .opacity(radio.nextTrackStart == nil ? 0.35 : 1)
-                        .help("Nächster Titel – nur, wenn er schon im Vorlauf liegt")
-                }
-                .font(.system(size: 20))
-
-                Spacer()
-
-                HStack(spacing: 14) {
+                .lineLimit(1)
+                .frame(maxWidth: .infinity, alignment: .leading)
+                if hovering {
                     Button { radio.toggleFavorite() } label: {
                         Image(systemName: radio.isCurrentFavorite ? "star.fill" : "star")
-                            .foregroundStyle(radio.isCurrentFavorite ? Color.yellow : Color.white)
+                            .foregroundStyle(radio.isCurrentFavorite ? Color.yellow : Color.primary)
+                            .contentTransition(.symbolEffect(.replace))
                     }
                     .help(radio.isCurrentFavorite ? Text("Aus Favoriten entfernen") : Text("Als Favorit markieren"))
-                    Button { radio.recognizeNow() } label: {
-                        Image(systemName: "shazam.logo.fill")
-                            .symbolEffect(.pulse, isActive: radio.isRecognizing)
-                    }
-                    .help("Mit Shazam erkennen")
-                    if let link = now.link {
-                        Link(destination: link) { Image(systemName: "music.note.list") }
-                            .help("In Apple Music öffnen")
-                    }
-                    Spacer()
-                    Button { radio.toggleMute() } label: {
-                        Image(systemName: radio.isMuted || radio.volume == 0 ? "speaker.slash.fill" : "speaker.wave.2.fill")
-                            .frame(width: 20)
-                    }
-                    .help(radio.isMuted ? Text("Ton einschalten") : Text("Stummschalten"))
-                    Slider(value: $radio.volume, in: 0...1)
-                        .controlSize(.mini)
-                        .frame(width: 70)
-                        .opacity(radio.isMuted ? 0.4 : 1)
                 }
-                .padding(.horizontal, 12)
-                .padding(.bottom, radio.songProgress == nil ? 78 : 96)
+            }
+            if radio.songProgress == nil {
+                BufferTimeline(snapshot: radio.snapshot) { radio.seek(to: $0) }
+                    .frame(height: 4)
+                if hovering { DelayBadge() }
+            } else if hovering {
+                SongProgressView(layout: .stacked) { DelayBadge() }
+                    .font(.system(size: 10, weight: .medium))
+            } else {
+                SongProgressView()
+                    .font(.system(size: 10, weight: .medium))
+            }
+            if hovering {
+                transport
+                extras(now)
             }
         }
-        .buttonStyle(.plain)
-        .foregroundStyle(.white)
+        .buttonStyle(TransportButtonStyle())
         .font(.system(size: 14))
+        .padding(.horizontal, 16)
+        .padding(.top, 34)
+        .padding(.bottom, 14)
+        .background {
+            ZStack {
+                Rectangle().fill(.ultraThinMaterial).opacity(hovering ? 1 : 0)
+                LinearGradient(colors: [.clear, .black.opacity(0.55)], startPoint: .top, endPoint: .bottom)
+            }
+            .mask(LinearGradient(stops: [.init(color: .clear, location: 0), .init(color: .black, location: hovering ? 0.25 : 0.6)],
+                                 startPoint: .top, endPoint: .bottom))
+        }
+    }
+
+    private var transport: some View {
+        HStack(spacing: 0) {
+            Button { radio.previousTrack() } label: { Image(systemName: "backward.fill").accessibilityLabel(Text("Vorheriger Titel")) }
+                .disabled(radio.previousTrackStart == nil)
+                .help("Vorheriger Titel")
+            Spacer(minLength: 0)
+            Button { radio.seek(-30) } label: { Image(systemName: "gobackward.30").font(.system(size: 17)) }
+                .help("30 s zurück")
+            Spacer(minLength: 0)
+            Button { radio.togglePlay() } label: {
+                Image(systemName: radio.showsPause ? "pause.fill" : "play.fill")
+                    .font(.system(size: 30))
+                    .contentTransition(.symbolEffect(.replace))
+                    .frame(width: 34, height: 32)
+            }
+            .keyboardShortcut(.space, modifiers: [])
+            .disabled(radio.isPreloading)
+            Spacer(minLength: 0)
+            Button { radio.seek(30) } label: { Image(systemName: "goforward.30").font(.system(size: 17)) }
+                .help("30 s vor")
+            Spacer(minLength: 0)
+            Button { radio.nextTrack() } label: { Image(systemName: "forward.fill").accessibilityLabel(Text("Nächster Titel")) }
+                .disabled(radio.nextTrackStart == nil)
+                .help("Nächster Titel – nur, wenn er schon im Vorlauf liegt")
+        }
+        .font(.system(size: 20))
+        .frame(maxWidth: 260)
+        .padding(.horizontal, 4)
+    }
+
+    private func extras(_ now: NowPlaying) -> some View {
+        HStack(spacing: 12) {
+            Button { radio.recognizeNow() } label: {
+                Image(systemName: "shazam.logo.fill")
+                    .symbolEffect(.pulse, isActive: radio.isRecognizing)
+            }
+            .help("Mit Shazam erkennen")
+            if let link = now.link {
+                Link(destination: link) { Image(systemName: "music.note.list") }
+                    .help("In Apple Music öffnen")
+            }
+            HStack(spacing: 6) {
+                Button { radio.toggleMute() } label: {
+                    Image(systemName: radio.isMuted || radio.volume == 0 ? "speaker.slash.fill" : "speaker.fill")
+                        .font(.system(size: 11))
+                        .frame(width: 14)
+                }
+                .help(radio.isMuted ? Text("Ton einschalten") : Text("Stummschalten"))
+                Slider(value: $radio.volume, in: 0...1)
+                    .controlSize(.mini)
+                    .tint(.white)
+                    .opacity(radio.isMuted ? 0.4 : 1)
+                Image(systemName: "speaker.wave.3.fill")
+                    .font(.system(size: 11))
+                    .accessibilityHidden(true)
+            }
+            if audioOutput == PlaybackOutput.Kind.airplay.rawValue {
+                AirPlayButton()
+                    .frame(width: 18, height: 18)
+                    .help("AirPlay und Audioausgabe")
+            }
+        }
+        .foregroundStyle(.secondary)
+    }
+
+    private var windowButtons: some View {
+        HStack(spacing: 12) {
+            Button { onTop.toggle() } label: { Image(systemName: onTop ? "pin.fill" : "pin") }
+                .help("Immer im Vordergrund")
+            Button { expand() } label: { Image(systemName: "arrow.up.left.and.arrow.down.right") }
+                .help("Großes Fenster")
+        }
+        .buttonStyle(TransportButtonStyle(inset: 4))
+        .font(.system(size: 12, weight: .medium))
+        .padding(.horizontal, 10)
+        .padding(.vertical, 5)
+        .background(.ultraThinMaterial, in: Capsule())
+        .padding(8)
     }
 
     private func configure(_ w: NSWindow) {

@@ -59,16 +59,16 @@ The bar at the bottom is always there, whichever tab is open.
 |---|---|
 | ⏮ / ⏭ | **Previous / next track.** Back restarts the current song once it has played for more than 10 seconds; within its first 10 seconds it goes to the start of the previous song. Next only works when the next song is already in the buffer, otherwise it is greyed out. Sections without music are skipped either way. |
 | ↺30 / ↻30 | 30 seconds back or forward. |
-| ▶︎ / ❚❚ | Play and pause. Pausing doesn't stop the buffering, so the head start grows while you are away. Greyed out while the first 30 seconds are being buffered. |
+| ▶︎ / ❚❚ | Play and pause. Pausing doesn't stop the buffering, so the head start grows while you are away. Greyed out only until the first 30 seconds of music are buffered. |
 | ⏺ | **Buffering on or off.** Blinks red while the station is being buffered; a click stops buffering and the download, and it turns black (white in dark mode). See [Stopping the buffering](#stopping-the-buffering). |
 | Cover | The song's cover from Shazam, or the station logo. A click opens the [mini player](#mini-player). |
 | Title | What is playing now, as Shazam knows it or as the station sends it. While there is no music it shows the station name and *Buffering…*; if music plays that neither the station nor Shazam can name, *Title not known yet*. |
 | **LIVE** / **−12:30** | How far behind live you are. Red **LIVE** means you are at the live edge. A click jumps there. Before playback starts, it shows how far behind live it would begin. While you listen it stands still, and drops when something is skipped. |
 | ★ | Marks the station as a favorite. |
-| **1:14** ▬▬ **−2:04** | Song time: elapsed, progress and remaining, also in the mini player. Shown when Shazam knows the song's length and where in the song you are. |
+| **1:14** ▬▬ **−2:04** | Song time: elapsed, progress and remaining, also in the mini player. Shown when Shazam knows the song's length and where in the song you are. Drag the bar to move within the song, as far as it is buffered (the brighter part). |
 | Shazam | Recognizes the last 12 seconds you actually heard. **Blue**: the song is recognized. **Red**: not (yet). **Grey**: Shazam is off or its server refused the request. |
 | ♫ | Opens the song in Apple Music (or Shazam, see Settings). |
-| Sliders | Quick settings: what to do when there's no music (Off, Mute, Skip), the head start, *Restart with Head Start*, Shazam on or off, and the way to Settings. |
+| Sliders | Quick settings: what to do when there's no music (Off, Mute, Skip), *Restart with Head Start*, Shazam on or off, and the way to Settings. |
 | AirPlay | Picks where the sound goes, a HomePod for example. Artist, title, station and cover go to macOS's *Now Playing* too, so Control Center and the media keys work. |
 | 🔈 and slider | Volume. A click on the speaker mutes and unmutes. Over AirPlay a change takes a few seconds to be heard (macOS 14.2 or later). |
 | Timeline | The whole buffer, live at the right. Blue is buffered music, red sections contain no music (orange: still going on), and the small triangle below marks where you are listening. Point at it to see the song, or how long the section without music is, and how long ago it was. A click jumps to that point. |
@@ -125,7 +125,7 @@ What the app found and did: how far you are behind live, how much is buffered, h
   <img src="docs/screenshot-mini-player.png" alt="Mini player: a square window filled by the song's cover, with title, performer, song time and buffer bar at the bottom" width="240">
 </p>
 
-⌥⌘M, the cover in the player bar, or *Window → Mini Player* switch to a small square window filled by the cover, like the mini player of Apple Music. Title and buffer bar stay visible. Point at it for the controls: previous and next track, ±30 seconds, play, favorite, Shazam, volume. The pin keeps it on top of other windows, and the arrows return to the full window. It resizes freely and always stays square.
+⌥⌘M, the cover in the player bar, or *Window → Mini Player* switch to a small square window filled by the cover, like the mini player of Apple Music. Title and song time stay visible, and you can drag the bar to move within the song (while the song time isn't known, the buffer bar is there instead). Point at it for the controls: previous and next track, ±30 seconds, play, the distance to live, favorite, Shazam, volume and AirPlay. The pin keeps it on top of other windows, and the arrows return to the full window. It resizes freely and always stays square.
 
 ### Compact window
 
@@ -155,23 +155,22 @@ Closing the window only hides it: buffering goes on. The radio icon in the menu 
 ### Settings
 
 <p align="center">
-  <img src="docs/screenshot-settings.png" alt="Settings: Appearance with color mode and language; Behavior with Hide Dock Icon, Play last station on launch, Check for Updates Automatically and Close Button; Skipping and Head Start with When There's No Music (Off, Mute, Skip), Detect talk and news by sound, and Safety Margin" width="520">
+  <img src="docs/screenshot-settings.png" alt="Settings: Appearance with color mode and language; Behavior with Hide Dock Icon, Play last station on launch, Check for Updates Automatically and Close Button; Skip with When There's No Music (Off, Mute, Skip), Detect talk and news by sound, and Safety Margin" width="520">
 </p>
 
 - **Appearance**: light, dark or automatic; English or German, as the Mac is set or for this app alone.
-- **Behavior**: hide the Dock icon; play the last station on launch. If something was playing when you quit, it plays again on the next launch anyway. Also here: looking for updates automatically.
-- **Skipping & Head Start**:
+- **Behavior**: hide the Dock icon; play the last station on launch. If something was playing when you quit, it plays again on the next launch anyway. **Buffer on Launch** (30 seconds to 30 minutes, normally 30 seconds) is how long the app buffers before that station starts by itself; the player shows *Buffering… 3:20 of 15:00* meanwhile, and you can press play after 30 seconds. It is also the distance to live that playback starts with, as far as that much is buffered. Also here: looking for updates automatically.
+- **Skip**:
   - **Off** plays everything.
   - **Mute** plays silence instead.
   - **Skip** jumps to the end of the section once it is in the buffer, and mutes until then.
   - **Detect talk and news by sound** turns the sound analysis on or off.
   - **Safety Margin** (Off to 3 s, normally 1 s) cuts that much more before and after every section without music, so no scrap of an ad or a voice slips through. In return, a song may lose a moment at its start or end. Direct changes from one song to the next are not touched.
-  - **Head Start on Launch** sets how far behind live playback starts, at least 30 seconds. Playback begins once 30 seconds of music are in the buffer; until then the player shows *Buffering… 12 of 30 s*. Going on after a pause, or jumping to live or to a song, doesn't wait.
 - **Audio Output**: *AirPlay-capable* (default) or *Direct*, which reacts faster to skips but has no AirPlay.
 - **Music**: Shazam on or off, and whether songs open in Apple Music or Shazam.
 - **Data**: start with an empty history on every launch (off by default), clear the history now (the song playing stays), open the station list or the folder with the logs.
 
-You can skip at most as much as you are behind live. With about ten minutes of non-music an hour, half an hour of head start lasts some three hours.
+You can skip at most as much as you are behind live. With about ten minutes of non-music an hour, half an hour of head start lasts some three hours. When ads have used up part of it, *Restart with Head Start* goes back to the time you set, as soon as that much is in the buffer: set to 15 minutes and 10 minutes behind live, it jumps to 15 and plays the 5 minutes in between again.
 
 ## iPhone
 
@@ -194,8 +193,8 @@ The same radio also runs on the iPhone and iPad (iOS or iPadOS 17 or later), bui
 ### Player
 
 - **Mini player.** A bar above the tab bar with cover, title, station and artist, play and next track, as in Apple Music. On iOS 26.1 and later it sits in the tab bar's own accessory slot and shrinks with it when you scroll; before that it floats just above the tab bar.
-- **Full player.** A tap on the mini player opens it: the station, the large cover (song cover from Shazam, otherwise the station logo) on a blurred background, the favorite star, the song time (when Shazam knows it), the buffer bar (tap or drag to jump, red parts contain no music), the head start and the **LIVE** badge, previous/next track, ±30 seconds, play and pause. The buffering button below the buffer bar blinks red while buffering; a tap stops buffering and the download and turns it black (white in dark mode), without touching playback, just [as on the Mac](#stopping-the-buffering). Below: Shazam (blue once recognized), the Apple Music link, AirPlay and the quick settings.
-- **Settings.** What to do when there's no music (Off, Mute, Skip), recognizing talk by its sound, the safety margin, the head start and *Restart with Head Start*; Shazam on or off and whether songs open in Apple Music or Shazam; playing the last station on launch, and starting with an empty history.
+- **Full player.** A tap on the mini player opens it: the station, the large cover (song cover from Shazam, otherwise the station logo) on a blurred background, the favorite star, the song time (when Shazam knows it; drag to move within the song), the buffer bar (tap or drag to jump, red parts contain no music), the head start and the **LIVE** badge, previous/next track, ±30 seconds, play and pause. The buffering button below the buffer bar blinks red while buffering; a tap stops buffering and the download and turns it black (white in dark mode), without touching playback, just [as on the Mac](#stopping-the-buffering). Below: Shazam (blue once recognized), the Apple Music link, AirPlay and the quick settings.
+- **Settings.** What to do when there's no music (Off, Mute, Skip), recognizing talk by its sound, the safety margin, and *Restart with Head Start*; Shazam on or off and whether songs open in Apple Music or Shazam; playing the last station on launch and how long to buffer before that, and starting with an empty history.
 
 ### iPad
 
@@ -219,7 +218,7 @@ The iPad has the window of the Mac app, sized for fingers: the same [tabs, tiles
 
 ### On the phone
 
-- **Lock screen and Control Center:** title, cover, length and position of songs Shazam knows, play and pause, ±30 seconds and previous or next track, so AirPods and car controls work too.
+- **Lock screen and Control Center:** title, cover, length and position of songs Shazam knows, play and pause, ±30 seconds and previous or next track, and dragging within the song, so AirPods and car controls work too.
 - **Background:** while you listen, the app plays and buffers for as long as you like. Paused in the background, it stops buffering after about 20 seconds, so it no longer uses data or battery. Play on the lock screen, or opening the app, starts it again, unless you had stopped buffering yourself. Unplugging headphones or disconnecting AirPods pauses. After a call or Siri it only continues if it was playing before. If the player fails, it restarts by itself where you were.
 - **Buffer:** up to one hour behind the play position (two hours in all), like on the Mac.
 - **Interruptions:** a call or another app pauses playback; when iOS allows it, playback resumes afterwards.

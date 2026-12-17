@@ -67,9 +67,10 @@ final class RadioController: ObservableObject {
         }
     }
 
-    /// Gewünschter Vorlauf beim Start der Wiedergabe (begrenzt durch das bereits Gepufferte).
-    @Published var startDelayMinutes: Double {
-        didSet { UserDefaults.standard.set(startDelayMinutes, forKey: "startDelayMinutes") }
+    /// So viel wird gepuffert, bevor der letzte Sender beim Start der App von selbst weiterspielt.
+    /// Höchstens so weit hinter Live beginnt jede Wiedergabe. 0: `minimumBuffer`.
+    @Published var initialBufferMinutes: Double {
+        didSet { UserDefaults.standard.set(initialBufferMinutes, forKey: "initialBufferMinutes") }
     }
 
     @Published var shazamEnabled: Bool {
@@ -114,6 +115,8 @@ final class RadioController: ObservableObject {
     private var locatedSongs: Set<Double> = []
     /// Wiedergabe gewünscht, aber es ist noch nicht genug gepuffert.
     @Published private var playWhenReady = false
+    /// Der Sender vom letzten Mal startet von selbst: erst mit der eingestellten Pufferzeit. Von Hand geht es schon nach `minimumBuffer`.
+    private var isAutostarting = false
     private var nextPlayerRecovery = Date.distantPast
     private var lastHistoryEventTime: Double?
     private let speechDetector = SpeechDetector()
@@ -149,12 +152,14 @@ final class RadioController: ObservableObject {
         self.station = station
         mode = savedMode
         cutMargin = defaults.object(forKey: "cutMargin") as? Double ?? 1
-        // Der Puffer fasst 2 h: Frühere Versionen boten auf dem Mac auch so viel Vorlauf an.
-        startDelayMinutes = min(defaults.object(forKey: "startDelayMinutes") as? Double ?? 30, 90)
+        // Neuer Schlüssel: „startDelayMinutes“ früherer Versionen ließ nicht warten, meist stand es auf 30 min.
+        initialBufferMinutes = defaults.object(forKey: "initialBufferMinutes") as? Double ?? 0
         shazamEnabled = defaults.object(forKey: "shazamEnabled") as? Bool ?? true
         // Weiterspielen, wenn beim Beenden gespielt wurde – oder immer, falls so eingestellt.
-        playWhenReady = (defaults.object(forKey: SettingsKey.playOnLaunch) as? Bool ?? true)
+        let autostart = (defaults.object(forKey: SettingsKey.playOnLaunch) as? Bool ?? true)
             || defaults.bool(forKey: Self.wasPlayingKey)
+        playWhenReady = autostart
+        isAutostarting = autostart
         volume = defaults.object(forKey: "volume") as? Double ?? 1
 
         (engine, bufferer, player) = Self.makePipeline(for: station, mode: savedMode)
@@ -228,10 +233,19 @@ final class RadioController: ObservableObject {
     }
 
     /// Position und Länge des Songs, der gerade zu hören ist, sofern Shazam beides kennt.
-    var songProgress: (position: Double, duration: Double)? {
+    var songProgress: SongProgress? {
         guard !playWhenReady, let heard = songClock.value.map({ $0 + Date().timeIntervalSince1970 }) ?? heardTime, let current = snapshot.currentTitle, !current.isAd,
               let track = recognized[current.time] else { return nil }
-        return songPositions.progress(of: track, at: heard)
+        guard var progress = songPositions.progress(of: track, at: heard) else { return nil }
+        let next = snapshot.titleEvents.first { $0.time > current.time }?.time ?? .infinity
+        progress.limit(to: max(snapshot.oldestTime, current.time), min(snapshot.liveTime - 2, next))
+        return progress
+    }
+
+    /// Springt zu einer Stelle des Songs, soweit sie im Puffer liegt.
+    func seekInSong(to position: Double) {
+        guard let progress = songProgress else { return }
+        seek(to: progress.start + min(max(position, progress.reachable.lowerBound), progress.reachable.upperBound))
     }
 
     /// Weder Wiedergabe noch Puffern.
@@ -288,11 +302,19 @@ final class RadioController: ObservableObject {
     /// So viel Musik muss im Puffer liegen, bevor die Wiedergabe beginnt.
     static let minimumBuffer = 30.0
 
-    /// Abstand zu Live beim Start: der gewünschte Vorlauf, mindestens aber `minimumBuffer`.
-    private var startDelay: Double { max(startDelayMinutes * 60, Self.minimumBuffer) }
+    /// Abstand zu Live beim Start: die eingestellte Pufferzeit, mindestens aber `minimumBuffer`.
+    private var startDelay: Double { max(initialBufferMinutes * 60, Self.minimumBuffer) }
 
-    /// Mit etwas Toleranz: Liegt der Start genau an der Mindestgrenze, kann die Rechnung knapp darunter liegen.
+    /// Die eingestellte Zeit ist gepuffert, und darin liegt genug Musik. Mit etwas Toleranz: Genau an der Grenze
+    /// kann die Rechnung knapp darunter liegen.
+    private var hasInitialBuffer: Bool {
+        hasMinimumBuffer && engine.snapshot().bufferedDuration >= startDelay - 0.1
+    }
+
     private var hasMinimumBuffer: Bool { engine.playableDuration(delay: startDelay) >= Self.minimumBuffer - 0.1 }
+
+    /// „Neu mit Vorlauf starten“ springt auf die eingestellte Zeit zurück: Dafür muss so viel im Puffer liegen.
+    var canRestartWithDelay: Bool { hasStation && snapshot.bufferedDuration >= startDelay - 0.1 }
 
     /// Spielt oder wartet nur noch auf den Puffer – dann zeigt der Knopf „Pause“.
     var isPlayingOrWaiting: Bool { isPlaying || playWhenReady }
@@ -303,9 +325,14 @@ final class RadioController: ObservableObject {
         hasStation && !isPlaying && !isStreamingPaused && !engine.isPlaybackActive && !hasMinimumBuffer
     }
 
-    var showsPause: Bool { isPlayingOrWaiting && !isPreloading }
+    /// Wartet der automatische Start noch, zeigt der Knopf „Abspielen“: Ein Klick beginnt sofort.
+    var showsPause: Bool { isPlayingOrWaiting && !isPreloading && !(isAutostarting && playWhenReady) }
 
     private var bufferingText: String {
+        if isAutostarting, playWhenReady, startDelay > Self.minimumBuffer {
+            let have = min(snapshot.bufferedDuration.rounded(.down), startDelay)
+            return String(localized: "Puffert … \(formatDuration(have)) von \(formatDuration(startDelay))")
+        }
         let have = min(Int(engine.playableDuration(delay: startDelay)), Int(Self.minimumBuffer))
         return String(localized: "Puffert … \(have) von \(Int(Self.minimumBuffer)) s")
     }
@@ -356,7 +383,7 @@ final class RadioController: ObservableObject {
             logger.write(events)
             recentEvents = Array((events.reversed() + recentEvents).prefix(300))
         }
-        if playWhenReady { play() }
+        if playWhenReady, !isAutostarting || hasInitialBuffer { play() }
         if isPlaying, player.checkFailed(), Date() >= nextPlayerRecovery {
             nextPlayerRecovery = Date().addingTimeInterval(5)
             engine.note(String(localized: "Wiedergabe ausgefallen – Player startet neu"))
@@ -978,6 +1005,7 @@ final class RadioController: ObservableObject {
         station = newStation
         UserDefaults.standard.set(newStation.id, forKey: "lastStationID")
         startNewBuffer()
+        isAutostarting = false
         playWhenReady = true
     }
 
@@ -1009,11 +1037,12 @@ final class RadioController: ObservableObject {
 
     func togglePlay() {
         guard hasStation else { return }
-        isPlayingOrWaiting ? pause() : play()
+        isPlaying || (playWhenReady && !isAutostarting) ? pause() : play()
     }
 
     func play() {
         guard hasStation else { return }
+        isAutostarting = false
         // Erst mit genug Puffer beginnen; bis dahin versucht es `tick()` immer wieder.
         // Nach einer Pause geht es dagegen sofort an der alten Stelle weiter.
         guard let format = engine.format,
@@ -1217,6 +1246,8 @@ final class RadioController: ObservableObject {
         let engine = engine
         delayJumped = true
         if isPlaying { player.reposition { change(engine) } } else { change(engine) }
+        songClock = SteadyDelay()
+        snapshot = engine.snapshot()      // nicht erst beim nächsten Takt: Der Regler bliebe sonst kurz stehen
     }
 
     /// Nach Wechsel der Audioausgabe in den Einstellungen neu ansetzen.
@@ -1229,6 +1260,7 @@ final class RadioController: ObservableObject {
     }
 
     func restartWithDelay() {
+        guard canRestartWithDelay else { return }
         if isPlaying, hasMinimumBuffer {
             let delay = startDelay
             reposition { $0.startPlayback(delay: delay) }

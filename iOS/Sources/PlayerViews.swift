@@ -35,13 +35,13 @@ struct MiniPlayerBar: View {
             }
             .disabled(radio.isPreloading)
             Button { radio.nextTrack() } label: {
-                Image(systemName: "forward.end.fill")
+                Image(systemName: "forward.fill")
                     .font(.title3)
                     .frame(width: 36, height: 40)
             }
             .disabled(radio.nextTrackStart == nil)
         }
-        .buttonStyle(.plain)
+        .buttonStyle(TransportButtonStyle(inset: 0))
         .modifier(MiniPlayerChrome(enabled: !inAccessory))
         .contentShape(Rectangle())
         .onTapGesture(perform: open)
@@ -122,7 +122,7 @@ struct PlayerView: View {
                     }
                 }
 
-                SongProgressView(keepsSpace: true, barHeight: 4)
+                SongProgressView(layout: .stacked, keepsSpace: true, barHeight: 5)
                     .font(.caption)
                     .foregroundStyle(.secondary)
 
@@ -144,11 +144,11 @@ struct PlayerView: View {
                 }
 
                 HStack {
-                    control("backward.end.fill", size: 26, disabled: radio.previousTrackStart == nil) { radio.previousTrack() }
+                    control("backward.fill", size: 28, disabled: radio.previousTrackStart == nil) { radio.previousTrack() }
                     control("gobackward.30", size: 26) { radio.seek(-30) }
                     control(radio.showsPause ? "pause.fill" : "play.fill", size: 46, disabled: radio.isPreloading) { radio.togglePlay() }
                     control("goforward.30", size: 26) { radio.seek(30) }
-                    control("forward.end.fill", size: 26, disabled: radio.nextTrackStart == nil) { radio.nextTrack() }
+                    control("forward.fill", size: 28, disabled: radio.nextTrackStart == nil) { radio.nextTrack() }
                 }
 
                 HStack(spacing: 0) {
@@ -191,10 +191,10 @@ struct PlayerView: View {
         .sheet(isPresented: $showSettings) { SettingsView() }
     }
 
-    /// So groß wie möglich, aber alle Knöpfe darunter und der Sender darüber (rund 470 pt) bleiben sichtbar: iPad-Fenster, kleine iPhones.
+    /// So groß wie möglich, aber alle Knöpfe darunter und der Sender darüber (rund 490 pt) bleiben sichtbar: iPad-Fenster, kleine iPhones.
     private static func coverSize(in size: CGSize) -> CGFloat {
         let limit: CGFloat = UIDevice.current.userInterfaceIdiom == .pad ? 560 : 380
-        return max(120, min(size.width - 56, limit, size.height - 470))
+        return max(120, min(size.width - 56, limit, size.height - 490))
     }
 
     private func control(_ symbol: String, size: CGFloat, disabled: Bool = false,
@@ -202,11 +202,12 @@ struct PlayerView: View {
         Button(action: action) {
             Image(systemName: symbol)
                 .font(.system(size: size))
-                .frame(maxWidth: .infinity, minHeight: 56)
-                .contentShape(Rectangle())
+                .contentTransition(.symbolEffect(.replace))
+                .frame(width: 56, height: 56)
         }
+        .buttonStyle(TransportButtonStyle(inset: 4))
+        .frame(maxWidth: .infinity)
         .disabled(disabled)
-        .opacity(disabled ? 0.3 : 1)
     }
 }
 

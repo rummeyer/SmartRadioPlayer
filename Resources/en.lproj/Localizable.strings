@@ -88,7 +88,8 @@
 "Shazam nicht verfügbar: %@" = "Shazam unavailable: %@";
 "In Apple Music öffnen" = "Open in Apple Music";
 "Wenn keine Musik läuft" = "When There’s No Music";
-"Vorlauf beim Start" = "Head Start on Launch";
+"Puffern beim Start" = "Buffer on Launch";
+"So lange puffert die App, bevor der letzte Sender von selbst losspielt. Mehr Puffer heißt mehr Werbung überspringen. Von Hand kannst du schon nach 30 s starten." = "How long the app buffers before the last station starts by itself. More buffer means more ads it can skip. You can press play yourself after 30 s.";
 "%lld min" = "%lld min";
 "Neu mit Vorlauf starten" = "Restart with Head Start";
 "Shazam-Erkennung" = "Shazam Recognition";
@@ -143,7 +144,7 @@
 "Schließen-Knopf" = "Close Button";
 "Fenster ausblenden" = "Hides the window";
 "Das Puffern läuft weiter. Beenden über das Menü (⌘Q)." = "Buffering keeps running. Quit via the menu (⌘Q).";
-"Überspringen & Vorlauf" = "Skipping & Head Start";
+
 "Musik" = "Music";
 "Shazam-Liedererkennung" = "Shazam Song Recognition";
 "Öffne Lieder in …" = "Open Songs in…";
@@ -213,6 +214,7 @@
 "Puffern anhalten" = "Stop Buffering";
 "Puffern fortsetzen" = "Resume Buffering";
 "Puffert … %lld von %lld s" = "Buffering… %lld of %lld s";
+"Puffert … %@ von %@" = "Buffering… %@ of %@";
 "Sicherheitsabstand" = "Safety Margin";
 "Schneidet vor und nach Werbung und Moderation etwas mehr weg. Dafür kann ein Song kurz angeschnitten sein." = "Cuts a little more before and after ads and talk. In return, a song may lose a moment at its start or end.";
 "Noch keine Sender" = "No Stations Yet";

@@ -657,6 +657,17 @@ final class EngineTests: XCTestCase {
         XCTAssertFalse(buffer.removeTitle(at: 0))
     }
 
+    func testSongIsReachableOnlyWithinTheBuffer() {
+        var progress = SongProgress(position: 60, duration: 200, start: 1000)
+        XCTAssertEqual(progress.reachable, 0...200)
+        progress.limit(to: 1030, 1100)                                   // eingestiegen bei 0:30, live bei 1:40
+        XCTAssertEqual(progress.reachable, 30...100)
+        progress.limit(to: 900, 1300)
+        XCTAssertEqual(progress.reachable, 0...200)
+        progress.limit(to: 1100, 1090)
+        XCTAssertEqual(progress.reachable, 100...100)
+    }
+
     func testSongPositionFollowsTheNearestMatch() {
         func track(_ title: String, _ duration: Double?) -> RecognizedTrack {
             RecognizedTrack(title: title, artist: nil, artworkURL: nil, appleMusicURL: nil, webURL: nil, shazamID: nil, duration: duration)

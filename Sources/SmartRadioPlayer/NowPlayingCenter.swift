@@ -54,6 +54,8 @@ final class NowPlayingCenter {
         commands.nextTrackCommand.isEnabled = radio.nextTrackStart != nil
         commands.previousTrackCommand.isEnabled = radio.previousTrackStart != nil
 
+        commands.changePlaybackPositionCommand.isEnabled = radio.songProgress != nil
+
         let center = MPNowPlayingInfoCenter.default()
         guard radio.hasStation else {
             if published != nil {
@@ -121,11 +123,16 @@ final class NowPlayingCenter {
         center.pauseCommand.addTarget { [weak self] _ in self?.radio.pause(); return .success }
         center.togglePlayPauseCommand.addTarget { [weak self] _ in
             guard let self else { return .commandFailed }
-            if radio.isPlayingOrWaiting { radio.pause() } else { play() }
+            if radio.showsPause { radio.pause() } else { play() }
             return .success
         }
         center.nextTrackCommand.addTarget { [weak self] _ in self?.radio.nextTrack(); return .success }
         center.previousTrackCommand.addTarget { [weak self] _ in self?.radio.previousTrack(); return .success }
+        center.changePlaybackPositionCommand.addTarget { [weak self] event in
+            guard let event = event as? MPChangePlaybackPositionCommandEvent else { return .commandFailed }
+            self?.radio.seekInSong(to: event.positionTime)
+            return .success
+        }
         center.skipForwardCommand.preferredIntervals = [30]
         center.skipBackwardCommand.preferredIntervals = [30]
         center.skipForwardCommand.addTarget { [weak self] _ in self?.radio.seek(30); return .success }

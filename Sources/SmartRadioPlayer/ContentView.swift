@@ -306,9 +306,13 @@ struct PlayerBar: View {
         #endif
     }
 
-    @ViewBuilder
     private var transport: some View {
-        Button { radio.previousTrack() } label: { Image(systemName: "backward.end.fill").accessibilityLabel(Text("Vorheriger Titel")).barTouchArea() }
+        Group { transportButtons }.buttonStyle(TransportButtonStyle())
+    }
+
+    @ViewBuilder
+    private var transportButtons: some View {
+        Button { radio.previousTrack() } label: { Image(systemName: "backward.fill").accessibilityLabel(Text("Vorheriger Titel")).barTouchArea() }
             .disabled(radio.previousTrackStart == nil)
             .help("Vorheriger Titel")
         if !layoutWidth.isNarrow {
@@ -318,6 +322,7 @@ struct PlayerBar: View {
         Button { radio.togglePlay() } label: {
             Image(systemName: radio.showsPause ? "pause.fill" : "play.fill")
                 .font(.system(size: pt(20)))
+                .contentTransition(.symbolEffect(.replace))
                 .frame(width: pt(22))
                 .barTouchArea()
         }
@@ -328,7 +333,7 @@ struct PlayerBar: View {
             Button { radio.seek(30) } label: { Image(systemName: "goforward.30").barTouchArea() }
                 .help("30 s vor")
         }
-        Button { radio.nextTrack() } label: { Image(systemName: "forward.end.fill").accessibilityLabel(Text("Nächster Titel")).barTouchArea() }
+        Button { radio.nextTrack() } label: { Image(systemName: "forward.fill").accessibilityLabel(Text("Nächster Titel")).barTouchArea() }
             .disabled(radio.nextTrackStart == nil)
             .help("Nächster Titel – nur, wenn er schon im Vorlauf liegt")
     }
@@ -469,12 +474,8 @@ struct SettingsMenu: View {
             Picker("Wenn keine Musik läuft", selection: $radio.mode) {
                 ForEach(SkipMode.allCases) { Text(LocalizedStringKey($0.label)).tag($0) }
             }
-            Picker("Vorlauf beim Start", selection: $radio.startDelayMinutes) {
-                ForEach([0.0, 15, 30, 45, 60, 90], id: \.self) { m in
-                    if m == 0 { Text(verbatim: "\(Int(RadioController.minimumBuffer)) s").tag(m) } else { Text("\(Int(m)) min").tag(m) }
-                }
-            }
             Button("Neu mit Vorlauf starten") { radio.restartWithDelay() }
+                .disabled(!radio.canRestartWithDelay)
             Divider()
             Toggle("Shazam-Erkennung", isOn: $radio.shazamEnabled)
             Divider()
@@ -516,7 +517,7 @@ private struct SettingsPanel: View {
     @EnvironmentObject private var radio: RadioController
     let openSettings: () -> Void
     let close: () -> Void
-    private enum Page { case main, mode, headStart }
+    private enum Page { case main, mode }
     @State private var page = Page.main
 
     var body: some View {
@@ -524,8 +525,9 @@ private struct SettingsPanel: View {
             switch page {
             case .main:
                 row("Wenn keine Musik läuft", opensPage: true) { page = .mode }
-                row("Vorlauf beim Start", opensPage: true) { page = .headStart }
                 row("Neu mit Vorlauf starten") { radio.restartWithDelay(); close() }
+                    .disabled(!radio.canRestartWithDelay)
+                    .opacity(radio.canRestartWithDelay ? 1 : 0.35)
                 Divider().padding(.vertical, 6)
                 row("Shazam-Erkennung", checked: radio.shazamEnabled) { radio.shazamEnabled.toggle(); close() }
                 Divider().padding(.vertical, 6)
@@ -534,14 +536,6 @@ private struct SettingsPanel: View {
                 back("Wenn keine Musik läuft")
                 ForEach(SkipMode.allCases) { mode in
                     row(LocalizedStringKey(mode.label), checked: radio.mode == mode) { radio.mode = mode; close() }
-                }
-            case .headStart:
-                back("Vorlauf beim Start")
-                ForEach([0.0, 15, 30, 45, 60], id: \.self) { m in
-                    row(m == 0 ? "\(Int(RadioController.minimumBuffer)) s" : "\(Int(m)) min", checked: radio.startDelayMinutes == m) {
-                        radio.startDelayMinutes = m
-                        close()
-                    }
                 }
             }
         }
