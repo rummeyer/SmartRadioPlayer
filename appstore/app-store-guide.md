@@ -339,7 +339,7 @@ Skipping works like fast-forwarding in any time-shift player: it moves the playb
 **Good to know**
 - You can change the price at any time, without a new version. Whoever has bought the app keeps it.
 - TestFlight stays free for your testers, and a build there runs for 90 days.
-- The source code is public under the MIT license. Anyone with Xcode can still build the iPhone app for free, or publish an app of their own from it. To prevent that for future versions, change the license or make the repository private before the release.
+- The source code is public under the PolyForm Strict license since December 17, 2026: others may read it and use it privately, but not change it, pass it on or sell it. Versions published before that were under MIT and stay so for anyone who has a copy.
 - Apple pays out monthly, and only above a minimum amount, which depends on country and currency.
 
 Later versions need a new build, the version number and a *What's New* text. Everything else stays filled in.

@@ -6,7 +6,7 @@
 
 <p align="center">
   <a href="https://github.com/rummeyer/SmartRadioPlayer/releases/latest"><img src="https://img.shields.io/github/v/release/rummeyer/SmartRadioPlayer" alt="Latest release"></a>
-  <a href="LICENSE"><img src="https://img.shields.io/badge/license-MIT-blue" alt="License: MIT"></a>
+  <a href="LICENSE"><img src="https://img.shields.io/badge/license-PolyForm%20Strict-blue" alt="License: PolyForm Strict 1.0.0"></a>
   <a href="https://buymeacoffee.com/rummeyer"><img src="https://img.shields.io/badge/Buy%20Me%20a%20Coffee-ffdd00?logo=buymeacoffee&logoColor=000" alt="Buy Me a Coffee"></a>
   <img src="https://img.shields.io/badge/macOS-14%2B-black?logo=apple" alt="macOS 14+">
   <img src="https://img.shields.io/badge/Swift-5.10-f05138?logo=swift&logoColor=white" alt="Swift 5.10">
@@ -337,4 +337,4 @@ All in Swift, with no dependencies.
 
 ## License
 
-MIT, see [LICENSE](LICENSE). Station names, logos and streams belong to their owners. This app is not made by, or affiliated with, any radio station, Shazam or Apple.
+[PolyForm Strict 1.0.0](LICENSE): you may read the code and use the software for noncommercial purposes, but not change it, pass it on or sell it. Station names, logos and streams belong to their owners. This app is not made by, or affiliated with, any radio station, Shazam or Apple.
