@@ -46,7 +46,7 @@ struct PhoneRootView: View {
             // korrekt ein, so dass nichts (z. B. die Ordner) unter dem Player verschwindet.
             tabs(inset: false)
                 .tabViewBottomAccessory(isEnabled: radio.hasStation) {
-                    MiniPlayerBar(inAccessory: true) { showPlayer = true }
+                    AccessoryMiniPlayer { showPlayer = true }
                 }
                 .tabBarMinimizeBehavior(.onScrollDown)
                 .sheet(isPresented: $showPlayer) { PlayerSheet() }

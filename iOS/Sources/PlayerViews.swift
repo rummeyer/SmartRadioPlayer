@@ -6,6 +6,8 @@ struct MiniPlayerBar: View {
     @EnvironmentObject private var radio: RadioController
     /// Im Tab-Leisten-Zubehör (iOS 26.1) liefert das System Hintergrund und Form.
     var inAccessory = false
+    /// Neben der eingeklappten Tab-Leiste ist für die Laufzeit kein Platz; dort genügt der Ring um Play.
+    var showsTimes = true
     let open: () -> Void
 
     var body: some View {
@@ -16,13 +18,17 @@ struct MiniPlayerBar: View {
                     isLogo: now.artworkURL == nil)
             VStack(alignment: .leading, spacing: 2) {
                 Text(now.title).font(.subheadline.weight(.semibold)).lineLimit(1)
-                HStack(spacing: 6) {
-                    Text(subtitle(now)).lineLimit(1)
-                    if let progress = radio.songProgress {
-                        Spacer(minLength: 0)
+                // Die Laufzeit nur, wenn der Interpret daneben ganz hinpasst.
+                ViewThatFits(in: .horizontal) {
+                    if showsTimes, let progress = radio.songProgress {
                         let times = SongTimes(progress)
-                        Text(verbatim: "\(times.elapsed) / \(times.remaining)").monospacedDigit().fixedSize()
+                        HStack(spacing: 0) {
+                            Text(subtitle(now)).lineLimit(1)
+                            Spacer(minLength: 10)
+                            Text(verbatim: "\(times.elapsed) / \(times.remaining)").monospacedDigit()
+                        }
                     }
+                    Text(subtitle(now)).lineLimit(1)
                 }
                 .font(.caption).foregroundStyle(.secondary)
             }
@@ -66,6 +72,17 @@ struct MiniPlayerBar: View {
     private func subtitle(_ now: NowPlaying) -> String {
         if radio.songProgress != nil { return now.subtitle }
         return [now.title, now.subtitle].contains(radio.station.name) ? now.subtitle : "\(radio.station.name) · \(now.subtitle)"
+    }
+}
+
+/// Mini-Player als Zubehör der Tab-Leiste: breit darüber oder schmal neben der eingeklappten Leiste.
+@available(iOS 26.1, *)
+struct AccessoryMiniPlayer: View {
+    @Environment(\.tabViewBottomAccessoryPlacement) private var placement
+    let open: () -> Void
+
+    var body: some View {
+        MiniPlayerBar(inAccessory: true, showsTimes: placement != .inline, open: open)
     }
 }
 
