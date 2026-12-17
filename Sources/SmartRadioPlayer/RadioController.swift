@@ -73,6 +73,14 @@ final class RadioController: ObservableObject {
         didSet { UserDefaults.standard.set(initialBufferMinutes, forKey: "initialBufferMinutes") }
     }
 
+    /// So viel hält der Puffer insgesamt höchstens (zurück und voraus) – er liegt im Arbeitsspeicher.
+    @Published var maxBufferMinutes: Double {
+        didSet {
+            UserDefaults.standard.set(maxBufferMinutes, forKey: "maxBufferMinutes")
+            engine.setMaxBuffer(maxBufferMinutes * 60)
+        }
+    }
+
     @Published var shazamEnabled: Bool {
         didSet {
             UserDefaults.standard.set(shazamEnabled, forKey: "shazamEnabled")
@@ -154,6 +162,8 @@ final class RadioController: ObservableObject {
         cutMargin = defaults.object(forKey: "cutMargin") as? Double ?? 1
         // Neuer Schlüssel: „startDelayMinutes“ früherer Versionen ließ nicht warten, meist stand es auf 30 min.
         initialBufferMinutes = defaults.object(forKey: "initialBufferMinutes") as? Double ?? 0
+        let maxBuffer = defaults.object(forKey: "maxBufferMinutes") as? Double ?? 120
+        maxBufferMinutes = maxBuffer
         shazamEnabled = defaults.object(forKey: "shazamEnabled") as? Bool ?? true
         // Weiterspielen, wenn beim Beenden gespielt wurde – oder immer, falls so eingestellt.
         let autostart = (defaults.object(forKey: SettingsKey.playOnLaunch) as? Bool ?? true)
@@ -162,7 +172,7 @@ final class RadioController: ObservableObject {
         isAutostarting = autostart
         volume = defaults.object(forKey: "volume") as? Double ?? 1
 
-        (engine, bufferer, player) = Self.makePipeline(for: station, mode: savedMode)
+        (engine, bufferer, player) = Self.makePipeline(for: station, mode: savedMode, maxBufferMinutes: maxBuffer)
         engine.cutMargin = cutMargin
         titleDelay = TitleDelay(samples: station.titleDelays ?? [])
         player.setVolume(effectiveVolume)
@@ -200,9 +210,9 @@ final class RadioController: ObservableObject {
     }
 
 
-    private static func makePipeline(for station: StationProfile, mode: SkipMode)
+    private static func makePipeline(for station: StationProfile, mode: SkipMode, maxBufferMinutes: Double)
         -> (TimeShiftEngine, StationBufferer, PlaybackOutput) {
-        let engine = TimeShiftEngine(profile: station, mode: mode)
+        let engine = TimeShiftEngine(profile: station, mode: mode, maxBuffer: maxBufferMinutes * 60)
         let bufferer = StationBufferer(engine: engine)
         let player = PlaybackOutput(engine: engine)
         return (engine, bufferer, player)
@@ -1013,7 +1023,7 @@ final class RadioController: ObservableObject {
     private func startNewBuffer() {
         player.stop()
         bufferer.stop()
-        (engine, bufferer, player) = Self.makePipeline(for: station, mode: mode)
+        (engine, bufferer, player) = Self.makePipeline(for: station, mode: mode, maxBufferMinutes: maxBufferMinutes)
         engine.cutMargin = cutMargin
         sessionID = UUID()
         player.setVolume(effectiveVolume)
@@ -1499,7 +1509,7 @@ extension RadioController {
                     demo("s6", "Station 6", folder: quiet), demo("s7", "Station 7", folder: quiet),
                     demo("s8", "Station 8", folder: evening)]
         station = stations[0]
-        (engine, bufferer, player) = Self.makePipeline(for: station, mode: .skip)
+        (engine, bufferer, player) = Self.makePipeline(for: station, mode: .skip, maxBufferMinutes: maxBufferMinutes)
 
         let ads = german ? "Werbung" : "Commercials"
         let songs: [(title: String, artist: String, length: Double)] = german

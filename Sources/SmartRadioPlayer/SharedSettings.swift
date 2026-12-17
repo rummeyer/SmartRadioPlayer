@@ -79,6 +79,22 @@ struct InitialBufferOptions: View {
     }
 }
 
+/// Gesamte Puffergröße. Nicht unter 1 h: Die Hälfte liegt hinter der Wiedergabe, und „Puffern beim Start“ geht bis 30 min.
+struct MaxBufferOptions: View {
+    var body: some View {
+        Text("1 Stunde").tag(60.0)
+        Text("1,5 Stunden").tag(90.0)
+        Text("2 Stunden").tag(120.0)
+    }
+}
+
+struct MaxBufferHint: View {
+    var body: some View {
+        Text("Der Puffer liegt im Arbeitsspeicher: 2 Stunden brauchen bei 192 kbit/s rund 170 MB. Die Hälfte reicht zurück, die Hälfte voraus.")
+            .font(.caption).foregroundStyle(.secondary)
+    }
+}
+
 struct InitialBufferHint: View {
     var body: some View {
         Text("So lange puffert die App, bevor der letzte Sender von selbst losspielt. Mehr Puffer heißt mehr Werbung überspringen. Von Hand kannst du schon nach 30 s starten.")

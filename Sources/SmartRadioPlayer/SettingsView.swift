@@ -82,6 +82,12 @@ private struct GeneralSettings: View {
                     Label("Puffern beim Start", systemImage: "clock.arrow.circlepath")
                 }
                 InitialBufferHint()
+                Picker(selection: $radio.maxBufferMinutes) {
+                    MaxBufferOptions()
+                } label: {
+                    Label("Maximaler Puffer", systemImage: "memorychip")
+                }
+                MaxBufferHint()
 
                 Toggle(isOn: $checkForUpdates) {
                     Label {

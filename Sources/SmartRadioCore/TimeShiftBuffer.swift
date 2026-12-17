@@ -27,7 +27,7 @@ public struct TitleEvent: Equatable, Sendable {
 public struct TimeShiftBuffer {
     /// Wie weit hinter dem Bezugspunkt (Wiedergabeposition, sonst Live) Audio erhalten bleibt.
     /// Insgesamt hält der Puffer höchstens das Doppelte: gleich viel zurück wie Vorlauf nach vorn.
-    public let capacity: TimeInterval
+    public private(set) var capacity: TimeInterval
     private var frames: [AudioFrame] = []
     private var starts: [Double] = []
     public private(set) var baseIndex = 0
@@ -36,6 +36,12 @@ public struct TimeShiftBuffer {
 
     public init(capacity: TimeInterval) {
         self.capacity = capacity
+    }
+
+    /// Ändert die Größe im laufenden Betrieb; was nicht mehr hineinpasst, fällt sofort weg.
+    public mutating func setCapacity(_ new: TimeInterval) {
+        capacity = new
+        evictIfNeeded()
     }
 
     public var oldestTime: Double { starts.first ?? liveTime }

@@ -155,11 +155,11 @@ Closing the window only hides it: buffering goes on. The radio icon in the menu 
 ### Settings
 
 <p align="center">
-  <img src="docs/screenshot-settings.png" alt="Settings: Appearance with color mode and language; Behavior with Hide Dock Icon, Play last station on launch, Check for Updates Automatically and Close Button; Skip with When There's No Music (Off, Mute, Skip), Detect talk and news by sound, and Safety Margin" width="520">
+  <img src="docs/screenshot-settings.png" alt="Settings: Appearance with color mode and language; Behavior with Hide Dock Icon, Play last station on launch, Buffer on Launch, Maximum Buffer, Check for Updates Automatically and Close Button; Skip with When There's No Music (Off, Mute, Skip) and Detect talk and news by sound" width="520">
 </p>
 
 - **Appearance**: light, dark or automatic; English or German, as the Mac is set or for this app alone.
-- **Behavior**: hide the Dock icon; play the last station on launch. If something was playing when you quit, it plays again on the next launch anyway. **Buffer on Launch** (30 seconds to 30 minutes, normally 30 seconds) is how long the app buffers before that station starts by itself; the player shows *Buffering… 3:20 of 15:00* meanwhile, and you can press play after 30 seconds. It is also the distance to live that playback starts with, as far as that much is buffered. Also here: looking for updates automatically.
+- **Behavior**: hide the Dock icon; play the last station on launch. If something was playing when you quit, it plays again on the next launch anyway. **Buffer on Launch** (30 seconds to 30 minutes, normally 30 seconds) is how long the app buffers before that station starts by itself; the player shows *Buffering… 3:20 of 15:00* meanwhile, and you can press play after 30 seconds. It is also the distance to live that playback starts with, as far as that much is buffered. **Maximum Buffer** (1, 1.5 or 2 hours, normally 2) limits the memory the buffer takes; a change works at once, without interrupting playback. Also here: looking for updates automatically.
 - **Skip**:
   - **Off** plays everything.
   - **Mute** plays silence instead.
@@ -220,7 +220,7 @@ The iPad has the window of the Mac app, sized for fingers: the same [tabs, tiles
 
 - **Lock screen and Control Center:** title, cover, length and position of songs Shazam knows, play and pause, ±30 seconds and previous or next track, and dragging within the song, so AirPods and car controls work too.
 - **Background:** while you listen, the app plays and buffers for as long as you like. Paused in the background, it stops buffering after about 20 seconds, so it no longer uses data or battery. Play on the lock screen, or opening the app, starts it again, unless you had stopped buffering yourself. Unplugging headphones or disconnecting AirPods pauses. After a call or Siri it only continues if it was playing before. If the player fails, it restarts by itself where you were.
-- **Buffer:** up to one hour behind the play position (two hours in all), like on the Mac.
+- **Buffer:** up to one hour behind the play position (two hours in all), like on the Mac. *Maximum Buffer* in Settings makes it smaller.
 - **Interruptions:** a call or another app pauses playback; when iOS allows it, playback resumes afterwards.
 
 ### Installing
@@ -306,7 +306,7 @@ The stations are kept in `~/Library/Application Support/SmartRadioPlayer/station
 | `minAdDuration` / `maxAdDuration` | Shorter sections are dropped; longer ones are taken for a mistake. |
 | `startPadding` / `endPadding` | Seconds added before and after a section, as the titles and the audio don't change in exactly the same moment. The *Safety Margin* from Settings comes on top. |
 | `titleDelays` | Learned by the app: how many seconds after a song's start the station announces it (the last 25 measurements). Delete it to start over. |
-| `bufferCapacity` | How many seconds the buffer keeps behind the play position, and the most it buffers ahead. |
+| `bufferCapacity` | How many seconds the buffer keeps behind the play position, and the most it buffers ahead. At most half of *Maximum Buffer*. |
 
 Every title, section and skip is written to `~/Library/Logs/SmartRadioPlayer/` as a tab-separated file. `research/icy_logger.py` logs a stream's titles without the app.
 
@@ -325,13 +325,13 @@ All in Swift, with no dependencies.
 - **Playback.** The cleaned-up MP3 or AAC frames go either to an `AVPlayer` through a small HTTP server on `127.0.0.1` (the default, so AirPlay works) or straight to macOS's decoder through an `AudioQueue`.
 - **Skipping and muting.** Skipping moves the cursor in the buffer. Muting swaps frames for silent ones of the same length, so playback never stops.
 - **Volume over AirPlay.** macOS ignores an app's player volume there, so the app lowers the gain stored in each MP3 frame instead, without decoding it. AAC has no such simple spot, so it is decoded, scaled and encoded again.
-- **Buffer size.** Behind the play position the buffer keeps as much as it can hold ahead, so you can go back as far as forward. At most that is one hour back and two hours in all, which is also what the buffer bar shows.
+- **Buffer size.** Behind the play position the buffer keeps as much as it can hold ahead, so you can go back as far as forward. At most that is one hour back and two hours in all, or less with *Maximum Buffer*, which is also what the buffer bar shows.
 
 ## Limits
 
 - **Unencrypted streams.** For a station with an `http://` address the app tries `https://` first and falls back to the plain connection, as some stations offer nothing else.
 - **MP3 and AAC streams only**, HE-AAC (AAC+) included. HLS playlists, Ogg and Opus are not supported.
-- **The buffer lives in memory.** Two hours at 192 kbit/s take about 170 MB. Switching stations or quitting starts a new buffer.
+- **The buffer lives in memory.** Two hours at 192 kbit/s take about 170 MB, and *Maximum Buffer* in Settings halves that if you like. Switching stations or quitting starts a new buffer.
 - **Detection depends on the station.** It relies on what the station sends and on how it sounds. Other stations may need rules of their own, and a rap song might be taken for talk.
 - **For your own listening.** Saving or passing on a station's program may be restricted by copyright and by the station's terms.
 

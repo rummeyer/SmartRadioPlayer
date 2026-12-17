@@ -122,16 +122,22 @@ public final class TimeShiftEngine: @unchecked Sendable {
     private var jumps = 0
     private var pendingEvents: [LoggedEvent] = []
 
-    public init(profile: StationProfile, mode: SkipMode = .skip) {
+    /// `maxBuffer`: So viele Sekunden hält der Puffer insgesamt höchstens, die Hälfte davon hinter der Wiedergabe.
+    public init(profile: StationProfile, mode: SkipMode = .skip, maxBuffer: TimeInterval = .infinity) {
         self.profile = profile
         self.modeValue = mode
-        #if os(iOS)
-        // Auf dem iPhone liegt der Puffer im Arbeitsspeicher: höchstens 1 h zurück (2 h insgesamt).
-        buffer = TimeShiftBuffer(capacity: min(profile.bufferCapacity, 3600))
-        #else
-        buffer = TimeShiftBuffer(capacity: profile.bufferCapacity)
-        #endif
+        buffer = TimeShiftBuffer(capacity: min(profile.bufferCapacity, maxBuffer / 2))
         tracker = AdSegmentTracker(profile: profile)
+    }
+
+    /// Wirkt sofort. Liegt die Wiedergabe weiter zurück, als der kleinere Puffer reicht, rückt sie an dessen Anfang.
+    public func setMaxBuffer(_ seconds: TimeInterval) {
+        lock.withLock {
+            buffer.anchor = cursor.flatMap { buffer.time(at: $0) }
+            buffer.setCapacity(min(profile.bufferCapacity, seconds / 2))
+            tracker.prune(before: buffer.oldestTime)
+            if let c = cursor, c < buffer.baseIndex { cursor = buffer.baseIndex }
+        }
     }
 
     public var mode: SkipMode {

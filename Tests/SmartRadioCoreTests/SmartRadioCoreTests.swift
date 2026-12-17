@@ -744,6 +744,23 @@ final class EngineTests: XCTestCase {
         XCTAssertEqual(s.capacity, 40)
     }
 
+    /// Kleinerer Puffer im laufenden Betrieb: Der Rest fällt sofort weg, die Wiedergabe rückt an den Anfang.
+    func testMaxBufferShrinksWhilePlaying() {
+        let engine = TimeShiftEngine(profile: testProfile(), mode: .off, maxBuffer: 80)
+        XCTAssertEqual(engine.snapshot().capacity, 80)
+        let second = Int((44100.0 / 1152).rounded(.up))
+        engine.ingest(frames: Array(repeating: loudFrame(), count: 35 * second))
+        engine.startPlayback(delay: 30)
+        engine.setMaxBuffer(40)
+        XCTAssertEqual(engine.snapshot().delay ?? 0, 30, accuracy: 1)                    // passt noch, nichts springt
+        engine.setMaxBuffer(20)
+        let s = engine.snapshot()
+        XCTAssertEqual(s.capacity, 20)
+        XCTAssertEqual(s.bufferedDuration, 20, accuracy: 0.1)
+        XCTAssertEqual(s.delay ?? 0, 20, accuracy: 0.1)
+        XCTAssertFalse(engine.nextFrames(maxBytes: 4096, maxPackets: 4).isEmpty)
+    }
+
     func testAudioRangeDoesNotMoveCursor() {
         let engine = makeEngine(.off)
         let d = 1152.0 / 44100

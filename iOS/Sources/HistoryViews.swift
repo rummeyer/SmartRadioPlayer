@@ -179,6 +179,8 @@ struct SettingsView: View {
                     Toggle("Letzten Sender beim Start abspielen", isOn: $playOnLaunch)
                     Picker("Puffern beim Start", selection: $radio.initialBufferMinutes) { InitialBufferOptions() }
                     InitialBufferHint()
+                    Picker("Maximaler Puffer", selection: $radio.maxBufferMinutes) { MaxBufferOptions() }
+                    MaxBufferHint()
                     Toggle("Verlauf beim Start leeren", isOn: $clearHistoryOnLaunch)
                 }
                 Section {
