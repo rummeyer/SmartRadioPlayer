@@ -972,3 +972,45 @@ final class SpotifyLinkTests: XCTestCase {
         XCTAssertNil(spotifySearch(title: " ", artist: nil))
     }
 }
+
+final class SongStartTests: XCTestCase {
+    private func tracker() -> AdSegmentTracker {
+        AdSegmentTracker(profile: StationProfile(id: "t", name: "T", streamURL: URL(string: "http://t")!))
+    }
+
+    /// Beats Radio, „Seven Cities“: Der Gesang am Anfang klang nach Sprache und wurde übersprungen.
+    func testSungIntroIsNotSkipped() {
+        var t = tracker()
+        _ = t.addDetected(start: 1028.3, end: 1037.3, title: "Sprache")
+        t.musicHeard(from: 1028.4, to: 1045)
+        XCTAssertEqual(t.segments, [])
+        XCTAssertEqual(t.musicStart(after: 1027), 1027)
+        _ = t.addDetected(start: 1030, end: 1041, title: "Sprache")                // erst danach gemeldet
+        XCTAssertEqual(t.segments, [])
+    }
+
+    /// Echte Moderation vor dem Song bleibt, nur der Song selbst ist ausgenommen.
+    func testTalkEndsWhereTheSongStarts() {
+        var t = tracker()
+        _ = t.addDetected(start: 396, end: 549, title: "Sprache")
+        t.musicHeard(from: 546, to: 560)
+        XCTAssertEqual(t.segments.map(\.start), [396])
+        XCTAssertEqual(t.segments.map(\.end), [546])
+        _ = t.addDetected(start: 555, end: 590, title: "Sprache")
+        XCTAssertEqual(t.segments.last?.start, 560)
+        XCTAssertEqual(t.segments.last?.end, 590)
+        XCTAssertEqual(Set(t.segments.map(\.id)).count, t.segments.count)
+    }
+
+    func testOnset() async {
+        // Zu hören ab 820 (der Song selbst begänne bei 805): Treffer, sobald 5,5 s davon im Ausschnitt liegen.
+        var checks = 0
+        let found = await SongOnset.find(from: 800, heard: 840, songStart: 805) { checks += 1; return $0 + 11.8 - 5.5 >= 820 }
+        XCTAssertEqual(found, 820, accuracy: 3)
+        XCTAssertLessThanOrEqual(checks, 6)
+        let whole = await SongOnset.find(from: 700, heard: 760, songStart: 730) { _ in true }
+        XCTAssertEqual(whole, 730)
+        let late = await SongOnset.find(from: 800, heard: 790, songStart: 780) { _ in true }
+        XCTAssertEqual(late, 790)
+    }
+}

@@ -78,6 +78,8 @@ public struct AdSegmentTracker {
     /// Alles, was am Klang als „keine Musik“ erkannt wurde. Ein errechneter Songanfang kann zu früh liegen:
     /// Werden Abschnitte danach gekürzt, bleibt die Sprache trotzdem draußen (`restoreDetected`).
     private var detected: [ClosedRange<Double>] = []
+    /// Bereiche, in denen Shazam einen Song gehört hat.
+    private var confirmedMusic: [ClosedRange<Double>] = []
     /// Zuletzt am Klang erkannter Abschnitt (für `extendDetected`).
     private var lastDetectedID: Int?
 
@@ -156,8 +158,53 @@ public struct AdSegmentTracker {
     /// Liegt er komplett in einem bekannten Abschnitt, passiert nichts.
     /// `titleChanges`: Zeiten der schon bekannten Titelwechsel, siehe `titleGap`.
     /// Beginnt er wie ein schon erkannter, wächst dieser nur: Lange Sprache wird gemeldet, während sie noch läuft.
-    public mutating func addDetected(start: Double, end detectedEnd: Double, title: String,
+    public mutating func addDetected(start: Double, end: Double, title: String,
                                      titleChanges: [Double] = []) -> [TrackerChange] {
+        Self.subtract(confirmedMusic, from: start...max(start, end)).flatMap {
+            addSpeech(start: $0.lowerBound, end: $0.upperBound, title: title, titleChanges: titleChanges)
+        }
+    }
+
+    /// Hier lief nachweislich ein Song (Shazam hat ihn davor und danach an passender Stelle gehört): Was dort nach
+    /// Sprache klang, war Gesang. Song und „keine Musik“ überschneiden sich nie.
+    public mutating func musicHeard(from start: Double, to end: Double) {
+        guard end > start else { return }
+        if let last = confirmedMusic.last, start <= last.upperBound + 0.5, end >= last.lowerBound {
+            confirmedMusic[confirmedMusic.count - 1] = min(start, last.lowerBound)...max(end, last.upperBound)
+        } else {
+            confirmedMusic.append(start...end)
+        }
+        detected = detected.flatMap { Self.subtract(confirmedMusic, from: $0) }
+        segments = segments.flatMap { segment -> [AdSegment] in
+            guard segment.title == Self.speechTitle, let end = segment.end else { return [segment] }
+            return Self.subtract(confirmedMusic, from: segment.start...end).enumerated().map { i, rest in
+                if i > 0 { nextID += 1 }
+                return AdSegment(id: i == 0 ? segment.id : nextID - 1, start: rest.lowerBound, end: rest.upperBound,
+                                 title: segment.title, detectedAt: rest.lowerBound)
+            }
+        }
+    }
+
+    static let speechTitle = "Sprache"
+
+    /// Was von `range` außerhalb von `music` übrig bleibt; Reste unter 2 s sind nur Ungenauigkeit.
+    static func subtract(_ music: [ClosedRange<Double>], from range: ClosedRange<Double>) -> [ClosedRange<Double>] {
+        var rest = [range], cut = false
+        for m in music where m.lowerBound < range.upperBound && m.upperBound > range.lowerBound {
+            cut = true
+            rest = rest.flatMap { r -> [ClosedRange<Double>] in
+                guard m.lowerBound < r.upperBound, m.upperBound > r.lowerBound else { return [r] }
+                var parts: [ClosedRange<Double>] = []
+                if m.lowerBound > r.lowerBound { parts.append(r.lowerBound...m.lowerBound) }
+                if m.upperBound < r.upperBound { parts.append(m.upperBound...r.upperBound) }
+                return parts
+            }
+        }
+        return cut ? rest.filter { $0.upperBound - $0.lowerBound >= 2 } : rest
+    }
+
+    private mutating func addSpeech(start: Double, end detectedEnd: Double, title: String,
+                                    titleChanges: [Double]) -> [TrackerChange] {
         let end = titleChanges.first { $0 > detectedEnd && $0 <= detectedEnd + Self.titleGap } ?? detectedEnd
         guard end > start else { return [] }
         detected.removeAll { $0.lowerBound == start && $0.upperBound <= detectedEnd }
@@ -245,6 +292,7 @@ public struct AdSegmentTracker {
     public mutating func prune(before time: Double) {
         segments.removeAll { ($0.end ?? .infinity) < time }
         detected.removeAll { $0.upperBound < time }
+        confirmedMusic.removeAll { $0.upperBound < time }
     }
 }
 

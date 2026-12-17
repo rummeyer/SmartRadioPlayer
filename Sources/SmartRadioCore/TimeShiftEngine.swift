@@ -239,6 +239,9 @@ public final class TimeShiftEngine: @unchecked Sendable {
         }
     }
 
+    /// Siehe `AdSegmentTracker.musicHeard`.
+    public func musicHeard(from start: Double, to end: Double) { lock.withLock { tracker.musicHeard(from: start, to: end) } }
+
     /// Siehe `AdSegmentTracker.musicStart`.
     public func musicStart(after time: Double) -> Double { lock.withLock { tracker.musicStart(after: time) } }
 

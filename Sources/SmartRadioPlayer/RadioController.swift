@@ -760,18 +760,38 @@ final class RadioController: ObservableObject {
                     }
                     if self.engine === engine { follower.stillHeard(song.track, window: low) }
                 }
-                if self.engine === engine, let song = follower.add(found, window: window, trusted: trusted) {
+                let before = follower.current
+                let new = self.engine === engine ? follower.add(found, window: window, trusted: trusted) : nil
+                // Derselbe Song an passender Stelle: Dazwischen lief er durch, auch wenn es nach Sprache klang.
+                if self.engine === engine, new == nil, let found, found.isExact, let before,
+                   before.track.isSameSong(as: found.track), abs(window - found.offset - before.start) <= SongFollower.tolerance {
+                    engine.musicHeard(from: before.lastHeard, to: window + Self.probeLength / 2)
+                }
+                if self.engine === engine, let song = new {
                     let place = try? await shazam.locate(in: engine, from: window, to: window + Self.probeLength,
                                                          earliest: min(earliest, song.firstHeard), clamp: true)
                     if self.engine === engine {
-                        let start = place?.track.isSameSong(as: song.track) == true ? place?.start : nil
+                        var start = place?.track.isSameSong(as: song.track) == true ? place?.start : nil
+                        if start == nil, found?.isExact == true {
+                            // Nicht von vorn gespielt oder eingeblendet: suchen, ab wo er zu hören ist.
+                            let shazam = shazam
+                            start = try? await SongOnset.find(from: min(earliest, song.firstHeard), heard: song.firstHeard, songStart: song.start) { time in
+                                guard let match = try await shazam.match(frames: engine.audio(from: time, to: time + Self.probeLength)) else { return false }
+                                return match.track.isSameSong(as: song.track) && abs(time - match.offset - song.start) <= SongFollower.tolerance
+                            }
+                            guard self.engine === engine else { isRecognizing = false; return }
+                        }
                         // Beim Einstieg mitten im Song beginnt er mit dem Puffer: Daraus lässt sich keine Verspätung lernen.
                         let exact = start.map { abs($0 - song.start) <= 2 } ?? false
                         let end = follower.startAfterPrevious(windowLength: Self.probeLength)
                         if start == nil, let end { assumedStarts.insert(end) }
                         // Nach Moderation oder Werbung beginnt er erst dort, spätestens aber, wo er zu hören war.
-                        let fallback = end.map { min(engine.musicStart(after: $0), max($0, song.firstHeard)) } ?? song.firstHeard
-                        if let start { skipGap(before: start) }
+                        let fallback = end.map { min(engine.musicStart(after: $0), max($0, song.firstHeard), song.firstHeard + SongOnset.lead) }
+                            ?? song.firstHeard
+                        if let start {
+                            skipGap(before: start)
+                            if found?.isExact == true { engine.musicHeard(from: start, to: window + Self.probeLength / 2) }
+                        }
                         songHeard(song.track, at: start ?? fallback, located: start != nil, exact: exact)
                     }
                 }

@@ -64,6 +64,30 @@ extension ShazamRecognizer {
     }
 }
 
+/// Sucht, ab wo ein Song zu hören ist, wenn ihn der Sender nicht von vorn spielt oder in den vorigen blendet.
+public enum SongOnset {
+    /// So genau wird gesucht.
+    static let step = 3.0
+    /// Ein Treffer braucht rund 6 s des Songs: So weit hinter dem ersten Ausschnitt mit Treffer beginnt er etwa
+    /// (gemessen: 4,8–5,8 s gehörter Song reichten). Lieber etwas zu früh als mitten im Song.
+    public static let lead = 5.0
+
+    /// `from`: frühestens dort, `heard`: dort lief er sicher. `songStart`: errechneter Anfang der Originalfassung.
+    /// `isHeard` prüft einen Ausschnitt ab der genannten Stelle.
+    public static func find(from: Double, heard: Double, songStart: Double,
+                            isHeard: (Double) async throws -> Bool) async rethrows -> Double {
+        let earliest = max(from, songStart)
+        guard heard > earliest else { return max(songStart, heard) }
+        if try await isHeard(earliest) { return earliest }
+        var (low, high) = (earliest, heard)
+        while high - low > step {
+            let middle = (low + high) / 2
+            if try await isHeard(middle) { high = middle } else { low = middle }
+        }
+        return high + lead
+    }
+}
+
 extension RecognizedTrack {
     public func isSameSong(as other: RecognizedTrack) -> Bool {
         (shazamID != nil && shazamID == other.shazamID) || (title == other.title && artist == other.artist)
