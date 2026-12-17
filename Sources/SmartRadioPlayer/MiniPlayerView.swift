@@ -10,6 +10,8 @@ struct MiniPlayerView: View {
     @AppStorage(SettingsKey.miniPlayerOnTop) private var onTop = false
     @AppStorage(SettingsKey.audioOutput) private var audioOutput = PlaybackOutput.Kind.airplay.rawValue
     @State private var hovering = LaunchOption.value("screenshotHover") == "1"
+    /// Solange das AirPlay-Menü offen ist, bleibt die Steuerung stehen: Verschwindet der Knopf, geht auch sein Menü zu.
+    @State private var airPlayMenuOpen = false
     @State private var window: NSWindow?
     static let minSide: CGFloat = 240
     @State private var titleBarInset: CGFloat = 28
@@ -32,10 +34,7 @@ struct MiniPlayerView: View {
         .clipped()
         .background(Color.black)
         .ignoresSafeArea()
-        .onHover { h in
-            withAnimation(.smooth(duration: 0.25)) { hovering = h }
-            if let window { setButtonsVisible(h, in: window) }
-        }
+        .onHover { h in if h || !airPlayMenuOpen { showControls(h) } }
         .background(WindowAccessor { w in
             if window !== w {
                 window = w
@@ -158,7 +157,11 @@ struct MiniPlayerView: View {
                     .accessibilityHidden(true)
             }
             if audioOutput == PlaybackOutput.Kind.airplay.rawValue {
-                AirPlayButton()
+                AirPlayButton { open in
+                    airPlayMenuOpen = open
+                    // Der Zeiger kann das Fenster verlassen haben, während das Menü offen war.
+                    if !open, let window { showControls(window.frame.contains(NSEvent.mouseLocation)) }
+                }
                     .frame(width: 18, height: 18)
                     .help("AirPlay und Audioausgabe")
             }
@@ -193,6 +196,11 @@ struct MiniPlayerView: View {
         let inset = w.frame.height - w.contentLayoutRect.height
         if inset >= 0, inset < 80, abs(inset - titleBarInset) > 0.5 { titleBarInset = inset }
         setButtonsVisible(hovering, in: w)
+    }
+
+    private func showControls(_ visible: Bool) {
+        withAnimation(.smooth(duration: 0.25)) { hovering = visible }
+        if let window { setButtonsVisible(visible, in: window) }
     }
 
     private func setButtonsVisible(_ visible: Bool, in w: NSWindow) {

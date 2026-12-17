@@ -831,14 +831,27 @@ extension View {
 #if os(macOS)
 /// AirPlay-/Ausgabe-Auswahl wie bei Eter (Apples Routen-Picker).
 struct AirPlayButton: NSViewRepresentable {
+    /// Meldet, wenn das Menü auf- und wieder zugeht.
+    var onMenu: (Bool) -> Void = { _ in }
+
+    final class Coordinator: NSObject, AVRoutePickerViewDelegate {
+        var onMenu: (Bool) -> Void = { _ in }
+        func routePickerViewWillBeginPresentingRoutes(_ routePickerView: AVRoutePickerView) { onMenu(true) }
+        func routePickerViewDidEndPresentingRoutes(_ routePickerView: AVRoutePickerView) { onMenu(false) }
+    }
+
+    func makeCoordinator() -> Coordinator { Coordinator() }
+
     func makeNSView(context: Context) -> AVRoutePickerView {
         let picker = AVRoutePickerView(frame: .zero)
         picker.isRoutePickerButtonBordered = false
         picker.setRoutePickerButtonColor(.secondaryLabelColor, for: .normal)
         picker.setRoutePickerButtonColor(.controlAccentColor, for: .active)
+        context.coordinator.onMenu = onMenu
+        picker.delegate = context.coordinator
         return picker
     }
 
-    func updateNSView(_ nsView: AVRoutePickerView, context: Context) {}
+    func updateNSView(_ nsView: AVRoutePickerView, context: Context) { context.coordinator.onMenu = onMenu }
 }
 #endif
