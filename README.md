@@ -18,7 +18,7 @@
 
 <p align="center">
   Internet radio for Mac, iPhone and iPad that <b>buffers ahead and skips everything that isn't music</b>:<br>
-  listen a little behind live, and when ads, jingles or talk come along, jump straight past them — without a gap.
+  listen a little behind live, and when people talk or there is no music, jump straight to the next song — without a gap.
 </p>
 
 <p align="center">

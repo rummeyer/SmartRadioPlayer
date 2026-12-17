@@ -3,8 +3,8 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
-<title>Smart Radio Player – Internetradio ohne Werbung dazwischen</title>
-<meta name="description" content="Smart Radio Player für Mac, iPhone und iPad: puffert den Sender voraus und springt über Werbung, Jingles und Moderation – ohne Lücke. Mit Shazam, Verlauf und iCloud-Abgleich.">
+<title>Smart Radio Player – Internetradio, das bei der Musik bleibt</title>
+<meta name="description" content="Smart Radio Player für Mac, iPhone und iPad: puffert den Sender voraus und überspringt, was keine Musik ist: Moderation, Nachrichten, Jingles. Mit Shazam, Verlauf und iCloud-Abgleich.">
 <meta property="og:title" content="Smart Radio Player">
 <meta property="og:description" content="Internet radio for Mac, iPhone and iPad that buffers ahead and skips everything that isn't music.">
 <meta property="og:image" content="https://rummeyer.github.io/SmartRadioPlayer/screenshot-home.png">
@@ -41,7 +41,7 @@
   .hero { text-align: center; padding: 56px 0 64px; }
   .hero .logo { width: 120px; height: 120px; filter: drop-shadow(0 8px 18px rgba(94,38,17,.25)); }
   .kicker { font: 12px var(--mono); letter-spacing: .32em; text-transform: uppercase; color: var(--soft); margin: 18px 0 8px; }
-  h1 { font-size: clamp(34px, 5.2vw, 56px); line-height: 1.08; letter-spacing: -.02em; margin: 6px auto 18px; max-width: 18ch; }
+  h1 { text-wrap: balance; font-size: clamp(34px, 5.2vw, 56px); line-height: 1.08; letter-spacing: -.02em; margin: 6px auto 18px; max-width: 18ch; }
   .lead { font-size: clamp(17px, 2vw, 20px); color: #3d3631; max-width: 46rem; margin: 0 auto 30px; }
   .cta { display: flex; gap: 14px; justify-content: center; flex-wrap: wrap; }
   .btn { display: inline-block; font: 600 13px var(--mono); letter-spacing: .14em; text-transform: uppercase; text-decoration: none; padding: 14px 22px; border: 1px solid var(--wood-dark); }
@@ -129,10 +129,10 @@
     <section class="hero">
       <img class="logo" src="icon.png" alt="Smart Radio Player">
       <p class="kicker"><span lang="de">Vorlauf · Überspringen · Shazam</span><span lang="en">Head start · skipping · Shazam</span></p>
-      <h1><span lang="de">Radio, das über die Werbung springt.</span><span lang="en">Radio that skips the ads.</span></h1>
+      <h1><span lang="de">Radio, das bei der Musik bleibt.</span><span lang="en">Radio that stays with the music.</span></h1>
       <p class="lead">
-        <span lang="de">Smart Radio Player puffert deinen Sender voraus und spielt ihn ein Stück hinter live ab. Kommen Werbung, Jingles, Nachrichten oder Moderation, springt er direkt darüber hinweg – ohne Lücke, ohne dass du etwas tun musst.</span>
-        <span lang="en">Smart Radio Player buffers your station ahead and plays it a little behind live. When ads, jingles, news or talk come along, it jumps straight past them – without a gap, and without you doing anything.</span>
+        <span lang="de">Smart Radio Player puffert deinen Sender voraus und spielt ihn ein Stück hinter live ab. Wird gesprochen oder läuft keine Musik, springt er direkt zum nächsten Song – ohne Lücke, ohne dass du etwas tun musst.</span>
+        <span lang="en">Smart Radio Player buffers your station ahead and plays it a little behind live. When people talk or there is no music, it jumps straight to the next song – without a gap, and without you doing anything.</span>
       </p>
       <div class="cta">
         <a class="btn dark" href="https://github.com/rummeyer/SmartRadioPlayer/releases/latest"><span lang="de">Für den Mac laden</span><span lang="en">Download for Mac</span></a>
@@ -163,7 +163,7 @@
           <p><span lang="de">Ist das Ende eines solchen Abschnitts schon im Puffer, springt die App dorthin. Sonst bleibt sie still, bis die Musik zurück ist.</span><span lang="en">If the end of such a section is already buffered, the app jumps there. If not, it stays quiet until the music is back.</span></p>
         </div>
       </div>
-      <p class="note"><span lang="de">Funktioniert mit MP3- und AAC-Streams. Mit einer halben Stunde Vorlauf kommst du bei etwa zehn Minuten Werbung und Moderation pro Stunde rund drei Stunden ohne Unterbrechung aus.</span><span lang="en">Works with MP3 and AAC streams. With half an hour of head start and about ten minutes of non-music an hour, you get some three hours without interruption.</span></p>
+      <p class="note"><span lang="de">Funktioniert mit MP3- und AAC-Streams. Mit einer halben Stunde Vorlauf kommst du bei etwa zehn Minuten ohne Musik pro Stunde rund drei Stunden ohne Unterbrechung aus.</span><span lang="en">Works with MP3 and AAC streams. With half an hour of head start and about ten minutes of non-music an hour, you get some three hours without interruption.</span></p>
     </section>
 
     <section id="features">
@@ -173,7 +173,7 @@
         <div class="feature">
           <span class="tag"><span lang="de">Keine Musik</span><span lang="en">No music</span></span>
           <h4><span lang="de">Aus, Stumm oder Überspringen</span><span lang="en">Off, Mute or Skip</span></h4>
-          <p><span lang="de">Du entscheidest, was bei Werbung und Moderation passiert. Eigene Regeln pro Sender, wenn ein Sender seine Pausen anders markiert.</span><span lang="en">You decide what happens during ads and talk. Rules of your own per station, for stations that mark their breaks differently.</span></p>
+          <p><span lang="de">Du entscheidest, was passiert, wenn gesprochen wird oder keine Musik läuft. Eigene Regeln pro Sender, wenn ein Sender seine Pausen anders markiert.</span><span lang="en">You decide what happens when people talk or there is no music. Rules of your own per station, for stations that mark their breaks differently.</span></p>
         </div>
         <div class="feature">
           <span class="tag">Shazam</span>
@@ -327,7 +327,7 @@
     root.lang = lang;
     document.querySelectorAll('.langs button').forEach((b) => b.setAttribute('aria-pressed', String(b.dataset.set === lang)));
     for (const [img, de] of alts) img.alt = lang === 'en' ? img.dataset.enAlt : de;
-    document.title = lang === 'en' ? 'Smart Radio Player – internet radio without the breaks' : 'Smart Radio Player – Internetradio ohne Werbung dazwischen';
+    document.title = lang === 'en' ? 'Smart Radio Player – internet radio that stays with the music' : 'Smart Radio Player – Internetradio, das bei der Musik bleibt';
   }
   let saved = null;
   try { saved = localStorage.getItem('srp-site-lang'); } catch (e) { /* private mode */ }
