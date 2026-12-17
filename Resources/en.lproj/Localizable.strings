@@ -261,7 +261,7 @@
 "Songs hinzugefügt" = "Songs Added";
 "Keine neuen Songs" = "No New Songs";
 "Das hat nicht geklappt" = "That Didn’t Work";
-"Alle verfügbaren Songs aus dem Verlauf sind schon in deiner Radio-Playlist." = "All available songs from the history are already in your radio playlist.";
+"Seit dem letzten Mal ist kein neuer Song dazugekommen." = "No new songs since the last time.";
 "Neu in deiner Radio-Playlist: %lld. Es kann einen Moment dauern, bis sie dort erscheinen." = "New in your radio playlist: %lld. They may take a moment to show up there.";
 "Nicht in deinem Apple Music verfügbar: %lld." = "Not available in your Apple Music: %lld.";
 "Danach hat Apple Music nicht mehr geantwortet. Versuche es später noch einmal, dann kommen die übrigen dazu." = "After that, Apple Music stopped responding. Try again later to add the rest.";

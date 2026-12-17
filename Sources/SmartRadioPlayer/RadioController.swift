@@ -777,7 +777,8 @@ final class RadioController: ObservableObject {
                             let shazam = shazam
                             start = try? await SongOnset.find(from: min(earliest, song.firstHeard), heard: song.firstHeard, songStart: song.start) { time in
                                 guard let match = try await shazam.match(frames: engine.audio(from: time, to: time + Self.probeLength)) else { return false }
-                                return match.track.isSameSong(as: song.track) && abs(time - match.offset - song.start) <= SongFollower.tolerance
+                                // Nur der Song zählt, nicht die Stelle darin: Bei Musik aus Schleifen nennt Shazam mal diese, mal jene.
+                                return match.track.isSameSong(as: song.track)
                             }
                             guard self.engine === engine else { isRecognizing = false; return }
                         }

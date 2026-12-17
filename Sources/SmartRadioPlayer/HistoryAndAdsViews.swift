@@ -79,7 +79,7 @@ struct HistoryView: View {
                 Label("Songs zur Playlist hinzufügen", systemImage: "text.badge.plus").font(.system(size: pt(11)))
             }
             .buttonStyle(.borderless)
-            .disabled(PlaylistExport.songIDs(radio.history).isEmpty)
+            .disabled(PlaylistExport.songs(radio.history).isEmpty)
             .help("Neue Songs zu „Meine Radio-Titel“ hinzufügen")
         }
     }
@@ -89,7 +89,7 @@ struct HistoryView: View {
     private var exportMenuItem: some View {
         if songLink == .appleMusic {
             Button("Songs zur Playlist hinzufügen") { export.add(radio.history) }
-                .disabled(export.running || PlaylistExport.songIDs(radio.history).isEmpty)
+                .disabled(export.running || PlaylistExport.songs(radio.history).isEmpty)
         }
     }
 

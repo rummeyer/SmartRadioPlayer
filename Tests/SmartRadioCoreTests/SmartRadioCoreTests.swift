@@ -947,12 +947,34 @@ final class AppleMusicPlaylistTests: XCTestCase {
                     "https://music.apple.com/us/album/lied/100?i=1",       // schon dabei
                     "https://music.apple.com/de/album/nur-album/100",
                     "https://www.shazam.com/track/3?i=3"].map { URL(string: $0)! }
-        XCTAssertEqual(AppleMusicPlaylist.songIDs(urls), ["1", "2"])
+        XCTAssertEqual(urls.compactMap(AppleMusicPlaylist.songID), ["1", "2", "1"])
     }
 
     /// Nur Neues kommt dazu; was schon einmal drin war und gelöscht wurde, bleibt draußen.
     func testMissing() {
-        XCTAssertEqual(AppleMusicPlaylist.missing(["1", "2", "3", "4"], present: ["2"], added: ["2", "3"]), ["1", "4"])
+        func heard(_ ids: String) -> [AppleMusicPlaylist.Heard] {
+            ids.enumerated().map { .init(id: String($1), date: Date(timeIntervalSince1970: Double($0))) }
+        }
+        func memory(_ added: [String], mark: Double? = nil) -> AppleMusicPlaylist.Memory {
+            .init(id: "p", created: .distantPast, added: added, mark: mark.map(Date.init(timeIntervalSince1970:)))
+        }
+        // Neue Playlist: alles, jeder Song einmal.
+        XCTAssertEqual(AppleMusicPlaylist.missing(heard("12312"), memory: nil), ["1", "2", "3"])
+        // Nur was nach der Marke lief; der gelöschte Song 2 kommt auch dann nicht wieder, wenn er noch einmal läuft.
+        XCTAssertEqual(AppleMusicPlaylist.missing(heard("1234251"), memory: memory(["1", "2", "3"], mark: 2)), ["4", "5"])
+        // Vor der Marke nie nachtragen, auch wenn die App den Song nicht kennt (gelöscht, bevor sie ihn sich gemerkt hat).
+        XCTAssertEqual(AppleMusicPlaylist.missing(heard("91234"), memory: memory(["3"], mark: 3)), ["4"])
+        // Ohne Marke (ältere Version): ab dem jüngsten Song, der schon drin war.
+        XCTAssertEqual(AppleMusicPlaylist.missing(heard("91234"), memory: memory(["1", "3"])), ["4"])
+        // Zweites Gerät: Sein Verlauf zählt ganz, außer was schon drin ist.
+        XCTAssertEqual(AppleMusicPlaylist.missing(heard("9123"), memory: memory(["1", "3"]), isFirstTime: true), ["9", "2"])
+        XCTAssertEqual(AppleMusicPlaylist.mark(heard("1234"), memory: memory(["1", "3"])), Date(timeIntervalSince1970: 2))
+    }
+
+    /// Gespeichertes aus 1.2.25–1.2.27 bleibt lesbar.
+    func testOldMemoryWithoutMark() throws {
+        let old = Data(#"{"id":"p.1","created":0,"added":["1"]}"#.utf8)
+        XCTAssertEqual(try JSONDecoder().decode(AppleMusicPlaylist.Memory.self, from: old).mark, nil)
     }
 
     func testBatches() {
@@ -1008,6 +1030,9 @@ final class SongStartTests: XCTestCase {
         let found = await SongOnset.find(from: 800, heard: 840, songStart: 805) { checks += 1; return $0 + 11.8 - 5.5 >= 820 }
         XCTAssertEqual(found, 820, accuracy: 3)
         XCTAssertLessThanOrEqual(checks, 6)
+        // Gemessen auf Beats Radio („Drive“ nach der Werbung): Treffer ab dem Ausschnitt bei 1368,7.
+        let drive = await SongOnset.find(from: 1290.5, heard: 1398, songStart: 1290.5) { $0 >= 1368.7 }
+        XCTAssertEqual(drive, 1374, accuracy: 3)
         let whole = await SongOnset.find(from: 700, heard: 760, songStart: 730) { _ in true }
         XCTAssertEqual(whole, 730)
         let late = await SongOnset.find(from: 800, heard: 790, songStart: 780) { _ in true }

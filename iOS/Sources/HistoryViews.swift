@@ -55,7 +55,7 @@ struct PhoneHistoryView: View {
                             Button { export.add(radio.history) } label: {
                                 Label("Songs zur Playlist hinzufügen", systemImage: "text.badge.plus")
                             }
-                            .disabled(export.running || PlaylistExport.songIDs(radio.history).isEmpty)
+                            .disabled(export.running || PlaylistExport.songs(radio.history).isEmpty)
                         }
                         Button("Verlauf leeren", role: .destructive) { radio.clearHistory() }
                     } label: { Image(systemName: "ellipsis.circle") }

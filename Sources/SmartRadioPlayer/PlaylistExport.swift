@@ -14,8 +14,10 @@ final class PlaylistExport: ObservableObject {
     private static let names = ["Meine Radio-Titel", "My Radio Songs"]
 
     /// Songs mit Apple-Music-Link, in der Reihenfolge, in der sie liefen.
-    static func songIDs(_ history: [HistoryItem]) -> [String] {
-        AppleMusicPlaylist.songIDs(history.reversed().compactMap { $0.track?.appleMusicURL })
+    static func songs(_ history: [HistoryItem]) -> [AppleMusicPlaylist.Heard] {
+        history.reversed().compactMap { item in
+            item.track?.appleMusicURL.flatMap(AppleMusicPlaylist.songID).map { .init(id: $0, date: item.date) }
+        }
     }
 
     func add(_ history: [HistoryItem]) {
@@ -26,14 +28,14 @@ final class PlaylistExport: ObservableObject {
         let name = String(localized: "Meine Radio-Titel")
         Task {
             do {
-                let outcome = try await AppleMusicPlaylist.add(songIDs: Self.songIDs(history),
+                let outcome = try await AppleMusicPlaylist.add(songs: Self.songs(history),
                                                                names: [name] + Self.names.filter { $0 != name },
                                                                description: String(localized: "Im Radio gehört mit Smart Radio Player"),
                                                                memory: memory)
                 defaults.set(try? JSONEncoder().encode(outcome.memory), forKey: Self.memoryKey)
                 heading = outcome.added == 0 ? "Keine neuen Songs" : "Songs hinzugefügt"
                 result = outcome.added == 0
-                    ? String(localized: "Alle verfügbaren Songs aus dem Verlauf sind schon in deiner Radio-Playlist.")
+                    ? String(localized: "Seit dem letzten Mal ist kein neuer Song dazugekommen.")
                     : String(localized: "Neu in deiner Radio-Playlist: \(outcome.added). Es kann einen Moment dauern, bis sie dort erscheinen.")
                 if outcome.unavailable > 0 {
                     result += " " + String(localized: "Nicht in deinem Apple Music verfügbar: \(outcome.unavailable).")

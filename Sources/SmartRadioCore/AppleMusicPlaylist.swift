@@ -27,18 +27,31 @@ public enum AppleMusicPlaylist {
         return id
     }
 
-    /// Katalognummern in der Reihenfolge der Links, jede nur einmal.
-    public static func songIDs(_ urls: [URL]) -> [String] {
-        var seen = Set<String>()
-        return urls.compactMap(songID).filter { seen.insert($0).inserted }
+    /// Ein gehörter Song.
+    public struct Heard: Equatable, Sendable {
+        public let id: String
+        public let date: Date
+        public init(id: String, date: Date) {
+            self.id = id
+            self.date = date
+        }
     }
 
     /// Die Playlist vom letzten Mal, zum Merken in den Einstellungen.
     public struct Memory: Codable, Equatable, Sendable {
         public var id: String
         public var created: Date
-        /// Schon hinzugefügte Songs: Wer einen davon aus der Playlist löscht, will ihn nicht wiederhaben.
+        /// Alle Songs, die je in der Playlist waren: Wer einen davon löscht, will ihn nicht wiederhaben.
         public var added: [String]
+        /// Bis hierhin ist der Verlauf erledigt: Nur danach gehörte Songs kommen noch dazu.
+        public var mark: Date?
+
+        public init(id: String, created: Date, added: [String], mark: Date? = nil) {
+            self.id = id
+            self.created = created
+            self.added = added
+            self.mark = mark
+        }
     }
 
     public struct Outcome: Sendable {
@@ -49,9 +62,10 @@ public enum AppleMusicPlaylist {
         public var complete = true
     }
 
-    /// Fügt der Playlist die Songs hinzu, die noch fehlen; gibt es sie nicht, wird sie angelegt.
+    /// Fügt der Playlist die Songs hinzu, die seit dem letzten Mal gehört wurden; gibt es sie nicht, wird sie angelegt.
+    /// - Parameter songs: der Verlauf, ältester Song zuerst.
     /// - Parameter names: Der erste Name gilt beim Anlegen, gefunden wird sie unter jedem (z. B. vom iPhone in anderer Sprache).
-    public static func add(songIDs: [String], names: [String], description: String, memory: Memory?) async throws -> Outcome {
+    public static func add(songs: [Heard], names: [String], description: String, memory: Memory?) async throws -> Outcome {
         guard await MusicAuthorization.request() == .authorized else { throw Failure.notAuthorized }
         guard try await MusicSubscription.current.hasCloudLibraryEnabled else { throw Failure.noLibrary }
 
@@ -62,8 +76,12 @@ public enum AppleMusicPlaylist {
         } else if let id = try await find(names) {
             playlist = Memory(id: id, created: .distantPast, added: [])
         }
-        if let playlist { present = try await tracks(of: playlist.id) }
-        let wanted = missing(songIDs, present: present, added: playlist?.added ?? [])
+        if let id = playlist?.id {
+            present = try await tracks(of: id)
+            let known = Set(playlist?.added ?? [])
+            playlist?.added += present.filter { !known.contains($0) }
+        }
+        let wanted = missing(songs, memory: playlist, isFirstTime: memory?.id != playlist?.id)
 
         // Eine einzige unbekannte Nummer ließe die ganze Anfrage scheitern: nur nehmen, was es im eigenen Land gibt.
         let country = try await MusicDataRequest.currentCountryCode
@@ -94,12 +112,24 @@ public enum AppleMusicPlaylist {
             outcome.added += ids.count
             outcome.memory.added += ids
         }
+        // Nach einem Abbruch bleibt die Marke stehen, damit die übrigen beim nächsten Mal dazukommen.
+        if outcome.complete { outcome.memory.mark = mark(songs, memory: outcome.memory) }
         return outcome
     }
 
-    static func missing(_ ids: [String], present: [String], added: [String]) -> [String] {
-        let have = Set(present).union(added)
-        return ids.filter { !have.contains($0) }
+    /// Songs nach der Marke, die noch nie in der Playlist waren, jeder nur einmal.
+    /// Fehlt die Marke (Playlist aus Version 1.2.25–1.2.27), gilt der jüngste Song, der schon drin war.
+    /// `isFirstTime`: Dieses Gerät hat noch nichts beigetragen, also zählt sein ganzer Verlauf.
+    static func missing(_ songs: [Heard], memory: Memory?, isFirstTime: Bool = false) -> [String] {
+        let start = memory.flatMap { isFirstTime ? nil : $0.mark ?? mark(songs, memory: $0) } ?? .distantPast
+        var seen = Set(memory?.added ?? [])
+        return songs.filter { $0.date > start }.map(\.id).filter { seen.insert($0).inserted }
+    }
+
+    /// Wann der jüngste Song gehört wurde, der schon in der Playlist war; nie vor der bisherigen Marke.
+    static func mark(_ songs: [Heard], memory: Memory) -> Date? {
+        let added = Set(memory.added)
+        return (songs.filter { added.contains($0.id) }.map(\.date) + [memory.mark].compactMap { $0 }).max()
     }
 
     private static func exists(_ memory: Memory) async throws -> Bool {
