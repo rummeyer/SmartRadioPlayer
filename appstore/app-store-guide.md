@@ -1,30 +1,40 @@
 # App Store release, step by step
 
-For **Smart Radio Player on iPhone and iPad**, version 1.2.23 (32). Checked against Apple's help pages on December 17, 2026.
+For **Smart Radio Player on iPhone and iPad**, version 1.2.23 (32), as a paid app for **€0.99**, one-time. Checked against Apple's help pages on December 17, 2026.
 
 Every grey box is one field: copy it as it is. Menu names are those of the English App Store Connect; small differences are possible.
 
-You need the role *Account Holder* or *Admin* in the team of Rummeyer Consulting GmbH.
+You need the role *Account Holder* in the team of Rummeyer Consulting GmbH: only that role can sign the contract for paid apps.
 
 ## Before you start: three decisions
 
-1. **Rights to the stations.** Apple asks whether you have the rights to the third-party content your app shows (step 4). The app ships without stations and only plays public streams the user picks, as other radio apps do. Whether that is enough in the countries you choose is for you to decide, if in doubt with a lawyer. It is also the likeliest reason for questions from App Review, together with skipping the ads (guidelines 5.2.2 and 5.2.3). The review notes in step 10 address both openly.
-2. **Your contact details become public.** A GmbH offering an app in the EU will normally be a *trader*. Apple then shows address, phone number and email on the product page (step 2). Pick a phone number you are happy to publish.
+1. **Rights to the stations.** Apple asks whether you have the rights to the third-party content your app shows (step 4). The app ships without stations and only plays public streams the user picks, as other radio apps do. Whether that is enough in the countries you choose is for you to decide, if in doubt with a lawyer. It is also the likeliest reason for questions from App Review, together with skipping the ads (guidelines 5.2.2 and 5.2.3). The review notes in step 10 address both openly. **Charging money makes this point weightier**: guideline 5.2.2 names apps that monetize access to a third-party service, and some stations allow only non-commercial use of their streams. You charge for the player, not for the programs, and the texts below say so.
+2. **Your contact details become public.** A GmbH selling an app in the EU is a *trader*. Apple then shows address, phone number and email on the product page (step 2). Pick a phone number you are happy to publish.
 3. **Countries.** Suggestion: all except *China mainland*, where many apps need a local filing number (ICP). Starting with Germany, Austria and Switzerland only is also fine; you can add countries at any time.
 
 ## Step 1: Test the build
 
 Install build 32 from TestFlight on a real iPhone, and an iPad if you have one. Check: add a station, play, lock the screen, drag within a song, AirPods or car, a phone call, flight mode and back.
 
-## Step 2: Agreements and EU status
+## Step 2: Contract, bank, tax and EU status
 
-[App Store Connect](https://appstoreconnect.apple.com) → **Business**
+[App Store Connect](https://appstoreconnect.apple.com) → **Business**. Do this first: without it the app can only be offered for free, and Apple checks some of it by hand.
 
-1. **Agreements**: the *Free Apps* agreement must be *Active*. The one for paid apps is not needed.
-2. Scroll to **Compliance → Digital Services Act**. If it is not complete: **Complete Compliance Requirements** → *This is a trader account*.
-3. Enter address, phone number and email, confirm both codes and upload a document with the company's name and address, such as a current extract from the commercial register.
+1. **Paid Apps Agreement**: tab **Agreements** → row *Paid Apps* → **View and Agree to Terms**. Accepting cannot be undone.
+2. **Bank account**: **Bank Accounts → Add Bank Account** → Germany. Enter the IBAN of the GmbH and the account holder exactly as the bank has it. The account must belong to Rummeyer Consulting GmbH.
+3. **Tax forms**: **Tax Forms → Add Tax Info**. Apple requires a US form from every seller. A few questions lead to the right one; for a German GmbH that is normally *W-8BEN-E*. After sending it, you can only change it through Apple, so have your tax adviser look at it if unsure.
+4. **Other tax details**: if the page asks for more, such as the VAT ID or details for the EU rule *DAC7*, fill that in as well.
+5. **EU status**: **Compliance → Digital Services Act → Complete Compliance Requirements** → *This is a trader account*. Enter address, phone number and email, confirm both codes and upload a document with the company's name and address, such as a current extract from the commercial register.
 
-Do this first: Apple checks the document, and without it the app cannot appear in the EU.
+Go on when *Paid Apps* shows as *Active*.
+
+**Lower commission:** enroll in the [App Store Small Business Program](https://developer.apple.com/app-store/small-business-program/) after signing. Apple then keeps 15 % instead of 30 %, for developers with up to 1 million US dollars in proceeds a year. It does not happen by itself, and starts 15 days after the end of Apple's fiscal month in which you are accepted, so enroll before the release. Per sale in Germany, roughly:
+
+| | 30 % | 15 % |
+|---|---|---|
+| Customer pays | €0.99 | €0.99 |
+| Without 19 % VAT (Apple pays it) | €0.83 | €0.83 |
+| You receive | about €0.58 | about €0.71 |
 
 ## Step 3: Open the app and add the second language
 
@@ -66,7 +76,7 @@ Internet radio, buffered ahead
 | License agreement | Apple's standard agreement |
 | Content rights | *Yes*, it accesses third-party content, and you have the rights (see decision 1) |
 
-**Digital Goods and Services**, if the section appears: *Can customers consume digital goods and services in this app?* → **No**. The app sells and unlocks nothing. Read the question before you save: the answer for the EU is locked for 12 months.
+**Digital Goods and Services**, if the section appears: *Can customers consume digital goods and services in this app?* → **No**. The app itself costs money, but inside it nothing is sold or unlocked. Read the question before you save: the answer for the EU is locked for 12 months.
 
 ## Step 5: Age rating
 
@@ -105,9 +115,14 @@ Why this fits: you run no server and the app contains no analytics or advertisin
 
 ## Step 8: Pricing and Availability
 
+**Price Schedule → Add Pricing**
+
+1. Base country: **Germany**
+2. Price: **€0.99** → **Next**. If it is not in the list, click *See Additional Prices*.
+3. Apple suggests prices for all other countries. Leave them as they are → **Next → Confirm**. Apple then adjusts them to exchange rates and taxes; the price in Germany stays.
+
 | Field | Choose |
 |---|---|
-| Price | 0.00 (free) |
 | Tax category | leave as it is |
 | Availability | see decision 3 |
 | iPhone and iPad apps on Mac (Apple silicon) | **off**: there is a separate Mac app with the same bundle ID, and the two would get in each other's way |
@@ -172,6 +187,7 @@ DEINE SENDER
 • Auf dem iPad mit großer Oberfläche, im Vollbild oder im Fenster
 
 PRIVAT
+• Einmal kaufen: kein Abo, keine In-App-Käufe
 • Kein Konto, keine eigene Werbung, kein Tracking
 • Der Puffer liegt im Arbeitsspeicher (höchstens 2 Stunden) und ist nach dem Beenden weg. Aufnehmen oder Speichern ist nicht möglich
 
@@ -224,6 +240,7 @@ WHEREVER YOU LISTEN
 • A large layout on iPad, full screen or in a window
 
 PRIVATE
+• Buy once: no subscription, no in-app purchases
 • No account, no ads of our own, no tracking
 • The buffer lives in memory (2 hours at most) and is gone when you quit. Nothing can be recorded or saved
 
@@ -272,7 +289,7 @@ WHAT THE APP DOES
 Smart Radio Player plays public internet radio stations that the user adds, either from the open directory radio-browser.info or by entering a stream address. It ships with no stations. The stream is buffered in memory (time shift), so the user can pause, go back, and skip talk and commercials that are already in the buffer.
 
 NO RECORDING OR DOWNLOADING
-The buffer is limited to 2 hours, is never written to a file, and is gone when the app closes or the station changes. Nothing can be saved, converted, exported or shared. The stream is played directly from the station's own public server. We do not host, re-stream or sell any content. The app is free and has no ads, purchases or accounts.
+The buffer is limited to 2 hours, is never written to a file, and is gone when the app closes or the station changes. Nothing can be saved, converted, exported or shared. The stream is played directly from the station's own public server. We do not host, re-stream or sell any content. The one-time price of the app is for the player software; access to the stations is not sold, and the same streams are publicly available free of charge. There are no ads, in-app purchases, subscriptions or accounts.
 
 HOW TO TEST
 1. Open Add (iPad: Add Station), search for any station, for example "jazz", and tap the plus button.
@@ -293,7 +310,7 @@ Songs are identified with ShazamKit from the buffered stream. The microphone is 
 ## Step 11: Release and submit
 
 1. **App Store Version Release** → *Manually release this version*. After approval you choose the moment yourself.
-2. **Save**, then **Add for Review** at the top right. If something is missing, it is listed in red.
+2. **Save**, then **Add for Review** at the top right. If something is missing, it is listed in red. If the price is refused, the Paid Apps Agreement is not active yet (step 2).
 3. Open **Draft Submissions** at the bottom right and click **Submit for Review**. Only now does it go to Apple.
 
 *What's New* does not exist for a first version. *Accessibility* and *app previews* are optional; leave them empty.
@@ -305,7 +322,7 @@ Answer in **App Review** in the sidebar; often no new build is needed. Use these
 **About rights to the stations (5.2.2 / 5.2.3)**
 
 ```text
-Smart Radio Player does not provide, host or re-stream any content and ships without stations. The user chooses publicly available internet radio streams, which are played directly from the broadcaster's own server, as in a web browser or any other internet radio app. Station search uses radio-browser.info, an open community directory with a public API. The app cannot save, convert, download, export or share audio: the stream is only held in memory for time-shifted listening and is discarded when the app closes or the station changes. If a broadcaster objects to being playable in the app, we will exclude its stream.
+Smart Radio Player does not provide, host or re-stream any content and ships without stations. The user chooses publicly available internet radio streams, which are played directly from the broadcaster's own server, as in a web browser or any other internet radio app. Station search uses radio-browser.info, an open community directory with a public API. The app cannot save, convert, download, export or share audio: the stream is only held in memory for time-shifted listening and is discarded when the app closes or the station changes. The one-time price pays for the player software, not for access to any station. If a broadcaster objects to being playable in the app, we will exclude its stream.
 ```
 
 **About skipping ads**
@@ -317,6 +334,12 @@ Skipping works like fast-forwarding in any time-shift player: it moves the playb
 ## Step 13: Going live
 
 1. When the status is *Pending Developer Release*, click **Release This Version**. It can take up to a day until it shows everywhere.
-2. Tell Claude the App Store link. The website still says "Not in the App Store yet" and the README "There is no App Store version"; both then need the link.
+2. Tell Claude the App Store link. The website still says "Not in the App Store yet" and "Free, no account, no ads", and the README "There is no App Store version". The Mac app stays free, so the website has to tell the two apart.
+
+**Good to know**
+- You can change the price at any time, without a new version. Whoever has bought the app keeps it.
+- TestFlight stays free for your testers, and a build there runs for 90 days.
+- The source code is public under the MIT license. Anyone with Xcode can still build the iPhone app for free, or publish an app of their own from it. To prevent that for future versions, change the license or make the repository private before the release.
+- Apple pays out monthly, and only above a minimum amount, which depends on country and currency.
 
 Later versions need a new build, the version number and a *What's New* text. Everything else stays filled in.

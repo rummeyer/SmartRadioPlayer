@@ -225,7 +225,7 @@ The iPad has the window of the Mac app, sized for fingers: the same [tabs, tiles
 
 ### Installing
 
-There is no App Store version. To put it on your own iPhone:
+The app is coming soon to the App Store. Until then, or if you want to build it yourself, this puts it on your own iPhone:
 
 1. Install [XcodeGen](https://github.com/yonaskolb/XcodeGen) (`brew install xcodegen`).
 2. Set `DEVELOPMENT_TEAM` (and, if needed, `PRODUCT_BUNDLE_IDENTIFIER`) in `iOS/project.yml` to your own team. For Shazam, the bundle identifier needs the ShazamKit service, as described under [Shazam](#shazam).
