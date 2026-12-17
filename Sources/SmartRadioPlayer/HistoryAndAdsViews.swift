@@ -52,7 +52,7 @@ struct HistoryView: View {
                         HStack {
                             Text("Gespielt")
                             Spacer()
-                            playlistButton
+                            if songLink == .appleMusic { playlistButton }
                         }
                     }
                 }
@@ -76,17 +76,21 @@ struct HistoryView: View {
             ProgressView().controlSize(.small)
         } else {
             Button { export.add(radio.history) } label: {
-                Label("Zur Playlist hinzufügen", systemImage: "text.badge.plus").font(.system(size: pt(11)))
+                Label("Songs zur Playlist hinzufügen", systemImage: "text.badge.plus").font(.system(size: pt(11)))
             }
             .buttonStyle(.borderless)
             .disabled(PlaylistExport.songIDs(radio.history).isEmpty)
-            .help("Neue Songs zu „Meine Radio-Titel“ in Apple Music hinzufügen")
+            .help("Neue Songs zu „Meine Radio-Titel“ hinzufügen")
         }
     }
 
+    /// Nur mit Apple Music als Musik-App: Die Playlist liegt dort.
+    @ViewBuilder
     private var exportMenuItem: some View {
-        Button("Songs zur Apple-Music-Playlist hinzufügen") { export.add(radio.history) }
-            .disabled(export.running || PlaylistExport.songIDs(radio.history).isEmpty)
+        if songLink == .appleMusic {
+            Button("Songs zur Playlist hinzufügen") { export.add(radio.history) }
+                .disabled(export.running || PlaylistExport.songIDs(radio.history).isEmpty)
+        }
     }
 
     private var playedRows: some View {

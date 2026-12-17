@@ -34,7 +34,7 @@ final class PlaylistExport: ObservableObject {
                 heading = outcome.added == 0 ? "Keine neuen Songs" : "Songs hinzugefügt"
                 result = outcome.added == 0
                     ? String(localized: "Alle verfügbaren Songs aus dem Verlauf sind schon in deiner Radio-Playlist.")
-                    : String(localized: "Neu in deiner Radio-Playlist in Apple Music: \(outcome.added). Es kann einen Moment dauern, bis sie dort erscheinen.")
+                    : String(localized: "Neu in deiner Radio-Playlist: \(outcome.added). Es kann einen Moment dauern, bis sie dort erscheinen.")
                 if outcome.unavailable > 0 {
                     result += " " + String(localized: "Nicht in deinem Apple Music verfügbar: \(outcome.unavailable).")
                 }

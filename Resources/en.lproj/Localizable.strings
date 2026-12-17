@@ -254,16 +254,15 @@
 "Datenschutz" = "Privacy Policy";
 
 /* Playlist in Apple Music */
-"Zur Playlist hinzufügen" = "Add to Playlist";
-"Songs zur Apple-Music-Playlist hinzufügen" = "Add Songs to Apple Music Playlist";
-"Neue Songs zu „Meine Radio-Titel“ in Apple Music hinzufügen" = "Add new songs to “My Radio Songs” in Apple Music";
+"Songs zur Playlist hinzufügen" = "Add Songs to Playlist";
+"Neue Songs zu „Meine Radio-Titel“ hinzufügen" = "Add new songs to “My Radio Songs”";
 "Meine Radio-Titel" = "My Radio Songs";
 "Im Radio gehört mit Smart Radio Player" = "Heard on the radio with Smart Radio Player";
 "Songs hinzugefügt" = "Songs Added";
 "Keine neuen Songs" = "No New Songs";
 "Das hat nicht geklappt" = "That Didn’t Work";
 "Alle verfügbaren Songs aus dem Verlauf sind schon in deiner Radio-Playlist." = "All available songs from the history are already in your radio playlist.";
-"Neu in deiner Radio-Playlist in Apple Music: %lld. Es kann einen Moment dauern, bis sie dort erscheinen." = "New in your radio playlist in Apple Music: %lld. They may take a moment to show up there.";
+"Neu in deiner Radio-Playlist: %lld. Es kann einen Moment dauern, bis sie dort erscheinen." = "New in your radio playlist: %lld. They may take a moment to show up there.";
 "Nicht in deinem Apple Music verfügbar: %lld." = "Not available in your Apple Music: %lld.";
 "Danach hat Apple Music nicht mehr geantwortet. Versuche es später noch einmal, dann kommen die übrigen dazu." = "After that, Apple Music stopped responding. Try again later to add the rest.";
 "Die App darf nicht auf Apple Music zugreifen. Erlaube es in den Systemeinstellungen unter Datenschutz & Sicherheit → Medien & Apple Music." = "The app may not access Apple Music. Allow it in the system settings under Privacy & Security → Media & Apple Music.";

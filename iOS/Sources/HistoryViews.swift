@@ -51,10 +51,12 @@ struct PhoneHistoryView: View {
             .toolbar {
                 ToolbarItem(placement: .topBarTrailing) {
                     Menu {
-                        Button { export.add(radio.history) } label: {
-                            Label("Songs zur Apple-Music-Playlist hinzufügen", systemImage: "text.badge.plus")
+                        if songLink == .appleMusic {
+                            Button { export.add(radio.history) } label: {
+                                Label("Songs zur Playlist hinzufügen", systemImage: "text.badge.plus")
+                            }
+                            .disabled(export.running || PlaylistExport.songIDs(radio.history).isEmpty)
                         }
-                        .disabled(export.running || PlaylistExport.songIDs(radio.history).isEmpty)
                         Button("Verlauf leeren", role: .destructive) { radio.clearHistory() }
                     } label: { Image(systemName: "ellipsis.circle") }
                 }
