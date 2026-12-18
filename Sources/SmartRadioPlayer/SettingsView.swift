@@ -132,12 +132,17 @@ private struct GeneralSettings: View {
                 Text("Erkennt Sprache direkt auf dem Mac, auch wenn der Sender den Songtitel stehen lässt.")
                     .font(.caption).foregroundStyle(.secondary)
 
-                Picker(selection: $radio.cutMargin) {
+                Picker(selection: $radio.cutMargin.songStart) {
                     CutMarginOptions()
                 } label: {
-                    Label("Sicherheitsabstand", systemImage: "scissors")
+                    Label("Sicherheitsabstand am Songanfang", systemImage: "scissors")
                 }
-                Text("Schneidet vor und nach Werbung und Moderation etwas mehr weg. Dafür kann ein Song kurz angeschnitten sein.")
+                Picker(selection: $radio.cutMargin.songEnd) {
+                    CutMarginOptions()
+                } label: {
+                    Label("Sicherheitsabstand am Songende", systemImage: "scissors")
+                }
+                Text("Schneidet um Werbung und Moderation etwas mehr weg. Läuft über dem Anfang der Songs noch ein Jingle, hilft dort ein größerer Wert.")
                     .font(.caption).foregroundStyle(.secondary)
             }
 

@@ -302,19 +302,62 @@ public enum PlaybackDecision: Equatable, Sendable {
     case jump(to: Double)
 }
 
+/// Sicherheitsabstand in Sekunden, um den jeder Abschnitt ohne Musik verlängert wird.
+public struct CutMargin: Equatable, Sendable {
+    /// Davor: So viel vom Ende des vorigen Songs entfällt.
+    public var songEnd: Double
+    /// Danach: So viel vom Anfang des nächsten Songs entfällt, etwa ein Jingle über dem Intro.
+    public var songStart: Double
+
+    public init(songEnd: Double = 0, songStart: Double = 0) {
+        self.songEnd = songEnd
+        self.songStart = songStart
+    }
+}
+
 public enum SkipPolicy {
     /// - Überspringen: Ist das Ende des Blocks bereits gepuffert, direkt dorthin springen,
     ///   sonst stumm warten, bis das Ende eintrifft (dann Sprung).
     /// - Stumm: im Block stummschalten.
-    /// `margin`: Sicherheitsabstand in Sekunden, um den jeder Block vorn und hinten verlängert wird.
     public static func decide(time: Double, segments: [AdSegment], liveTime: Double,
-                              mode: SkipMode, safetyMargin: Double = 1.5, margin: Double = 0) -> PlaybackDecision {
+                              mode: SkipMode, safetyMargin: Double = 1.5, margin: CutMargin = CutMargin()) -> PlaybackDecision {
         guard mode != .off, let segment = segments.first(where: {
-            time >= $0.start - margin && time < ($0.end ?? .infinity) + margin
+            time >= $0.start - margin.songEnd && time < ($0.end ?? .infinity) + margin.songStart
         }) else { return .play }
-        if mode == .skip, let end = segment.end.map({ $0 + margin }), end <= liveTime - safetyMargin {
+        if mode == .skip, let end = segment.end.map({ $0 + margin.songStart }), end <= liveTime - safetyMargin {
             return .jump(to: end)
         }
         return .mute
+    }
+
+    /// Stelle, die `delta` Sekunden von `time` entfernt liegt, wenn die `gaps` nicht mitzählen.
+    static func move(from time: Double, by delta: Double, gaps: [(start: Double, end: Double)]) -> Double {
+        // Überlappende Lücken zusammenfassen, sonst zählte eine in der anderen als Musik dazwischen.
+        var merged: [(start: Double, end: Double)] = []
+        for gap in gaps.sorted(by: { $0.start < $1.start }) {
+            if let last = merged.last, gap.start <= last.end {
+                merged[merged.count - 1].end = max(last.end, gap.end)
+            } else {
+                merged.append(gap)
+            }
+        }
+        var position = time
+        var rest = abs(delta)
+        if delta < 0 {
+            for gap in merged.reversed() where gap.start < position {
+                let music = max(0, position - gap.end)
+                if music >= rest { break }
+                rest -= music
+                position = gap.start
+            }
+            return position - rest
+        }
+        for gap in merged where gap.end > position {
+            let music = max(0, gap.start - position)
+            if music > rest { break }
+            rest -= music
+            position = gap.end
+        }
+        return position + rest
     }
 }

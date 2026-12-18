@@ -14,17 +14,16 @@ struct PhoneHistoryView: View {
                 if !upcoming.isEmpty {
                     Section("Im Vorlauf") {
                         ForEach(upcoming) { event in
-                            let parts = splitStreamTitle(event.title)
+                            let song = radio.song(at: event.time)
                             Button { radio.jump(to: event.time) } label: {
                                 HStack(spacing: 12) {
-                                    Image(systemName: "play.circle").font(.title2).foregroundStyle(.secondary)
-                                        .frame(width: 66)
+                                    Artwork(url: song?.artworkURL, size: 66, corner: 9)
                                     VStack(alignment: .leading, spacing: 2) {
                                         HStack(spacing: 6) {
                                             if event.time == radio.snapshot.titleEvents.last?.time { BufferingDot() }
-                                            Text(parts.main).lineLimit(1)
+                                            Text(song?.title ?? event.title).lineLimit(1)
                                         }
-                                        Text(parts.secondary ?? "").font(.caption).foregroundStyle(.secondary).lineLimit(1)
+                                        Text(song?.subtitle ?? "").font(.caption).foregroundStyle(.secondary).lineLimit(1)
                                     }
                                     Spacer()
                                     Text("in \(formatDuration(event.time - (radio.snapshot.playTime ?? 0)))")
@@ -172,8 +171,9 @@ struct SettingsView: View {
                         ForEach(SkipMode.allCases) { Text(LocalizedStringKey($0.label)).tag($0) }
                     }
                     Toggle("Moderation und Nachrichten am Klang erkennen", isOn: $detectSpeech)
-                    Picker("Sicherheitsabstand", selection: $radio.cutMargin) { CutMarginOptions() }
-                    Text("Schneidet vor und nach Werbung und Moderation etwas mehr weg. Dafür kann ein Song kurz angeschnitten sein.")
+                    Picker("Sicherheitsabstand am Songanfang", selection: $radio.cutMargin.songStart) { CutMarginOptions() }
+                    Picker("Sicherheitsabstand am Songende", selection: $radio.cutMargin.songEnd) { CutMarginOptions() }
+                    Text("Schneidet um Werbung und Moderation etwas mehr weg. Läuft über dem Anfang der Songs noch ein Jingle, hilft dort ein größerer Wert.")
                         .font(.caption).foregroundStyle(.secondary)
                     Button("Neu mit Vorlauf starten") { radio.restartWithDelay(); dismiss() }
                         .disabled(!radio.canRestartWithDelay)

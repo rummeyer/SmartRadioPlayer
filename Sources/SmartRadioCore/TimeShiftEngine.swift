@@ -131,7 +131,7 @@ public final class TimeShiftEngine: @unchecked Sendable {
     private var cursor: Int?
     private var muted = false
     private var modeValue: SkipMode
-    private var cutMarginValue = 0.0
+    private var cutMarginValue = CutMargin()
     private var skippedCount = 0
     private var skippedSeconds = 0.0
     private var skippedRanges: [ClosedRange<Double>] = []
@@ -162,7 +162,7 @@ public final class TimeShiftEngine: @unchecked Sendable {
     }
 
     /// Sicherheitsabstand vor und nach jedem Abschnitt ohne Musik (Sekunden); wirkt auch auf schon erkannte.
-    public var cutMargin: Double {
+    public var cutMargin: CutMargin {
         get { lock.withLock { cutMarginValue } }
         set { lock.withLock { cutMarginValue = newValue } }
     }
@@ -313,8 +313,8 @@ public final class TimeShiftEngine: @unchecked Sendable {
             var playable = 0.0
             var position = start
             for s in tracker.segments.sorted(by: { $0.start < $1.start }) {
-                playable += max(0, min(live, s.start - cutMarginValue) - position)
-                position = max(position, (s.end ?? .infinity) + cutMarginValue)
+                playable += max(0, min(live, s.start - cutMarginValue.songEnd) - position)
+                position = max(position, (s.end ?? .infinity) + cutMarginValue.songStart)
             }
             return playable + max(0, live - position)
         }
@@ -327,10 +327,23 @@ public final class TimeShiftEngine: @unchecked Sendable {
         }
     }
 
+    /// Nimmt ausgelieferten, aber ungehörten Ton zurück. Dazwischen übersprungene Abschnitte zählen nicht:
+    /// Sie wurden nie ausgeliefert.
     public func seek(by delta: TimeInterval) {
+        move(by: delta) { ($0.end ?? .infinity) + cutMarginValue.songStart <= buffer.liveTime - profile.safetyMargin }
+    }
+
+    /// „30 s vor/zurück“: Beim Überspringen zählt nur Musik. Sonst landete ein Sprung in einem Abschnitt ohne Musik
+    /// und es ginge gleich wieder an dessen Ende.
+    public func skip(by delta: TimeInterval) { move(by: delta) { _ in true } }
+
+    private func move(by delta: TimeInterval, leavingOut isLeftOut: (AdSegment) -> Bool) {
         lock.withLock {
             guard let c = cursor, let t = buffer.time(at: c) else { return }
-            let target = min(max(buffer.oldestTime, t + delta), buffer.liveTime)
+            let gaps = modeValue == .skip ? tracker.segments.filter(isLeftOut).map {
+                (start: $0.start - cutMarginValue.songEnd, end: ($0.end ?? .infinity) + cutMarginValue.songStart)
+            } : []
+            let target = min(max(buffer.oldestTime, SkipPolicy.move(from: t, by: delta, gaps: gaps)), buffer.liveTime)
             cursor = buffer.index(containing: target)
         }
     }

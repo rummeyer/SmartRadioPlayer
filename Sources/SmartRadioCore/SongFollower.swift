@@ -17,6 +17,9 @@ public struct SongFollower: Sendable {
         fileprivate(set) var steadyHits = 1
         /// Ab wo er gespielt wurde, siehe `begins(at:)`.
         fileprivate(set) var begin: Double?
+        /// Derselbe Song lief schon vor dem vorigen, und zwar an passender Stelle: Er war nie unterbrochen,
+        /// Shazam hat dazwischen nur eine Kopie unter fremdem Namen genannt.
+        public fileprivate(set) var resumes = false
 
         /// Ab hier lief seit dem letzten Treffer sicher Musik. Ein Ausschnitt kann schon vor dem Song beginnen:
         /// Was davor lag (Moderation), bleibt draußen, sonst wäre der Sicherheitsabstand aufgebraucht.
@@ -78,20 +81,25 @@ public struct SongFollower: Sendable {
                 pending = song
                 return nil
             }
-            previous = current
-            current = song
+            replaceCurrent(with: song)
             pending = nil
-            return song
+            return current
         }
         let song = Song(track: track, start: start, firstHeard: window, lastHeard: window, hits: 1)
         if trusted {
-            previous = current
-            current = song
+            replaceCurrent(with: song)
             pending = nil
-            return song
+            return current
         }
         pending = song
         return nil
+    }
+
+    private mutating func replaceCurrent(with song: Song) {
+        var song = song
+        song.resumes = previous.map { $0.track.isSameSong(as: song.track) && abs($0.start - song.start) <= Self.tolerance } ?? false
+        previous = current
+        current = song
     }
 
     public static let shortInterval = 5.0

@@ -29,7 +29,7 @@ struct HistoryView: View {
                     Section("Im Vorlauf") {
                         // Nächster Titel zuerst.
                         ForEach(upcoming) { event in
-                            UpcomingRow(event: event, playTime: radio.snapshot.playTime ?? 0,
+                            UpcomingRow(event: event, song: radio.song(at: event.time), playTime: radio.snapshot.playTime ?? 0,
                                         duration: radio.titleDuration(at: event.time)
                                             ?? (radio.snapshot.liveTime - event.time),
                                         buffering: event.time == radio.snapshot.titleEvents.last?.time)
@@ -115,11 +115,13 @@ struct HistoryView: View {
     }
 }
 
-/// Cover in „Im Vorlauf“ und „Gespielt“; das Symbol im Vorlauf ist gleich breit, damit die Titel bündig stehen.
+/// Cover in „Im Vorlauf“ und „Gespielt“; das Symbol für „Keine Musik“ ist gleich breit, damit die Titel bündig stehen.
 private let historyCoverSize: CGFloat = pt(60)
 
 private struct UpcomingRow: View {
     let event: TitleInfo
+    /// Von Shazam, sobald erkannt, sonst wie der Sender ihn schickt; `nil` ohne Musik.
+    let song: NowPlaying?
     let playTime: Double
     /// Länge; beim gerade gepufferten Titel die bisher gepufferte Länge.
     let duration: Double
@@ -127,19 +129,21 @@ private struct UpcomingRow: View {
     var buffering = false
 
     var body: some View {
-        let parts = event.isAd ? (main: String(localized: "Keine Musik"), secondary: Optional(event.title))
-                               : splitStreamTitle(event.title)
         HStack(spacing: 12) {
-            Image(systemName: "play.circle")
-                .font(.system(size: pt(22)))
-                .foregroundStyle(.secondary)
-                .frame(width: historyCoverSize, height: pt(40))
+            if let song {
+                ArtworkView(url: song.artworkURL, size: historyCoverSize)
+            } else {
+                Image(systemName: "play.circle")
+                    .font(.system(size: pt(22)))
+                    .foregroundStyle(.secondary)
+                    .frame(width: historyCoverSize, height: pt(40))
+            }
             VStack(alignment: .leading, spacing: 2) {
                 HStack(spacing: 6) {
                     if buffering { BufferingDot() }
-                    Text(parts.main).font(.system(size: pt(13), weight: .medium)).lineLimit(1)
+                    Text(song?.title ?? String(localized: "Keine Musik")).font(.system(size: pt(13), weight: .medium)).lineLimit(1)
                 }
-                Text(parts.secondary ?? "").font(.system(size: pt(11))).foregroundStyle(.secondary).lineLimit(1)
+                Text(song?.subtitle ?? event.title).font(.system(size: pt(11))).foregroundStyle(.secondary).lineLimit(1)
             }
             Spacer()
             Text("in \(formatDuration(event.time - playTime))")

@@ -213,6 +213,8 @@
 "Shazam: kein Treffer für die letzten Sekunden" = "Shazam: no match for the last seconds";
 "Shazam erkennt neuen Song: %@ – %@" = "Shazam recognizes a new song: %@ – %@";
 "Zu kurzer Songteil übersprungen (%@ s): %@" = "Song piece too short, skipped (%@ s): %@";
+"Falscher Name entfernt: %@ – %@ läuft weiter" = "Wrong name removed: %@ – %@ goes on";
+"Teil von „%@“: %@" = "Part of “%@”: %@";
 "Hinweis" = "Note";
 /* iPhone */
 "Verlauf" = "History";
@@ -229,8 +231,9 @@
 "Puffern fortsetzen" = "Resume Buffering";
 "Puffert … %lld von %lld s" = "Buffering… %lld of %lld s";
 "Puffert … %@ von %@" = "Buffering… %@ of %@";
-"Sicherheitsabstand" = "Safety Margin";
-"Schneidet vor und nach Werbung und Moderation etwas mehr weg. Dafür kann ein Song kurz angeschnitten sein." = "Cuts a little more before and after ads and talk. In return, a song may lose a moment at its start or end.";
+"Sicherheitsabstand am Songanfang" = "Safety Margin at Song Start";
+"Sicherheitsabstand am Songende" = "Safety Margin at Song End";
+"Schneidet um Werbung und Moderation etwas mehr weg. Läuft über dem Anfang der Songs noch ein Jingle, hilft dort ein größerer Wert." = "Cuts a little more around ads and talk. If a jingle still plays over the start of songs, a larger value there helps.";
 "Noch keine Sender" = "No Stations Yet";
 "Suche Sender im freien Verzeichnis radio-browser.info oder füge eine Stream-URL von Hand hinzu." = "Search the open directory radio-browser.info or add a stream URL by hand.";
 "Alle" = "All";

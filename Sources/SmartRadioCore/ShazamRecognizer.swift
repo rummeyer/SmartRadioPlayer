@@ -49,6 +49,17 @@ public struct RecognizedTrack: Codable, Equatable, Sendable {
         return milliseconds / 1000
     }
 
+    /// Mehrere Stücke unter einem Titel des Senders: Er benennt alle zusammen; Cover und Links bleiben die des ersten Teils.
+    /// Ohne Länge, denn die des ersten Teils gilt nicht für das Ganze.
+    public func asSuite(named streamTitle: String) -> RecognizedTrack {
+        let station = splitStreamTitle(streamTitle)
+        var track = self
+        track.title = station.main
+        track.artist = station.secondary ?? artist
+        track.duration = nil
+        return track
+    }
+
     /// Überwiegend Buchstaben, die nicht zur lateinischen Schrift gehören.
     static func isForeignScript(_ text: String) -> Bool {
         let letters = text.unicodeScalars.filter(\.properties.isAlphabetic)
@@ -116,6 +127,11 @@ public final class ShazamRecognizer: @unchecked Sendable {
             return nil
         }
     }
+}
+
+/// Kündigt der Sender mehrere Stücke als eines an („Filmsuite“, „Medley“)?
+public func isSuite(_ streamTitle: String) -> Bool {
+    streamTitle.range(of: #"(suite|medley|potpourri)\b"#, options: [.regularExpression, .caseInsensitive]) != nil
 }
 
 /// "Komponist - Werk" → (Werk, Komponist)

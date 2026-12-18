@@ -291,7 +291,7 @@ final class DetectionTests: XCTestCase {
     func testCutMarginWidensBothEnds() {
         let segments = [AdSegment(id: 1, start: 100, end: 200, title: "x", detectedAt: 100)]
         func d(_ t: Double, live: Double = 1000, _ m: SkipMode = .skip) -> PlaybackDecision {
-            SkipPolicy.decide(time: t, segments: segments, liveTime: live, mode: m, safetyMargin: 1, margin: 2)
+            SkipPolicy.decide(time: t, segments: segments, liveTime: live, mode: m, safetyMargin: 1, margin: CutMargin(songEnd: 2, songStart: 2))
         }
         XCTAssertEqual(d(97.9), .play)
         XCTAssertEqual(d(98), .jump(to: 202))
@@ -409,6 +409,21 @@ final class EngineTests: XCTestCase {
         var swr = TitleDelay()
         for x in [8.7, 18.7, 5.1] { swr.add(x) }
         XCTAssertNil(swr.estimate)
+    }
+
+    /// Gemessen: Mitten in „For the Love of a Princess“ nannte Shazam zweimal eine Kopie unter fremdem Namen.
+    func testSameSongGoesOnAfterAFalseName() throws {
+        var f = SongFollower()
+        for w in stride(from: 2560.0, through: 2735, by: 25) { _ = f.add(match("Princess", w - 2557.7, duration: 243.8), window: w, trusted: true) }
+        XCTAssertNil(f.add(match("Seguridad", 499, duration: 542), window: 2742))
+        XCTAssertEqual(f.add(match("Seguridad", 509, duration: 542), window: 2752)?.resumes, false)
+        XCTAssertNil(f.add(match("Princess", 2760.4 - 2557.6, duration: 243.8), window: 2760.4))
+        XCTAssertEqual(f.add(match("Princess", 2771 - 2557.6, duration: 243.8), window: 2771)?.resumes, true)
+        // Noch einmal von vorn gespielt ist ein neuer Eintrag.
+        var again = SongFollower()
+        _ = again.add(match("A", 10), window: 10, trusted: true)
+        _ = again.add(match("B", 10), window: 210, trusted: true)
+        XCTAssertEqual(again.add(match("A", 10), window: 410, trusted: true)?.resumes, false)
     }
 
     private func match(_ title: String, _ offset: Double, skew: Double = 0, duration: Double? = nil) -> ShazamMatch {
@@ -625,12 +640,62 @@ final class EngineTests: XCTestCase {
         XCTAssertEqual(engine.snapshot().skippedSeconds, 400 * 1152.0 / 44100, accuracy: 0.01)
     }
 
+    /// 30 s zurück kurz nach einem langen Abschnitt ohne Musik: Es zählt nur Musik, sonst landete der Sprung darin.
+    func testSkippingBySecondsCountsOnlyMusic() throws {
+        let d = 1152.0 / 44100                                   // Musik 0–10,4 s, Werbung bis 20,9 s, Musik bis 31,3 s
+        let play = { (e: TimeShiftEngine) in try XCTUnwrap(e.snapshot().playTime) }
+        let engine = makeEngine(.skip)
+        engine.startPlayback(delay: 1)
+        engine.seek(to: 900 * d)                                 // 2,6 s nach dem Block
+        engine.skip(by: -5)
+        XCTAssertEqual(try play(engine), 500 * d - 5, accuracy: 0.05)
+        engine.skip(by: 5)                                       // und wieder zurück
+        XCTAssertEqual(try play(engine), 900 * d, accuracy: 0.1)
+        engine.skip(by: -100)
+        XCTAssertEqual(try play(engine), 0, accuracy: 0.01)
+
+        engine.cutMargin = CutMargin(songEnd: 1, songStart: 1)                                     // Der Sicherheitsabstand ist auch nicht zu hören.
+        engine.seek(to: 900 * d)
+        engine.skip(by: -5)
+        XCTAssertEqual(try play(engine), 500 * d - 5 - 2, accuracy: 0.05)
+
+        let muting = makeEngine(.mute)                           // Stumm: Der Block läuft mit und zählt.
+        muting.startPlayback(delay: 1)
+        muting.seek(to: 900 * d)
+        muting.skip(by: -5)
+        XCTAssertEqual(try play(muting), 900 * d - 5, accuracy: 0.05)
+    }
+
+    /// Läuft am Live-Ende gerade keine Musik, führt „zurück“ in die Musik davor.
+    func testSkippingBackOutOfRunningNoMusic() throws {
+        let d = 1152.0 / 44100
+        let engine = makeEngine(.skip)
+        engine.ingest(title: "Klassik Radio - Deutschland national")
+        engine.ingest(frames: Array(repeating: loudFrame(), count: 400))
+        engine.startPlayback(delay: 1)
+        engine.seek(to: 1500 * d)
+        engine.skip(by: -5)
+        XCTAssertEqual(try XCTUnwrap(engine.snapshot().playTime), 1200 * d - 5, accuracy: 0.05)
+    }
+
+    /// Schon ausgelieferter, aber ungehörter Ton reicht über einen übersprungenen Block: Es geht an die gehörte Stelle zurück.
+    func testUnheardAudioIsRewoundAcrossSkippedSection() throws {
+        let d = 1152.0 / 44100
+        let engine = makeEngine(.skip)
+        engine.startPlayback(delay: 1)
+        engine.seek(to: 300 * d)
+        XCTAssertEqual(engine.nextFrames(maxBytes: 1 << 20, maxPackets: 200).count, 200)
+        XCTAssertEqual(try XCTUnwrap(engine.snapshot().playTime), 900 * d, accuracy: 0.05)
+        engine.seek(by: -150 * d)                                // gehört sind nur 50 Frames
+        XCTAssertEqual(try XCTUnwrap(engine.snapshot().playTime), 350 * d, accuracy: 0.05)
+    }
+
     func testPlayableDurationLeavesOutSkippedSections() {
         let d = 1152.0 / 44100
         let skip = makeEngine(.skip)                             // 400 Frames Musik, 400 Werbung, 400 Musik
         XCTAssertEqual(skip.playableDuration(delay: 10_000), 800 * d, accuracy: 0.01)
         XCTAssertEqual(skip.playableDuration(delay: 600 * d), 400 * d, accuracy: 0.01)
-        skip.cutMargin = 1
+        skip.cutMargin = CutMargin(songEnd: 1, songStart: 1)
         XCTAssertEqual(skip.playableDuration(delay: 10_000), 800 * d - 2, accuracy: 0.01)
         skip.ingest(title: "Klassik Radio - Deutschland national")   // laufende Werbung zählt nicht
         skip.ingest(frames: Array(repeating: loudFrame(), count: 400))
@@ -1060,15 +1125,45 @@ final class SongStartTests: XCTestCase {
         XCTAssertEqual(since, 2206.5)
         t.musicHeard(from: since, to: 2213.5)
         XCTAssertEqual(t.segments.map { [$0.start, $0.end ?? -1] }, [[2178, 2206.5]])
-        XCTAssertEqual(SkipPolicy.decide(time: 2190, segments: t.segments, liveTime: 2300, mode: .skip, margin: 3), .jump(to: 2209.5))
+        XCTAssertEqual(SkipPolicy.decide(time: 2190, segments: t.segments, liveTime: 2300, mode: .skip, margin: CutMargin(songEnd: 3, songStart: 3)), .jump(to: 2209.5))
         // Auch wer direkt zum Song springt („Weiter“), landet hinter dem Sicherheitsabstand.
-        XCTAssertEqual(SkipPolicy.decide(time: 2206.5, segments: t.segments, liveTime: 2300, mode: .skip, margin: 3), .jump(to: 2209.5))
+        XCTAssertEqual(SkipPolicy.decide(time: 2206.5, segments: t.segments, liveTime: 2300, mode: .skip, margin: CutMargin(songEnd: 3, songStart: 3)), .jump(to: 2209.5))
 
         // Intro gekürzt: Der Song ist erst ab 2212 zu hören; später zählt der letzte Treffer.
         follower.begins(at: 2212)
         XCTAssertEqual(follower.current?.musicSince, 2212)
         _ = follower.add(ShazamMatch(track: song, offset: 18.5, skew: 0), window: 2225)
         XCTAssertEqual(follower.current?.musicSince, 2225)
+    }
+
+    func testMarginsForSongEndAndStartAreSeparate() {
+        let ad = [AdSegment(id: 1, start: 100, end: 130, title: "Werbung", detectedAt: 100)]
+        func decide(_ time: Double) -> PlaybackDecision {
+            SkipPolicy.decide(time: time, segments: ad, liveTime: 300, mode: .skip, margin: CutMargin(songEnd: 1, songStart: 5))
+        }
+        XCTAssertEqual(decide(98.9), .play)
+        XCTAssertEqual(decide(99), .jump(to: 135))
+        XCTAssertEqual(decide(134.9), .jump(to: 135))
+        XCTAssertEqual(decide(135), .play)
+    }
+
+    func testSuiteKeepsTheStationTitle() {
+        for title in ["Michael Giacchino - Suite (Jurassic World / Film),Jurassic Park", "Klaus Badelt - Fluch der Karibik / Filmsuite",
+                      "Joe Hisaishi - Chihiro-Suite (Chihiros Reise ins Zauberland / Film)", "Queen - Live Medley"] {
+            XCTAssertTrue(isSuite(title), title)
+        }
+        for title in ["Wojciech Kilar - Love remembered (Dracula / Film )", "Johann Sebastian Bach - Suiten", ""] {
+            XCTAssertFalse(isSuite(title), title)
+        }
+        let cover = URL(string: "https://example.com/cover.jpg")
+        let part = RecognizedTrack(title: "He's a Pirate", artist: "Klaus Badelt", artworkURL: cover, appleMusicURL: nil,
+                                   webURL: nil, shazamID: "1", duration: 90)
+        let suite = part.asSuite(named: "Klaus Badelt - Fluch der Karibik / Filmsuite")
+        XCTAssertEqual(suite.title, "Fluch der Karibik / Filmsuite")
+        XCTAssertEqual(suite.artist, "Klaus Badelt")
+        XCTAssertEqual(suite.artworkURL, cover)
+        XCTAssertNil(suite.duration)
+        XCTAssertTrue(suite.isSameSong(as: part))
     }
 
     func testLengthFromShazamLink() {
@@ -1098,6 +1193,14 @@ final class SongStartTests: XCTestCase {
         for (t, s) in [(track("Für Elise", "Dvořák"), station), (track("99", "Đặng Thái Sơn"), station), (japanese, "久石譲 - 菊次郎の夏")] {
             XCTAssertEqual(t.readable(for: s), t)
         }
+    }
+
+    /// Gemessen: „Apollo 13“ mit gekürztem Intro, gefunden bei 2053,3 s, gemeldet bei 2062,65 s, sonst 6,4 s Verspätung.
+    func testGuessedOnsetFollowsTheUsualDelay() {
+        XCTAssertEqual(SongOnset.refined(2053.3, announced: 2062.65, delay: 6.4), 2056.25, accuracy: 0.01)
+        XCTAssertEqual(SongOnset.refined(2053.3, announced: 2062.65, delay: nil), 2053.3)
+        XCTAssertEqual(SongOnset.refined(2053.3, announced: 2080, delay: 6.4), 2053.3)       // zu weit weg: passt nicht dazu
+        XCTAssertEqual(SongOnset.refined(2053.3, announced: 2058, delay: 6.4), 2053.3)       // nie früher
     }
 
     func testOnset() async {

@@ -86,6 +86,13 @@ public enum SongOnset {
         }
         return high + lead
     }
+
+    /// Ein gesuchter Anfang ist nur auf einige Sekunden genau und liegt eher zu früh, dann ist davor noch ein Jingle
+    /// zu hören. Meldet der Sender seine Titel verlässlich gleich spät, ist dessen Anfang genauer – sofern beide zusammenpassen.
+    public static func refined(_ start: Double, announced: Double, delay: Double?) -> Double {
+        guard let delay, case let usual = announced - delay, usual > start, usual - start <= lead else { return start }
+        return usual
+    }
 }
 
 extension RecognizedTrack {
