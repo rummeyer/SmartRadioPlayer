@@ -15,6 +15,12 @@ public struct SongFollower: Sendable {
         public fileprivate(set) var hits: Int
         /// Treffer in Folge mit demselben errechneten Anfang; nach einer Lücke im Strom beginnt die Zählung neu.
         fileprivate(set) var steadyHits = 1
+        /// Ab wo er gespielt wurde, siehe `begins(at:)`.
+        fileprivate(set) var begin: Double?
+
+        /// Ab hier lief seit dem letzten Treffer sicher Musik. Ein Ausschnitt kann schon vor dem Song beginnen:
+        /// Was davor lag (Moderation), bleibt draußen, sonst wäre der Sicherheitsabstand aufgebraucht.
+        public var musicSince: Double { max(lastHeard, start, begin ?? start) }
 
         /// Songende aus Anfang und Länge der Originalfassung. Sender blenden meist etwas früher über (gemessen: um 3 s).
         /// `nil`, wenn es nicht dazu passt, wie lange der Song zu hören war (gekürzt oder andere Fassung).
@@ -120,6 +126,9 @@ public struct SongFollower: Sendable {
         guard let current, current.track.isSameSong(as: track), window > current.lastHeard else { return }
         self.current?.lastHeard = window
     }
+
+    /// `current` wurde ab hier gespielt; beim gekürzten Intro liegt das hinter `Song.start`.
+    public mutating func begins(at time: Double) { current?.begin = time }
 
     /// Beginn von `current`, wenn er sich nicht selbst bestimmen ließ (der Sender hat das Intro übersprungen):
     /// das Ende des vorigen Songs.

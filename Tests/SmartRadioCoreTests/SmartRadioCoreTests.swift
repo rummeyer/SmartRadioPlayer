@@ -555,6 +555,36 @@ final class EngineTests: XCTestCase {
         XCTAssertEqual(engine.snapshot().titleEvents.map(\.title), ["Johann Sebastian Bach - Air", "B - Zwei"])
     }
 
+    /// Filmsuite: Zwischen zwei erkannten Teilen bleibt ein falscher Treffer für Sekunden stehen. Er entfällt und wird übersprungen.
+    func testShortSongPieceIsSkipped() throws {
+        let engine = TimeShiftEngine(profile: testProfile(), mode: .skip)
+        engine.ingest(title: "Klaus Badelt - Fluch der Karibik / Filmsuite")
+        engine.ingest(frames: Array(repeating: loudFrame(), count: 1600))
+        XCTAssertEqual(engine.musicRecognized("Klaus Badelt - The Medallion Calls", at: 10, newSong: true), 10)
+        XCTAssertEqual(engine.musicRecognized("Baron Music - Summer Night", at: 20, newSong: true), 20)
+        XCTAssertEqual(engine.musicRecognized("Klaus Badelt - He's a Pirate", at: 23, newSong: true), 23)
+
+        let piece = try XCTUnwrap(ShortPiece.first(in: engine.snapshot().titleEvents))
+        XCTAssertEqual(piece.event.title, "Baron Music - Summer Night")
+        XCTAssertEqual(piece.end, 23)
+        XCTAssertTrue(engine.removeTitle(at: piece.event.time))
+        engine.addNoMusic(start: piece.event.time, end: piece.end)
+        let s = engine.snapshot()
+        XCTAssertNil(ShortPiece.first(in: s.titleEvents))
+        XCTAssertEqual(s.titleEvents.map(\.title).last, "Klaus Badelt - He's a Pirate")
+        // Genau dieser Bereich, nicht bis zum nächsten Titel.
+        XCTAssertEqual(s.segments.map { [$0.start, $0.end ?? -1] }, [[20, 23]])
+    }
+
+    /// Der jüngste Titel läuft noch, der erste hat keinen Anfang im Puffer, Werbung ist ohnehin kurz: Sie bleiben.
+    func testShortPieceKeepsFirstLatestAndAds() {
+        func info(_ time: Double, _ isAd: Bool = false) -> TitleInfo { TitleInfo(time: time, title: "\(time)", isAd: isAd) }
+        XCTAssertNil(ShortPiece.first(in: [info(0), info(2)]))
+        XCTAssertNil(ShortPiece.first(in: [info(0), info(100, true), info(102), info(200)]))
+        XCTAssertEqual(ShortPiece.first(in: [info(0), info(100, true), info(102), info(105)])?.event.time, 102)
+        XCTAssertNil(ShortPiece.first(in: [info(0), info(100), info(105), info(300)]))
+    }
+
     func testRecognizedMusicDoesNotReplaceStationTitle() {
         let engine = TimeShiftEngine(profile: testProfile(), mode: .skip)
         engine.ingest(title: "Johann Sebastian Bach - Air")
@@ -1014,6 +1044,31 @@ final class SongStartTests: XCTestCase {
         XCTAssertEqual(t.segments.last?.start, 560)
         XCTAssertEqual(t.segments.last?.end, 590)
         XCTAssertEqual(Set(t.segments.map(\.id)).count, t.segments.count)
+    }
+
+    /// „If“ wie im Protokoll: Der zweite Treffer bestätigt ab dem Beginn des ersten Ausschnitts, also noch vor dem Song.
+    func testConfirmationDoesNotEatTheTalkBeforeTheSong() {
+        var t = tracker()
+        _ = t.addDetected(start: 2178, end: 2206.5, title: "Sprache", titleChanges: [2213.2])
+        t.musicHeard(from: 2206.5, to: 2208)
+        t.titleMoved(from: 2213.2, to: 2206.5)
+        let song = RecognizedTrack(title: "If", artist: nil, artworkURL: nil, appleMusicURL: nil, webURL: nil, shazamID: "1", duration: 240)
+        var follower = SongFollower()
+        XCTAssertNotNil(follower.add(ShazamMatch(track: song, offset: -4.5, skew: 0), window: 2202, trusted: true))
+        follower.begins(at: 2206.5)
+        let since = follower.current!.musicSince
+        XCTAssertEqual(since, 2206.5)
+        t.musicHeard(from: since, to: 2213.5)
+        XCTAssertEqual(t.segments.map { [$0.start, $0.end ?? -1] }, [[2178, 2206.5]])
+        XCTAssertEqual(SkipPolicy.decide(time: 2190, segments: t.segments, liveTime: 2300, mode: .skip, margin: 3), .jump(to: 2209.5))
+        // Auch wer direkt zum Song springt („Weiter“), landet hinter dem Sicherheitsabstand.
+        XCTAssertEqual(SkipPolicy.decide(time: 2206.5, segments: t.segments, liveTime: 2300, mode: .skip, margin: 3), .jump(to: 2209.5))
+
+        // Intro gekürzt: Der Song ist erst ab 2212 zu hören; später zählt der letzte Treffer.
+        follower.begins(at: 2212)
+        XCTAssertEqual(follower.current?.musicSince, 2212)
+        _ = follower.add(ShazamMatch(track: song, offset: 18.5, skew: 0), window: 2225)
+        XCTAssertEqual(follower.current?.musicSince, 2225)
     }
 
     func testOnset() async {

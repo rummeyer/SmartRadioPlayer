@@ -212,6 +212,7 @@
 "nach %@" = "after %@";
 "Shazam: kein Treffer für die letzten Sekunden" = "Shazam: no match for the last seconds";
 "Shazam erkennt neuen Song: %@ – %@" = "Shazam recognizes a new song: %@ – %@";
+"Zu kurzer Songteil übersprungen (%@ s): %@" = "Song piece too short, skipped (%@ s): %@";
 "Hinweis" = "Note";
 /* iPhone */
 "Verlauf" = "History";

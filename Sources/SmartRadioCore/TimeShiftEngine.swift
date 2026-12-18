@@ -70,6 +70,22 @@ public struct TitleInfo: Equatable, Identifiable, Sendable {
     public var id: Double { time }
 }
 
+/// Ein Titel, der nur wenige Sekunden gilt (etwa ein falscher Shazam-Treffer zwischen zwei Teilen einer Filmsuite),
+/// ist kein Song: Er kommt nicht in den Verlauf, und sein Bereich wird übersprungen.
+public enum ShortPiece {
+    public static let minimum = 5.0
+
+    /// Der erste solche Titel mit dem Ende seines Bereichs. Der erste Titel im Puffer bleibt immer
+    /// (davor fehlt der Anfang), ebenso der jüngste (er läuft noch) und Werbetitel.
+    public static func first(in events: [TitleInfo]) -> (event: TitleInfo, end: Double)? {
+        for (i, event) in events.enumerated() where i > 0 && i + 1 < events.count && !event.isAd {
+            let end = events[i + 1].time
+            if end - event.time < minimum { return (event, end) }
+        }
+        return nil
+    }
+}
+
 public struct EngineSnapshot: Sendable {
     public var titleEvents: [TitleInfo] = []
     public var liveTime = 0.0
@@ -236,6 +252,13 @@ public final class TimeShiftEngine: @unchecked Sendable {
         lock.withLock {
             emit(tracker.addDetected(start: start, end: end, title: "Sprache",
                                        titleChanges: buffer.titles.map(\.time)).map(EngineEvent.segment))
+        }
+    }
+
+    /// Zu kurzer Songteil: genau dieser Bereich gilt als „keine Musik“, ohne bis zum nächsten Titelwechsel zu wachsen.
+    public func addNoMusic(start: Double, end: Double) {
+        lock.withLock {
+            emit(tracker.addDetected(start: start, end: end, title: AdSegmentTracker.speechTitle).map(EngineEvent.segment))
         }
     }
 

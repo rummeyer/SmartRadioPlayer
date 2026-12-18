@@ -402,6 +402,7 @@ final class RadioController: ObservableObject {
         mergeAnnouncedSongs()
         placeUnknownSongs()
         checkTransitions()
+        dropShortPieces()
         updateHistory()
         fillHistoryDurations()
         recheckSong()
@@ -665,6 +666,18 @@ final class RadioController: ObservableObject {
         engine.note("Lücke zwischen zwei Songs: \(Int(gap.upperBound - gap.lowerBound)) s")
     }
 
+    /// Ein Songteil unter 5 s ist kein Song: Titel und Verlaufseintrag entfallen, der Bereich wird übersprungen.
+    private func dropShortPieces() {
+        guard !isRecognizing, let (event, end) = ShortPiece.first(in: snapshot.titleEvents) else { return }
+        let name = recognized[event.time].map { "\($0.title) – \($0.artist ?? "?")" } ?? event.title
+        guard engine.removeTitle(at: event.time) else { return }
+        forget(event, track: nil)
+        // Ein Bruchteil einer Sekunde entsteht nur, wenn der nächste Song davor verlegt wurde: nichts zu überspringen.
+        if end - event.time >= 0.5 { engine.addNoMusic(start: event.time, end: end) }
+        let length = String(format: "%.1f", end - event.time)
+        engine.note(String(localized: "Zu kurzer Songteil übersprungen (\(length) s): \(name)"))
+    }
+
     /// Ein Songanfang, der nur aus dem Ende des vorigen Songs folgt, sagt nicht, ob dort schon Musik läuft:
     /// Folgt Moderation oder Werbung, wird sie zum übersprungenen Abschnitt.
     private func checkTransitions() {
@@ -765,7 +778,7 @@ final class RadioController: ObservableObject {
                 // Derselbe Song an passender Stelle: Dazwischen lief er durch, auch wenn es nach Sprache klang.
                 if self.engine === engine, new == nil, let found, found.isExact, let before,
                    before.track.isSameSong(as: found.track), abs(window - found.offset - before.start) <= SongFollower.tolerance {
-                    engine.musicHeard(from: before.lastHeard, to: window + Self.probeLength / 2)
+                    engine.musicHeard(from: before.musicSince, to: window + Self.probeLength / 2)
                 }
                 if self.engine === engine, let song = new {
                     let place = try? await shazam.locate(in: engine, from: window, to: window + Self.probeLength,
@@ -793,6 +806,7 @@ final class RadioController: ObservableObject {
                             skipGap(before: start)
                             if found?.isExact == true { engine.musicHeard(from: start, to: window + Self.probeLength / 2) }
                         }
+                        follower.begins(at: start ?? fallback)
                         songHeard(song.track, at: start ?? fallback, located: start != nil, exact: exact)
                     }
                 }
