@@ -118,6 +118,11 @@ struct HistoryView: View {
 /// Cover in „Im Vorlauf“ und „Gespielt“; das Symbol für „Keine Musik“ ist gleich breit, damit die Titel bündig stehen.
 private let historyCoverSize: CGFloat = pt(60)
 
+/// Wann der Titel drankommt; liegt er hinter der Wiedergabe, wurde er beim Springen ausgelassen.
+func upcomingLabel(_ event: TitleInfo, playTime: Double) -> String {
+    event.time > playTime ? String(localized: "in \(formatDuration(event.time - playTime))") : String(localized: "ausgelassen")
+}
+
 private struct UpcomingRow: View {
     let event: TitleInfo
     /// Von Shazam, sobald erkannt, sonst wie der Sender ihn schickt; `nil` ohne Musik.
@@ -146,7 +151,7 @@ private struct UpcomingRow: View {
                 Text(song?.subtitle ?? event.title).font(.system(size: pt(11))).foregroundStyle(.secondary).lineLimit(1)
             }
             Spacer()
-            Text("in \(formatDuration(event.time - playTime))")
+            Text(upcomingLabel(event, playTime: playTime))
                 .font(.system(size: pt(10)).monospacedDigit())
                 .foregroundStyle(.secondary)
             DurationLabel(seconds: duration, running: buffering)

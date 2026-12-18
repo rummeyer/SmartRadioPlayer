@@ -120,6 +120,7 @@ final class RadioController: ObservableObject {
     private var shazamErrors = 0
     private var titleDelay = TitleDelay()
     private var follower = SongFollower()
+    private var passedOver = PassedOver()
     /// Jüngster Song, der während einer Suite begann: ein Teil von ihr oder schon der nächste Titel, den der Sender
     /// noch nicht gemeldet hat.
     private var heldSong: (track: RecognizedTrack, start: Double, located: Bool, exact: Bool)?
@@ -1032,6 +1033,10 @@ final class RadioController: ObservableObject {
     }
 
     private func updateHistory() {
+        if isPlaying, let current = snapshot.currentTitle {
+            let next = snapshot.titleEvents.first { $0.time > current.time }?.time ?? snapshot.liveTime
+            passedOver.heard(current.time...max(current.time, next))
+        }
         guard isPlaying, let current = snapshot.currentTitle, !current.isAd,
               current.time != lastHistoryEventTime else { return }
         lastHistoryEventTime = current.time
@@ -1125,6 +1130,7 @@ final class RadioController: ObservableObject {
         songPositions = SongPositions()
         titleDelay = TitleDelay(samples: station.titleDelays ?? [])
         follower = SongFollower()
+        passedOver = PassedOver()
         heldSong = nil
         nextProbe = .distantPast
         seenTitle = nil
@@ -1297,11 +1303,13 @@ final class RadioController: ObservableObject {
             ?? (now - s.oldestTime > 3 ? s.oldestTime : nil)
     }
 
-    /// Titel, die schon im Vorlauf liegen (noch nicht gespielt).
+    /// Titel, die schon im Vorlauf liegen (noch nicht gespielt), auch beim Springen ausgelassene; in der Reihenfolge des Senders.
     var upcomingTitles: [TitleInfo] {
         let s = snapshot
         guard let now = s.playTime else { return [] }
-        return s.titleEvents.filter { !$0.isAd && $0.time > now + 0.5 && $0.time < s.liveTime - 1 }
+        let current = s.currentTitle?.time
+        let passed = passedOver.songs(in: s.titleEvents, oldestTime: s.oldestTime).filter { $0.time <= now + 0.5 && $0.time != current }
+        return passed + s.titleEvents.filter { !$0.isAd && $0.time > now + 0.5 && $0.time < s.liveTime - 1 }
     }
 
     /// Liegt der Verlaufseintrag noch im Puffer, sodass man hinspringen kann?
@@ -1321,6 +1329,7 @@ final class RadioController: ObservableObject {
         if isPlaying {
             seek(to: target)
         } else if engine.isPlaybackActive {
+            if let now = snapshot.playTime { passedOver.jumped(from: now, to: target) }
             engine.seek(to: target)
             play()
         } else {
@@ -1344,10 +1353,12 @@ final class RadioController: ObservableObject {
     /// Sprünge: Bei AirPlay-Ausgabe erst das schon Ausgelieferte zurücknehmen, dann springen.
     private func reposition(_ change: @escaping (TimeShiftEngine) -> Void) {
         let engine = engine
+        let before = engine.snapshot().playTime
         delayJumped = true
         if isPlaying { player.reposition { change(engine) } } else { change(engine) }
         songClock = SteadyDelay()
         snapshot = engine.snapshot()      // nicht erst beim nächsten Takt: Der Regler bliebe sonst kurz stehen
+        if let before, let now = snapshot.playTime { passedOver.jumped(from: before, to: now) }
     }
 
     /// Nach Wechsel der Audioausgabe in den Einstellungen neu ansetzen.

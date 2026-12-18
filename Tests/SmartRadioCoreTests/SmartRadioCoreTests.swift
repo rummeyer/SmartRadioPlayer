@@ -667,6 +667,24 @@ final class EngineTests: XCTestCase {
     }
 
     /// Läuft am Live-Ende gerade keine Musik, führt „zurück“ in die Musik davor.
+    func testSongsJumpedOverStayAvailable() {
+        func title(_ time: Double, isAd: Bool = false) -> TitleInfo {
+            TitleInfo(time: time, title: "\(time)", isAd: isAd, recognized: false, announced: time, located: false, postponed: false)
+        }
+        let events = [title(0), title(100), title(200, isAd: true), title(230), title(330), title(430)]
+        var passed = PassedOver()
+        func songs(_ oldest: Double = 0) -> [Double] { passed.songs(in: events, oldestTime: oldest).map(\.time) }
+        passed.jumped(from: 50, to: 329.98)                      // aus dem ersten Song in den vierten
+        XCTAssertEqual(songs(), [100, 230])                      // weder Werbung noch der angefangene Song
+        XCTAssertEqual(songs(150), [230])                        // Anfang nicht mehr im Puffer
+        passed.jumped(from: 340, to: 50)                         // zurück lässt nichts aus
+        XCTAssertEqual(songs(), [100, 230])
+        passed.heard(230...330)
+        XCTAssertEqual(songs(), [100])
+        passed.heard(100...200)
+        XCTAssertEqual(songs(), [])
+    }
+
     func testSkippingBackOutOfRunningNoMusic() throws {
         let d = 1152.0 / 44100
         let engine = makeEngine(.skip)

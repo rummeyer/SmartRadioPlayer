@@ -26,7 +26,7 @@ struct PhoneHistoryView: View {
                                         Text(song?.subtitle ?? "").font(.caption).foregroundStyle(.secondary).lineLimit(1)
                                     }
                                     Spacer()
-                                    Text("in \(formatDuration(event.time - (radio.snapshot.playTime ?? 0)))")
+                                    Text(upcomingLabel(event, playTime: radio.snapshot.playTime ?? 0))
                                         .font(.caption.monospacedDigit()).foregroundStyle(.secondary)
                                 }
                                 .contentShape(Rectangle())
