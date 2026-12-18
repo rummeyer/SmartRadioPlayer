@@ -599,7 +599,7 @@ final class RadioController: ObservableObject {
         guard let absorbed = engine.moveTitle(at: event.time, to: start, located: located) else { return false }
         snapshot = engine.snapshot()
         let old = Set(absorbed + [event.time])
-        let track = recognized[event.time] ?? absorbed.compactMap { recognized[$0] }.last
+        let track = (recognized[event.time] ?? absorbed.compactMap { recognized[$0] }.last)?.readable(for: event.title)
         let tries = attempts[event.time]
         for time in old {
             recognized[time] = nil
@@ -932,7 +932,8 @@ final class RadioController: ObservableObject {
         }
     }
 
-    private func store(_ track: RecognizedTrack, for event: TitleInfo) {
+    private func store(_ found: RecognizedTrack, for event: TitleInfo) {
+        let track = found.readable(for: event.title)
         recognized[event.time] = track
         for i in history.indices where history[i].eventTime == event.time && history[i].session == sessionID {
             history[i].track = track
@@ -1005,9 +1006,7 @@ final class RadioController: ObservableObject {
         // Doppelte Einträge (gleicher Titel kurz hintereinander, etwa durch Neustarts) zusammenfassen.
         var result: [HistoryItem] = []
         for var item in items {
-            // Reparatur: Früher konnte ein Shazam-Treffer nach einem Neustart auf ältere Einträge mit
-            // gleicher Streamzeit rutschen. Treffer, die nicht zum Sendertitel passen, verwerfen.
-            if let track = item.track, !Self.track(track, matches: item.streamTitle) { item.track = nil }
+            item.track = item.track?.readable(for: item.streamTitle)
             if let last = result.last, last.stationID == item.stationID, last.streamTitle == item.streamTitle,
                abs(last.date.timeIntervalSince(item.date)) < 15 * 60 {
                 if result[result.count - 1].track == nil { result[result.count - 1].track = item.track }

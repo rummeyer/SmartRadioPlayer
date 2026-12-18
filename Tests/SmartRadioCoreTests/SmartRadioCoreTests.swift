@@ -1071,6 +1071,27 @@ final class SongStartTests: XCTestCase {
         XCTAssertEqual(follower.current?.musicSince, 2225)
     }
 
+    func testForeignScriptUsesTheStationTitle() {
+        func track(_ title: String, _ artist: String?) -> RecognizedTrack {
+            RecognizedTrack(title: title, artist: artist, artworkURL: nil, appleMusicURL: URL(string: "https://music.apple.com/1"),
+                            webURL: nil, shazamID: "7")
+        }
+        let station = "Stephen Warbeck - Shakespeare in Love (Thema / Film)"
+        let japanese = track("恋に落ちたシェイクスピア - メイン・タイトル・テーマ", "カール・デイヴィス & ロイヤル・リヴァプール・フィルハーモニー管弦楽団")
+        let shown = japanese.readable(for: station)
+        XCTAssertEqual(shown.title, "Shakespeare in Love (Thema / Film)")
+        XCTAssertEqual(shown.artist, "Stephen Warbeck")
+        XCTAssertEqual(shown.appleMusicURL, japanese.appleMusicURL)
+        XCTAssertTrue(shown.isSameSong(as: japanese))
+        // Nur der Interpret ist fremd.
+        XCTAssertEqual(track("Main Theme", "久石譲").readable(for: "Joe Hisaishi - Thema").title, "Main Theme")
+        XCTAssertEqual(track("Main Theme", "久石譲").readable(for: "Joe Hisaishi - Thema").artist, "Joe Hisaishi")
+        // Lateinische Titel und Sender mit eigener Schrift bleiben, wie sie sind.
+        for (t, s) in [(track("Für Elise", "Dvořák"), station), (track("99", "Đặng Thái Sơn"), station), (japanese, "久石譲 - 菊次郎の夏")] {
+            XCTAssertEqual(t.readable(for: s), t)
+        }
+    }
+
     func testOnset() async {
         // Zu hören ab 820 (der Song selbst begänne bei 805): Treffer, sobald 5,5 s davon im Ausschnitt liegen.
         var checks = 0

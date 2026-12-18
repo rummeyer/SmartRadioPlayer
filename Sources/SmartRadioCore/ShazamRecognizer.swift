@@ -23,6 +23,28 @@ public struct RecognizedTrack: Codable, Equatable, Sendable {
         self.shazamID = shazamID
         self.duration = duration
     }
+
+    /// Shazam nennt manche Aufnahmen nur unter ihrem Titel aus einem anderen Land (etwa auf Japanisch).
+    /// Meldet der Sender den Song in lateinischer Schrift, gilt dessen Titel bzw. Interpret; Cover und Links bleiben.
+    public func readable(for streamTitle: String) -> RecognizedTrack {
+        guard !Self.isForeignScript(streamTitle) else { return self }
+        let station = splitStreamTitle(streamTitle)
+        var track = self
+        if Self.isForeignScript(title), !station.main.isEmpty {
+            track.title = station.main
+            track.artist = station.secondary ?? artist
+        } else if let artist, Self.isForeignScript(artist), let secondary = station.secondary {
+            track.artist = secondary
+        }
+        return track
+    }
+
+    /// Überwiegend Buchstaben, die nicht zur lateinischen Schrift gehören.
+    static func isForeignScript(_ text: String) -> Bool {
+        let letters = text.unicodeScalars.filter(\.properties.isAlphabetic)
+        let latin = letters.filter { $0.value < 0x250 || (0x1E00...0x1EFF).contains($0.value) }
+        return latin.count * 2 < letters.count
+    }
 }
 
 public struct ShazamMatch: Sendable {
