@@ -39,6 +39,16 @@ public struct RecognizedTrack: Codable, Equatable, Sendable {
         return track
     }
 
+    /// Songs ohne Eintrag bei Apple Music haben dort keine Länge; Shazam nennt sie aber in seinem Link
+    /// (`trackLength` in Millisekunden).
+    static func length(in webURL: URL?) -> Double? {
+        guard let webURL,
+              let value = URLComponents(url: webURL, resolvingAgainstBaseURL: false)?
+                  .queryItems?.first(where: { $0.name == "trackLength" })?.value,
+              let milliseconds = Double(value), milliseconds.isFinite, milliseconds > 0 else { return nil }
+        return milliseconds / 1000
+    }
+
     /// Überwiegend Buchstaben, die nicht zur lateinischen Schrift gehören.
     static func isForeignScript(_ text: String) -> Bool {
         let letters = text.unicodeScalars.filter(\.properties.isAlphabetic)
@@ -96,7 +106,7 @@ public final class ShazamRecognizer: @unchecked Sendable {
             let track = RecognizedTrack(title: item.title ?? "Unbekannter Titel", artist: item.artist,
                                    artworkURL: item.artworkURL, appleMusicURL: item.appleMusicURL,
                                    webURL: item.webURL, shazamID: item.shazamID,
-                                   duration: item.songs.first?.duration)
+                                   duration: item.songs.first?.duration ?? RecognizedTrack.length(in: item.webURL))
             return ShazamMatch(track: track, offset: item.matchOffset, skew: Double(item.frequencySkew))
         case .noMatch:
             return nil

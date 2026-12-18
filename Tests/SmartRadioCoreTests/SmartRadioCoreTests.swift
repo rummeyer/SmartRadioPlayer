@@ -1071,6 +1071,14 @@ final class SongStartTests: XCTestCase {
         XCTAssertEqual(follower.current?.musicSince, 2225)
     }
 
+    func testLengthFromShazamLink() {
+        func length(_ link: String) -> Double? { RecognizedTrack.length(in: URL(string: link)) }
+        XCTAssertEqual(length("https://www.shazam.com/track/583512/the-rhythm-of-the-horse?co=DE&offsetInMilliseconds=56619&trackLength=195480"), 195.48)
+        XCTAssertNil(length("https://www.shazam.com/track/583512?co=DE"))
+        XCTAssertNil(length("https://www.shazam.com/track/583512?trackLength=0"))
+        XCTAssertNil(RecognizedTrack.length(in: nil))
+    }
+
     func testForeignScriptUsesTheStationTitle() {
         func track(_ title: String, _ artist: String?) -> RecognizedTrack {
             RecognizedTrack(title: title, artist: artist, artworkURL: nil, appleMusicURL: URL(string: "https://music.apple.com/1"),

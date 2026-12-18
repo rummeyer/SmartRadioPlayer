@@ -133,9 +133,8 @@ final class NowPlayingCenter {
             self?.radio.seekInSong(to: event.positionTime)
             return .success
         }
-        center.skipForwardCommand.preferredIntervals = [30]
-        center.skipBackwardCommand.preferredIntervals = [30]
-        center.skipForwardCommand.addTarget { [weak self] _ in self?.radio.seek(30); return .success }
-        center.skipBackwardCommand.addTarget { [weak self] _ in self?.radio.seek(-30); return .success }
+        // Sonst zeigt das iPhone die 30-Sekunden-Tasten anstelle von „Zurück“ und „Weiter“.
+        center.skipForwardCommand.isEnabled = false
+        center.skipBackwardCommand.isEnabled = false
     }
 }
