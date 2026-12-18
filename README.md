@@ -14,7 +14,7 @@
   <img src="https://img.shields.io/badge/notarized-Developer%20ID-success?logo=apple" alt="Notarized">
 </p>
 
-<p align="center"><a href="https://rummeyer.github.io/SmartRadioPlayer/">Product page</a></p>
+<p align="center"><b><a href="https://rummeyer.github.io/SmartRadioPlayer/">rummeyer.github.io/SmartRadioPlayer</a></b></p>
 
 <p align="center">
   <a href="https://apps.apple.com/app/id6847278901"><img src="docs/app-store-en.svg" alt="Download on the App Store" height="44"></a>

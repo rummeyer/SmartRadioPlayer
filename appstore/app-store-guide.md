@@ -24,7 +24,6 @@ NEU
 • Voriger und nächster Song auf dem Sperrbildschirm und im Kontrollzentrum
 • Cover auch für Songs im Vorlauf; ausgelassene Songs bleiben in der Liste
 • Sicherheitsabstand für Anfang und Ende eines Songs getrennt einstellbar
-• Senderliste exportieren und importieren
 
 BESSER
 • Songs beginnen näher an ihrem richtigen Anfang
@@ -41,7 +40,6 @@ NEW
 • Previous and next song on the Lock Screen and in Control Center
 • Covers for songs buffered ahead; songs you pass over stay in the list
 • Separate safety margins for the start and end of a song
-• Export and import your station list
 
 BETTER
 • Songs start closer to their real beginning
