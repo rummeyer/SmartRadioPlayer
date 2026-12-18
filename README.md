@@ -17,6 +17,10 @@
 <p align="center"><a href="https://rummeyer.github.io/SmartRadioPlayer/">Product page</a></p>
 
 <p align="center">
+  <a href="https://apps.apple.com/app/id6847278901"><img src="docs/app-store-en.svg" alt="Download on the App Store" height="44"></a>
+</p>
+
+<p align="center">
   Internet radio for Mac, iPhone and iPad that <b>buffers ahead and skips everything that isn't music</b>:<br>
   listen a little behind live, and when people talk or there is no music, jump straight to the next song — without a gap.
 </p>
@@ -45,9 +49,11 @@ A radio has no fast-forward. A stream does, once something keeps buffering it. S
 
 ## Download
 
-The latest [release](https://github.com/rummeyer/SmartRadioPlayer/releases/latest) has a ready-built app, signed with Developer ID and notarized by Apple. Unzip it and move *SmartRadioPlayer.app* to *Applications*. Requires macOS 14 or later on Apple silicon.
+**Mac:** The latest [release](https://github.com/rummeyer/SmartRadioPlayer/releases/latest) has a ready-built app, signed with Developer ID and notarized by Apple. Unzip it and move *SmartRadioPlayer.app* to *Applications*. Requires macOS 14 or later on Apple silicon.
 
 The app looks for a new version once a day when it starts; *Smart Radio Player → Check for Updates…* does it at any time. Looking by itself can be turned off in the [Settings](#settings).
+
+**iPhone and iPad:** Smart Radio Player is on the [App Store](https://apps.apple.com/app/id6847278901), as a one-time purchase without a subscription. Requires iOS or iPadOS 17 or later.
 
 ## A tour of the window
 
@@ -226,7 +232,7 @@ The iPad has the window of the Mac app, sized for fingers: the same [tabs, tiles
 
 ### Installing
 
-The app is coming soon to the App Store. Until then, or if you want to build it yourself, this puts it on your own iPhone:
+The app is on the [App Store](https://apps.apple.com/app/id6847278901). If you want to build it yourself, this puts it on your own iPhone:
 
 1. Install [XcodeGen](https://github.com/yonaskolb/XcodeGen) (`brew install xcodegen`).
 2. Set `DEVELOPMENT_TEAM` (and, if needed, `PRODUCT_BUNDLE_IDENTIFIER`) in `iOS/project.yml` to your own team. For Shazam, the bundle identifier needs the ShazamKit service, as described under [Shazam](#shazam); for playlists in Apple Music it needs MusicKit as well.

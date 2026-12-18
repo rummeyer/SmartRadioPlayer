@@ -43,11 +43,14 @@
   .kicker { font: 12px var(--mono); letter-spacing: .32em; text-transform: uppercase; color: var(--soft); margin: 18px 0 8px; }
   h1 { text-wrap: balance; font-size: clamp(34px, 5.2vw, 56px); line-height: 1.08; letter-spacing: -.02em; margin: 6px auto 18px; max-width: 18ch; }
   .lead { font-size: clamp(17px, 2vw, 20px); color: #3d3631; max-width: 46rem; margin: 0 auto 30px; }
-  .cta { display: flex; gap: 14px; justify-content: center; flex-wrap: wrap; }
+  .cta { display: flex; align-items: center; gap: 14px; justify-content: center; flex-wrap: wrap; }
   .btn { display: inline-block; font: 600 13px var(--mono); letter-spacing: .14em; text-transform: uppercase; text-decoration: none; padding: 14px 22px; border: 1px solid var(--wood-dark); }
   .btn.dark { background: var(--wood); color: #fff; box-shadow: 3px 3px 0 var(--brass); }
   .btn.dark:hover { transform: translate(1px,1px); box-shadow: 2px 2px 0 var(--brass); }
   .btn.light:hover { background: #fff; }
+  /* Apples Abzeichen: unverändert, mindestens 40 px hoch, ringsum ein Viertel der Höhe frei. */
+  .store { display: block; line-height: 0; }
+  .store img { height: 46px; width: auto; }
   .chips { display: flex; gap: 8px; justify-content: center; flex-wrap: wrap; margin-top: 28px; }
   .chip { font: 11px var(--mono); letter-spacing: .1em; text-transform: uppercase; padding: 5px 10px; border: 1px dashed #c4b8a6; color: var(--soft); }
   .shot { margin: 44px auto 0; max-width: 1000px; }
@@ -136,11 +139,12 @@
       </p>
       <div class="cta">
         <a class="btn dark" href="https://github.com/rummeyer/SmartRadioPlayer/releases/latest"><span lang="de">Für den Mac laden</span><span lang="en">Download for Mac</span></a>
+        <a class="store" lang="de" href="https://apps.apple.com/de/app/smart-radio-player/id6847278901"><img src="app-store-de.svg" width="138" height="46" alt="Laden im App Store"></a><a class="store" lang="en" href="https://apps.apple.com/app/id6847278901"><img src="app-store-en.svg" width="138" height="46" alt="Download on the App Store"></a>
         <a class="btn light" href="https://github.com/rummeyer/SmartRadioPlayer#contents"><span lang="de">Anleitung</span><span lang="en">Manual</span></a>
         <a class="btn light" href="https://github.com/rummeyer/SmartRadioPlayer"><span lang="de">Auf GitHub</span><span lang="en">On GitHub</span></a>
       </div>
       <div class="chips">
-        <span class="chip">macOS 14+</span><span class="chip">Apple silicon</span><span class="chip"><span lang="de">iPhone &amp; iPad · bald im App Store</span><span lang="en">iPhone &amp; iPad · App Store soon</span></span><span class="chip"><span lang="de">Deutsch &amp; Englisch</span><span lang="en">English &amp; German</span></span><span class="chip"><span lang="de">Mac-App kostenlos</span><span lang="en">Mac app free</span></span><span class="chip"><span lang="de">Aktualisiert sich selbst</span><span lang="en">Updates itself</span></span>
+        <span class="chip">macOS 14+</span><span class="chip">Apple silicon</span><span class="chip"><span lang="de">iPhone &amp; iPad · iOS 17+</span><span lang="en">iPhone &amp; iPad · iOS 17+</span></span><span class="chip"><span lang="de">Deutsch &amp; Englisch</span><span lang="en">English &amp; German</span></span><span class="chip"><span lang="de">Mac-App kostenlos</span><span lang="en">Mac app free</span></span><span class="chip"><span lang="de">Aktualisiert sich selbst</span><span lang="en">Updates itself</span></span>
       </div>
       <div class="shot"><img src="screenshot-home.png" width="1840" height="1040" alt="Smart Radio Player: Sender als Kacheln, darunter die Player-Leiste mit Cover, Titel, Vorlauf und Pufferleiste" data-en-alt="Smart Radio Player: stations as tiles, below them the player bar with cover, title, head start and buffer bar"></div>
     </section>
@@ -291,11 +295,13 @@
         </div>
         <div class="card">
           <h4>iPhone &amp; iPad</h4>
-          <div class="what"><span lang="de">Bald im App Store</span><span lang="en">Coming soon to the App Store</span><span class="per">iOS 17+</span></div>
+          <div class="what"><span lang="de">Im App Store</span><span lang="en">On the App Store</span><span class="per">iOS 17+</span></div>
           <ul>
             <li><span lang="de">Dasselbe Radio für unterwegs, mit eigener Oberfläche für das iPad</span><span lang="en">The same radio on the go, with its own layout for iPad</span></li>
             <li><span lang="de">Sender, Ordner und Favoriten über iCloud mit dem Mac abgeglichen</span><span lang="en">Stations, folders and favorites in sync with the Mac through iCloud</span></li>
+            <li><span lang="de">Einmal kaufen, kein Abo</span><span lang="en">Buy once, no subscription</span></li>
           </ul>
+          <a class="btn dark" lang="de" href="https://apps.apple.com/de/app/smart-radio-player/id6847278901">Zum App Store</a><a class="btn dark" lang="en" href="https://apps.apple.com/app/id6847278901">App Store</a>
         </div>
         <div class="card">
           <h4>GitHub</h4>
@@ -315,7 +321,7 @@
 <footer>
   <div class="wrap">
     <span>© 2026 Rummeyer Consulting GmbH · <a href="https://rummeyer.github.io/feed-my-accounting/impressum.html"><span lang="de">Impressum</span><span lang="en">Legal notice</span></a> · <a href="privacy.html"><span lang="de">Datenschutz</span><span lang="en">Privacy</span></a> · <a href="https://github.com/rummeyer/SmartRadioPlayer">GitHub</a> · <a href="https://github.com/rummeyer/SmartRadioPlayer/blob/main/LICENSE"><span lang="de">Lizenz</span><span lang="en">License</span></a></span>
-    <span><span lang="de">Shazam, Apple Music, Spotify, Apple und macOS sind Marken ihrer Inhaber; kein Bezug zu ihnen.</span><span lang="en">Shazam, Apple Music, Spotify, Apple and macOS are trademarks of their owners; no affiliation.</span></span>
+    <span><span lang="de">Shazam, Apple Music, App Store, Spotify, Apple und macOS sind Marken ihrer Inhaber; kein Bezug zu ihnen.</span><span lang="en">Shazam, Apple Music, App Store, Spotify, Apple and macOS are trademarks of their owners; no affiliation.</span></span>
   </div>
 </footer>
 

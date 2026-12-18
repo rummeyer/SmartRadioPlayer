@@ -1,6 +1,53 @@
 # App Store release, step by step
 
-For **Smart Radio Player on iPhone and iPad**, version 1.2.23 (32), as a paid app for **€0.99**, one-time. Checked against Apple's help pages on December 17, 2026.
+For **Smart Radio Player on iPhone and iPad**, version 1.2.35 (45), as a paid app for **€1.99**, one-time. Checked against Apple's help pages on December 18, 2026.
+
+## Releasing 1.2.23, then updating to 1.2.35
+
+1. Version **1.2.23** → **Release This Version** → **Confirm**. It can take up to 24 hours until it shows in the store.
+2. When its status is *Ready for Distribution*, click the **+** next to *iOS App* in the sidebar and enter `1.2.35`. Texts, pictures and review details are carried over from 1.2.23.
+3. **What's New**: paste the texts below, one per language.
+4. **Screenshots**: replace the pictures in both languages and for both devices (step 9). Only the history picture has changed noticeably.
+5. **Description** in both languages: paste again from step 9. New are the lines about Spotify and the playlist.
+6. **Build**: add **45 (1.2.35)**, after trying it from TestFlight on a real iPhone.
+7. **App Review Information → Notes**: paste again from step 10. New is the paragraph about Apple Music, and the one about recording is more exact.
+8. **App Store Version Release**: *Automatically release this version* puts the update out as soon as it is approved. Then **Save → Add for Review → Draft Submissions → Submit for Review**.
+
+1.2.23 stays on sale during the review, also if Apple has questions about the update. Price, contract, age rating and privacy stay as they are.
+
+**What's New, German**
+
+```text whatsnew
+NEU
+• Gehörte Songs einer Playlist in Apple Music hinzufügen (mit Apple-Music-Abo)
+• Songs in Spotify öffnen
+• Voriger und nächster Song auf dem Sperrbildschirm und im Kontrollzentrum
+• Cover auch für Songs im Vorlauf; ausgelassene Songs bleiben in der Liste
+• Sicherheitsabstand für Anfang und Ende eines Songs getrennt einstellbar
+• Senderliste exportieren und importieren
+
+BESSER
+• Songs beginnen näher an ihrem richtigen Anfang
+• Was Shazam als Song erkennt, wird nicht mehr übersprungen
+• 30 Sekunden vor und zurück zählen nur noch Musik
+```
+
+**What's New, English**
+
+```text whatsnew
+NEW
+• Add songs you heard to a playlist in Apple Music (with an Apple Music subscription)
+• Open songs in Spotify
+• Previous and next song on the Lock Screen and in Control Center
+• Covers for songs buffered ahead; songs you pass over stay in the list
+• Separate safety margins for the start and end of a song
+• Export and import your station list
+
+BETTER
+• Songs start closer to their real beginning
+• What Shazam recognizes as a song is no longer skipped
+• Skipping 30 seconds back or ahead counts only music
+```
 
 Every grey box is one field: copy it as it is. Menu names are those of the English App Store Connect; small differences are possible.
 
@@ -14,7 +61,7 @@ You need the role *Account Holder* in the team of Rummeyer Consulting GmbH: only
 
 ## Step 1: Test the build
 
-Install build 32 from TestFlight on a real iPhone, and an iPad if you have one. Check: add a station, play, lock the screen, drag within a song, AirPods or car, a phone call, flight mode and back.
+Install build 45 from TestFlight on a real iPhone, and an iPad if you have one. Check: add a station, play, lock the screen, drag within a song, AirPods or car, a phone call, flight mode and back.
 
 ## Step 2: Contract, bank, tax and EU status
 
@@ -32,9 +79,9 @@ Go on when *Paid Apps* shows as *Active*.
 
 | | 30 % | 15 % |
 |---|---|---|
-| Customer pays | €0.99 | €0.99 |
-| Without 19 % VAT (Apple pays it) | €0.83 | €0.83 |
-| You receive | about €0.58 | about €0.71 |
+| Customer pays | €1.99 | €1.99 |
+| Without 19 % VAT (Apple pays it) | €1.67 | €1.67 |
+| You receive | about €1.17 | about €1.42 |
 
 ## Step 3: Open the app and add the second language
 
@@ -118,7 +165,7 @@ Why this fits: you run no server and the app contains no analytics or advertisin
 **Price Schedule → Add Pricing**
 
 1. Base country: **Germany**
-2. Price: **€0.99** → **Next**. If it is not in the list, click *See Additional Prices*.
+2. Price: **€1.99** → **Next**. If it is not in the list, click *See Additional Prices*.
 3. Apple suggests prices for all other countries. Leave them as they are → **Next → Confirm**. Apple then adjusts them to exchange rates and taxes; the price in Germany stays.
 
 | Field | Choose |
@@ -133,7 +180,7 @@ Why this fits: you run no server and the app contains no analytics or advertisin
 Click the iOS version in the sidebar and set **Version** to
 
 ```text
-1.2.23
+1.2.35
 ```
 
 ### Screenshots
@@ -174,7 +221,8 @@ JEDER SONG MIT COVER
 • Shazam erkennt die Songs aus dem Radiostrom, nicht über das Mikrofon
 • Laufzeit des Songs mit Regler: ziehen und an eine andere Stelle springen
 • Verlauf mit allem, was du gehört hast, und den Songs, die schon gepuffert sind
-• Songs in Apple Music oder Shazam öffnen
+• Songs in Apple Music, Spotify oder Shazam öffnen
+• Gehörte Songs einer Playlist in Apple Music hinzufügen (mit Apple-Music-Abo)
 
 DEINE SENDER
 • Suche im freien Verzeichnis radio-browser.info
@@ -227,7 +275,8 @@ EVERY SONG WITH ITS COVER
 • Shazam recognizes songs from the radio stream, not through the microphone
 • Song time with a slider: drag to jump to another part
 • A history of everything you heard, and the songs already buffered ahead
-• Open songs in Apple Music or Shazam
+• Open songs in Apple Music, Spotify or Shazam
+• Add songs you heard to a playlist in Apple Music (with an Apple Music subscription)
 
 YOUR STATIONS
 • Search the open directory radio-browser.info
@@ -275,7 +324,7 @@ https://rummeyer.github.io/SmartRadioPlayer/
 
 ### Build
 
-**Build → Add Build → 32 (1.2.23)**. If Apple asks about encryption: the app only uses the standard encryption built into iOS (HTTPS). The build already declares this, so the question normally does not appear.
+**Build → Add Build → 45 (1.2.35)**. If Apple asks about encryption: the app only uses the standard encryption built into iOS (HTTPS). The build already declares this, so the question normally does not appear.
 
 ## Step 10: App Review Information
 
@@ -289,7 +338,7 @@ WHAT THE APP DOES
 Smart Radio Player plays public internet radio stations that the user adds, either from the open directory radio-browser.info or by entering a stream address. It ships with no stations. The stream is buffered in memory (time shift), so the user can pause, go back, and skip talk and commercials that are already in the buffer.
 
 NO RECORDING OR DOWNLOADING
-The buffer is limited to 2 hours, is never written to a file, and is gone when the app closes or the station changes. Nothing can be saved, converted, exported or shared. The stream is played directly from the station's own public server. We do not host, re-stream or sell any content. The one-time price of the app is for the player software; access to the stations is not sold, and the same streams are publicly available free of charge. There are no ads, in-app purchases, subscriptions or accounts.
+The buffer is limited to 2 hours, is never written to a file, and is gone when the app closes or the station changes. No audio can be saved, converted, exported or shared. The stream is played directly from the station's own public server. We do not host, re-stream or sell any content. The one-time price of the app is for the player software; access to the stations is not sold, and the same streams are publicly available free of charge. There are no ads, in-app purchases, subscriptions or accounts.
 
 HOW TO TEST
 1. Open Add (iPad: Add Station), search for any station, for example "jazz", and tap the plus button.
@@ -305,6 +354,9 @@ The audio background mode keeps the radio playing when the screen is locked or a
 
 SHAZAM
 Songs are identified with ShazamKit from the buffered stream. The microphone is not used.
+
+APPLE MUSIC (OPTIONAL)
+Open History, tap the menu at the top right and choose Add Songs to Playlist (iPad: the button next to Played). Only then does the app ask for access to Apple Music. It adds the songs recognized in the history to one playlist in the user's library, as catalog entries, not as audio from the radio. This needs an Apple Music subscription with library syncing. Everything else works without it.
 ```
 
 ## Step 11: Release and submit

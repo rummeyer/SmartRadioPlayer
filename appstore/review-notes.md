@@ -4,7 +4,7 @@ Paste into App Store Connect → App Review Information → Notes.
 
 ## What the app does
 
-Smart Radio plays internet radio stations the user adds: from the open directory radio-browser.info or by entering a stream address. It starts empty and ships with no stations. The stream is buffered in memory (time shift), so the user can pause, go back, and skip talk and commercials that are already in the buffer. The buffer is limited, is never written to a file, and is gone when the app closes or the station changes. Nothing can be saved, exported or shared.
+Smart Radio plays internet radio stations the user adds: from the open directory radio-browser.info or by entering a stream address. It starts empty and ships with no stations. The stream is buffered in memory (time shift), so the user can pause, go back, and skip talk and commercials that are already in the buffer. The buffer is limited, is never written to a file, and is gone when the app closes or the station changes. No audio can be saved, exported or shared.
 
 ## How to test
 
@@ -27,3 +27,7 @@ The app uses the audio background mode to keep playing radio when the screen is 
 ## Shazam
 
 Songs are identified with ShazamKit from the buffered stream. The microphone is not used.
+
+## Apple Music (optional)
+
+Open History, tap the menu at the top right and choose Add Songs to Playlist (iPad: the button next to Played). Only then does the app ask for access to Apple Music. It adds the songs recognized in the history to one playlist in the user's library, as catalog entries, not as audio from the radio. This needs an Apple Music subscription with library syncing. Everything else works without it.
