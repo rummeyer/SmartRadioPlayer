@@ -1,6 +1,6 @@
 # App Store release, step by step
 
-For **Smart Radio Player on iPhone and iPad**, version 1.2.35 (45), as a paid app for **€1.99**, one-time. Checked against Apple's help pages on December 18, 2026.
+For **Smart Radio Player on iPhone and iPad**, version 1.2.35 (45), as a paid app, one-time purchase. Checked against Apple's help pages on December 18, 2026.
 
 ## Releasing 1.2.23, then updating to 1.2.35
 
@@ -75,13 +75,7 @@ Install build 45 from TestFlight on a real iPhone, and an iPad if you have one. 
 
 Go on when *Paid Apps* shows as *Active*.
 
-**Lower commission:** enroll in the [App Store Small Business Program](https://developer.apple.com/app-store/small-business-program/) after signing. Apple then keeps 15 % instead of 30 %, for developers with up to 1 million US dollars in proceeds a year. It does not happen by itself, and starts 15 days after the end of Apple's fiscal month in which you are accepted, so enroll before the release. Per sale in Germany, roughly:
-
-| | 30 % | 15 % |
-|---|---|---|
-| Customer pays | €1.99 | €1.99 |
-| Without 19 % VAT (Apple pays it) | €1.67 | €1.67 |
-| You receive | about €1.17 | about €1.42 |
+**Lower commission:** enroll in the [App Store Small Business Program](https://developer.apple.com/app-store/small-business-program/) after signing. Apple then keeps 15 % instead of 30 %, for developers with up to 1 million US dollars in proceeds a year. It does not happen by itself, and starts 15 days after the end of Apple's fiscal month in which you are accepted, so enroll before the release.
 
 ## Step 3: Open the app and add the second language
 
@@ -165,7 +159,7 @@ Why this fits: you run no server and the app contains no analytics or advertisin
 **Price Schedule → Add Pricing**
 
 1. Base country: **Germany**
-2. Price: **€1.99** → **Next**. If it is not in the list, click *See Additional Prices*.
+2. Choose your price → **Next**. If it is not in the list, click *See Additional Prices*.
 3. Apple suggests prices for all other countries. Leave them as they are → **Next → Confirm**. Apple then adjusts them to exchange rates and taxes; the price in Germany stays.
 
 | Field | Choose |
