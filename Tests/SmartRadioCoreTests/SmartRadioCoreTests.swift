@@ -291,6 +291,43 @@ final class DetectionTests: XCTestCase {
         XCTAssertEqual(runs([(0.56, 0.85, 0.15), (0.55, 0.84, 0.07), (0.55, 0.84, 0.07), (0.55, 0.84, 0.07)]), [])
     }
 
+    /// Verkehrsfunk-Signal: lang davor, kurz danach, auch leise unter anderem Ton. Ein reiner Ton ist keins.
+    func testTrafficSignal() {
+        let rate = 44100.0
+        func sound(_ seconds: Double, level: Double, modulation: Double = 1, _ signal: [ClosedRange<Double>]) -> [Float] {
+            (0..<Int(seconds * rate)).map { i in
+                let t = Double(i) / rate
+                var value = 0.2 * sin(2 * .pi * 180 * t) + 0.1 * sin(2 * .pi * 910 * t)
+                if signal.contains(where: { $0.contains(t) }) { value += level * sin(2 * .pi * 2350 * t + modulation * sin(2 * .pi * 123 * t)) }
+                return Float(value)
+            }
+        }
+        for level in [0.3, 0.01] {
+            let found = TrafficSignal.find(in: sound(12, level: level, [2...3.25, 9...9.55]), sampleRate: rate, startTime: 100)
+            XCTAssertEqual(found.map(\.kind), [.start, .end])
+            XCTAssertEqual(found.first?.range.lowerBound ?? 0, 102, accuracy: 0.1)
+            XCTAssertEqual(found.last?.range.upperBound ?? 0, 109.55, accuracy: 0.1)
+        }
+        XCTAssertTrue(TrafficSignal.find(in: sound(6, level: 0.3, modulation: 0, [2...3.25]), sampleRate: rate, startTime: 0).isEmpty)
+        // Am Ende abgeschnitten: Das nächste Stück beginnt früher und enthält es ganz.
+        XCTAssertTrue(TrafficSignal.find(in: sound(3, level: 0.3, [2...3.25]), sampleRate: rate, startTime: 0).isEmpty)
+    }
+
+    /// Eine Warnung mitten im Song: übersprungen wird genau von Signal zu Signal.
+    func testAnnouncementIsCutAtItsSignals() {
+        let start = TrafficSignal(.start, 10...11.4), end = TrafficSignal(.end, 20...20.7)
+        let windows = (0..<12).map {
+            SpeechDetector.Window(start: Double($0) * 3, duration: 3, speech: (4...6).contains($0) ? 0.8 : 0.4, music: 0.7)
+        }
+        XCTAssertEqual(TrafficSignal.announcements([start, end], analyzed: 36), [10...20.7])
+        XCTAssertEqual(SpeechDetector.speechRuns(windows, announcements: [10...20.7]).runs, [10...20.7])
+        // Das Ende steht noch aus: läuft weiter, aber nicht ewig.
+        XCTAssertEqual(TrafficSignal.announcements([start], analyzed: 15), [10...15])
+        XCTAssertEqual(SpeechDetector.speechRuns(Array(windows.prefix(5)), announcements: [10...15]).pending, 10...15)
+        XCTAssertEqual(TrafficSignal.announcements([start], analyzed: 200), [10...11.4])
+        XCTAssertEqual(TrafficSignal.announcements([end], analyzed: 36), [])
+    }
+
     /// Im Betrieb kommen die Fenster nach und nach: Was als laufend gemeldet wurde, muss später genauso anfangen.
     func testOngoingSpeechKeepsItsStart() {
         let scores = [0.05, 0.05, 0.4, 0.8, 0.8, 0.8, 0.4, 0.8, 0.8, 0.8, 0.45, 0.05, 0.05, 0.05]

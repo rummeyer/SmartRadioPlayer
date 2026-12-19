@@ -165,6 +165,7 @@ final class RadioController: ObservableObject {
     private var speechCommittedUntil = 0.0
     /// Als noch laufend gemeldete Sprache.
     private var ongoingSpeech: ClosedRange<Double>?
+    private var trafficSignals: [TrafficSignal] = []
     /// Songanfänge, die nur aus dem Ende des vorigen Songs folgen: Dort kann noch Moderation oder Werbung kommen.
     private var assumedStarts: Set<Double> = []
     /// So lange bleiben die Klangfenster erhalten: Der Sender meldet den Titel oft erst lange nach dem Übergang.
@@ -1392,6 +1393,7 @@ final class RadioController: ObservableObject {
         let speechWindows: [SpeechDetector.Window]
         let speechCommittedUntil: Double
         let ongoingSpeech: ClosedRange<Double>?
+        let trafficSignals: [TrafficSignal]
         let assumedStarts: Set<Double>
         let level: EvenVolume
         let allowedTimes: [Double]
@@ -1414,7 +1416,7 @@ final class RadioController: ObservableObject {
                              follower: follower, passedOver: passedOver, heldSong: heldSong, locatedSongs: locatedSongs,
                              lastHistoryEventTime: lastHistoryEventTime, seenTitle: seenTitle, speechAnalyzedUntil: speechAnalyzedUntil,
                              speechWindows: speechWindows, speechCommittedUntil: speechCommittedUntil, ongoingSpeech: ongoingSpeech,
-                             assumedStarts: assumedStarts,
+                             trafficSignals: trafficSignals, assumedStarts: assumedStarts,
                              level: level, allowedTimes: allowedTimes, countedSkips: countedSkips)
     }
 
@@ -1457,6 +1459,7 @@ final class RadioController: ObservableObject {
         speechWindows = p.speechWindows
         speechCommittedUntil = p.speechCommittedUntil
         ongoingSpeech = p.ongoingSpeech
+        trafficSignals = p.trafficSignals
         assumedStarts = p.assumedStarts
         level = p.level
         allowedTimes = p.allowedTimes
@@ -1642,38 +1645,58 @@ final class RadioController: ObservableObject {
         let to = min(s.liveTime, from + 60)
         let frames = engine.audio(from: from, to: to)
         guard !frames.isEmpty else { return }
+        let signalsFrom = max(s.oldestTime, from - TrafficSignal.overlap)
+        let signalFrames = engine.audio(from: signalsFrom, to: to)
         speechBusy = true
         let detector = speechDetector
         let engine = engine
         let run = analysisRun
         Task.detached(priority: .utility) { [weak self] in
             let windows = (try? detector.classify(frames: frames, startTime: from)) ?? []
+            let signals = (try? TrafficSignal.find(in: signalFrames, startTime: signalsFrom)) ?? []
             await MainActor.run {
                 guard let self, self.analysisRun == run else { return }
                 self.speechBusy = false
-                self.speechAnalyzedUntil = to
-                self.speechWindows += windows
-                let (runs, pending, openSince) = SpeechDetector.speechRuns(self.speechWindows)
-                for run in runs where run.lowerBound >= self.speechCommittedUntil {
-                    engine.addSpeechSegment(start: run.lowerBound, end: run.upperBound,
-                                            certain: SpeechDetector.isCertain(self.speechWindows, in: run))
-                    self.speechCommittedUntil = run.upperBound
-                }
-                // Lange Sprache schon melden, während sie noch läuft: Sonst wäre sie bei kurzem Puffer längst zu hören.
-                if let pending, pending.lowerBound >= self.speechCommittedUntil {
-                    engine.addSpeechSegment(start: pending.lowerBound, end: pending.upperBound, ongoing: true,
-                                            certain: SpeechDetector.isCertain(self.speechWindows, in: pending))
-                }
-                // Als laufend gemeldet, zählt aber doch nicht (Rap): abschließen, sonst bliebe es stumm.
-                if let open = self.ongoingSpeech, pending?.lowerBound != open.lowerBound,
-                   !runs.contains(where: { $0.lowerBound == open.lowerBound }) {
-                    engine.addSpeechSegment(start: open.lowerBound, end: open.upperBound)
-                }
-                self.ongoingSpeech = pending
-                let keepFrom = min(openSince ?? to, to - Self.speechMemory)
-                self.speechWindows.removeAll { $0.end < keepFrom }
+                self.speechAnalyzed(windows, signals: signals, until: to)
             }
         }
+    }
+
+    private func speechAnalyzed(_ windows: [SpeechDetector.Window], signals: [TrafficSignal], until to: Double) {
+        speechAnalyzedUntil = to
+        speechWindows += windows
+        trafficSignals += signals.filter { new in !trafficSignals.contains { $0.range.overlaps(new.range) } }
+        let announcements = TrafficSignal.announcements(trafficSignals, analyzed: to)
+        let heard = speechWindows
+        func isCertain(_ run: ClosedRange<Double>) -> Bool {
+            announcements.contains { $0.overlaps(run) } || SpeechDetector.isCertain(heard, in: run)
+        }
+        /// Was davon noch nicht gemeldet ist: Ein spät gefundenes Signal kann fertige Sprache mit neuer verbinden.
+        func unreported(_ run: ClosedRange<Double>) -> ClosedRange<Double>? {
+            let start = max(run.lowerBound, speechCommittedUntil)
+            return run.upperBound - start >= 1 ? start...run.upperBound : nil
+        }
+        let (found, stillOpen, openSince) = SpeechDetector.speechRuns(heard, announcements: announcements)
+        var runs: [ClosedRange<Double>] = []
+        for run in found.compactMap(unreported) {
+            engine.addSpeechSegment(start: run.lowerBound, end: run.upperBound, certain: isCertain(run))
+            speechCommittedUntil = run.upperBound
+            runs.append(run)
+        }
+        // Lange Sprache schon melden, während sie noch läuft: Sonst wäre sie bei kurzem Puffer längst zu hören.
+        let pending = stillOpen.flatMap(unreported)
+        if let pending {
+            engine.addSpeechSegment(start: pending.lowerBound, end: pending.upperBound, ongoing: true, certain: isCertain(pending))
+        }
+        // Als laufend gemeldet, zählt aber doch nicht (Rap): abschließen, sonst bliebe es stumm.
+        if let open = ongoingSpeech, pending?.lowerBound != open.lowerBound,
+           !runs.contains(where: { $0.lowerBound == open.lowerBound }) {
+            engine.addSpeechSegment(start: open.lowerBound, end: open.upperBound)
+        }
+        ongoingSpeech = pending
+        let keepFrom = min(openSince ?? to, to - Self.speechMemory)
+        speechWindows.removeAll { $0.end < keepFrom }
+        trafficSignals.removeAll { $0.range.upperBound < keepFrom }
     }
 
     private func resetSpeech() {
@@ -1682,6 +1705,7 @@ final class RadioController: ObservableObject {
         speechBusy = false
         speechCommittedUntil = 0
         ongoingSpeech = nil
+        trafficSignals.removeAll()
         assumedStarts.removeAll()
     }
 

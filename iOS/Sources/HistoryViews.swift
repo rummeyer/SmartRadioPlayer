@@ -6,6 +6,7 @@ struct PhoneHistoryView: View {
     @EnvironmentObject private var radio: RadioController
     @StateObject private var export = PlaylistExport()
     @AppStorage(SettingsKey.songLinkTarget) private var songLink: SongLinkTarget = .appleMusic
+    @State private var showsStatistics = LaunchOption.value("screenshotStats") == "1"
 
     var body: some View {
         NavigationStack {
@@ -51,8 +52,9 @@ struct PhoneHistoryView: View {
             }
             .navigationTitle("Verlauf")
             .playlistExport(export)
+            // Nicht im Menü selbst: Mit ihm verschwände auch das Blatt.
+            .sheet(isPresented: $showsStatistics) { StatisticsView() }
             .toolbar {
-                ToolbarItem(placement: .topBarTrailing) { StatisticsButton() }
                 ToolbarItem(placement: .topBarTrailing) {
                     Menu {
                         if songLink == .appleMusic {
@@ -61,6 +63,7 @@ struct PhoneHistoryView: View {
                             }
                             .disabled(export.running || PlaylistExport.songs(radio.history).isEmpty)
                         }
+                        Button { showsStatistics = true } label: { Label("Statistik", systemImage: "chart.bar") }
                         Button("Verlauf leeren", role: .destructive) { radio.clearHistory() }
                     } label: { Image(systemName: "ellipsis.circle") }
                 }

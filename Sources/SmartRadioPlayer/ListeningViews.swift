@@ -168,6 +168,8 @@ struct StatisticsView: View {
 
     var body: some View {
         let total = radio.stats.total(days: period.days)
+        // Nur kurz hineingehört: „0 min“ sagt nichts.
+        let stations = total.topStations.filter { $0.seconds >= 60 }.prefix(10)
         NavigationStack {
             List {
                 Section {
@@ -180,9 +182,9 @@ struct StatisticsView: View {
                     }
                     if let days = period.days { chart(radio.stats.recent(days)) }
                 }
-                if !total.topStations.isEmpty {
+                if !stations.isEmpty {
                     Section("Sender") {
-                        ForEach(total.topStations.prefix(10), id: \.name) { station in
+                        ForEach(stations, id: \.name) { station in
                             HStack {
                                 Text(station.name).lineLimit(1)
                                 Spacer()
@@ -243,9 +245,16 @@ struct StatisticsView: View {
                     .accessibilityValue(listeningTime(day.record.seconds))
             }
             .chartXSelection(value: $selected)
+            // Rechts etwas Luft, sonst klebt der heutige Balken an den Zahlen der Achse.
+            .chartXScale(range: .plotDimension(startPadding: 0, endPadding: 8))
             .chartXAxis {
-                AxisMarks(values: .stride(by: .day, count: days.count > 7 ? 7 : 1)) { _ in
-                    AxisValueLabel(format: days.count > 7 ? .dateTime.day().month() : .dateTime.weekday(.abbreviated), centered: days.count <= 7)
+                // Von heute an rückwärts beschriften, mittig unter dem Balken.
+                let weekly = days.count > 7
+                let labeled = stride(from: days.count - 1, through: weekly ? 3 : 0, by: weekly ? -7 : -1)
+                    .map { days[$0].day.addingTimeInterval(12 * 3600) }
+                AxisMarks(values: labeled) { _ in
+                    AxisValueLabel(format: weekly ? .dateTime.day().month() : .dateTime.weekday(.abbreviated),
+                                   anchor: .top, collisionResolution: .disabled)
                 }
             }
             .chartYAxis {

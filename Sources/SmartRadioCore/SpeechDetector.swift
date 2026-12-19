@@ -13,6 +13,8 @@ public final class SpeechDetector: @unchecked Sendable {
         public let music: Double
         /// Gesang oder Rap, der höhere Wert.
         public let vocals: Double
+        /// Vom Sender als Durchsage gekennzeichnet (`TrafficSignal`).
+        var isAnnouncement = false
 
         public init(start: Double, duration: Double, speech: Double, music: Double, vocals: Double = 0) {
             self.start = start
@@ -47,11 +49,12 @@ public final class SpeechDetector: @unchecked Sendable {
             guard let first = windows.first(where: \.isSpeech), let last = windows.last(where: \.isSpeech) else { return false }
             return last.end - first.start >= 9 && isClear
         }
+        var isAnnouncement: Bool { windows.contains(where: \.isAnnouncement) }
         /// Kurze Ansage zwischen zwei Songs („This is Beats Radio“).
         var isShortTalk: Bool {
             windows.count(where: \.isSpeech) >= 2 && isClear && SpeechDetector.isCertain(windows, in: range)
         }
-        var counts: Bool { isLong || isShortTalk }
+        var counts: Bool { isLong || isShortTalk || isAnnouncement }
     }
 
     public static let windowDuration = 3.0
@@ -61,21 +64,16 @@ public final class SpeechDetector: @unchecked Sendable {
     /// Klassifiziert MP3-Frames in Fenstern zu je 3 s. `startTime` ist die Streamzeit des ersten Frames.
     public func classify(frames: [AudioFrame], startTime: Double) throws -> [Window] {
         guard !frames.isEmpty else { return [] }
-        let url = FileManager.default.temporaryDirectory
-            .appendingPathComponent("smartradio-sa-\(UUID().uuidString).\(frames[0].header.codec.fileExtension)")
-        var data = Data()
-        for frame in frames { data.append(frame.data) }
-        try data.write(to: url)
-        defer { try? FileManager.default.removeItem(at: url) }
-
-        let analyzer = try SNAudioFileAnalyzer(url: url)
-        let request = try SNClassifySoundRequest(classifierIdentifier: .version1)
-        request.windowDuration = CMTime(seconds: Self.windowDuration, preferredTimescale: 1000)
-        request.overlapFactor = 0
-        let collector = Collector(offset: startTime)
-        try analyzer.add(request, withObserver: collector)
-        analyzer.analyze()
-        return collector.windows
+        return try frames.withTemporaryFile { url in
+            let analyzer = try SNAudioFileAnalyzer(url: url)
+            let request = try SNClassifySoundRequest(classifierIdentifier: .version1)
+            request.windowDuration = CMTime(seconds: Self.windowDuration, preferredTimescale: 1000)
+            request.overlapFactor = 0
+            let collector = Collector(offset: startTime)
+            try analyzer.add(request, withObserver: collector)
+            analyzer.analyze()
+            return collector.windows
+        }
     }
 
     private final class Collector: NSObject, SNResultsObserving, @unchecked Sendable {
@@ -133,9 +131,10 @@ public final class SpeechDetector: @unchecked Sendable {
     /// Zusammenhängende Sprachabschnitte: Musikfetzen von einem Fenster (Jingle-Akzente) werden überbrückt. Ein Abschnitt,
     /// der bis ans Ende der Fenster reicht, ist noch nicht abgeschlossen: Er kommt in `pending`, sobald er lang genug ist.
     /// `openSince`: Ab hier müssen die Fenster aufgehoben werden.
-    public static func speechRuns(_ windows: [Window])
+    /// `announcements`: Durchsagen von Signal zu Signal; sie zählen immer und beginnen und enden genau dort.
+    public static func speechRuns(_ windows: [Window], announcements: [ClosedRange<Double>] = [])
         -> (runs: [ClosedRange<Double>], pending: ClosedRange<Double>?, openSince: Double?) {
-        let windows = windows.sorted { $0.start < $1.start }
+        let windows = mark(announcements, in: windows).sorted { $0.start < $1.start }
         var passages: [Passage] = []
         for w in windows where w.mayBeSpeech {
             if let last = passages.last, w.start - last.range.upperBound <= bridge {
@@ -150,17 +149,35 @@ public final class SpeechDetector: @unchecked Sendable {
         var runs: [ClosedRange<Double>] = []
         for passage in passages where passage.counts {
             var (start, end) = (passage.range.lowerBound, passage.range.upperBound)
-            if let before = windows.last(where: { $0.start < start }), before.isFaintSpeech, start - before.end < 0.5,
+            if !passage.windows[0].isAnnouncement, let before = windows.last(where: { $0.start < start }), before.isFaintSpeech, start - before.end < 0.5,
                before.start >= runs.last?.upperBound ?? 0 { start = before.start }
-            if let after = windows.first(where: { $0.start > passage.windows.last!.start }), after.isFaintSpeech,
+            let last = passage.windows[passage.windows.count - 1]
+            if !last.isAnnouncement, let after = windows.first(where: { $0.start > last.start }), after.isFaintSpeech,
                after.start - end < 0.5 { end = after.end }
             runs.append(start...end)
         }
         guard let openSince else { return (runs, nil, nil) }
         let last = passages.last?.counts == true ? runs.popLast() : nil
         // Das Fenster davor kann noch dazugehören.
-        return (runs, passages.last?.isLong == true ? last : nil, openSince - windowDuration)
+        return (runs, passages.last.map { $0.isLong || $0.isAnnouncement } == true ? last : nil, openSince - windowDuration)
     }
 
     private static let bridge = 3.5
+
+    /// Ersetzt die Fenster einer Durchsage durch ein einziges. Von angeschnittenen Fenstern bleibt der Rest nur, wenn er
+    /// überwiegt: Sonst gälte die Wertung der Durchsage auch für den Song daneben.
+    private static func mark(_ announcements: [ClosedRange<Double>], in windows: [Window]) -> [Window] {
+        announcements.reduce(windows) { windows, range in
+            var announcement = Window(start: range.lowerBound, duration: range.upperBound - range.lowerBound, speech: 1, music: 0)
+            announcement.isAnnouncement = true
+            return windows.compactMap { w in
+                guard w.end > range.lowerBound, w.start < range.upperBound else { return w }
+                let before = range.lowerBound - w.start, after = w.end - range.upperBound
+                let rest = max(before, after)
+                guard rest >= windowDuration / 2 else { return nil }
+                return Window(start: before >= after ? w.start : range.upperBound, duration: rest,
+                              speech: w.speech, music: w.music, vocals: w.vocals)
+            } + [announcement]
+        }
+    }
 }
