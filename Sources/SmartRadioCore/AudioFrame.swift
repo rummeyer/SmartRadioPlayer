@@ -80,6 +80,8 @@ public struct AudioFrameHeader: Equatable, Sendable {
 public struct AudioFrame: Sendable {
     public let header: AudioFrameHeader
     public let data: Data
+    /// Lautstärke, mit der dieser Frame zu spielen ist (siehe `EvenVolume`); eingerechnet wird sie erst bei der Ausgabe.
+    public var gain: Float = 1
 
     public init(header: AudioFrameHeader, data: Data) {
         self.header = header

@@ -393,6 +393,8 @@ struct PlayerBar: View {
         }
         .help(radio.isCurrentFavorite ? Text("Aus Favoriten entfernen") : Text("Als Favorit markieren"))
 
+        DislikeButton()
+
         if !RadioController.isDemo {
             Button { radio.recognizeNow() } label: {
                 Image(systemName: "shazam.logo.fill")
@@ -407,6 +409,12 @@ struct PlayerBar: View {
             Link(destination: link.url) { Image(systemName: "music.note.list").barTouchArea() }
                 .help(link.label)
         }
+
+        #if os(macOS)
+        if radio.sleepTimer != nil { SleepTimerButton() }      // gestellt wird er im Menü daneben
+        #else
+        SleepTimerButton().barTouchArea()
+        #endif
 
         SettingsMenu()
 
@@ -478,6 +486,7 @@ struct SettingsMenu: View {
                 .disabled(!radio.canRestartWithDelay)
             Divider()
             Toggle("Shazam-Erkennung", isOn: $radio.shazamEnabled)
+            SleepTimerMenu(radio: radio)
             Divider()
             SettingsLink { Text("Einstellungen …") }
         } label: {

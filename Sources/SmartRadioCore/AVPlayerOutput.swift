@@ -19,8 +19,14 @@ public final class LoopbackStreamServer: @unchecked Sendable {
     private var servedDuration = 0.0
     private var gain: Float = 1
     private var codec = AudioCodec.mp3
-    #if os(macOS)
     private var aacVolume: AACVolume?
+    /// AAC umrechnen, damit sich die Lautstärke im Strom ändern lässt. Auf dem Mac immer (AirPlay), sonst nur für
+    /// gleichmäßige Lautstärke. Gilt ab der nächsten Verbindung: Das Format darf mitten im Strom nicht wechseln.
+    #if os(macOS)
+    private let convertsAAC = true
+    #else
+    private var convertsAAC = false
+    public func setConvertsAAC(_ value: Bool) { queue.async { self.convertsAAC = value } }
     #endif
 
     /// Sekunden, die der Client höchstens vor der Echtzeit bekommt.
@@ -98,9 +104,7 @@ public final class LoopbackStreamServer: @unchecked Sendable {
         sendInFlight = false
         startDate = nil
         servedDuration = 0
-        #if os(macOS)
         aacVolume = nil
-        #endif
     }
 
     private func accept(_ c: NWConnection) {
@@ -152,14 +156,21 @@ public final class LoopbackStreamServer: @unchecked Sendable {
     }
 
     private func encoded(_ frames: [AudioFrame]) -> Data {
-        #if os(macOS)
-        // AAC immer umrechnen, auch bei voller Lautstärke: Das Format darf mitten im Strom nicht wechseln.
-        if codec == .aac {
+        // AAC auch bei voller Lautstärke umrechnen.
+        if codec == .aac, convertsAAC || aacVolume != nil {
             if aacVolume == nil { aacVolume = AACVolume(sample: frames) }
-            if let aacVolume { return aacVolume.process(frames, volume: gain) }
+            if let aacVolume {
+                var data = Data()
+                var rest = frames[...]
+                while let first = rest.first {
+                    let same = rest.prefix { $0.gain == first.gain }
+                    data += aacVolume.process(Array(same), volume: gain * first.gain)
+                    rest = rest.dropFirst(same.count)
+                }
+                return data
+            }
         }
-        #endif
-        return frames.reduce(into: Data()) { $0.append(gain < 1 ? $1.scaled(by: gain).data : $1.data) }
+        return frames.reduce(into: Data()) { $0.append($1.scaled(by: gain * $1.gain).data) }
     }
 }
 

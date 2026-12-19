@@ -28,6 +28,10 @@ struct PlaybackMenu: View {
             radio.toggleFavorite()
         }
         .keyboardShortcut("d", modifiers: .command)
+        if let song = radio.currentSong {
+            DislikeMenuItem(enabled: radio.skipsDisliked, disliked: radio.isDisliked(song)) { radio.toggleDislike(song) }
+        }
+        SleepTimerMenu(radio: radio)
         Divider()
         Picker("Wenn keine Musik läuft", selection: $radio.mode) {
             ForEach(SkipMode.allCases) { Text(LocalizedStringKey($0.label)).tag($0) }

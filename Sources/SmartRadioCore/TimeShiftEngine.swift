@@ -132,6 +132,10 @@ public final class TimeShiftEngine: @unchecked Sendable {
     private var muted = false
     private var modeValue: SkipMode
     private var cutMarginValue = CutMargin()
+    private var blockedValue: [BlockedSong] = []
+    private var announcedBlocks: Set<Double> = []
+    private var gains: [SongGain] = []
+    private var usualGain: Float = 1
     private var skippedCount = 0
     private var skippedSeconds = 0.0
     private var skippedRanges: [ClosedRange<Double>] = []
@@ -165,6 +169,20 @@ public final class TimeShiftEngine: @unchecked Sendable {
     public var cutMargin: CutMargin {
         get { lock.withLock { cutMarginValue } }
         set { lock.withLock { cutMarginValue = newValue } }
+    }
+
+    /// Songs, die nie wieder laufen sollen. Übersprungen wird, sobald ihr Ende gepuffert ist.
+    public var blockedSongs: [BlockedSong] {
+        get { lock.withLock { blockedValue } }
+        set { lock.withLock { blockedValue = newValue } }
+    }
+
+    /// Lautstärke je Song; `usual` gilt überall sonst.
+    public func setGains(_ songs: [SongGain], usual: Float) {
+        lock.withLock {
+            gains = songs
+            usualGain = usual
+        }
     }
 
     public var format: AudioFrameHeader? { lock.withLock { buffer.format } }
@@ -309,12 +327,11 @@ public final class TimeShiftEngine: @unchecked Sendable {
         lock.withLock {
             let live = buffer.liveTime
             let start = max(buffer.oldestTime, live - delay)
-            guard modeValue == .skip else { return live - start }
             var playable = 0.0
             var position = start
-            for s in tracker.segments.sorted(by: { $0.start < $1.start }) {
-                playable += max(0, min(live, s.start - cutMarginValue.songEnd) - position)
-                position = max(position, (s.end ?? .infinity) + cutMarginValue.songStart)
+            for gap in gaps(leavingOut: { _ in true }).sorted(by: { $0.start < $1.start }) {
+                playable += max(0, min(live, gap.start) - position)
+                position = max(position, gap.end)
             }
             return playable + max(0, live - position)
         }
@@ -339,14 +356,32 @@ public final class TimeShiftEngine: @unchecked Sendable {
 
     private func move(by delta: TimeInterval, leavingOut isLeftOut: (AdSegment) -> Bool) {
         lock.withLock {
-            guard let c = cursor, let t = buffer.time(at: c) else { return }
-            let gaps = modeValue == .skip ? tracker.segments.filter(isLeftOut).map {
-                (start: $0.start - cutMarginValue.songEnd, end: ($0.end ?? .infinity) + cutMarginValue.songStart)
-            } : []
-            let target = min(max(buffer.oldestTime, SkipPolicy.move(from: t, by: delta, gaps: gaps)), buffer.liveTime)
+            guard let target = target(by: delta, leavingOut: isLeftOut) else { return }
             cursor = buffer.index(containing: target)
         }
     }
+
+    /// Stelle `seconds` vor dem Cursor, ohne ihn zu bewegen: was zu hören ist, wenn so viel noch ungehört ist.
+    public func playTime(before seconds: TimeInterval) -> Double? {
+        lock.withLock {
+            target(by: -seconds) { ($0.end ?? .infinity) + cutMarginValue.songStart <= buffer.liveTime - profile.safetyMargin }
+        }
+    }
+
+    private func target(by delta: TimeInterval, leavingOut isLeftOut: (AdSegment) -> Bool) -> Double? {
+        guard let c = cursor, let t = buffer.time(at: c) else { return nil }
+        return min(max(buffer.oldestTime, SkipPolicy.move(from: t, by: delta, gaps: gaps(leavingOut: isLeftOut))), buffer.liveTime)
+    }
+
+    /// Was die Wiedergabe auslässt: Abschnitte ohne Musik samt Sicherheitsabstand und gesperrte Songs.
+    private func gaps(leavingOut isLeftOut: (AdSegment) -> Bool) -> [(start: Double, end: Double)] {
+        let noMusic = modeValue == .skip ? tracker.segments.filter(isLeftOut).map {
+            (start: $0.start - cutMarginValue.songEnd, end: ($0.end ?? .infinity) + cutMarginValue.songStart)
+        } : []
+        return noMusic + blockedValue.filter(canSkip).map { (start: $0.start, end: $0.end) }
+    }
+
+    private func canSkip(_ song: BlockedSong) -> Bool { song.end <= buffer.liveTime - profile.safetyMargin }
 
     public func goLive(margin: TimeInterval = 2) {
         lock.withLock {
@@ -363,8 +398,20 @@ public final class TimeShiftEngine: @unchecked Sendable {
             var out: [AudioFrame] = []
             var bytes = 0
             var tries = 0
-            while out.count < maxPackets, let frame = buffer.frame(at: c), let t = buffer.time(at: c) {
+            while out.count < maxPackets, var frame = buffer.frame(at: c), let t = buffer.time(at: c) {
                 if bytes + frame.data.count > maxBytes { break }
+                if let song = blockedValue.first(where: { t >= $0.start && t < $0.end }), canSkip(song), tries < 8 {
+                    let next = buffer.index(atOrAfter: song.end)
+                    if next > c, next < buffer.endIndex {
+                        tries += 1
+                        jumps += 1
+                        if announcedBlocks.insert(song.end).inserted {
+                            emit([.note("Nie wieder spielen: \(song.title) übersprungen", streamTime: t)])
+                        }
+                        c = next
+                        continue
+                    }
+                }
                 let decision = SkipPolicy.decide(time: t, segments: tracker.segments, liveTime: buffer.liveTime,
                                                  mode: modeValue, safetyMargin: profile.safetyMargin, margin: cutMarginValue)
                 if case .jump(let target) = decision, tries < 8 {
@@ -377,6 +424,7 @@ public final class TimeShiftEngine: @unchecked Sendable {
                     }
                 }
                 if decision == .play {
+                    frame.gain = gains.first { t >= $0.start && t < $0.end }?.gain ?? usualGain
                     out.append(frame)
                     muted = false
                 } else {

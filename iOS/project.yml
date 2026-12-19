@@ -24,6 +24,7 @@ targets:
       - path: ../Sources/SmartRadioPlayer/LibraryDragDrop.swift
       - path: ../Sources/SmartRadioPlayer/HistoryAndAdsViews.swift
       - path: ../Sources/SmartRadioPlayer/PlaybackMenu.swift
+      - path: ../Sources/SmartRadioPlayer/ListeningViews.swift
       - path: ../Sources/SmartRadioPlayer/PlaylistExport.swift
       - path: ../Resources
         includes:
@@ -41,8 +42,8 @@ targets:
       properties:
         CFBundleDisplayName: Smart Radio
         CFBundleName: Smart Radio
-        CFBundleShortVersionString: "1.2.36"
-        CFBundleVersion: "46"
+        CFBundleShortVersionString: "1.2.37"
+        CFBundleVersion: "47"
         CFBundleDevelopmentRegion: de
         CFBundleLocalizations: [de, en]
         UIBackgroundModes: [audio]

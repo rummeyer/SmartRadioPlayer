@@ -70,6 +70,9 @@ enum SettingsKey {
     static let miniPlayerOnTop = "miniPlayerOnTop"
     static let detectSpeech = "detectSpeech"
     static let clearHistoryOnLaunch = "clearHistoryOnLaunch"
+    static let evenVolume = "evenVolume"
+    static let skipsDisliked = "skipsDisliked"
+    static let buffersPrevious = "buffersPrevious"
 }
 
 /// Puffern an/aus: rot blinkend, solange gepuffert wird, sonst schwarz (im dunklen Modus weiß).

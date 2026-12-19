@@ -26,12 +26,16 @@ struct PhoneHistoryView: View {
                                         Text(song?.subtitle ?? "").font(.caption).foregroundStyle(.secondary).lineLimit(1)
                                     }
                                     Spacer()
-                                    Text(upcomingLabel(event, playTime: radio.snapshot.playTime ?? 0))
+                                    Text(upcomingLabel(event, playTime: radio.snapshot.playTime ?? 0, skipped: radio.willSkip(event)))
                                         .font(.caption.monospacedDigit()).foregroundStyle(.secondary)
                                 }
+                                .opacity(radio.willSkip(event) ? 0.5 : 1)
                                 .contentShape(Rectangle())
                             }
                             .buttonStyle(.plain)
+                            .contextMenu {
+                                DislikeMenuItem(enabled: radio.skipsDisliked, disliked: radio.isDisliked(event)) { radio.toggleDislike(event) }
+                            }
                         }
                     }
                 }
@@ -48,6 +52,7 @@ struct PhoneHistoryView: View {
             .navigationTitle("Verlauf")
             .playlistExport(export)
             .toolbar {
+                ToolbarItem(placement: .topBarTrailing) { StatisticsButton() }
                 ToolbarItem(placement: .topBarTrailing) {
                     Menu {
                         if songLink == .appleMusic {
@@ -94,6 +99,7 @@ struct PhoneHistoryView: View {
             if let link = item.track.flatMap(songLink.link) {
                 Link(destination: link.url) { Label(link.label, systemImage: "music.note") }
             }
+            DislikeMenuItem(enabled: radio.skipsDisliked, disliked: radio.isDisliked(item)) { radio.toggleDislike(item) }
         }
     }
 
@@ -180,12 +186,20 @@ struct SettingsView: View {
                 }
                 Section("Musik") {
                     Toggle("Shazam-Erkennung", isOn: $radio.shazamEnabled)
+                    Toggle("Gleichmäßige Lautstärke", isOn: $radio.evenVolume)
+                    Toggle("Ungeliebte Songs überspringen", isOn: $radio.skipsDisliked)
+                    if radio.skipsDisliked {
+                        NavigationLink { DislikedSongsView() } label: {
+                            LabeledContent("Nie wieder spielen", value: radio.skipList.blocked.count.formatted())
+                        }
+                    }
                     Picker("Songs öffnen in", selection: $songLink) {
                         ForEach(SongLinkTarget.allCases) { Text($0.label).tag($0.rawValue) }
                     }
                 }
                 Section("Verhalten") {
                     Toggle("Letzten Sender beim Start abspielen", isOn: $playOnLaunch)
+                    Toggle("Vorherigen Sender weiter puffern", isOn: $radio.buffersPrevious)
                     Picker("Puffern beim Start", selection: $radio.initialBufferMinutes) { InitialBufferOptions() }
                     InitialBufferHint()
                     Picker("Maximaler Puffer", selection: $radio.maxBufferMinutes) { MaxBufferOptions() }

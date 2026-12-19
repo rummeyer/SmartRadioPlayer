@@ -32,12 +32,16 @@ struct HistoryView: View {
                             UpcomingRow(event: event, song: radio.song(at: event.time), playTime: radio.snapshot.playTime ?? 0,
                                         duration: radio.titleDuration(at: event.time)
                                             ?? (radio.snapshot.liveTime - event.time),
-                                        buffering: event.time == radio.snapshot.titleEvents.last?.time)
+                                        buffering: event.time == radio.snapshot.titleEvents.last?.time,
+                                        skipped: radio.willSkip(event))
                                 .contentShape(Rectangle())
                                 .onTapGesture { radio.jump(to: event.time) }
                                 .help("Hierhin springen")
                                 .contextMenu {
                                     Button("Hierhin springen") { radio.jump(to: event.time) }
+                                    DislikeMenuItem(enabled: radio.skipsDisliked && !event.isAd, disliked: radio.isDisliked(event)) {
+                                        radio.toggleDislike(event)
+                                    }
                                 }
                         }
                     }
@@ -53,6 +57,7 @@ struct HistoryView: View {
                             Text("Gespielt")
                             Spacer()
                             if songLink == .appleMusic { playlistButton }
+                            StatisticsButton().font(.system(size: pt(11))).buttonStyle(.borderless).padding(.leading, 12)
                         }
                     }
                 }
@@ -107,6 +112,7 @@ struct HistoryView: View {
                                 if let link = item.track.flatMap(songLink.link) {
                                     Link(link.label, destination: link.url)
                                 }
+                                DislikeMenuItem(enabled: radio.skipsDisliked, disliked: radio.isDisliked(item)) { radio.toggleDislike(item) }
                                 Divider()
                                 exportMenuItem
                                 Button("Verlauf leeren") { radio.clearHistory() }
@@ -119,8 +125,9 @@ struct HistoryView: View {
 private let historyCoverSize: CGFloat = pt(60)
 
 /// Wann der Titel drankommt; liegt er hinter der Wiedergabe, wurde er beim Springen ausgelassen.
-func upcomingLabel(_ event: TitleInfo, playTime: Double) -> String {
-    event.time > playTime ? String(localized: "in \(formatDuration(event.time - playTime))") : String(localized: "ausgelassen")
+func upcomingLabel(_ event: TitleInfo, playTime: Double, skipped: Bool = false) -> String {
+    if skipped { return String(localized: "wird übersprungen") }
+    return event.time > playTime ? String(localized: "in \(formatDuration(event.time - playTime))") : String(localized: "ausgelassen")
 }
 
 private struct UpcomingRow: View {
@@ -132,6 +139,8 @@ private struct UpcomingRow: View {
     let duration: Double
     /// Dieser Titel wird gerade gepuffert (Live-Ende).
     var buffering = false
+    /// Auf „Nie wieder spielen“.
+    var skipped = false
 
     var body: some View {
         HStack(spacing: 12) {
@@ -151,11 +160,12 @@ private struct UpcomingRow: View {
                 Text(song?.subtitle ?? event.title).font(.system(size: pt(11))).foregroundStyle(.secondary).lineLimit(1)
             }
             Spacer()
-            Text(upcomingLabel(event, playTime: playTime))
+            Text(upcomingLabel(event, playTime: playTime, skipped: skipped))
                 .font(.system(size: pt(10)).monospacedDigit())
                 .foregroundStyle(.secondary)
             DurationLabel(seconds: duration, running: buffering)
         }
+        .opacity(skipped ? 0.5 : 1)
         .padding(.vertical, 2)
     }
 }

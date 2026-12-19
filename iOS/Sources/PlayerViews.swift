@@ -132,6 +132,7 @@ struct PlayerView: View {
                         Text(now.subtitle).font(.body).foregroundStyle(.secondary).lineLimit(1)
                     }
                     Spacer()
+                    DislikeButton().font(.title2)
                     Button { radio.toggleFavorite() } label: {
                         Image(systemName: radio.isCurrentFavorite ? "star.fill" : "star")
                             .font(.title2)
@@ -183,6 +184,8 @@ struct PlayerView: View {
                     }
                     AirPlayButton()
                         .frame(width: 30, height: 30)
+                        .frame(maxWidth: .infinity)
+                    SleepTimerButton()
                         .frame(maxWidth: .infinity)
                     Button { showSettings = true } label: { Image(systemName: "slider.horizontal.3") }
                         .frame(maxWidth: .infinity)

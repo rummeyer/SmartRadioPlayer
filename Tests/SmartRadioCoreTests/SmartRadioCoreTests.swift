@@ -1,3 +1,4 @@
+import AVFoundation
 import XCTest
 @testable import SmartRadioCore
 
@@ -1263,5 +1264,216 @@ final class StationExportTests: XCTestCase {
         XCTAssertEqual(merged.stations[0], mine.stations[0])
         XCTAssertFalse(merged.stations[2].id.isEmpty)
         XCTAssertEqual(merged.folders, ["Mein", "G"])
+    }
+}
+
+final class SleepTimerTests: XCTestCase {
+    private func snapshot(_ titles: [(Double, Bool)], segments: [AdSegment] = []) -> EngineSnapshot {
+        var s = EngineSnapshot()
+        s.titleEvents = titles.map { TitleInfo(time: $0.0, title: "\($0.0)", isAd: $0.1) }
+        s.segments = segments
+        return s
+    }
+
+    func testMinutes() {
+        let now = Date()
+        var timer = SleepTimer(goal: .minutes(15), now: now)
+        XCTAssertEqual(timer.remaining(heard: nil, in: snapshot([]), now: now.addingTimeInterval(600)), 300)
+        XCTAssertEqual(timer.remaining(heard: 5, in: snapshot([]), now: now.addingTimeInterval(1000)), 0)
+        XCTAssertEqual(timer.volume(remaining: 300), 1)
+        XCTAssertEqual(timer.volume(remaining: 10), 0.5)
+        XCTAssertGreaterThan(timer.volume(remaining: 0), 0)
+    }
+
+    func testEndOfSong() {
+        let songs = snapshot([(0, false), (200, false), (400, true), (450, false), (600, false)])
+        var timer = SleepTimer(goal: .endOfSong)
+        XCTAssertNil(timer.remaining(heard: 100, in: snapshot([(0, false)])))
+        XCTAssertNil(timer.remaining(heard: 110, in: snapshot([(0, false)])))       // Ende noch nicht gepuffert
+        XCTAssertEqual(timer.remaining(heard: 190, in: songs), 10)
+        XCTAssertEqual(timer.remaining(heard: 200.1, in: songs), 0)
+
+        // Sprung an den Anfang des nächsten Songs: Dessen Ende zählt, und der Ansatz knapp davor beendet nichts.
+        timer.jumped()
+        XCTAssertNil(timer.remaining(heard: 199.5, in: songs))
+        XCTAssertEqual(timer.remaining(heard: 205, in: songs), 195)
+
+        // Während der Werbung gewählt: erst nach dem nächsten Song.
+        timer.jumped()
+        XCTAssertNil(timer.remaining(heard: 410, in: songs))
+        XCTAssertNil(timer.remaining(heard: 451, in: songs))
+        XCTAssertEqual(timer.remaining(heard: 590, in: songs), 10)
+        XCTAssertEqual(timer.remaining(heard: 601, in: songs), 0)
+    }
+
+    func testTalkEndsTheSongToo() {
+        let s = snapshot([(0, false)], segments: [AdSegment(id: 1, start: 180, end: 220, title: "Sprache", detectedAt: 180)])
+        var timer = SleepTimer(goal: .endOfSong)
+        _ = timer.remaining(heard: 100, in: s)
+        XCTAssertEqual(timer.remaining(heard: 178, in: s), 2)
+        XCTAssertEqual(timer.remaining(heard: 221, in: s), 0)
+    }
+}
+
+final class SkipListTests: XCTestCase {
+    func testSameSongUnderSlightlyDifferentNames() {
+        let song = SongName(title: "Déjà Vu (Remastered 2009)", artist: "Beyoncé & Jay-Z")
+        XCTAssertTrue(song.isSameSong(as: SongName(title: "Deja vu", artist: "Beyonce")))
+        XCTAssertFalse(song.isSameSong(as: SongName(title: "Deja vu", artist: "Olivia Rodrigo")))
+        XCTAssertFalse(song.isSameSong(as: SongName(title: "Deja vu", artist: nil)))
+        XCTAssertTrue(SongName(title: "A", artist: nil, shazamID: "1").isSameSong(as: SongName(title: "B", artist: "C", shazamID: "1")))
+        XCTAssertTrue(SongName(title: "(1)", artist: nil).isSameSong(as: SongName(streamTitle: "(1)")))
+    }
+
+    func testLearnsAfterThreeSkips() throws {
+        var list = SkipList()
+        let song = SongName(streamTitle: "Beyonce - Deja Vu")
+        list.skipped(song); list.skipped(song)
+        XCTAssertFalse(list.blocks(song))
+        list.skipped(song)
+        XCTAssertTrue(list.blocks(song))
+        XCTAssertEqual(list.entries.count, 1)
+        let other = SongName(title: "Halo", artist: "Beyoncé")
+        list.mark(other)
+        XCTAssertTrue(list.blocks(other))
+        XCTAssertEqual(list.blocked.map(\.song), [other, song])
+        XCTAssertEqual(SkipList(entries: try JSONDecoder().decode([SkipList.Entry].self, from: JSONEncoder().encode(list.entries))), list)
+        list.forget(song)
+        XCTAssertFalse(list.blocks(song))
+    }
+
+    func testEngineJumpsOverBlockedSong() throws {
+        let d = loudFrame().duration
+        let engine = TimeShiftEngine(profile: testProfile(), mode: .off)      // unabhängig von „Keine Musik“
+        for title in ["A - 1", "B - 2", "C - 3"] {
+            engine.ingest(title: title)
+            engine.ingest(frames: Array(repeating: loudFrame(), count: 400))
+        }
+        let find = { BlockedSong.find(in: engine.snapshot().titleEvents) { $0.title != "A - 1" } }
+        XCTAssertEqual(find().map(\.title), ["B - 2"])                       // das Ende von C ist noch offen
+        engine.blockedSongs = find()
+        XCTAssertEqual(engine.playableDuration(delay: 10_000), 800 * d, accuracy: 0.05)
+
+        engine.startPlayback(delay: 10_000)
+        XCTAssertEqual(engine.nextFrames(maxBytes: .max, maxPackets: 10_000).count, 800, accuracy: 1)
+        XCTAssertEqual(engine.snapshot().jumps, 1)
+        XCTAssertEqual(engine.snapshot().skippedCount, 0)                     // zählt nicht als „keine Musik“
+
+        engine.seek(to: 900 * d)
+        XCTAssertEqual(try XCTUnwrap(engine.playTime(before: 200 * d)), 300 * d, accuracy: 0.05)
+        engine.skip(by: -200 * d)
+        XCTAssertEqual(try XCTUnwrap(engine.snapshot().playTime), 300 * d, accuracy: 0.05)
+        engine.blockedSongs = []
+        engine.seek(to: 500 * d)
+        _ = engine.nextFrames(maxBytes: .max, maxPackets: 1)
+        XCTAssertEqual(try XCTUnwrap(engine.snapshot().playTime), 501 * d, accuracy: 0.05)
+    }
+}
+
+final class EvenVolumeTests: XCTestCase {
+    private func windows(_ from: Int, _ to: Int, lufs: Double, peak: Double = 1) -> [LoudnessMeter.Window] {
+        (from..<to).map { LoudnessMeter.Window(start: Double($0), end: Double($0 + 1), power: pow(10, (lufs + 0.691) / 10), peak: peak) }
+    }
+    private func dB(_ gain: Float?) -> Double { 20 * log10(Double(gain ?? 0)) }
+
+    func testGain() {
+        XCTAssertNil(EvenVolume.gain(windows(0, 5, lufs: -8)))                               // zu kurz gemessen
+        XCTAssertEqual(dB(EvenVolume.gain(windows(0, 20, lufs: -8))), -8, accuracy: 0.01)
+        XCTAssertEqual(dB(EvenVolume.gain(windows(0, 20, lufs: -20, peak: 0.1))), 4, accuracy: 0.01)
+        XCTAssertEqual(dB(EvenVolume.gain(windows(0, 20, lufs: -40, peak: 0.01))), 6, accuracy: 0.01)
+        XCTAssertEqual(dB(EvenVolume.gain(windows(0, 20, lufs: -20))), 0, accuracy: 0.01)    // lauter hieße übersteuern
+        XCTAssertEqual(dB(EvenVolume.gain(windows(0, 20, lufs: -8) + windows(20, 40, lufs: -50))), -8, accuracy: 0.01)
+        XCTAssertNil(EvenVolume.gain(windows(0, 20, lufs: -120)))
+    }
+
+    func testRunningSongKeepsItsGain() {
+        var even = EvenVolume()
+        var s = EngineSnapshot()
+        s.titleEvents = [TitleInfo(time: 0, title: "A", isAd: false), TitleInfo(time: 100, title: "B", isAd: false)]
+        s.playTime = 50
+        even.add(windows(0, 120, lufs: -10), until: 120)
+        even.update(s)
+        XCTAssertEqual(even.gains.map(\.start), [0, 100])
+        XCTAssertEqual(dB(even.gains[1].gain), -6, accuracy: 0.01)
+
+        // B wird lauter: zählt, solange B nicht läuft, danach nicht mehr.
+        even.add(windows(120, 140, lufs: -6), until: 140)
+        even.update(s)
+        let before = even.gains[1].gain
+        XCTAssertLessThan(dB(before), -8)
+        s.playTime = 101
+        even.update(s)
+        even.add(windows(140, 200, lufs: -6), until: 200)
+        even.update(s)
+        XCTAssertEqual(even.gains[1].gain, before)
+    }
+
+    /// 1 kHz mit Vollausschlag auf einem Kanal ergibt nach der Norm rund −3 LUFS.
+    func testMeterOnASine() throws {
+        let url = FileManager.default.temporaryDirectory.appendingPathComponent("\(UUID().uuidString).aac")
+        defer { try? FileManager.default.removeItem(at: url) }
+        try {
+            let file = try AVAudioFile(forWriting: url, settings: [AVFormatIDKey: kAudioFormatMPEG4AAC, AVSampleRateKey: 48000,
+                                                                   AVNumberOfChannelsKey: 1, AVEncoderBitRateKey: 128_000])
+            let buffer = AVAudioPCMBuffer(pcmFormat: file.processingFormat, frameCapacity: 48000 * 5)!
+            buffer.frameLength = buffer.frameCapacity
+            for i in 0..<Int(buffer.frameLength) { buffer.floatChannelData![0][i] = 0.5 * sin(Float(i) * 2 * .pi * 1000 / 48000) }
+            try file.write(from: buffer)
+        }()
+        var parser = AudioFrameParser()
+        let frames = parser.feed(try Data(contentsOf: url))
+        XCTAssertGreaterThan(frames.count, 200)
+        let w = try LoudnessMeter.measure(frames: frames, startTime: 10)
+        XCTAssertEqual(w[0].start, 10)
+        XCTAssertEqual(-0.691 + 10 * log10(w[2].power), -9.0, accuracy: 0.5)
+        XCTAssertEqual(w[2].peak, 0.5, accuracy: 0.03)
+    }
+
+    func testEngineTagsFramesAndMP3GetsLouder() {
+        let engine = TimeShiftEngine(profile: testProfile(), mode: .skip)
+        for title in ["A - 1", "B - 2"] {
+            engine.ingest(title: title)
+            engine.ingest(frames: Array(repeating: loudFrame(), count: 100))
+        }
+        let b = engine.snapshot().titleEvents[1].time
+        engine.setGains([SongGain(start: b, end: .infinity, gain: 0.5)], usual: 0.8)
+        engine.startPlayback(delay: 10_000)
+        let out = engine.nextFrames(maxBytes: .max, maxPackets: 200)
+        XCTAssertEqual(out[10].gain, 0.8)
+        XCTAssertEqual(out[150].gain, 0.5)
+        XCTAssertEqual(loudFrame().scaled(by: 2).scaled(by: 0.5).data, loudFrame().data)
+        XCTAssertNotEqual(loudFrame().scaled(by: 2).data, loudFrame().data)
+    }
+}
+
+final class ListeningStatsTests: XCTestCase {
+    func testDaysAndTotals() throws {
+        var calendar = Calendar(identifier: .gregorian)
+        calendar.timeZone = TimeZone(identifier: "Europe/Berlin")!
+        let today = calendar.date(from: DateComponents(year: 2026, month: 12, day: 19, hour: 12))!
+        func ago(_ days: Int) -> Date { calendar.date(byAdding: .day, value: -days, to: today)! }
+        var stats = ListeningStats()
+        stats.listened(100, station: "Alt", at: ago(40), calendar: calendar)
+        stats.played(SongName(title: "Halo", artist: "Beyoncé"), artworkURL: nil, at: ago(40), calendar: calendar)
+        stats.listened(60, station: "Jazz", at: ago(3), calendar: calendar)
+        stats.listened(30, station: "Jazz", skipped: 20, at: today, calendar: calendar)
+        stats.listened(200, station: "Pop", at: today, calendar: calendar)
+        stats.played(SongName(title: "HALO (Live)", artist: "Beyonce"), artworkURL: nil, at: today, calendar: calendar)
+        stats.played(SongName(title: "Deja Vu", artist: "Beyoncé"), artworkURL: nil, at: today, calendar: calendar)
+
+        XCTAssertEqual(stats.daily.count, 2)                       // der alte Tag ging in „older“ auf
+        XCTAssertEqual(stats.older.seconds, 100)
+        let week = stats.recent(7, until: today, calendar: calendar)
+        XCTAssertEqual(week.map(\.record.seconds), [0, 0, 0, 60, 0, 0, 230])
+        let seven = stats.total(days: 7, until: today, calendar: calendar)
+        XCTAssertEqual(seven.topStations.map(\.name), ["Pop", "Jazz"])
+        XCTAssertEqual(seven.skipped, 20)
+        XCTAssertEqual(seven.songCount, 2)
+        let all = stats.total(days: nil, until: today, calendar: calendar)
+        XCTAssertEqual(all.seconds, 390)
+        XCTAssertEqual(all.topSongs.first?.count, 2)
+        XCTAssertEqual(all.topSongs.first?.song.title, "Halo")
+        XCTAssertEqual(all.topArtists.map(\.count), [3])
+        XCTAssertEqual(try JSONDecoder().decode(ListeningStats.self, from: JSONEncoder().encode(stats)), stats)
     }
 }

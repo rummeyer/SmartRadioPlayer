@@ -146,7 +146,7 @@ public final class AudioQueuePlayer: @unchecked Sendable {
     private func fill() {
         guard running, let q = queue else { return }
         while let buffer = freeBuffers.last {
-            let frames = source(bufferSize, maxPackets)
+            let frames = source(bufferSize, maxPackets).map { $0.scaled(by: $0.gain) }
             guard !frames.isEmpty, let descriptions = buffer.pointee.mPacketDescriptions else { break }
             var offset = 0
             for (i, frame) in frames.enumerated() {

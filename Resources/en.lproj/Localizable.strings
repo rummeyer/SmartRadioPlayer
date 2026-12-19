@@ -287,3 +287,30 @@
 "In Spotify suchen" = "Find in Spotify";
 "In Shazam öffnen" = "Open in Shazam";
 "Spotify" = "Spotify";
+
+/* Sleep-Timer, ungeliebte Songs, Statistik */
+"Sleep-Timer" = "Sleep Timer";
+"Ende des Songs" = "End of Song";
+"Songende" = "Song End";
+"Ausschalten" = "Turn Off";
+"Sleep-Timer: Wiedergabe angehalten" = "Sleep timer: playback paused";
+"Nie wieder spielen" = "Never Play Again";
+"Wieder spielen" = "Play Again";
+"wird übersprungen" = "will be skipped";
+"Keine Songs" = "No Songs";
+"%lld Songs …" = "%lld Songs …";
+"Ungeliebte Songs überspringen" = "Skip disliked songs";
+"Gleichmäßige Lautstärke" = "Even volume";
+"Vorherigen Sender weiter puffern" = "Keep buffering the previous station";
+"Statistik" = "Statistics";
+"Statistik löschen?" = "Delete statistics?";
+"Das lässt sich nicht rückgängig machen." = "This cannot be undone.";
+"Zeitraum" = "Period";
+"7 Tage" = "7 Days";
+"30 Tage" = "30 Days";
+"Gesamt" = "All Time";
+"Gehört" = "Listened";
+"Songs" = "Songs";
+"Interpreten" = "Artists";
+"Minuten pro Tag" = "Minutes per day";
+"Stunden pro Tag" = "Hours per day";

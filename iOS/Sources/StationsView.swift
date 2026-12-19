@@ -130,7 +130,7 @@ struct StationsView: View {
                     }
                 }
                 Spacer()
-                if isCurrent && radio.isPlaying { PlayingMark() }
+                if isCurrent && radio.isPlaying { PlayingMark() } else if radio.parkedStationID == station.id { BufferingDot() }
             }
             .contentShape(Rectangle())
         }

@@ -1,15 +1,15 @@
 # App Store release, step by step
 
-For **Smart Radio Player on iPhone and iPad**, version 1.2.36 (46), as a paid app, one-time purchase. Checked against Apple's help pages on December 18, 2026.
+For **Smart Radio Player on iPhone and iPad**, version 1.2.37 (47), as a paid app, one-time purchase. Checked against Apple's help pages on December 18, 2026.
 
-## Releasing 1.2.23, then updating to 1.2.36
+## Releasing 1.2.23, then updating to 1.2.37
 
 1. Version **1.2.23** → **Release This Version** → **Confirm**. It can take up to 24 hours until it shows in the store.
-2. When its status is *Ready for Distribution*, click the **+** next to *iOS App* in the sidebar and enter `1.2.36`. Texts, pictures and review details are carried over from 1.2.23.
+2. When its status is *Ready for Distribution*, click the **+** next to *iOS App* in the sidebar and enter `1.2.37`. Texts, pictures and review details are carried over from 1.2.23.
 3. **What's New**: paste the texts below, one per language.
 4. **Screenshots**: replace the pictures in both languages and for both devices (step 9). Only the history picture has changed noticeably.
 5. **Description** in both languages: paste again from step 9. New are the lines about Spotify and the playlist.
-6. **Build**: add **46 (1.2.36)**, after trying it from TestFlight on a real iPhone.
+6. **Build**: add **47 (1.2.37)**, after trying it from TestFlight on a real iPhone.
 7. **App Review Information → Notes**: paste again from step 10. New is the paragraph about Apple Music, and the one about recording is more exact.
 8. **App Store Version Release**: *Automatically release this version* puts the update out as soon as it is approved. Then **Save → Add for Review → Draft Submissions → Submit for Review**.
 
@@ -19,6 +19,11 @@ For **Smart Radio Player on iPhone and iPad**, version 1.2.36 (46), as a paid ap
 
 ```text whatsnew
 NEU
+• Sleep-Timer: nach 15, 30 oder 60 Minuten oder am Ende des Songs
+• Ungeliebte Songs überspringen (Einstellungen)
+• Vorherigen Sender weiter puffern und ohne Wartezeit zurückwechseln (Einstellungen)
+• Alle Songs gleich laut (Einstellungen)
+• Statistik: wie lange du hörst, welche Songs und Interpreten am meisten
 • Gehörte Songs einer Playlist in Apple Music hinzufügen (mit Apple-Music-Abo)
 • Songs in Spotify öffnen
 • Voriger und nächster Song auf dem Sperrbildschirm und im Kontrollzentrum
@@ -36,6 +41,11 @@ BESSER
 
 ```text whatsnew
 NEW
+• Sleep timer: after 15, 30 or 60 minutes, or when the song ends
+• Skip disliked songs (Settings)
+• Keep the previous station buffering and switch back without waiting (Settings)
+• Even volume for all songs (Settings)
+• Statistics: how long you listen, and your top songs and artists
 • Add songs you heard to a playlist in Apple Music (with an Apple Music subscription)
 • Open songs in Spotify
 • Previous and next song on the Lock Screen and in Control Center
@@ -61,7 +71,7 @@ You need the role *Account Holder* in the team of Rummeyer Consulting GmbH: only
 
 ## Step 1: Test the build
 
-Install build 46 from TestFlight on a real iPhone, and an iPad if you have one. Check: add a station, play, lock the screen, drag within a song, AirPods or car, a phone call, flight mode and back.
+Install build 47 from TestFlight on a real iPhone, and an iPad if you have one. Check: add a station, play, lock the screen, drag within a song, AirPods or car, a phone call, flight mode and back.
 
 ## Step 2: Contract, bank, tax and EU status
 
@@ -174,7 +184,7 @@ Why this fits: you run no server and the app contains no analytics or advertisin
 Click the iOS version in the sidebar and set **Version** to
 
 ```text
-1.2.36
+1.2.37
 ```
 
 ### Screenshots
@@ -318,7 +328,7 @@ https://rummeyer.github.io/SmartRadioPlayer/
 
 ### Build
 
-**Build → Add Build → 46 (1.2.36)**. If Apple asks about encryption: the app only uses the standard encryption built into iOS (HTTPS). The build already declares this, so the question normally does not appear.
+**Build → Add Build → 47 (1.2.37)**. If Apple asks about encryption: the app only uses the standard encryption built into iOS (HTTPS). The build already declares this, so the question normally does not appear.
 
 ## Step 10: App Review Information
 
@@ -332,7 +342,7 @@ WHAT THE APP DOES
 Smart Radio Player plays public internet radio stations that the user adds, either from the open directory radio-browser.info or by entering a stream address. It ships with no stations. The stream is buffered in memory (time shift), so the user can pause, go back, and skip talk and commercials that are already in the buffer.
 
 NO RECORDING OR DOWNLOADING
-The buffer is limited to 2 hours, is never written to a file, and is gone when the app closes or the station changes. No audio can be saved, converted, exported or shared. The stream is played directly from the station's own public server. We do not host, re-stream or sell any content. The one-time price of the app is for the player software; access to the stations is not sold, and the same streams are publicly available free of charge. There are no ads, in-app purchases, subscriptions or accounts.
+The buffer is limited to 2 hours, is never written to a file, and is gone when the app closes or the station changes (optionally, the previous station keeps buffering so the user can switch back). No audio can be saved, converted, exported or shared. The stream is played directly from the station's own public server. We do not host, re-stream or sell any content. The one-time price of the app is for the player software; access to the stations is not sold, and the same streams are publicly available free of charge. There are no ads, in-app purchases, subscriptions or accounts.
 
 HOW TO TEST
 1. Open Add (iPad: Add Station), search for any station, for example "jazz", and tap the plus button.
@@ -368,7 +378,7 @@ Answer in **App Review** in the sidebar; often no new build is needed. Use these
 **About rights to the stations (5.2.2 / 5.2.3)**
 
 ```text
-Smart Radio Player does not provide, host or re-stream any content and ships without stations. The user chooses publicly available internet radio streams, which are played directly from the broadcaster's own server, as in a web browser or any other internet radio app. Station search uses radio-browser.info, an open community directory with a public API. The app cannot save, convert, download, export or share audio: the stream is only held in memory for time-shifted listening and is discarded when the app closes or the station changes. The one-time price pays for the player software, not for access to any station. If a broadcaster objects to being playable in the app, we will exclude its stream.
+Smart Radio Player does not provide, host or re-stream any content and ships without stations. The user chooses publicly available internet radio streams, which are played directly from the broadcaster's own server, as in a web browser or any other internet radio app. Station search uses radio-browser.info, an open community directory with a public API. The app cannot save, convert, download, export or share audio: the stream is only held in memory for time-shifted listening and is discarded when the app closes. The one-time price pays for the player software, not for access to any station. If a broadcaster objects to being playable in the app, we will exclude its stream.
 ```
 
 **About skipping ads**

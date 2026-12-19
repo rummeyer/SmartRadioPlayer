@@ -28,6 +28,7 @@ private struct GeneralSettings: View {
     @AppStorage(SettingsKey.audioOutput) private var audioOutput = PlaybackOutput.Kind.airplay.rawValue
     @State private var languageChanged = false
     @State private var confirmClearHistory = false
+    @State private var showsDisliked = false
     @State private var showsStationsResult = false
     @State private var stationsHeading: LocalizedStringKey = ""
     @State private var stationsResult = ""
@@ -79,6 +80,9 @@ private struct GeneralSettings: View {
 
                 Toggle(isOn: $playOnLaunch) {
                     Label("Beim Start zuletzt gehörten Sender abspielen", systemImage: "play.circle")
+                }
+                Toggle(isOn: $radio.buffersPrevious) {
+                    Label("Vorherigen Sender weiter puffern", systemImage: "arrow.left.arrow.right")
                 }
                 Picker(selection: $radio.initialBufferMinutes) {
                     InitialBufferOptions()
@@ -164,6 +168,17 @@ private struct GeneralSettings: View {
                 if let status = radio.shazamStatus {
                     Text(status).font(.caption).foregroundStyle(.orange)
                 }
+                Toggle(isOn: $radio.evenVolume) {
+                    Label("Gleichmäßige Lautstärke", systemImage: "speaker.wave.2")
+                }
+                Toggle(isOn: $radio.skipsDisliked) {
+                    Label("Ungeliebte Songs überspringen", systemImage: "hand.thumbsdown")
+                }
+                if radio.skipsDisliked {
+                    LabeledContent("Nie wieder spielen") {
+                        Button("\(radio.skipList.blocked.count) Songs …") { showsDisliked = true }
+                    }
+                }
                 Picker(selection: $songLinkTarget) {
                     ForEach(SongLinkTarget.allCases) { Text($0.label).tag($0) }
                 } label: {
@@ -198,6 +213,13 @@ private struct GeneralSettings: View {
         .formStyle(.grouped)
         .confirmationDialog("Wiedergabeverlauf löschen?", isPresented: $confirmClearHistory) {
             Button("Löschen", role: .destructive) { radio.clearHistory() }
+        }
+        .sheet(isPresented: $showsDisliked) {
+            NavigationStack {
+                DislikedSongsView()
+                    .toolbar { ToolbarItem(placement: .confirmationAction) { Button("Fertig") { showsDisliked = false } } }
+            }
+            .frame(width: 420, height: 400)
         }
         .alert(stationsHeading, isPresented: $showsStationsResult) { Button("OK") {} } message: { Text(stationsResult) }
     }

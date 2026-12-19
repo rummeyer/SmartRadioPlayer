@@ -79,6 +79,7 @@ final class RadioController: ObservableObject {
         didSet {
             UserDefaults.standard.set(maxBufferMinutes, forKey: "maxBufferMinutes")
             engine.setMaxBuffer(maxBufferMinutes * 60)
+            parked?.engine.setMaxBuffer(maxBufferMinutes * 60)
         }
     }
 
@@ -102,7 +103,32 @@ final class RadioController: ObservableObject {
         didSet { player.setVolume(effectiveVolume) }
     }
 
-    private var effectiveVolume: Float { isMuted ? 0 : Float(volume) }
+    /// Alle Songs gleich laut.
+    @Published var evenVolume: Bool {
+        didSet {
+            UserDefaults.standard.set(evenVolume, forKey: SettingsKey.evenVolume)
+            updateEvenVolume()
+            if isPlaying { reposition { _ in } }      // sonst spielte erst noch das schon Ausgelieferte
+        }
+    }
+
+    /// „Nie wieder spielen“ anwenden. Gemerkt wird Weggedrücktes auch ohne diese Einstellung.
+    @Published var skipsDisliked: Bool {
+        didSet {
+            UserDefaults.standard.set(skipsDisliked, forKey: SettingsKey.skipsDisliked)
+            updateBlockedSongs()
+        }
+    }
+
+    /// Den zuletzt gehörten Sender weiter puffern, um ohne Wartezeit zurückzuwechseln.
+    @Published var buffersPrevious: Bool {
+        didSet {
+            UserDefaults.standard.set(buffersPrevious, forKey: SettingsKey.buffersPrevious)
+            if !buffersPrevious { dropParked() }
+        }
+    }
+
+    private var effectiveVolume: Float { isMuted ? 0 : Float(volume * sleepVolume) }
 
     func toggleMute() { isMuted.toggle() }
 
@@ -145,10 +171,41 @@ final class RadioController: ObservableObject {
     /// Wechselt mit jedem neuen Puffer (Senderwechsel, Neustart) – Streamzeiten gelten nur innerhalb einer Sitzung.
     private(set) var sessionID = UUID()
 
+    private var level = EvenVolume()
+    private var levelBusy = false
+    /// Zählt Senderwechsel: Ergebnisse einer Klanganalyse von davor gelten nicht mehr.
+    private var analysisRun = 0
+
+    /// Der vorige Sender, der im Hintergrund weiter puffert.
+    @Published private var parked: ParkedStation?
+
+    @Published private(set) var skipList = SkipList()
+    private(set) var blockedSongs: [BlockedSong] = []
+    private var isBlockedCache: [SongName: Bool] = [:]
+    /// Stellen, die ausdrücklich gewählt wurden: Dort läuft auch ein gesperrter Song.
+    private var allowedTimes: [Double] = []
+    /// Schon als weggedrückt gezählte Titel dieser Sitzung.
+    private var countedSkips: Set<Double> = []
+
+    @Published private(set) var sleepTimer: SleepTimer?
+    /// Sekunden bis zum Anhalten; `nil`, solange das Ende des Songs noch nicht gepuffert ist.
+    @Published private(set) var sleepRemaining: Double?
+    private var sleepVolume = 1.0
+
+    private(set) var stats = ListeningStats()
+    private var statsClock: (date: Date, engine: ObjectIdentifier, skipped: Double)?
+    private var statsSaved = Date()
+    /// Wie lange der laufende Song schon zu hören war, und der zuletzt gezählte.
+    private var listening: (time: Double, seconds: Double)?
+    private var lastPlay: (song: SongName, date: Date)?
+    private var ticks = 0
+
     /// Gleicht Sender und Ordner per iCloud mit den anderen Geräten ab.
     private var librarySync: LibrarySync?
 
     private static var historyURL: URL { StationProfile.supportDirectory.appendingPathComponent("history.json") }
+    private static var skipListURL: URL { StationProfile.supportDirectory.appendingPathComponent("skiplist.json") }
+    private static var statsURL: URL { StationProfile.supportDirectory.appendingPathComponent("stats.json") }
 
     /// Falsch, solange noch kein Sender angelegt ist (dann ist `station` nur ein Platzhalter).
     var hasStation: Bool { station.id != StationProfile.none.id }
@@ -178,6 +235,9 @@ final class RadioController: ObservableObject {
         playWhenReady = autostart
         isAutostarting = autostart
         volume = defaults.object(forKey: "volume") as? Double ?? 1
+        evenVolume = defaults.bool(forKey: SettingsKey.evenVolume)
+        skipsDisliked = defaults.bool(forKey: SettingsKey.skipsDisliked)
+        buffersPrevious = defaults.bool(forKey: SettingsKey.buffersPrevious)
 
         (engine, bufferer, player) = Self.makePipeline(for: station, mode: savedMode, maxBufferMinutes: maxBuffer)
         engine.cutMargin = cutMargin
@@ -194,6 +254,9 @@ final class RadioController: ObservableObject {
         } else {
             history = Self.loadHistory()
         }
+        func load<T: Decodable>(_ url: URL) -> T? { (try? Data(contentsOf: url)).flatMap { try? JSONDecoder().decode(T.self, from: $0) } }
+        skipList = SkipList(entries: load(Self.skipListURL) ?? [])
+        stats = load(Self.statsURL) ?? ListeningStats()
         attachBufferer()
         if station.id != StationProfile.none.id { bufferer.start() } else { playWhenReady = false }
 
@@ -226,8 +289,12 @@ final class RadioController: ObservableObject {
     }
 
     private func attachBufferer() {
-        bufferer.client.onStateChange = { [weak self] state in
+        bufferer.client.onStateChange = { [weak self, weak bufferer] state in
             Task { @MainActor in
+                guard let bufferer, self?.bufferer === bufferer else {
+                    if let bufferer, self?.parked?.bufferer === bufferer { self?.parked?.connection = state }
+                    return
+                }
                 // Neu verbunden: Im Strom kann etwas fehlen, also gleich wieder prüfen.
                 if state == .streaming, self?.connection != .streaming { self?.nextProbe = .distantPast }
                 self?.connection = state
@@ -416,6 +483,195 @@ final class RadioController: ObservableObject {
         scheduleRecognition()
         followMusic()
         analyzeSpeech()
+        ticks += 1
+        if ticks % 4 == 0 {
+            updateBlockedSongs()
+            updateEvenVolume()
+            dropStaleParked()
+        }
+        updateSleepTimer()
+        updateStats()
+    }
+
+    /// Stelle, die zu hören ist. Anders als `heardTime` auch kurz nach einem Sprung richtig.
+    private var audibleTime: Double? { isPlaying ? engine.playTime(before: player.ahead) : nil }
+
+    // MARK: Sleep-Timer
+
+    func setSleepTimer(_ goal: SleepTimer.Goal?) {
+        sleepTimer = goal.map { SleepTimer(goal: $0) }
+        updateSleepTimer()
+    }
+
+    private func updateSleepTimer() {
+        guard sleepTimer != nil else {
+            if sleepRemaining != nil { sleepRemaining = nil }
+            fade(to: 1)
+            return
+        }
+        let remaining = sleepTimer?.remaining(heard: audibleTime, in: snapshot)
+        sleepRemaining = remaining
+        guard let remaining, remaining <= 0 else {
+            // Über AirPlay steckt die Lautstärke im Strom und ist erst später zu hören.
+            fade(to: sleepTimer?.volume(remaining: remaining.map { $0 - player.volumeLag }) ?? 1)
+            return
+        }
+        sleepTimer = nil
+        sleepRemaining = nil
+        pause()
+        pauseStreaming()      // nicht die ganze Nacht weiterladen
+        fade(to: 1)
+        engine.note(String(localized: "Sleep-Timer: Wiedergabe angehalten"))
+    }
+
+    private func fade(to value: Double) {
+        guard value != sleepVolume else { return }
+        sleepVolume = value
+        player.setVolume(effectiveVolume)
+    }
+
+    // MARK: Nie wieder spielen
+
+    /// Name eines Titels im Puffer; `nil`, wenn es keiner mit Interpret ist (etwa nur der Name der Sendung).
+    private func songName(_ event: TitleInfo) -> SongName? {
+        guard !event.isAd else { return nil }
+        if let track = recognized[event.time] { return SongName(track) }
+        let name = SongName(streamTitle: event.title)
+        return name.artist == nil ? nil : name
+    }
+
+    private func songName(_ item: HistoryItem) -> SongName { item.track.map { SongName($0) } ?? SongName(streamTitle: item.streamTitle) }
+
+    private func isBlocked(_ song: SongName) -> Bool {
+        if let known = isBlockedCache[song] { return known }
+        let blocked = skipList.blocks(song)
+        isBlockedCache[song] = blocked
+        return blocked
+    }
+
+    private func updateBlockedSongs() {
+        let songs = skipsDisliked ? BlockedSong.find(in: snapshot.titleEvents) { songName($0).map(isBlocked) ?? false }
+            .filter { song in !allowedTimes.contains { $0 >= song.start && $0 < song.end } } : []
+        guard songs != blockedSongs else { return }
+        blockedSongs = songs
+        engine.blockedSongs = songs
+    }
+
+    private func changeSkipList(_ change: (inout SkipList) -> Void) {
+        change(&skipList)
+        isBlockedCache.removeAll()
+        save(skipList.entries, to: Self.skipListURL)
+        updateBlockedSongs()
+    }
+
+    func isDisliked(_ event: TitleInfo) -> Bool { songName(event).map(isBlocked) ?? false }
+    func isDisliked(_ item: HistoryItem) -> Bool { isBlocked(songName(item)) }
+    /// Wird im Vorlauf übersprungen.
+    func willSkip(_ event: TitleInfo) -> Bool { blockedSongs.contains { $0.start == event.time } }
+
+    func toggleDislike(_ event: TitleInfo) { if let song = songName(event) { toggleDislike(song) } }
+    func toggleDislike(_ item: HistoryItem) { toggleDislike(songName(item)) }
+
+    private func toggleDislike(_ song: SongName) {
+        if isBlocked(song) {
+            changeSkipList { $0.forget(song) }
+        } else {
+            allowedTimes.removeAll { time in
+                snapshot.titleEvents.last { $0.time <= time }.flatMap(songName).map { $0.isSameSong(as: song) } ?? false
+            }
+            changeSkipList { $0.mark(song) }
+        }
+    }
+
+    func forgetDislike(_ song: SongName) { changeSkipList { $0.forget(song) } }
+
+    /// Der laufende Song, sofern er sich merken lässt.
+    var currentSong: TitleInfo? { snapshot.currentTitle.flatMap { songName($0) == nil ? nil : $0 } }
+
+    /// „Weiter“ kurz vor dem Ende sagt nichts über den Song.
+    private static let skipCountsBefore = 20.0
+
+    private func learnSkip(of event: TitleInfo, next: Double) {
+        guard let now = snapshot.playTime, next - now > Self.skipCountsBefore, !countedSkips.contains(event.time),
+              let song = songName(event) else { return }
+        countedSkips.insert(event.time)
+        changeSkipList { $0.skipped(song) }
+    }
+
+    // MARK: Gleichmäßige Lautstärke
+
+    private func updateEvenVolume() {
+        player.updateFormat()
+        parked?.player.updateFormat()
+        guard evenVolume else {
+            if level.measuredUntil > 0 { level = EvenVolume() }
+            engine.setGains([], usual: 1)
+            return
+        }
+        measureLevel()
+        level.update(snapshot)
+        engine.setGains(level.gains, usual: level.usual)
+    }
+
+    /// Wie `analyzeSpeech`, aber nur ab der Wiedergabe: Davor ist alles schon gehört.
+    private func measureLevel() {
+        let s = snapshot
+        let from = max(level.measuredUntil, s.playTime.map { $0 - 1 } ?? 0, s.oldestTime)
+        guard !levelBusy, s.liveTime - from >= 6 else { return }
+        let to = min(s.liveTime, from + 60)
+        let frames = engine.audio(from: from, to: to)
+        guard !frames.isEmpty else { return }
+        levelBusy = true
+        let run = analysisRun
+        Task.detached(priority: .utility) { [weak self] in
+            let windows = (try? LoudnessMeter.measure(frames: frames, startTime: from)) ?? []
+            await MainActor.run {
+                guard let self, self.analysisRun == run else { return }
+                self.levelBusy = false
+                if self.evenVolume { self.level.add(windows, until: to) }
+            }
+        }
+    }
+
+    // MARK: Statistik
+
+    /// Ab so vielen gehörten Sekunden zählt ein Song als gespielt.
+    private static let playCounts = 30.0
+
+    private func updateStats() {
+        let now = Date(), id = ObjectIdentifier(engine), skipped = snapshot.skippedSeconds
+        defer { statsClock = (now, id, skipped) }
+        guard isPlaying, let last = statsClock else { return }
+        // Längere Lücke: Die App war angehalten.
+        let seconds = now.timeIntervalSince(last.date)
+        guard seconds > 0, seconds < 5 else { return }
+        stats.listened(seconds, station: station.name, skipped: last.engine == id ? max(0, skipped - last.skipped) : 0)
+        if let event = snapshot.currentTitle, let song = songName(event) {
+            let before = listening.flatMap { $0.time == event.time ? $0.seconds : nil } ?? 0
+            listening = (event.time, before + seconds)
+            if before < Self.playCounts, before + seconds >= Self.playCounts,
+               lastPlay.map({ !$0.song.isSameSong(as: song) || now.timeIntervalSince($0.date) > 15 * 60 }) ?? true {
+                lastPlay = (song, now)
+                stats.played(song, artworkURL: recognized[event.time]?.artworkURL)
+            }
+        }
+        if now.timeIntervalSince(statsSaved) > 60 { saveStats() }
+    }
+
+    private func saveStats() {
+        statsSaved = Date()
+        save(stats, to: Self.statsURL)
+    }
+
+    func resetStats() {
+        stats = ListeningStats()
+        saveStats()
+        objectWillChange.send()
+    }
+
+    private func save<T: Encodable>(_ value: T, to url: URL) {
+        try? FileManager.default.createDirectory(at: StationProfile.supportDirectory, withIntermediateDirectories: true)
+        try? JSONEncoder().encode(value).write(to: url, options: .atomic)
     }
 
     // MARK: Shazam
@@ -1106,24 +1362,141 @@ final class RadioController: ObservableObject {
             togglePlay()
             return
         }
+        let waiting = takeParked(for: newStation)
+        let leaving = park()
         station = newStation
         UserDefaults.standard.set(newStation.id, forKey: "lastStationID")
-        startNewBuffer()
+        if let waiting { resume(waiting) } else { replacePipeline() }
+        parked = leaving
         isAutostarting = false
         playWhenReady = true
+    }
+
+    // MARK: Voriger Sender puffert weiter
+
+    /// Alles, was zu einem Sender und seinem Puffer gehört.
+    fileprivate struct ParkedStation {
+        let station: StationProfile
+        let engine: TimeShiftEngine
+        let bufferer: StationBufferer
+        let player: PlaybackOutput
+        let sessionID: UUID
+        var connection: ICYStreamClient.State
+        var isStopped = false
+        let recognized: [Double: RecognizedTrack]
+        let attempts: [Double: Int]
+        let rechecks: [Double: Int]
+        let songPositions: SongPositions
+        let titleDelay: TitleDelay
+        let follower: SongFollower
+        let passedOver: PassedOver
+        let heldSong: (track: RecognizedTrack, start: Double, located: Bool, exact: Bool)?
+        let locatedSongs: Set<Double>
+        let lastHistoryEventTime: Double?
+        let seenTitle: Double?
+        let speechAnalyzedUntil: Double
+        let speechWindows: [SpeechDetector.Window]
+        let speechCommittedUntil: Double
+        let assumedStarts: Set<Double>
+        let level: EvenVolume
+        let allowedTimes: [Double]
+        let countedSkips: Set<Double>
+    }
+
+    var parkedStationID: String? { parked?.isStopped == false ? parked?.station.id : nil }
+
+    /// Hält die Wiedergabe an und lässt den aktuellen Sender im Hintergrund weiter puffern.
+    private func park() -> ParkedStation? {
+        dropParked()
+        guard buffersPrevious, hasStation, !isStreamingPaused, stations.contains(where: { $0.id == station.id }) else {
+            player.stop()
+            bufferer.stop()
+            return nil
+        }
+        player.pause()
+        return ParkedStation(station: station, engine: engine, bufferer: bufferer, player: player, sessionID: sessionID, connection: connection,
+                             recognized: recognized, attempts: attempts, rechecks: rechecks, songPositions: songPositions, titleDelay: titleDelay,
+                             follower: follower, passedOver: passedOver, heldSong: heldSong, locatedSongs: locatedSongs,
+                             lastHistoryEventTime: lastHistoryEventTime, seenTitle: seenTitle, speechAnalyzedUntil: speechAnalyzedUntil,
+                             speechWindows: speechWindows, speechCommittedUntil: speechCommittedUntil, assumedStarts: assumedStarts,
+                             level: level, allowedTimes: allowedTimes, countedSkips: countedSkips)
+    }
+
+    /// Der wartende Sender, sofern er gemeint ist und noch lückenlos puffert.
+    private func takeParked(for new: StationProfile) -> ParkedStation? {
+        guard let waiting = parked, !waiting.isStopped, waiting.matches(new) else { return nil }
+        parked = nil
+        return waiting
+    }
+
+    private func dropParked() {
+        guard let old = parked else { return }
+        old.player.stop()
+        old.bufferer.stop()
+        parked = nil
+    }
+
+    /// Sender inzwischen gelöscht oder geändert.
+    private func dropStaleParked() {
+        if let parked, !stations.contains(where: parked.matches) { dropParked() }
+    }
+
+    private func resume(_ p: ParkedStation) {
+        (engine, bufferer, player) = (p.engine, p.bufferer, p.player)
+        resetSession()
+        sessionID = p.sessionID
+        connection = p.connection
+        recognized = p.recognized
+        attempts = p.attempts
+        rechecks = p.rechecks
+        songPositions = p.songPositions
+        titleDelay = p.titleDelay
+        follower = p.follower
+        passedOver = p.passedOver
+        heldSong = p.heldSong
+        locatedSongs = p.locatedSongs
+        lastHistoryEventTime = p.lastHistoryEventTime
+        seenTitle = p.seenTitle
+        speechAnalyzedUntil = p.speechAnalyzedUntil
+        speechWindows = p.speechWindows
+        speechCommittedUntil = p.speechCommittedUntil
+        assumedStarts = p.assumedStarts
+        level = p.level
+        allowedTimes = p.allowedTimes
+        countedSkips = p.countedSkips
+        engine.mode = mode
+        logger.write(engine.drainEvents())
     }
 
     /// Verwirft den Puffer und beginnt für den aktuellen Sender einen neuen. Die Wiedergabe endet dabei.
     private func startNewBuffer() {
         player.stop()
         bufferer.stop()
+        replacePipeline()
+    }
+
+    private func replacePipeline() {
         (engine, bufferer, player) = Self.makePipeline(for: station, mode: mode, maxBufferMinutes: maxBufferMinutes)
+        resetSession()
+        attachBufferer()
+        if hasStation { bufferer.start() }
+        startParked()
+    }
+
+    private func resetSession() {
         engine.cutMargin = cutMargin
         sessionID = UUID()
         player.setVolume(effectiveVolume)
-        attachBufferer()
         isStreamingPaused = false
-        if hasStation { bufferer.start() }
+        analysisRun += 1
+        level = EvenVolume()
+        levelBusy = false
+        blockedSongs = []
+        engine.blockedSongs = []
+        allowedTimes = []
+        countedSkips = []
+        sleepTimer?.jumped()
+        listening = nil
         recognized.removeAll()
         attempts.removeAll()
         rechecks.removeAll()
@@ -1177,11 +1550,13 @@ final class RadioController: ObservableObject {
         player.pause()
         isPlaying = false
         UserDefaults.standard.set(false, forKey: Self.wasPlayingKey)
+        saveStats()
     }
 
     /// Neuer Player an derselben Stelle: nach einem Ausfall oder wenn iOS seinen Audiodienst neu gestartet hat.
     func rebuildPlayer() {
         player.rebuild()
+        parked?.player.rebuild()
         if isPlaying { play() }
     }
 
@@ -1198,6 +1573,14 @@ final class RadioController: ObservableObject {
         guard hasStation, !isStreamingPaused else { return }
         isStreamingPaused = true
         bufferer.stop()
+        parked?.bufferer.stop()
+        parked?.isStopped = true
+    }
+
+    private func startParked() {
+        guard parked?.isStopped == true else { return }
+        parked?.isStopped = false
+        parked?.bufferer.start()
     }
 
     /// Verbindet wieder und nimmt weiter auf; die Wiedergabe bleibt, wie sie ist.
@@ -1205,6 +1588,7 @@ final class RadioController: ObservableObject {
         guard hasStation, isStreamingPaused else { return }
         isStreamingPaused = false
         bufferer.start()
+        startParked()
     }
 
     /// Wieder eingeschaltet, beginnt ein neuer Puffer: Zwischen altem und neuem Ton fehlt ein Stück, der Abstand
@@ -1230,7 +1614,17 @@ final class RadioController: ObservableObject {
     }
 
     func seek(_ seconds: Double) { reposition { $0.skip(by: seconds) } }
-    func seek(to time: Double) { reposition { $0.seek(to: time) } }
+    func seek(to time: Double) {
+        allow(at: time)
+        reposition { $0.seek(to: time) }
+    }
+
+    /// Ausdrücklich gewählt: Hier läuft auch ein Song, der sonst übersprungen würde.
+    private func allow(at time: Double) {
+        guard blockedSongs.contains(where: { time >= $0.start - 0.5 && time < $0.end }) else { return }
+        allowedTimes.append(time + 1)
+        updateBlockedSongs()
+    }
     func goLive() { reposition { $0.goLive() } }
 
     // MARK: Sprache erkennen
@@ -1248,10 +1642,11 @@ final class RadioController: ObservableObject {
         speechBusy = true
         let detector = speechDetector
         let engine = engine
+        let run = analysisRun
         Task.detached(priority: .utility) { [weak self] in
             let windows = (try? detector.classify(frames: frames, startTime: from)) ?? []
             await MainActor.run {
-                guard let self, self.engine === engine else { return }
+                guard let self, self.analysisRun == run else { return }
                 self.speechBusy = false
                 self.speechAnalyzedUntil = to
                 self.speechWindows += windows
@@ -1285,7 +1680,7 @@ final class RadioController: ObservableObject {
     var nextTrackStart: Double? {
         let s = snapshot
         guard let now = s.playTime else { return nil }
-        return s.titleEvents.first { !$0.isAd && $0.time > now + 0.5 && $0.time < s.liveTime - 1 }?.time
+        return s.titleEvents.first { !$0.isAd && !willSkip($0) && $0.time > now + 0.5 && $0.time < s.liveTime - 1 }?.time
     }
 
     /// Ab so vielen Sekunden im Titel springt „Zurück“ an dessen Anfang, davor zum vorherigen Titel.
@@ -1295,7 +1690,7 @@ final class RadioController: ObservableObject {
     var previousTrackStart: Double? {
         let s = snapshot
         guard let now = s.playTime else { return nil }
-        let songs = s.titleEvents.filter { !$0.isAd }
+        let songs = s.titleEvents.filter { !$0.isAd && !willSkip($0) }
         guard let current = songs.last(where: { $0.time <= now }) else { return nil }
         let start = max(current.time, s.oldestTime)
         if now - start > Self.restartThreshold { return start }
@@ -1326,6 +1721,7 @@ final class RadioController: ObservableObject {
     /// Springt an den Anfang eines Titels (Streamzeit) und spielt ab.
     func jump(to time: Double) {
         let target = max(time, snapshot.oldestTime)
+        allow(at: target)
         if isPlaying {
             seek(to: target)
         } else if engine.isPlaybackActive {
@@ -1342,6 +1738,9 @@ final class RadioController: ObservableObject {
 
     func nextTrack() {
         guard let t = nextTrackStart else { return }
+        if isPlaying, let current = snapshot.currentTitle {
+            learnSkip(of: current, next: snapshot.titleEvents.first { $0.time > current.time }?.time ?? t)
+        }
         seek(to: t)
     }
 
@@ -1355,6 +1754,7 @@ final class RadioController: ObservableObject {
         let engine = engine
         let before = engine.snapshot().playTime
         delayJumped = true
+        sleepTimer?.jumped()
         if isPlaying { player.reposition { change(engine) } } else { change(engine) }
         songClock = SteadyDelay()
         snapshot = engine.snapshot()      // nicht erst beim nächsten Takt: Der Regler bliebe sonst kurz stehen
@@ -1592,6 +1992,12 @@ final class RadioController: ObservableObject {
     #endif
 }
 
+private extension RadioController.ParkedStation {
+    func matches(_ other: StationProfile) -> Bool {
+        station.id == other.id && station.streamURL == other.streamURL && station.adTitlePatterns == other.adTitlePatterns
+    }
+}
+
 #if DEBUG
 extension RadioController {
     /// Erfundene Suchtreffer für „Sender hinzufügen“.
@@ -1669,6 +2075,16 @@ extension RadioController {
                                        stationName: station.name, streamTitle: "\(song.artist) - \(song.title)",
                                        eventTime: times[i], track: track, session: sessionID, duration: i < 5 ? song.length : nil), at: 0)
         }
+        let calendar = Calendar.current
+        for day in 0..<30 {
+            let date = calendar.date(byAdding: .day, value: -day, to: heard) ?? heard
+            let hours = [1.6, 2.4, 0.7, 0, 3.1, 2.2, 1.2][day % 7]
+            stats.listened(hours * 2400, station: stations[day % 3].name, skipped: hours * 400, at: date)
+            stats.listened(hours * 1200, station: stations[4].name, at: date)
+            for (i, song) in songs.enumerated() where !song.artist.isEmpty && hours > 0 && (day + i) % (i + 2) == 0 {
+                stats.played(SongName(title: song.title, artist: song.artist), artworkURL: image("c\(i)"), at: date)
+            }
+        }
         connection = .streaming
         playWhenReady = false
         isPlaying = true
@@ -1705,6 +2121,7 @@ final class PlaybackOutput {
         self.engine = engine
         direct = AudioQueuePlayer { maxBytes, maxPackets in engine.nextFrames(maxBytes: maxBytes, maxPackets: maxPackets) }
         av = AVPlayerOutput { maxBytes, maxPackets in engine.nextFrames(maxBytes: maxBytes, maxPackets: maxPackets) }
+        updateFormat()
         av.server.onDiscardedServe = { [weak engine] seconds in engine?.seek(by: -seconds) }
     }
 
@@ -1737,6 +2154,16 @@ final class PlaybackOutput {
 
     /// Wie weit der Cursor der hörbaren Stelle voraus ist, auch bei direkter Ausgabe (dort geschätzt).
     var ahead: Double { active == .airplay ? av.unheard : 1.5 }
+
+    /// So lange dauert es, bis eine neue Lautstärke zu hören ist.
+    var volumeLag: Double { active == .airplay && av.isAirPlay ? av.unheard : 0 }
+
+    /// iPhone und iPad ändern AAC nur für gleichmäßige Lautstärke; gilt ab dem nächsten Ansetzen.
+    func updateFormat() {
+        #if os(iOS)
+        av.server.setConvertsAAC(UserDefaults.standard.bool(forKey: SettingsKey.evenVolume))
+        #endif
+    }
 
     func checkFailed() -> Bool { active == .airplay && av.checkFailed() }
 
