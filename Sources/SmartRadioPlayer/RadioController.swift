@@ -1246,7 +1246,8 @@ final class RadioController: ObservableObject {
     /// Länge eines Titels: bis zum nächsten Titelwechsel (nil, solange er noch läuft).
     func titleDuration(at time: Double) -> Double? {
         let events = snapshot.titleEvents
-        guard let i = events.firstIndex(where: { $0.time == time }), i + 1 < events.count else { return nil }
+        guard let i = events.firstIndex(where: { $0.time == time }), i + 1 < events.count,
+              !isLateAnnouncement(events[i + 1]) else { return nil }
         return events[i + 1].time - time
     }
 
@@ -1672,7 +1673,9 @@ final class RadioController: ObservableObject {
     var nextTrackStart: Double? {
         let s = snapshot
         guard let now = s.playTime else { return nil }
-        return s.titleEvents.first { !$0.isAd && !willSkip($0) && $0.time > now + 0.5 && $0.time < s.liveTime - 1 }?.time
+        return s.titleEvents.first {
+            !$0.isAd && !willSkip($0) && $0.time > now + 0.5 && $0.time < s.liveTime - 1 && !isLateAnnouncement($0)
+        }?.time
     }
 
     /// Ab so vielen Sekunden im Titel springt „Zurück“ an dessen Anfang, davor zum vorherigen Titel.
@@ -1690,13 +1693,22 @@ final class RadioController: ObservableObject {
             ?? (now - s.oldestTime > 3 ? s.oldestTime : nil)
     }
 
+    /// Der Sender meldet den Song erst jetzt, den Shazam schon eingetragen hat: kein weiterer Song.
+    /// `mergeAnnouncedSongs` fasst beide zusammen, sobald Shazam nicht mehr beschäftigt ist.
+    private func isLateAnnouncement(_ event: TitleInfo) -> Bool {
+        guard !event.isAd, !event.recognized, !event.postponed, event.announced == event.time,
+              let heard = snapshot.titleEvents.last(where: { $0.time < event.time }), heard.recognized,
+              event.announced - heard.time <= TitleDelay.maximum, let track = recognized[heard.time] else { return false }
+        return Self.track(track, matches: event.title)
+    }
+
     /// Titel, die schon im Vorlauf liegen (noch nicht gespielt), auch beim Springen ausgelassene; in der Reihenfolge des Senders.
     var upcomingTitles: [TitleInfo] {
         let s = snapshot
         guard let now = s.playTime else { return [] }
         let current = s.currentTitle?.time
         let passed = passedOver.songs(in: s.titleEvents, oldestTime: s.oldestTime).filter { $0.time <= now + 0.5 && $0.time != current }
-        return passed + s.titleEvents.filter { !$0.isAd && $0.time > now + 0.5 && $0.time < s.liveTime - 1 }
+        return passed + s.titleEvents.filter { !$0.isAd && $0.time > now + 0.5 && $0.time < s.liveTime - 1 && !isLateAnnouncement($0) }
     }
 
     /// Liegt der Verlaufseintrag noch im Puffer, sodass man hinspringen kann?

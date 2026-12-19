@@ -206,6 +206,22 @@ final class DetectionTests: XCTestCase {
         XCTAssertEqual(t.segments.map { [$0.start, $0.end ?? -1] }, [[100, 130]])
     }
 
+    /// Beats Radio: Mitten im Werbeblock lief ein Spot 27 s lang nur mit Klavier und Gesang. Das ist kein Song.
+    func testShortMusicInsideABreakIsSkipped() {
+        func spans(_ prepare: (inout AdSegmentTracker) -> Void, songs: [Double] = [159], next: Double = 340) -> [[Double]] {
+            var t = AdSegmentTracker(profile: testProfile())
+            _ = t.addDetected(start: 286, end: 313, title: "Sprache")
+            prepare(&t)
+            _ = t.addDetected(start: next, end: next + 12, title: "Sprache", songs: songs, ongoing: true)
+            _ = t.addDetected(start: next, end: next + 90, title: "Sprache", songs: songs)
+            return t.segments.map { [$0.start, $0.end ?? -1] }
+        }
+        XCTAssertEqual(spans { _ in }, [[286, 340], [340, 430]])
+        XCTAssertEqual(spans { $0.musicHeard(from: 316, to: 330) }, [[286, 313], [340, 430]])
+        XCTAssertEqual(spans({ _ in }, songs: [159, 314]), [[286, 313], [340, 430]])
+        XCTAssertEqual(spans({ _ in }, next: 360), [[286, 313], [360, 450]])
+    }
+
     /// Hört Shazam im offenen Abschnitt einen Song, endet er dort.
     func testSongClosesUncertainRunningTalk() {
         var t = AdSegmentTracker(profile: testProfile())

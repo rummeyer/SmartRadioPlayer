@@ -140,9 +140,11 @@ public struct AdSegmentTracker {
     /// Beginnt er wie ein schon erkannter, wächst dieser nur: Lange Sprache wird gemeldet, während sie noch läuft.
     /// `ongoing`: Sie geht noch weiter; der Abschnitt bleibt offen (stumm), bis das Ende bekannt ist.
     /// `certain`: eindeutig Sprache, auch wenn Shazam darunter Musik erkennt.
-    public mutating func addDetected(start: Double, end: Double, title: String, titleChanges: [Double] = [],
+    /// `songs`: Anfänge der schon bekannten Songs, siehe `bridgeBreak`.
+    public mutating func addDetected(start: Double, end: Double, title: String, titleChanges: [Double] = [], songs: [Double] = [],
                                      ongoing: Bool = false, certain isCertain: Bool = false) -> [TrackerChange] {
         let range = start...max(start, end)
+        defer { if title == Self.speechTitle { bridgeBreak(before: range, songs: songs) } }
         if isCertain {
             certain.removeAll { $0.lowerBound == start && $0.upperBound <= end }
             certain.append(range)
@@ -200,6 +202,24 @@ public struct AdSegmentTracker {
             }
         }
         return cut ? rest.filter { $0.upperBound - $0.lowerBound >= 2 } : rest
+    }
+
+    /// Kürzer ist kein Song: Musik zwischen zwei Sprachabschnitten ist dann ein Werbespot ohne Text oder ein Jingle
+    /// (gemessen: 27 s Klavier und Gesang mitten im Werbeblock).
+    static let shortestSong = 40.0
+
+    /// Der Block läuft vom vorigen Sprachabschnitt bis zu diesem durch, sofern dazwischen weder Shazam einen Song
+    /// gehört hat noch einer beginnt. Beide müssen lang genug sein, um selbst zu zählen.
+    private mutating func bridgeBreak(before range: ClosedRange<Double>, songs: [Double]) {
+        guard range.upperBound - range.lowerBound >= 9,
+              segments.contains(where: { $0.title == Self.speechTitle && $0.start == range.lowerBound }),
+              let i = segments.lastIndex(where: { $0.title == Self.speechTitle && ($0.end ?? .infinity) < range.lowerBound }),
+              let end = segments[i].end, end - segments[i].start >= 9, range.lowerBound - end <= Self.shortestSong else { return }
+        let gap = end...range.lowerBound
+        guard !confirmedMusic.contains(where: { $0.lowerBound < gap.upperBound && $0.upperBound > gap.lowerBound }),
+              !songs.contains(where: { $0 >= gap.lowerBound - 1 && $0 < gap.upperBound }) else { return }
+        segments[i].end = gap.upperBound
+        detected.append(gap)
     }
 
     private mutating func addSpeech(start: Double, end detectedEnd: Double, title: String,

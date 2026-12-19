@@ -3,14 +3,14 @@ import SwiftUI
 
 @main
 struct SmartRadioApp: App {
-    @StateObject private var radio = RadioController()
-    @State private var audio: AudioSupport?
+    @ObservedObject private var radio: RadioController
+
+    init() { radio = AppModel.shared.radio }
 
     var body: some Scene {
         WindowGroup {
             RootView()
                 .environmentObject(radio)
-                .onAppear { if audio == nil { audio = AudioSupport(radio: radio) } }
         }
         .commands { CommandMenu("Wiedergabe") { PlaybackMenu(radio: radio) } }
     }
@@ -18,6 +18,7 @@ struct SmartRadioApp: App {
 
 /// iPad: die Oberfläche der Mac-App. iPhone und sehr schmale iPad-Fenster: Reiter und Mini-Player.
 struct RootView: View {
+    @EnvironmentObject private var radio: RadioController
     @Environment(\.horizontalSizeClass) private var sizeClass
     @State private var showPlayer = LaunchOption.value("screenshotPlayer") == "1"
 
@@ -26,6 +27,7 @@ struct RootView: View {
             ContentView()
                 .statusBarHidden()
                 .sheet(isPresented: $showPlayer) { PlayerSheet() }
+                .onOpenURL { _ in showPlayer = radio.hasStation }
         } else {
             PhoneRootView()
         }
@@ -41,6 +43,12 @@ struct PhoneRootView: View {
     enum Tab: String { case stations, add, history, noMusic }
 
     var body: some View {
+        // Getippt auf Widget oder Live-Aktivität.
+        content.onOpenURL { _ in showPlayer = radio.hasStation }
+    }
+
+    @ViewBuilder
+    private var content: some View {
         if #available(iOS 26.1, *) {
             // Wie Apple Music: Mini-Player als Zubehör der Tab-Leiste. Das System rückt Listen
             // korrekt ein, so dass nichts (z. B. die Ordner) unter dem Player verschwindet.

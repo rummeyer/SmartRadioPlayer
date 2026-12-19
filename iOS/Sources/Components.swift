@@ -67,13 +67,26 @@ enum ArtworkLoader {
 
     static func cached(_ url: URL) -> UIImage? { cache.object(forKey: url as NSURL) }
 
+    /// Laufende Ladevorgänge: Mehrere Ansichten mit demselben Cover teilen sich einen.
+    private static var running: [URL: Task<UIImage?, Never>] = [:]
+
+    /// Läuft auch dann zu Ende, wenn die Ansicht neu aufgebaut wird (Listen tun das mitten im Laden):
+    /// Sonst bliebe sie beim Platzhalter, obwohl der Mini-Player das Cover längst zeigt.
     static func load(_ url: URL) async -> UIImage? {
         if let image = cached(url) { return image }
+        if let task = running[url] { return await task.value }
+        let task = Task { await fetch(url) }
+        running[url] = task
+        let image = await task.value
+        running[url] = nil
+        return image
+    }
+
+    private static func fetch(_ url: URL) async -> UIImage? {
         let large = Artwork.large(url)
         let candidates = large == url ? [url] : [large, url]
         for attempt in 0..<3 {
             for candidate in candidates {
-                if Task.isCancelled { return nil }
                 if let (data, response) = try? await URLSession.shared.data(from: candidate),
                    (response as? HTTPURLResponse).map({ 200..<300 ~= $0.statusCode }) ?? true,
                    let image = UIImage(data: data) {

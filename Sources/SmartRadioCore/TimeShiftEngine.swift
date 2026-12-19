@@ -267,7 +267,8 @@ public final class TimeShiftEngine: @unchecked Sendable {
     public func addSpeechSegment(start: Double, end: Double, ongoing: Bool = false, certain: Bool = false) {
         lock.withLock {
             emit(tracker.addDetected(start: start, end: end, title: "Sprache",
-                                     titleChanges: buffer.titles.map(\.time), ongoing: ongoing, certain: certain).map(EngineEvent.segment))
+                                     titleChanges: buffer.titles.map(\.time),
+                                     songs: buffer.titles.filter { !isAd($0) }.map(\.time), ongoing: ongoing, certain: certain).map(EngineEvent.segment))
         }
     }
 

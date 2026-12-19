@@ -72,6 +72,7 @@ enum SettingsKey {
     static let evenVolume = "evenVolume"
     static let skipsDisliked = "skipsDisliked"
     static let buffersPrevious = "buffersPrevious"
+    static let liveActivity = "liveActivity"
 }
 
 /// Puffern an/aus: rot blinkend, solange gepuffert wird, sonst schwarz (im dunklen Modus weiß).

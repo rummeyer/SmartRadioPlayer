@@ -73,7 +73,7 @@ struct PhoneHistoryView: View {
         let current = radio.isCurrent(item)
         return Button { if jumpable { radio.jump(to: item.eventTime) } } label: {
             HStack(spacing: 12) {
-                Artwork(url: item.track?.artworkURL, size: 66, corner: 9)
+                Artwork(url: item.track?.artworkURL ?? (current ? radio.nowPlaying.artworkURL : nil), size: 66, corner: 9)
                 VStack(alignment: .leading, spacing: 2) {
                     HStack(spacing: 6) {
                         if current && item.eventTime == radio.snapshot.titleEvents.last?.time { BufferingDot() }
@@ -166,6 +166,7 @@ struct SettingsView: View {
     @Environment(\.dismiss) private var dismiss
     @AppStorage(SettingsKey.playOnLaunch) private var playOnLaunch = true
     @AppStorage(SettingsKey.clearHistoryOnLaunch) private var clearHistoryOnLaunch = false
+    @AppStorage(SettingsKey.liveActivity) private var liveActivity = true
     @AppStorage(SettingsKey.songLinkTarget) private var songLink = SongLinkTarget.appleMusic.rawValue
 
     var body: some View {
@@ -198,6 +199,7 @@ struct SettingsView: View {
                 Section("Verhalten") {
                     Toggle("Letzten Sender beim Start abspielen", isOn: $playOnLaunch)
                     Toggle("Vorherigen Sender weiter puffern", isOn: $radio.buffersPrevious)
+                    Toggle("Live-Aktivität", isOn: $liveActivity)
                     Picker("Puffern beim Start", selection: $radio.initialBufferMinutes) { InitialBufferOptions() }
                     InitialBufferHint()
                     Picker("Maximaler Puffer", selection: $radio.maxBufferMinutes) { MaxBufferOptions() }

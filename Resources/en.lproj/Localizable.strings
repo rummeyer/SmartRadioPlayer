@@ -306,3 +306,12 @@
 "Gehört" = "Listened";
 "Minuten pro Tag" = "Minutes per day";
 "Stunden pro Tag" = "Hours per day";
+
+/* Widgets und Live-Aktivität */
+"Live-Aktivität" = "Live Activity";
+"Was gerade läuft, mit Wiedergabe und deinen Sendern." = "What is playing now, with playback controls and your stations.";
+"Deine Favoriten. Ein Tipp spielt den Sender ab." = "Your favorites. A tap plays the station.";
+"Sender in der App hinzufügen" = "Add stations in the app";
+"Radio" = "Radio";
+"Interpret" = "Artist";
+"Danach: %@" = "Next: %@";

@@ -96,8 +96,8 @@ final class AudioSupport {
         backgroundTask = .invalid
     }
 
-    /// Play vom Sperrbildschirm, von AirPods oder nach einem Anruf: vom Zeitlimit Angehaltenes läuft wieder an.
-    private func play() {
+    /// Play vom Sperrbildschirm, aus einem Widget, von AirPods oder nach einem Anruf: vom Zeitlimit Angehaltenes läuft wieder an.
+    func play() {
         if stoppedByLimit {
             stoppedByLimit = false
             radio.resumeStreaming()
