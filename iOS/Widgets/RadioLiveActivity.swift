@@ -7,7 +7,7 @@ import WidgetKit
 struct RadioLiveActivity: Widget {
     var body: some WidgetConfiguration {
         ActivityConfiguration(for: RadioActivity.self) { context in
-            LockScreenActivity(state: context.state).padding(14)
+            LockScreenActivity(state: context.state).padding(.horizontal, 14).padding(.vertical, 10)
         } dynamicIsland: { context in
             let state = context.state
             return DynamicIsland {
@@ -48,21 +48,27 @@ private extension RadioState {
     var symbol: String { !isPlaying ? "pause.fill" : isWaiting ? "hourglass" : "waveform" }
 }
 
+/// Flach, mit festen Zeilen: Bei der ersten Aktivität hängt iOS seine Frage „Live-Aktivitäten erlauben?“ darunter und
+/// schneidet deren Knöpfe ab, wenn der Platz nicht reicht. Den Songbalken zeigt schon der Player von iOS darüber.
 private struct LockScreenActivity: View {
     let state: RadioState
 
     var body: some View {
-        VStack(spacing: 8) {
-            HStack(spacing: 12) {
-                Cover(name: state.cover, size: 52)
-                SongText(state: state)
+        VStack(spacing: 6) {
+            HStack(spacing: 10) {
+                Cover(name: state.cover, size: 40)
+                VStack(alignment: .leading, spacing: 1) {
+                    Text(state.title).font(.subheadline.weight(.semibold))
+                    Text(state.subtitle).font(.caption).foregroundStyle(.secondary)
+                }
+                .lineLimit(1)
                 Spacer(minLength: 0)
-                PlayButton(state: state, size: 40)
-                NextButton(state: state, size: 40)
+                PlayButton(state: state, size: 36)
+                NextButton(state: state, size: 36)
             }
-            SongBar(state: state)
             Details(state: state)
         }
+        .dynamicTypeSize(...DynamicTypeSize.large)
     }
 }
 
