@@ -1,0 +1,160 @@
+import AppIntents
+import SmartRadioCore
+
+// Aktionen für Siri und die Kurzbefehle-App. iOS führt sie in der App aus und startet sie dafür im Hintergrund.
+
+struct StationEntity: AppEntity {
+    static let typeDisplayRepresentation: TypeDisplayRepresentation = "Radiosender"
+    static let defaultQuery = StationQuery()
+
+    let id: String
+    let name: String
+
+    init(_ station: StationProfile) {
+        id = station.id
+        name = station.name
+    }
+
+    var displayRepresentation: DisplayRepresentation { DisplayRepresentation(title: "\(name)") }
+}
+
+struct StationQuery: EntityStringQuery {
+    @MainActor
+    private var stations: [StationProfile] { AppModel.shared.radio.stations }
+
+    @MainActor
+    func entities(for identifiers: [String]) async throws -> [StationEntity] {
+        stations.filter { identifiers.contains($0.id) }.map(StationEntity.init)
+    }
+
+    @MainActor
+    func entities(matching string: String) async throws -> [StationEntity] {
+        let exact = stations.filter { $0.name.localizedStandardCompare(string) == .orderedSame }
+        return (exact.isEmpty ? stations.filter { $0.name.localizedStandardContains(string) } : exact).map(StationEntity.init)
+    }
+
+    /// Favoriten zuerst: Siri lernt nur eine begrenzte Zahl von Namen.
+    @MainActor
+    func suggestedEntities() async throws -> [StationEntity] {
+        (stations.filter(\.isFavorite) + stations.filter { !$0.isFavorite }).map(StationEntity.init)
+    }
+}
+
+enum SiriError: Error, CustomLocalizedStringResourceConvertible {
+    case noStation, notPlaying
+
+    var localizedStringResource: LocalizedStringResource {
+        switch self {
+        case .noStation: "Sender in der App hinzufügen"
+        case .notPlaying: "Gerade läuft nichts."
+        }
+    }
+}
+
+struct PlayChosenStationIntent: AudioPlaybackIntent {
+    static let title: LocalizedStringResource = "Sender abspielen"
+    static let description = IntentDescription("Spielt einen deiner Sender ab.")
+    static var parameterSummary: some ParameterSummary { Summary("\(\.$station) abspielen") }
+
+    @Parameter(title: "Radiosender") var station: StationEntity
+
+    func perform() async throws -> some IntentResult {
+        await RadioCommand.handler?(.station(station.id))
+        return .result()
+    }
+}
+
+struct PlayRadioIntent: AudioPlaybackIntent {
+    static let title: LocalizedStringResource = "Radio abspielen"
+    static let description = IntentDescription("Spielt den zuletzt gehörten Sender weiter.")
+
+    @MainActor
+    func perform() async throws -> some IntentResult {
+        guard AppModel.shared.radio.hasStation else { throw SiriError.noStation }
+        await RadioCommand.handler?(.play)
+        return .result()
+    }
+}
+
+struct PauseRadioIntent: AudioPlaybackIntent {
+    static let title: LocalizedStringResource = "Radio anhalten"
+    static let description = IntentDescription("Hält die Wiedergabe an.")
+
+    func perform() async throws -> some IntentResult {
+        await RadioCommand.handler?(.pause)
+        return .result()
+    }
+}
+
+struct CurrentSongIntent: AppIntent {
+    static let title: LocalizedStringResource = "Aktueller Song"
+    static let description = IntentDescription("Nennt Titel und Interpret.")
+
+    @MainActor
+    func perform() async throws -> some IntentResult & ReturnsValue<String> & ProvidesDialog {
+        let radio = AppModel.shared.radio
+        guard radio.isPlaying else { throw SiriError.notPlaying }
+        let now = radio.nowPlaying
+        let text = [now.title, now.subtitle].filter { !$0.isEmpty }.joined(separator: " – ")
+        return .result(value: text, dialog: "\(text)")
+    }
+}
+
+enum SleepDuration: String, AppEnum {
+    case quarter, half, hour, endOfSong, off
+
+    static let typeDisplayRepresentation: TypeDisplayRepresentation = "Dauer"
+    static let caseDisplayRepresentations: [SleepDuration: DisplayRepresentation] = [
+        .quarter: "15 Minuten", .half: "30 Minuten", .hour: "60 Minuten", .endOfSong: "Ende des Songs", .off: "Aus",
+    ]
+
+    var goal: SleepTimer.Goal? {
+        switch self {
+        case .quarter: .minutes(15)
+        case .half: .minutes(30)
+        case .hour: .minutes(60)
+        case .endOfSong: .endOfSong
+        case .off: nil
+        }
+    }
+}
+
+struct SleepTimerIntent: AppIntent {
+    static let title: LocalizedStringResource = "Sleep-Timer"
+    static let description = IntentDescription("Hält die Wiedergabe nach einer Zeit oder am Ende des Songs an.")
+    static var parameterSummary: some ParameterSummary { Summary("Sleep-Timer: \(\.$duration)") }
+
+    @Parameter(title: "Dauer") var duration: SleepDuration
+
+    @MainActor
+    func perform() async throws -> some IntentResult {
+        let radio = AppModel.shared.radio
+        guard duration == .off || radio.isPlayingOrWaiting else { throw SiriError.notPlaying }
+        radio.setSleepTimer(duration.goal)
+        return .result()
+    }
+}
+
+/// Ohne Einrichtung in Siri, Spotlight und der Kurzbefehle-App. Die Sätze sind in AppShortcuts.strings übersetzt.
+struct SmartRadioShortcuts: AppShortcutsProvider {
+    static var appShortcuts: [AppShortcut] {
+        AppShortcut(intent: PlayChosenStationIntent(), phrases: [
+            "Spiele \(\.$station) in \(.applicationName)",
+            "Spiele \(\.$station) mit \(.applicationName)",
+            "Starte \(\.$station) in \(.applicationName)",
+            "Spiele einen Sender in \(.applicationName)",
+        ], shortTitle: "Sender abspielen", systemImageName: "radio")
+        AppShortcut(intent: PlayRadioIntent(), phrases: [
+            "Spiele \(.applicationName)",
+            "Spiele Radio in \(.applicationName)",
+        ], shortTitle: "Radio abspielen", systemImageName: "play.fill")
+        AppShortcut(intent: CurrentSongIntent(), phrases: [
+            "Was läuft in \(.applicationName)",
+            "Welcher Song läuft in \(.applicationName)",
+        ], shortTitle: "Aktueller Song", systemImageName: "music.note")
+        AppShortcut(intent: SleepTimerIntent(), phrases: [
+            "Sleep-Timer in \(.applicationName)",
+            "Stelle den Sleep-Timer in \(.applicationName)",
+        ], shortTitle: "Sleep-Timer", systemImageName: "moon.zzz")
+    }
+}

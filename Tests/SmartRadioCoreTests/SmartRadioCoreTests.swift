@@ -319,13 +319,52 @@ final class DetectionTests: XCTestCase {
         let windows = (0..<12).map {
             SpeechDetector.Window(start: Double($0) * 3, duration: 3, speech: (4...6).contains($0) ? 0.8 : 0.4, music: 0.7)
         }
-        XCTAssertEqual(TrafficSignal.announcements([start, end], analyzed: 36), [10...20.7])
+        XCTAssertEqual(TrafficSignal.announcements([start, end]), [10...20.7])
         XCTAssertEqual(SpeechDetector.speechRuns(windows, announcements: [10...20.7]).runs, [10...20.7])
-        // Das Ende steht noch aus: läuft weiter, aber nicht ewig.
-        XCTAssertEqual(TrafficSignal.announcements([start], analyzed: 15), [10...15])
-        XCTAssertEqual(SpeechDetector.speechRuns(Array(windows.prefix(5)), announcements: [10...15]).pending, 10...15)
-        XCTAssertEqual(TrafficSignal.announcements([start], analyzed: 200), [10...11.4])
-        XCTAssertEqual(TrafficSignal.announcements([end], analyzed: 36), [])
+        XCTAssertEqual(TrafficSignal.announcements([start, TrafficSignal(.end, 200...200.7)]), [10...11.4])
+        XCTAssertEqual(TrafficSignal.announcements([end]), [])
+    }
+
+    private func pieces(_ speech: [Double], from start: Double = 0) -> [SpeechDetector.Window] {
+        speech.enumerated().map { SpeechDetector.Window(start: start + Double($0.offset) * 3, duration: 3, speech: $0.element, music: 0.7) }
+    }
+
+    /// Das zweite Signal kommt nie an: Der Song danach darf nicht fehlen.
+    func testAnnouncementWithoutItsEndStopsWithTheTalk() {
+        var timeline = SpeechTimeline()
+        XCTAssertEqual(timeline.add(pieces([0.1, 0.1, 0.1]), signals: [], until: 9), [])
+        let open = timeline.add(pieces([0.2, 0.9, 0.9], from: 9), signals: [TrafficSignal(.start, 10...11.4)], until: 18)
+        XCTAssertEqual(open, [.init(range: 10...18, isOngoing: true, isCertain: true)])
+        XCTAssertEqual(timeline.add(pieces([0.9, 0.1, 0.1], from: 18), signals: [], until: 27), [.init(range: 10...21, isCertain: true)])
+        for start in stride(from: 27.0, to: 200, by: 9) {
+            XCTAssertEqual(timeline.add(pieces([0.1, 0.1, 0.1], from: start), signals: [], until: start + 9), [])
+        }
+    }
+
+    /// Das zweite Signal kommt, als die Sprache schon als beendet galt: Der Rest bis dorthin kommt dazu.
+    func testLateEndSignalAddsTheRest() {
+        var timeline = SpeechTimeline()
+        _ = timeline.add(pieces([0.9, 0.9, 0.9, 0.1, 0.1]), signals: [TrafficSignal(.start, 0...1.3)], until: 15)
+        XCTAssertEqual(timeline.add(pieces([0.1, 0.1, 0.1], from: 15), signals: [TrafficSignal(.end, 20...20.6)], until: 24),
+                       [.init(range: 9...20.6, isOngoing: true, isCertain: true)])
+        XCTAssertEqual(timeline.add(pieces([0.1, 0.1, 0.1], from: 24), signals: [], until: 33), [.init(range: 9...20.6, isCertain: true)])
+    }
+
+    /// Nur ganze Fenster zählen als analysiert, sonst fehlte der Rest jedes Stücks.
+    func testRestOfAPieceIsAnalyzedAgain() {
+        var timeline = SpeechTimeline()
+        _ = timeline.add(pieces([0.1, 0.1, 0.1]), signals: [], until: 11.5)
+        XCTAssertEqual(timeline.analyzedUntil, 9)
+        _ = timeline.add([], signals: [], until: 20)      // Analyse fehlgeschlagen: weiter, nicht hängen bleiben
+        XCTAssertEqual(timeline.analyzedUntil, 20)
+    }
+
+    /// Als laufend gemeldet, dann doch Rap: wird abgeschlossen, bleibt also nicht stumm.
+    func testRunningTalkThatTurnsOutToBeRapIsClosed() {
+        var timeline = SpeechTimeline()
+        XCTAssertEqual(timeline.add(pieces([0.9, 0.9, 0.9, 0.9]), signals: [], until: 12).map(\.isOngoing), [true])
+        let rap = (0..<12).map { SpeechDetector.Window(start: 12 + Double($0) * 3, duration: 3, speech: 0.7, music: 0.8, vocals: 0.65) }
+        XCTAssertEqual(timeline.add(rap, signals: [], until: 48), [.init(range: 0...12)])
     }
 
     /// Im Betrieb kommen die Fenster nach und nach: Was als laufend gemeldet wurde, muss später genauso anfangen.

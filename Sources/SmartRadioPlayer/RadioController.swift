@@ -156,20 +156,17 @@ final class RadioController: ObservableObject {
     @Published private var playWhenReady = false
     /// Der Sender vom letzten Mal startet von selbst: erst mit der eingestellten Pufferzeit. Von Hand geht es schon nach `minimumBuffer`.
     private var isAutostarting = false
+    /// iPhone und iPad: Siri, Kurzbefehle und Widgets wecken die App auch ohne Fenster. Von selbst spielt sie erst, wenn man sie öffnet.
+    private var autostartsWhenOpened = false
+    /// Sein Puffern brach im Hintergrund ab: Die eingestellte Pufferzeit beginnt beim Öffnen von vorn.
+    private var launchBufferIsStale = false
     private var nextPlayerRecovery = Date.distantPast
     private var lastHistoryEventTime: Double?
     private let speechDetector = SpeechDetector()
-    private var speechAnalyzedUntil = 0.0
-    private var speechWindows: [SpeechDetector.Window] = []
+    private var speech = SpeechTimeline()
     private var speechBusy = false
-    private var speechCommittedUntil = 0.0
-    /// Als noch laufend gemeldete Sprache.
-    private var ongoingSpeech: ClosedRange<Double>?
-    private var trafficSignals: [TrafficSignal] = []
     /// Songanfänge, die nur aus dem Ende des vorigen Songs folgen: Dort kann noch Moderation oder Werbung kommen.
     private var assumedStarts: Set<Double> = []
-    /// So lange bleiben die Klangfenster erhalten: Der Sender meldet den Titel oft erst lange nach dem Übergang.
-    private static let speechMemory = 180.0
     /// Wechselt mit jedem neuen Puffer (Senderwechsel, Neustart) – Streamzeiten gelten nur innerhalb einer Sitzung.
     private(set) var sessionID = UUID()
 
@@ -209,7 +206,7 @@ final class RadioController: ObservableObject {
     /// Falsch, solange noch kein Sender angelegt ist (dann ist `station` nur ein Platzhalter).
     var hasStation: Bool { station.id != StationProfile.none.id }
 
-    init() {
+    init(inBackground: Bool = false) {
         let defaults = UserDefaults.standard
         // Neue Installationen beginnen leer; Sender kommen über „Sender hinzufügen“.
         let library = StationProfile.loadLibrary()
@@ -231,8 +228,9 @@ final class RadioController: ObservableObject {
         // Weiterspielen, wenn beim Beenden gespielt wurde – oder immer, falls so eingestellt.
         let autostart = (defaults.object(forKey: SettingsKey.playOnLaunch) as? Bool ?? true)
             || defaults.bool(forKey: Self.wasPlayingKey)
-        playWhenReady = autostart
-        isAutostarting = autostart
+        playWhenReady = autostart && !inBackground
+        isAutostarting = autostart && !inBackground
+        autostartsWhenOpened = autostart && inBackground
         volume = defaults.object(forKey: "volume") as? Double ?? 1
         evenVolume = defaults.bool(forKey: SettingsKey.evenVolume)
         skipsDisliked = defaults.bool(forKey: SettingsKey.skipsDisliked)
@@ -407,10 +405,10 @@ final class RadioController: ObservableObject {
     }
 
     /// Wartet der automatische Start noch, zeigt der Knopf „Abspielen“: Ein Klick beginnt sofort.
-    var showsPause: Bool { isPlayingOrWaiting && !isPreloading && !(isAutostarting && playWhenReady) }
+    var showsPause: Bool { isPlayingOrWaiting && !isPreloading && !isLaunchWaiting }
 
     private var bufferingText: String {
-        if isAutostarting, playWhenReady, startDelay > Self.minimumBuffer {
+        if isLaunchWaiting, startDelay > Self.minimumBuffer {
             let have = min(snapshot.bufferedDuration.rounded(.down), startDelay)
             return String(localized: "Puffert … \(formatDuration(have)) von \(formatDuration(startDelay))")
         }
@@ -899,7 +897,7 @@ final class RadioController: ObservableObject {
             else { continue }
             // Erst prüfen, ob dort wirklich Musik beginnt und nicht Moderation oder Werbung.
             var music = start
-            let (block, open) = SpeechDetector.transition(speechWindows, at: start)
+            let (block, open) = SpeechDetector.transition(speech.windows, at: start)
             if open { continue }
             if let block { engine.addSpeechSegment(start: block.lowerBound, end: block.upperBound) }
             music = engine.musicStart(after: start)
@@ -936,7 +934,7 @@ final class RadioController: ObservableObject {
     /// Folgt Moderation oder Werbung, wird sie zum übersprungenen Abschnitt.
     private func checkTransitions() {
         for start in assumedStarts {
-            let (block, open) = SpeechDetector.transition(speechWindows, at: start)
+            let (block, open) = SpeechDetector.transition(speech.windows, at: start)
             if let block { engine.addSpeechSegment(start: block.lowerBound, end: block.upperBound) }
             if !open { assumedStarts.remove(start) }
         }
@@ -1357,13 +1355,16 @@ final class RadioController: ObservableObject {
             togglePlay()
             return
         }
+        // Wartet der automatische Start noch, gilt seine Pufferzeit auch für den neuen Sender; „Abspielen“ kürzt sie ab.
+        let stillStarting = isLaunchWaiting
         let waiting = takeParked(for: newStation)
         let leaving = park()
         station = newStation
         UserDefaults.standard.set(newStation.id, forKey: "lastStationID")
         if let waiting { resume(waiting) } else { replacePipeline() }
         parked = leaving
-        isAutostarting = false
+        isAutostarting = stillStarting
+        autostartsWhenOpened = false
         playWhenReady = true
     }
 
@@ -1389,11 +1390,7 @@ final class RadioController: ObservableObject {
         let locatedSongs: Set<Double>
         let lastHistoryEventTime: Double?
         let seenTitle: Double?
-        let speechAnalyzedUntil: Double
-        let speechWindows: [SpeechDetector.Window]
-        let speechCommittedUntil: Double
-        let ongoingSpeech: ClosedRange<Double>?
-        let trafficSignals: [TrafficSignal]
+        let speech: SpeechTimeline
         let assumedStarts: Set<Double>
         let level: EvenVolume
         let allowedTimes: [Double]
@@ -1414,9 +1411,7 @@ final class RadioController: ObservableObject {
         return ParkedStation(station: station, engine: engine, bufferer: bufferer, player: player, sessionID: sessionID, connection: connection,
                              recognized: recognized, attempts: attempts, rechecks: rechecks, songPositions: songPositions, titleDelay: titleDelay,
                              follower: follower, passedOver: passedOver, heldSong: heldSong, locatedSongs: locatedSongs,
-                             lastHistoryEventTime: lastHistoryEventTime, seenTitle: seenTitle, speechAnalyzedUntil: speechAnalyzedUntil,
-                             speechWindows: speechWindows, speechCommittedUntil: speechCommittedUntil, ongoingSpeech: ongoingSpeech,
-                             trafficSignals: trafficSignals, assumedStarts: assumedStarts,
+                             lastHistoryEventTime: lastHistoryEventTime, seenTitle: seenTitle, speech: speech, assumedStarts: assumedStarts,
                              level: level, allowedTimes: allowedTimes, countedSkips: countedSkips)
     }
 
@@ -1455,11 +1450,7 @@ final class RadioController: ObservableObject {
         locatedSongs = p.locatedSongs
         lastHistoryEventTime = p.lastHistoryEventTime
         seenTitle = p.seenTitle
-        speechAnalyzedUntil = p.speechAnalyzedUntil
-        speechWindows = p.speechWindows
-        speechCommittedUntil = p.speechCommittedUntil
-        ongoingSpeech = p.ongoingSpeech
-        trafficSignals = p.trafficSignals
+        speech = p.speech
         assumedStarts = p.assumedStarts
         level = p.level
         allowedTimes = p.allowedTimes
@@ -1513,14 +1504,40 @@ final class RadioController: ObservableObject {
         isPlaying = false
     }
 
+    /// Der automatische Start wartet noch auf die eingestellte Pufferzeit.
+    var isLaunchWaiting: Bool { isAutostarting && playWhenReady }
+
+    /// Im Hintergrund lässt iOS die App nicht so lange puffern, wie eingestellt ist. Der automatische Start beginnt dann
+    /// nicht früher, sondern beim nächsten Öffnen von vorn. Falsch, wenn gar keiner wartet.
+    func cancelWaitingLaunch() -> Bool {
+        guard isLaunchWaiting else { return false }
+        playWhenReady = false
+        pauseStreaming()
+        launchBufferIsStale = true
+        autostartsWhenOpened = true
+        return true
+    }
+
+    /// Die App ist zu sehen: jetzt der automatische Start, falls inzwischen nichts anderes gewählt wurde.
+    func appOpened() {
+        guard autostartsWhenOpened else { return }
+        autostartsWhenOpened = false
+        guard hasStation, !isPlayingOrWaiting else { return }
+        if launchBufferIsStale { startNewBuffer() }
+        launchBufferIsStale = false
+        isAutostarting = true
+        playWhenReady = true
+    }
+
     func togglePlay() {
         guard hasStation else { return }
-        isPlaying || (playWhenReady && !isAutostarting) ? pause() : play()
+        isPlayingOrWaiting && !isLaunchWaiting ? pause() : play()
     }
 
     func play() {
         guard hasStation else { return }
         isAutostarting = false
+        autostartsWhenOpened = false
         // Erst mit genug Puffer beginnen; bis dahin versucht es `tick()` immer wieder.
         // Nach einer Pause geht es dagegen sofort an der alten Stelle weiter.
         guard let format = engine.format,
@@ -1532,6 +1549,7 @@ final class RadioController: ObservableObject {
         playWhenReady = false
         if !engine.isPlaybackActive {
             engine.startPlayback(delay: startDelay)
+            snapshot = engine.snapshot()      // sonst käme der Song am Live-Ende in den Verlauf
         }
         do {
             try player.start(format: format)
@@ -1546,6 +1564,7 @@ final class RadioController: ObservableObject {
     /// Pause hält die Wiedergabe an, das Puffern läuft weiter – der Vorlauf wächst.
     func pause() {
         playWhenReady = false
+        autostartsWhenOpened = false
         player.pause()
         isPlaying = false
         UserDefaults.standard.set(false, forKey: Self.wasPlayingKey)
@@ -1640,7 +1659,7 @@ final class RadioController: ObservableObject {
     private func analyzeSpeech() {
         guard !speechBusy else { return }
         let s = snapshot
-        let from = max(speechAnalyzedUntil, s.oldestTime)
+        let from = max(speech.analyzedUntil, s.oldestTime)
         guard s.liveTime - from >= 9 else { return }
         let to = min(s.liveTime, from + 60)
         let frames = engine.audio(from: from, to: to)
@@ -1657,55 +1676,17 @@ final class RadioController: ObservableObject {
             await MainActor.run {
                 guard let self, self.analysisRun == run else { return }
                 self.speechBusy = false
-                self.speechAnalyzed(windows, signals: signals, until: to)
+                for section in self.speech.add(windows, signals: signals, until: to) {
+                    engine.addSpeechSegment(start: section.range.lowerBound, end: section.range.upperBound,
+                                            ongoing: section.isOngoing, certain: section.isCertain)
+                }
             }
         }
     }
 
-    private func speechAnalyzed(_ windows: [SpeechDetector.Window], signals: [TrafficSignal], until to: Double) {
-        speechAnalyzedUntil = to
-        speechWindows += windows
-        trafficSignals += signals.filter { new in !trafficSignals.contains { $0.range.overlaps(new.range) } }
-        let announcements = TrafficSignal.announcements(trafficSignals, analyzed: to)
-        let heard = speechWindows
-        func isCertain(_ run: ClosedRange<Double>) -> Bool {
-            announcements.contains { $0.overlaps(run) } || SpeechDetector.isCertain(heard, in: run)
-        }
-        /// Was davon noch nicht gemeldet ist: Ein spät gefundenes Signal kann fertige Sprache mit neuer verbinden.
-        func unreported(_ run: ClosedRange<Double>) -> ClosedRange<Double>? {
-            let start = max(run.lowerBound, speechCommittedUntil)
-            return run.upperBound - start >= 1 ? start...run.upperBound : nil
-        }
-        let (found, stillOpen, openSince) = SpeechDetector.speechRuns(heard, announcements: announcements)
-        var runs: [ClosedRange<Double>] = []
-        for run in found.compactMap(unreported) {
-            engine.addSpeechSegment(start: run.lowerBound, end: run.upperBound, certain: isCertain(run))
-            speechCommittedUntil = run.upperBound
-            runs.append(run)
-        }
-        // Lange Sprache schon melden, während sie noch läuft: Sonst wäre sie bei kurzem Puffer längst zu hören.
-        let pending = stillOpen.flatMap(unreported)
-        if let pending {
-            engine.addSpeechSegment(start: pending.lowerBound, end: pending.upperBound, ongoing: true, certain: isCertain(pending))
-        }
-        // Als laufend gemeldet, zählt aber doch nicht (Rap): abschließen, sonst bliebe es stumm.
-        if let open = ongoingSpeech, pending?.lowerBound != open.lowerBound,
-           !runs.contains(where: { $0.lowerBound == open.lowerBound }) {
-            engine.addSpeechSegment(start: open.lowerBound, end: open.upperBound)
-        }
-        ongoingSpeech = pending
-        let keepFrom = min(openSince ?? to, to - Self.speechMemory)
-        speechWindows.removeAll { $0.end < keepFrom }
-        trafficSignals.removeAll { $0.range.upperBound < keepFrom }
-    }
-
     private func resetSpeech() {
-        speechAnalyzedUntil = 0
-        speechWindows.removeAll()
+        speech = SpeechTimeline()
         speechBusy = false
-        speechCommittedUntil = 0
-        ongoingSpeech = nil
-        trafficSignals.removeAll()
         assumedStarts.removeAll()
     }
 

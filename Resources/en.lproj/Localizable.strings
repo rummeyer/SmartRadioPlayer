@@ -313,3 +313,22 @@
 "Sender in der App hinzufügen" = "Add stations in the app";
 "Radio" = "Radio";
 "Interpret" = "Artist";
+
+/* Siri und Kurzbefehle */
+"Radiosender" = "Station";
+"Sender abspielen" = "Play Station";
+"Spielt einen deiner Sender ab." = "Plays one of your stations.";
+"${station} abspielen" = "Play ${station}";
+"Radio abspielen" = "Play Radio";
+"Spielt den zuletzt gehörten Sender weiter." = "Continues the station you heard last.";
+"Radio anhalten" = "Pause Radio";
+"Hält die Wiedergabe an." = "Pauses playback.";
+"Aktueller Song" = "Current Song";
+"Nennt Titel und Interpret." = "Tells the title and the artist.";
+"Gerade läuft nichts." = "Nothing is playing.";
+"Dauer" = "Duration";
+"15 Minuten" = "15 Minutes";
+"30 Minuten" = "30 Minutes";
+"60 Minuten" = "60 Minutes";
+"Hält die Wiedergabe nach einer Zeit oder am Ende des Songs an." = "Pauses playback after a while or at the end of the song.";
+"Sleep-Timer: ${duration}" = "Sleep timer: ${duration}";

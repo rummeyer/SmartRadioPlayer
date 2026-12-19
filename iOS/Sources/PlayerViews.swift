@@ -180,6 +180,7 @@ struct PlayerView: View {
                     }
                     if let link = now.link {
                         Link(destination: link.url) { Image(systemName: "music.note.list") }
+                            .accessibilityLabel(link.label)
                             .frame(maxWidth: .infinity)
                     }
                     AirPlayButton()
@@ -188,6 +189,7 @@ struct PlayerView: View {
                     SleepTimerButton()
                         .frame(maxWidth: .infinity)
                     Button { showSettings = true } label: { Image(systemName: "slider.horizontal.3") }
+                        .accessibilityLabel("Einstellungen")
                         .frame(maxWidth: .infinity)
                 }
                 .font(.title2)

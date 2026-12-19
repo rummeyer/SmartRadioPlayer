@@ -1,1 +1,25 @@
 /* Smart Radio Player – Deutsch: Quelltexte sind deutsch, daher keine Einträge nötig. */
+
+/* Siri und Kurzbefehle: Diese Texte zeigt das System, nicht die App; hier ausdrücklich auf Deutsch. */
+"Radiosender" = "Radiosender";
+"Sender abspielen" = "Sender abspielen";
+"Spielt einen deiner Sender ab." = "Spielt einen deiner Sender ab.";
+"${station} abspielen" = "${station} abspielen";
+"Radio abspielen" = "Radio abspielen";
+"Spielt den zuletzt gehörten Sender weiter." = "Spielt den zuletzt gehörten Sender weiter.";
+"Radio anhalten" = "Radio anhalten";
+"Hält die Wiedergabe an." = "Hält die Wiedergabe an.";
+"Aktueller Song" = "Aktueller Song";
+"Nennt Titel und Interpret." = "Nennt Titel und Interpret.";
+"Gerade läuft nichts." = "Gerade läuft nichts.";
+"Dauer" = "Dauer";
+"15 Minuten" = "15 Minuten";
+"30 Minuten" = "30 Minuten";
+"60 Minuten" = "60 Minuten";
+"Hält die Wiedergabe nach einer Zeit oder am Ende des Songs an." = "Hält die Wiedergabe nach einer Zeit oder am Ende des Songs an.";
+"Sleep-Timer: ${duration}" = "Sleep-Timer: ${duration}";
+"Sender in der App hinzufügen" = "Sender in der App hinzufügen";
+"Sleep-Timer" = "Sleep-Timer";
+"Ende des Songs" = "Ende des Songs";
+"Aus" = "Aus";
+"Nächster Titel" = "Nächster Titel";

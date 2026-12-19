@@ -1,0 +1,11 @@
+/* Sätze für Siri */
+"Spiele ${station} in ${applicationName}" = "Play ${station} in ${applicationName}";
+"Spiele ${station} mit ${applicationName}" = "Play ${station} with ${applicationName}";
+"Starte ${station} in ${applicationName}" = "Start ${station} in ${applicationName}";
+"Spiele einen Sender in ${applicationName}" = "Play a station in ${applicationName}";
+"Spiele ${applicationName}" = "Play ${applicationName}";
+"Spiele Radio in ${applicationName}" = "Play radio in ${applicationName}";
+"Was läuft in ${applicationName}" = "What is playing in ${applicationName}";
+"Welcher Song läuft in ${applicationName}" = "Which song is playing in ${applicationName}";
+"Sleep-Timer in ${applicationName}" = "Sleep timer in ${applicationName}";
+"Stelle den Sleep-Timer in ${applicationName}" = "Set the sleep timer in ${applicationName}";

@@ -72,10 +72,12 @@ final class AudioSupport {
         }
     }
 
-    /// Wartet die Wiedergabe noch auf den Puffer, beginnt sie jetzt; sonst endet der Stream.
+    /// Wartet eine von Hand gestartete Wiedergabe noch auf den Puffer, beginnt sie jetzt; sonst endet der Stream.
     private func stopIdling() {
         // Spielt sie inzwischen, ist nichts zu beenden.
-        if !radio.isPlaying, !(radio.isPlayingOrWaiting && radio.playWithoutWaiting()) {
+        if !radio.isPlaying, radio.cancelWaitingLaunch() {
+            stoppedByLimit = true
+        } else if !radio.isPlaying, !(radio.isPlayingOrWaiting && radio.playWithoutWaiting()) {
             radio.pause()
             radio.pauseStreaming()
             stoppedByLimit = true
@@ -108,6 +110,8 @@ final class AudioSupport {
 
     private func update() {
         enforceIdleLimit()
+        // Sperrte sich das iPhone vorher, bräche das Puffern für den automatischen Start ab.
+        if UIApplication.shared.isIdleTimerDisabled != radio.isLaunchWaiting { UIApplication.shared.isIdleTimerDisabled = radio.isLaunchWaiting }
         if radio.isPlayingOrWaiting { resumeAfterInterruption = false }
         if sessionActive != radio.isPlayingOrWaiting {
             sessionActive = radio.isPlayingOrWaiting

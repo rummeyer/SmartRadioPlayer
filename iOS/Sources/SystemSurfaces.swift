@@ -12,9 +12,10 @@ final class AppModel {
     let radio: RadioController
     let audio: AudioSupport
     private let surfaces: SystemSurfaces
+    private var cancellables: Set<AnyCancellable> = []
 
     private init() {
-        radio = RadioController()
+        radio = RadioController(inBackground: true)
         audio = AudioSupport(radio: radio)
         surfaces = SystemSurfaces(radio: radio)
         RadioCommand.handler = { [radio, audio, surfaces] command in
@@ -29,6 +30,16 @@ final class AppModel {
             }
             await surfaces.commandRan()
         }
+        NotificationCenter.default.publisher(for: UIApplication.didBecomeActiveNotification)
+            .sink { [radio] _ in radio.appOpened() }
+            .store(in: &cancellables)
+        // Siri kennt die Sender beim Namen.
+        radio.$stations
+            .map { $0.map { [$0.id, $0.name, $0.isFavorite ? "1" : ""] } }
+            .removeDuplicates()
+            .debounce(for: .seconds(1), scheduler: RunLoop.main)
+            .sink { _ in SmartRadioShortcuts.updateAppShortcutParameters() }
+            .store(in: &cancellables)
     }
 }
 

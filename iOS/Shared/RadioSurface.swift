@@ -84,7 +84,6 @@ struct PlaybackIntent: AudioPlaybackIntent {
 
 struct NextSongIntent: AudioPlaybackIntent {
     static let title: LocalizedStringResource = "Nächster Titel"
-    static let isDiscoverable = false
 
     func perform() async throws -> some IntentResult {
         await RadioCommand.handler?(.next)

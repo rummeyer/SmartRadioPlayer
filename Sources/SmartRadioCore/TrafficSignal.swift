@@ -17,7 +17,7 @@ public struct TrafficSignal: Equatable, Sendable {
 
     /// So viel Audio vor einem neuen Stück noch einmal ansehen, sonst ginge ein Signal an der Grenze verloren.
     public static let overlap = 2.0
-    /// Länger auf das Ende einer Durchsage nicht warten; dann zählt nur noch die Sprache selbst.
+    /// Liegen zwei Signale weiter auseinander, gehören sie nicht zusammen.
     static let longestWait = 120.0
 
     /// Vollständige Signale in diesen Frames. `startTime` ist die Streamzeit des ersten.
@@ -80,18 +80,16 @@ public struct TrafficSignal: Equatable, Sendable {
         }
     }
 
-    /// Durchsagen von Signal zu Signal. Eine, deren Ende noch aussteht, reicht bis `analyzed`.
-    public static func announcements(_ signals: [TrafficSignal], analyzed: Double) -> [ClosedRange<Double>] {
+    /// Durchsagen von Signal zu Signal. Solange das Ende aussteht, zählt nur das erste Signal und was danach wirklich nach
+    /// Sprache klingt: Käme das zweite nie an, fehlte sonst der Anfang des nächsten Songs.
+    static func announcements(_ signals: [TrafficSignal]) -> [ClosedRange<Double>] {
         let signals = signals.sorted { $0.range.lowerBound < $1.range.lowerBound }
         return signals.indices.compactMap { i in
             guard signals[i].kind == .start else { return nil }
             let start = signals[i].range
-            if i + 1 < signals.count {
-                let next = signals[i + 1]
-                return next.kind == .end && next.range.upperBound - start.lowerBound <= longestWait
-                    ? start.lowerBound...next.range.upperBound : start
-            }
-            return analyzed - start.lowerBound <= longestWait ? start.lowerBound...max(start.upperBound, analyzed) : start
+            guard let next = signals.dropFirst(i + 1).first, next.kind == .end,
+                  next.range.upperBound - start.lowerBound <= longestWait else { return start }
+            return start.lowerBound...next.range.upperBound
         }
     }
 }

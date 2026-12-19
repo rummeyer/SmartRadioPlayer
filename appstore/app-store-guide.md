@@ -1,15 +1,15 @@
 # App Store release, step by step
 
-For **Smart Radio Player on iPhone and iPad**, version 1.2.44 (54), as a paid app, one-time purchase. Checked against Apple's help pages on December 18, 2026.
+For **Smart Radio Player on iPhone and iPad**, version 1.2.45 (55), as a paid app, one-time purchase. Checked against Apple's help pages on December 18, 2026.
 
-## Releasing 1.2.23, then updating to 1.2.44
+## Releasing 1.2.23, then updating to 1.2.45
 
 1. Version **1.2.23** → **Release This Version** → **Confirm**. It can take up to 24 hours until it shows in the store.
-2. When its status is *Ready for Distribution*, click the **+** next to *iOS App* in the sidebar and enter `1.2.44`. Texts, pictures and review details are carried over from 1.2.23.
+2. When its status is *Ready for Distribution*, click the **+** next to *iOS App* in the sidebar and enter `1.2.45`. Texts, pictures and review details are carried over from 1.2.23.
 3. **What's New**: paste the texts below, one per language.
 4. **Screenshots**: replace the pictures in both languages and for both devices (step 9). Only the history picture has changed noticeably.
 5. **Description** in both languages: paste again from step 9. New are the lines about Spotify and the playlist.
-6. **Build**: add **54 (1.2.44)**, after trying it from TestFlight on a real iPhone.
+6. **Build**: add **55 (1.2.45)**, after trying it from TestFlight on a real iPhone.
 7. **App Review Information → Notes**: paste again from step 10. New is the paragraph about Apple Music, and the one about recording is more exact.
 8. **App Store Version Release**: *Automatically release this version* puts the update out as soon as it is approved. Then **Save → Add for Review → Draft Submissions → Submit for Review**.
 
@@ -20,6 +20,7 @@ For **Smart Radio Player on iPhone and iPad**, version 1.2.44 (54), as a paid ap
 ```text whatsnew
 NEU
 • Widgets für Home- und Sperrbildschirm: aktueller Song und deine Sender
+• Siri und Kurzbefehle: „Spiele SWR3 in Smart Radio“, auch für Automationen
 • Sleep-Timer: nach 15, 30 oder 60 Minuten oder am Ende des Songs
 • Ungeliebte Songs überspringen (Einstellungen)
 • Vorherigen Sender weiter puffern und ohne Wartezeit zurückwechseln (Einstellungen)
@@ -46,6 +47,7 @@ BESSER
 ```text whatsnew
 NEW
 • Widgets for the Home and Lock Screen: the current song and your stations
+• Siri and Shortcuts: “Play SWR3 in Smart Radio”, also for automations
 • Sleep timer: after 15, 30 or 60 minutes, or when the song ends
 • Skip disliked songs (Settings)
 • Keep the previous station buffering and switch back without waiting (Settings)
@@ -79,7 +81,7 @@ You need the role *Account Holder* in the team of Rummeyer Consulting GmbH: only
 
 ## Step 1: Test the build
 
-Install build 54 from TestFlight on a real iPhone, and an iPad if you have one. Check: add a station, play, lock the screen, drag within a song, AirPods or car, a phone call, flight mode and back.
+Install build 55 from TestFlight on a real iPhone, and an iPad if you have one. Check: add a station, play, lock the screen, drag within a song, AirPods or car, a phone call, flight mode and back.
 
 ## Step 2: Contract, bank, tax and EU status
 
@@ -192,7 +194,7 @@ Why this fits: you run no server and the app contains no analytics or advertisin
 Click the iOS version in the sidebar and set **Version** to
 
 ```text
-1.2.44
+1.2.45
 ```
 
 ### Screenshots
@@ -338,7 +340,7 @@ https://rummeyer.github.io/SmartRadioPlayer/
 
 ### Build
 
-**Build → Add Build → 54 (1.2.44)**. If Apple asks about encryption: the app only uses the standard encryption built into iOS (HTTPS). The build already declares this, so the question normally does not appear.
+**Build → Add Build → 55 (1.2.45)**. If Apple asks about encryption: the app only uses the standard encryption built into iOS (HTTPS). The build already declares this, so the question normally does not appear.
 
 ## Step 10: App Review Information
 

@@ -1,0 +1,93 @@
+import AVFoundation
+import XCTest
+@testable import SmartRadioCore
+
+/// Der ganze Weg vom Strom bis zum Ergebnis: echter Ton, als AAC verpackt wie beim Sender, in Frames zerlegt und erkannt.
+final class SoundTests: XCTestCase {
+    private var folder = URL(fileURLWithPath: NSTemporaryDirectory())
+
+    override func setUpWithError() throws {
+        folder = folder.appendingPathComponent("sound-tests-\(UUID().uuidString)")
+        try FileManager.default.createDirectory(at: folder, withIntermediateDirectories: true)
+    }
+
+    override func tearDown() { try? FileManager.default.removeItem(at: folder) }
+
+    private func run(_ tool: String, _ arguments: [String]) throws {
+        let process = Process()
+        process.executableURL = URL(fileURLWithPath: tool)
+        process.arguments = arguments
+        try process.run()
+        process.waitUntilExit()
+        XCTAssertEqual(process.terminationStatus, 0, tool)
+    }
+
+    private func frames(of file: URL) throws -> [AudioFrame] {
+        let aac = folder.appendingPathComponent("sound.aac")
+        try run("/usr/bin/afconvert", ["-f", "adts", "-d", "aac@44100", "-c", "2", "-b", "128000", file.path, aac.path])
+        var parser = AudioFrameParser()
+        return try parser.feed(Data(contentsOf: aac))
+    }
+
+    private func write(_ seconds: Double, _ value: (Double) -> Double) throws -> URL {
+        let rate = 44100.0
+        let url = folder.appendingPathComponent("sound.wav")
+        let format = try XCTUnwrap(AVAudioFormat(standardFormatWithSampleRate: rate, channels: 1))
+        let buffer = try XCTUnwrap(AVAudioPCMBuffer(pcmFormat: format, frameCapacity: AVAudioFrameCount(seconds * rate)))
+        buffer.frameLength = buffer.frameCapacity
+        for i in 0..<Int(buffer.frameLength) { buffer.floatChannelData![0][i] = Float(value(Double(i) / rate)) }
+        try AVAudioFile(forWriting: url, settings: format.settings).write(from: buffer)
+        return url
+    }
+
+    /// Die Erkennung hört auf den Klang, nicht auf Wörter: Die Sprache spielt keine Rolle.
+    func testTalkIsFoundInGermanAndEnglish() throws {
+        for (voice, text) in [
+            ("Anna", "Hier sind die Nachrichten. Der Bundestag hat heute über den neuen Haushalt beraten. Die Beratungen dauern bis in den Abend. Und nun das Wetter: Morgen wird es wolkig, im Süden regnet es."),
+            ("Samantha", "Here is the news. Parliament has debated the new budget today. The session will last until the evening. And now the weather: tomorrow will be cloudy, with some rain in the south."),
+        ] {
+            let spoken = folder.appendingPathComponent("\(voice).aiff")
+            try run("/usr/bin/say", ["-v", voice, "-o", spoken.path, text])
+            let frames = try frames(of: spoken)
+            let length = frames.reduce(0) { $0 + $1.duration }
+            let windows = try SpeechDetector().classify(frames: frames, startTime: 100)
+            XCTAssertGreaterThanOrEqual(windows.count, 3, voice)
+            XCTAssertEqual(windows.first?.start ?? 0, 100, accuracy: 0.1)
+            XCTAssertTrue(SpeechDetector.isTalk(windows), voice)
+            var timeline = SpeechTimeline()
+            let section = try XCTUnwrap(timeline.add(windows, signals: [], until: 100 + length).first, voice)
+            XCTAssertEqual(section.range.lowerBound, 100, accuracy: 0.1)
+            XCTAssertTrue(section.isCertain, voice)
+        }
+    }
+
+    /// Akkorde mit Anschlag: keine Sprache, kein Signal.
+    func testMusicIsNoTalk() throws {
+        let chords = [[261.6, 329.6, 392.0], [220.0, 261.6, 329.6], [174.6, 220.0, 261.6], [196.0, 246.9, 293.7]]
+        let frames = try frames(of: write(24) { t in
+            let beat = t.truncatingRemainder(dividingBy: 0.5)
+            return chords[Int(t / 2) % 4].reduce(0) { $0 + 0.12 * exp(-3 * beat) * (sin(2 * .pi * $1 * t) + 0.4 * sin(4 * .pi * $1 * t)) }
+        })
+        let windows = try SpeechDetector().classify(frames: frames, startTime: 0)
+        XCTAssertFalse(windows.isEmpty)
+        XCTAssertTrue(SpeechDetector.speechRuns(windows).runs.isEmpty)
+        XCTAssertTrue(try TrafficSignal.find(in: frames, startTime: 0).isEmpty)
+    }
+
+    func testTrafficSignalSurvivesTheStream() throws {
+        let frames = try frames(of: write(15) { t in
+            let bed = 0.2 * sin(2 * .pi * 180 * t) + 0.1 * sin(2 * .pi * 910 * t)
+            return (3...4.3).contains(t) || (11...11.6).contains(t) ? bed + 0.05 * sin(2 * .pi * 2350 * t + sin(2 * .pi * 123 * t)) : bed
+        })
+        let found = try TrafficSignal.find(in: frames, startTime: 50)
+        XCTAssertEqual(found.map(\.kind), [.start, .end])
+        let announcement = try XCTUnwrap(TrafficSignal.announcements(found).first)
+        XCTAssertEqual(announcement.lowerBound, 53, accuracy: 0.2)
+        XCTAssertEqual(announcement.upperBound, 61.6, accuracy: 0.2)
+    }
+
+    func testNothingToAnalyze() throws {
+        XCTAssertTrue(try SpeechDetector().classify(frames: [], startTime: 0).isEmpty)
+        XCTAssertTrue(try TrafficSignal.find(in: [AudioFrame](), startTime: 0).isEmpty)
+    }
+}
