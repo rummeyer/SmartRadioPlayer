@@ -166,7 +166,6 @@ struct SettingsView: View {
     @Environment(\.dismiss) private var dismiss
     @AppStorage(SettingsKey.playOnLaunch) private var playOnLaunch = true
     @AppStorage(SettingsKey.clearHistoryOnLaunch) private var clearHistoryOnLaunch = false
-    @AppStorage(SettingsKey.liveActivity) private var liveActivity = true
     @AppStorage(SettingsKey.songLinkTarget) private var songLink = SongLinkTarget.appleMusic.rawValue
 
     var body: some View {
@@ -199,7 +198,6 @@ struct SettingsView: View {
                 Section("Verhalten") {
                     Toggle("Letzten Sender beim Start abspielen", isOn: $playOnLaunch)
                     Toggle("Vorherigen Sender weiter puffern", isOn: $radio.buffersPrevious)
-                    Toggle("Live-Aktivität", isOn: $liveActivity)
                     Picker("Puffern beim Start", selection: $radio.initialBufferMinutes) { InitialBufferOptions() }
                     InitialBufferHint()
                     Picker("Maximaler Puffer", selection: $radio.maxBufferMinutes) { MaxBufferOptions() }

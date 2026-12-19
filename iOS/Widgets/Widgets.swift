@@ -7,7 +7,6 @@ struct SmartRadioWidgets: WidgetBundle {
     var body: some Widget {
         RadioWidget()
         StationsWidget()
-        RadioLiveActivity()
     }
 }
 

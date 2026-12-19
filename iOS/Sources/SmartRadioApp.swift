@@ -43,7 +43,7 @@ struct PhoneRootView: View {
     enum Tab: String { case stations, add, history, noMusic }
 
     var body: some View {
-        // Getippt auf Widget oder Live-Aktivität.
+        // Getippt auf ein Widget.
         content.onOpenURL { _ in showPlayer = radio.hasStation }
     }
 

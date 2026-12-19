@@ -1,10 +1,9 @@
-import ActivityKit
 import AppIntents
 import UIKit
 
 // Von App und Widget-Erweiterung gemeinsam genutzt.
 
-/// Was außerhalb der App zu sehen ist: in den Widgets und in der Live-Aktivität.
+/// Was die Widgets von der Wiedergabe zeigen.
 struct RadioState: Codable, Hashable {
     var station = ""
     var title = ""
@@ -12,33 +11,10 @@ struct RadioState: Codable, Hashable {
     /// Spielt oder wartet noch auf den Puffer: Der Knopf zeigt „Pause“.
     var isPlaying = false
     var isWaiting = false
-    /// Laufzeit des Songs; die Anzeige zählt von selbst weiter. Angehalten gilt `position` (Anteil).
-    var songStart: Date?
-    var songEnd: Date?
-    var position: Double?
-    /// Sekunden hinter Live.
-    var behind: Int?
-    var next: String?
-    var sleepEnd: Date?
     /// Dateiname im gemeinsamen Ordner.
     var cover: String?
     var logo: String?
     var canSkip = false
-
-    /// Uhrzeiten wandern beim Nachmessen um Bruchteile: Erst ab 2 s ist es eine Änderung, beim Abstand zu Live ab 5 s.
-    func steadied(by old: RadioState?) -> RadioState {
-        guard let old, old.title == title else { return self }
-        func steady(_ new: Date?, _ old: Date?) -> Date? {
-            guard let new, let old, abs(new.timeIntervalSince(old)) < 2 else { return new }
-            return old
-        }
-        var state = self
-        state.songStart = steady(songStart, old.songStart)
-        state.songEnd = steady(songEnd, old.songEnd)
-        state.sleepEnd = steady(sleepEnd, old.sleepEnd)
-        if let behind, let before = old.behind, abs(behind - before) < 5 { state.behind = before }
-        return state
-    }
 }
 
 struct WidgetStation: Codable, Hashable, Identifiable {
@@ -71,7 +47,7 @@ struct WidgetContent: Codable, Equatable {
 enum SharedImage {
     static var folder: URL? { WidgetContent.folder?.appendingPathComponent("images", isDirectory: true) }
 
-    /// In der Dynamic Island erscheinen Bilder nur, wenn sie nicht viel größer sind als ihr Platz.
+    /// Verkleinert: Widgets haben wenig Speicher.
     static func load(_ name: String?, points: CGFloat) -> UIImage? {
         guard let name, let url = folder?.appendingPathComponent(name), let image = UIImage(contentsOfFile: url.path) else { return nil }
         let pixels = points * 3
@@ -79,10 +55,6 @@ enum SharedImage {
         let scale = pixels / max(image.size.width, image.size.height)
         return image.preparingThumbnail(of: CGSize(width: image.size.width * scale, height: image.size.height * scale)) ?? image
     }
-}
-
-struct RadioActivity: ActivityAttributes {
-    typealias ContentState = RadioState
 }
 
 // MARK: - Knöpfe
@@ -94,7 +66,7 @@ enum RadioCommand {
     @MainActor static var handler: ((RadioCommand) async -> Void)?
 }
 
-struct PlaybackIntent: AudioPlaybackIntent, LiveActivityIntent {
+struct PlaybackIntent: AudioPlaybackIntent {
     static let title: LocalizedStringResource = "Wiedergabe"
     static let isDiscoverable = false
 
@@ -110,7 +82,7 @@ struct PlaybackIntent: AudioPlaybackIntent, LiveActivityIntent {
     }
 }
 
-struct NextSongIntent: AudioPlaybackIntent, LiveActivityIntent {
+struct NextSongIntent: AudioPlaybackIntent {
     static let title: LocalizedStringResource = "Nächster Titel"
     static let isDiscoverable = false
 
@@ -120,7 +92,7 @@ struct NextSongIntent: AudioPlaybackIntent, LiveActivityIntent {
     }
 }
 
-struct PlayStationIntent: AudioPlaybackIntent, LiveActivityIntent {
+struct PlayStationIntent: AudioPlaybackIntent {
     static let title: LocalizedStringResource = "Sender"
     static let isDiscoverable = false
 

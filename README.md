@@ -231,7 +231,6 @@ The iPad has the window of the Mac app, sized for fingers: the same [tabs, tiles
 
 - **Lock screen and Control Center:** title, cover, length and position of songs Shazam knows, play and pause, previous and next track, and dragging within the song, so AirPods and car controls work too.
 - **Widgets:** *Radio* shows the cover, song and station with play and pause; the medium size adds the next track and your stations, and there is one for the lock screen. *Stations* plays a station with one tap, favorites first. The buttons work without opening the app, also after you closed it.
-- **Live Activity:** on the lock screen and in the Dynamic Island, what the system's player doesn't show: the next song, how far you are behind live and the sleep timer. *Live Activity* in Settings turns it off. It goes away 10 minutes after you pause.
 - **Background:** while you listen, the app plays and buffers for as long as you like. Paused in the background, it stops buffering after about 20 seconds, so it no longer uses data or battery. Play on the lock screen, or opening the app, starts it again, unless you had stopped buffering yourself. Unplugging headphones or disconnecting AirPods pauses. After a call or Siri it only continues if it was playing before. If the player fails, it restarts by itself where you were.
 - **Buffer:** up to one hour behind the play position (two hours in all), like on the Mac. *Maximum Buffer* in Settings makes it smaller.
 - **Interruptions:** a call or another app pauses playback; when iOS allows it, playback resumes afterwards.

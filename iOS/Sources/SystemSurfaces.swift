@@ -1,4 +1,3 @@
-import ActivityKit
 import Combine
 import CryptoKit
 import SmartRadioCore
@@ -33,7 +32,7 @@ final class AppModel {
     }
 }
 
-/// Hält Widgets und Live-Aktivität auf dem Stand der Wiedergabe.
+/// Hält die Widgets auf dem Stand der Wiedergabe.
 @MainActor
 final class SystemSurfaces {
     private let radio: RadioController
@@ -42,30 +41,11 @@ final class SystemSurfaces {
     private var loading: Set<String> = []
     private var failed: Set<String> = []
 
-    private var activity: Activity<RadioActivity>?
-    private var shown: RadioState?
-    /// Vom Lockscreen gewischt: bleibt weg, bis die Wiedergabe neu beginnt.
-    private var dismissed = false
-    private var wasPlaying = false
-    private var pausedSince: Date?
-    /// Nur im Vordergrund oder während ein Knopf ausgeführt wird, darf eine Live-Aktivität beginnen.
-    private var runsCommand = false
-    private var lastChange: Task<Void, Never>?
-
-    /// So lange bleibt die angehaltene Aktivität stehen.
-    private static let pausedLimit: TimeInterval = 10 * 60
-
     init(radio: RadioController) {
         self.radio = radio
-        // Reste vom letzten Mal, etwa wenn iOS die App beendet hat.
-        for old in Activity<RadioActivity>.activities { change { await old.end(nil, dismissalPolicy: .immediate) } }
         radio.objectWillChange
             .throttle(for: .seconds(1), scheduler: RunLoop.main, latest: true)
             .sink { [weak self] _ in DispatchQueue.main.async { self?.update() } }
-            .store(in: &cancellables)
-        NotificationCenter.default.publisher(for: UserDefaults.didChangeNotification)
-            .receive(on: DispatchQueue.main)
-            .sink { [weak self] _ in self?.updateActivity() }
             .store(in: &cancellables)
         NotificationCenter.default.publisher(for: UIApplication.didBecomeActiveNotification)
             .sink { [weak self] _ in self?.update() }
@@ -78,18 +58,9 @@ final class SystemSurfaces {
 
     /// Nach einem Knopfdruck von außen: sofort zeigen und kurz warten, bis die Wiedergabe läuft oder die App dafür Zeit bekommen hat.
     func commandRan() async {
-        runsCommand = true
-        dismissed = false
         update()
         for _ in 0..<12 where radio.isPlayingOrWaiting && !radio.isPlaying { try? await Task.sleep(for: .seconds(0.25)) }
         update()
-        await lastChange?.value
-        runsCommand = false
-    }
-
-    private func update() {
-        updateWidgets()
-        updateActivity()
     }
 
     // MARK: Inhalt
@@ -103,18 +74,6 @@ final class SystemSurfaces {
         // Der Zähler des Puffers änderte sich jede Sekunde.
         if state.isWaiting { state.subtitle = String(localized: "Puffert …") }
         if !state.isPlaying, radio.isPreloading { state.subtitle = String(localized: "Angehalten") }
-        if let progress = radio.songProgress {
-            if radio.isPlaying {
-                state.songStart = Date().addingTimeInterval(-progress.position)
-                state.songEnd = state.songStart?.addingTimeInterval(progress.duration)
-            } else {
-                state.position = (progress.position / max(progress.duration, 1) * 100).rounded() / 100
-            }
-        }
-        if radio.isPlaying { state.behind = radio.isLive ? 0 : Int(radio.displayedDelay) }
-        state.sleepEnd = radio.sleepRemaining.map { Date().addingTimeInterval($0) }
-        let heard = radio.snapshot.playTime ?? 0
-        state.next = radio.upcomingTitles.first { $0.time > heard + 0.5 && !radio.willSkip($0) }.flatMap { radio.song(at: $0.time)?.title }
         state.canSkip = radio.nextTrackStart != nil
         state.logo = image(radio.station.artworkURL)
         state.cover = image(now.artworkURL) ?? state.logo
@@ -163,16 +122,9 @@ final class SystemSurfaces {
 
     // MARK: Widgets
 
-    private func updateWidgets() {
-        var new = WidgetContent(state: currentState(), stationID: radio.hasStation ? radio.station.id : nil,
+    private func update() {
+        let new = WidgetContent(state: currentState(), stationID: radio.hasStation ? radio.station.id : nil,
                                 stations: tiles.map { WidgetStation(id: $0.id, name: Self.short($0.name), logo: image($0.artworkURL)) })
-        // Was nur die Live-Aktivität zeigt, soll die Widgets nicht ständig neu laden.
-        new.state?.songStart = nil
-        new.state?.songEnd = nil
-        new.state?.position = nil
-        new.state?.behind = nil
-        new.state?.next = nil
-        new.state?.sleepEnd = nil
         guard new != content else { return }
         content = new
         new.save()
@@ -180,7 +132,7 @@ final class SystemSurfaces {
         removeOldImages(keeping: Set(new.stations.compactMap(\.logo) + [new.state?.cover, new.state?.logo].compactMap { $0 }))
     }
 
-    /// Alte Cover räumen; die letzten dürfen bleiben, die Live-Aktivität zeigt sie vielleicht noch.
+    /// Alte Cover räumen; die letzten dürfen bleiben, ein Widget zeigt sie vielleicht noch.
     private func removeOldImages(keeping used: Set<String>) {
         guard let folder = SharedImage.folder,
               let files = try? FileManager.default.contentsOfDirectory(at: folder, includingPropertiesForKeys: [.contentModificationDateKey]),
@@ -188,70 +140,6 @@ final class SystemSurfaces {
         func date(_ url: URL) -> Date { (try? url.resourceValues(forKeys: [.contentModificationDateKey]).contentModificationDate) ?? .distantPast }
         for file in files.sorted(by: { date($0) > date($1) }).dropFirst(25) where !used.contains(file.lastPathComponent) {
             try? FileManager.default.removeItem(at: file)
-        }
-    }
-
-    // MARK: Live-Aktivität
-
-    private var isEnabled: Bool {
-        UserDefaults.standard.object(forKey: SettingsKey.liveActivity) as? Bool ?? true
-    }
-
-    private func updateActivity() {
-        let playing = radio.isPlayingOrWaiting
-        if playing, !wasPlaying { dismissed = false }
-        wasPlaying = playing
-        pausedSince = playing ? nil : pausedSince ?? Date()
-        if let activity, activity.activityState == .dismissed || activity.activityState == .ended {
-            dismissed = activity.activityState == .dismissed
-            self.activity = nil
-            shown = nil
-        }
-        guard isEnabled, let state = currentState()?.steadied(by: shown) else { return end(.immediate) }
-        guard playing else {
-            if let pausedSince, Date().timeIntervalSince(pausedSince) > Self.pausedLimit {
-                end(.immediate)
-            } else if radio.isStreamingPaused, UIApplication.shared.applicationState == .background {
-                // Gleich hält iOS die App an, dann könnte sie nichts mehr beenden.
-                show(state)
-                end(.after(Date().addingTimeInterval(Self.pausedLimit)))
-            } else {
-                show(state)
-            }
-            return
-        }
-        if activity == nil { start(state) } else { show(state) }
-    }
-
-    private func start(_ state: RadioState) {
-        guard !dismissed, runsCommand || UIApplication.shared.applicationState == .active,
-              ActivityAuthorizationInfo().areActivitiesEnabled else { return }
-        // Eine schon beendete steht vielleicht noch auf dem Sperrbildschirm.
-        for old in Activity<RadioActivity>.activities { change { await old.end(nil, dismissalPolicy: .immediate) } }
-        activity = try? Activity.request(attributes: RadioActivity(), content: ActivityContent(state: state, staleDate: nil))
-        shown = activity == nil ? nil : state
-    }
-
-    private func show(_ state: RadioState) {
-        guard let activity, state != shown else { return }
-        shown = state
-        change { await activity.update(ActivityContent(state: state, staleDate: nil)) }
-    }
-
-    private func end(_ policy: ActivityUIDismissalPolicy) {
-        guard let activity else { return }
-        let last = shown.map { ActivityContent(state: $0, staleDate: nil) }
-        self.activity = nil
-        shown = nil
-        change { await activity.end(last, dismissalPolicy: policy) }
-    }
-
-    /// Nacheinander, sonst überholte ein älterer Stand den neueren.
-    private func change(_ work: @escaping @Sendable () async -> Void) {
-        let before = lastChange
-        lastChange = Task.detached {
-            await before?.value
-            await work()
         }
     }
 
@@ -264,11 +152,5 @@ final class SystemSurfaces {
             last.save()
             WidgetCenter.shared.reloadAllTimelines()
         }
-        let done = DispatchSemaphore(value: 0)
-        Task.detached {
-            for activity in Activity<RadioActivity>.activities { await activity.end(nil, dismissalPolicy: .immediate) }
-            done.signal()
-        }
-        _ = done.wait(timeout: .now() + 2)
     }
 }
