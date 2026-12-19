@@ -194,9 +194,6 @@ final class RadioController: ObservableObject {
     private(set) var stats = ListeningStats()
     private var statsClock: (date: Date, engine: ObjectIdentifier, skipped: Double)?
     private var statsSaved = Date()
-    /// Wie lange der laufende Song schon zu hören war, und der zuletzt gezählte.
-    private var listening: (time: Double, seconds: Double)?
-    private var lastPlay: (song: SongName, date: Date)?
     private var ticks = 0
 
     /// Gleicht Sender und Ordner per iCloud mit den anderen Geräten ab.
@@ -634,9 +631,6 @@ final class RadioController: ObservableObject {
 
     // MARK: Statistik
 
-    /// Ab so vielen gehörten Sekunden zählt ein Song als gespielt.
-    private static let playCounts = 30.0
-
     private func updateStats() {
         let now = Date(), id = ObjectIdentifier(engine), skipped = snapshot.skippedSeconds
         defer { statsClock = (now, id, skipped) }
@@ -645,15 +639,6 @@ final class RadioController: ObservableObject {
         let seconds = now.timeIntervalSince(last.date)
         guard seconds > 0, seconds < 5 else { return }
         stats.listened(seconds, station: station.name, skipped: last.engine == id ? max(0, skipped - last.skipped) : 0)
-        if let event = snapshot.currentTitle, let song = songName(event) {
-            let before = listening.flatMap { $0.time == event.time ? $0.seconds : nil } ?? 0
-            listening = (event.time, before + seconds)
-            if before < Self.playCounts, before + seconds >= Self.playCounts,
-               lastPlay.map({ !$0.song.isSameSong(as: song) || now.timeIntervalSince($0.date) > 15 * 60 }) ?? true {
-                lastPlay = (song, now)
-                stats.played(song, artworkURL: recognized[event.time]?.artworkURL)
-            }
-        }
         if now.timeIntervalSince(statsSaved) > 60 { saveStats() }
     }
 
@@ -1495,7 +1480,6 @@ final class RadioController: ObservableObject {
         allowedTimes = []
         countedSkips = []
         sleepTimer?.jumped()
-        listening = nil
         recognized.removeAll()
         attempts.removeAll()
         rechecks.removeAll()
@@ -2089,9 +2073,6 @@ extension RadioController {
             let hours = [1.6, 2.4, 0.7, 0, 3.1, 2.2, 1.2][day % 7]
             stats.listened(hours * 2400, station: stations[day % 3].name, skipped: hours * 400, at: date)
             stats.listened(hours * 1200, station: stations[4].name, at: date)
-            for (i, song) in songs.enumerated() where !song.artist.isEmpty && hours > 0 && (day + i) % (i + 2) == 0 {
-                stats.played(SongName(title: song.title, artist: song.artist), artworkURL: image("c\(i)"), at: date)
-            }
         }
         connection = .streaming
         playWhenReady = false

@@ -1477,12 +1477,9 @@ final class ListeningStatsTests: XCTestCase {
         func ago(_ days: Int) -> Date { calendar.date(byAdding: .day, value: -days, to: today)! }
         var stats = ListeningStats()
         stats.listened(100, station: "Alt", at: ago(40), calendar: calendar)
-        stats.played(SongName(title: "Halo", artist: "Beyoncé"), artworkURL: nil, at: ago(40), calendar: calendar)
         stats.listened(60, station: "Jazz", at: ago(3), calendar: calendar)
         stats.listened(30, station: "Jazz", skipped: 20, at: today, calendar: calendar)
         stats.listened(200, station: "Pop", at: today, calendar: calendar)
-        stats.played(SongName(title: "HALO (Live)", artist: "Beyonce"), artworkURL: nil, at: today, calendar: calendar)
-        stats.played(SongName(title: "Deja Vu", artist: "Beyoncé"), artworkURL: nil, at: today, calendar: calendar)
 
         XCTAssertEqual(stats.daily.count, 2)                       // der alte Tag ging in „older“ auf
         XCTAssertEqual(stats.older.seconds, 100)
@@ -1491,12 +1488,8 @@ final class ListeningStatsTests: XCTestCase {
         let seven = stats.total(days: 7, until: today, calendar: calendar)
         XCTAssertEqual(seven.topStations.map(\.name), ["Pop", "Jazz"])
         XCTAssertEqual(seven.skipped, 20)
-        XCTAssertEqual(seven.songCount, 2)
         let all = stats.total(days: nil, until: today, calendar: calendar)
         XCTAssertEqual(all.seconds, 390)
-        XCTAssertEqual(all.topSongs.first?.count, 2)
-        XCTAssertEqual(all.topSongs.first?.song.title, "Halo")
-        XCTAssertEqual(all.topArtists.map(\.count), [3])
         XCTAssertEqual(try JSONDecoder().decode(ListeningStats.self, from: JSONEncoder().encode(stats)), stats)
     }
 }

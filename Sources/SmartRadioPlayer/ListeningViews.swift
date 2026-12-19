@@ -176,34 +176,9 @@ struct StatisticsView: View {
                         .labelsHidden()
                     HStack {
                         tile("Gehört", listeningTime(total.seconds))
-                        tile("Songs", total.songCount.formatted())
                         tile("Übersprungen", listeningTime(total.skipped))
                     }
                     if let days = period.days { chart(radio.stats.recent(days)) }
-                }
-                if !total.topSongs.isEmpty {
-                    Section("Songs") {
-                        ForEach(total.topSongs.prefix(10), id: \.song) { play in
-                            HStack(spacing: 12) {
-                                ArtworkView(url: play.artworkURL, size: 40)
-                                VStack(alignment: .leading, spacing: 2) {
-                                    Text(play.song.title).lineLimit(1)
-                                    Text(play.song.artist ?? "").font(.caption).foregroundStyle(.secondary).lineLimit(1)
-                                }
-                                Spacer()
-                                count(play.count)
-                            }
-                        }
-                    }
-                    Section("Interpreten") {
-                        ForEach(total.topArtists.prefix(10), id: \.name) { artist in
-                            HStack {
-                                Text(artist.name).lineLimit(1)
-                                Spacer()
-                                count(artist.count)
-                            }
-                        }
-                    }
                 }
                 if !total.topStations.isEmpty {
                     Section("Sender") {
@@ -232,7 +207,7 @@ struct StatisticsView: View {
             }
         }
         #if os(macOS)
-        .frame(width: 460, height: 560)
+        .frame(width: 460, height: 480)
         #endif
     }
 
@@ -242,10 +217,6 @@ struct StatisticsView: View {
             Text(value).font(.headline).lineLimit(1).minimumScaleFactor(0.7)
         }
         .frame(maxWidth: .infinity, alignment: .leading)
-    }
-
-    private func count(_ n: Int) -> some View {
-        Text(verbatim: "\(n)×").foregroundStyle(.secondary).monospacedDigit()
     }
 
     /// Gehörte Zeit je Tag.
