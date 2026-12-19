@@ -68,7 +68,6 @@ enum SettingsKey {
     static let songLinkTarget = "songLinkTarget"
     static let audioOutput = "audioOutput"
     static let miniPlayerOnTop = "miniPlayerOnTop"
-    static let detectSpeech = "detectSpeech"
     static let clearHistoryOnLaunch = "clearHistoryOnLaunch"
     static let evenVolume = "evenVolume"
     static let skipsDisliked = "skipsDisliked"

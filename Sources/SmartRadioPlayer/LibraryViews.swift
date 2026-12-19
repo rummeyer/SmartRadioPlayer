@@ -566,14 +566,12 @@ struct StationEditor: View {
     @State private var draft: StationProfile
     @State private var urlText: String
     @State private var artworkText: String
-    @State private var patternsText: String
 
     init(station: StationProfile, isNew: Bool) {
         self.isNew = isNew
         _draft = State(initialValue: station)
         _urlText = State(initialValue: isNew ? "" : station.streamURL.absoluteString)
         _artworkText = State(initialValue: station.artworkURL?.absoluteString ?? "")
-        _patternsText = State(initialValue: station.adTitlePatterns.joined(separator: "\n"))
     }
 
     private var streamURL: URL? {
@@ -598,15 +596,6 @@ struct StationEditor: View {
                         Text("Startseite").tag(String?.none)
                         ForEach(radio.folders, id: \.self) { Text($0).tag(String?.some($0)) }
                     }
-                }
-                Section("Erkennung von Nicht-Musik") {
-                    Toggle("Titel = Sendername (icy-name) gilt als keine Musik", isOn: $draft.icyNameIsAd)
-                    Text("Weitere Titel ohne Musik als reguläre Ausdrücke, einer pro Zeile:")
-                        .font(.caption).foregroundStyle(.secondary)
-                    TextEditor(text: $patternsText)
-                        .font(.system(.body, design: .monospaced))
-                        .frame(height: 90)
-                        .urlInput()
                 }
             }
             .navigationTitle(isNew ? LocalizedStringKey("Sender hinzufügen") : LocalizedStringKey("Sender bearbeiten"))
@@ -635,18 +624,6 @@ struct StationEditor: View {
                     }
                 }
             }
-            DisclosureGroup("Erkennung von Nicht-Musik") {
-                VStack(alignment: .leading, spacing: 8) {
-                    Toggle("Titel = Sendername (icy-name) gilt als keine Musik", isOn: $draft.icyNameIsAd)
-                    Text("Weitere Titel ohne Musik als reguläre Ausdrücke, einer pro Zeile:")
-                        .font(.caption).foregroundStyle(.secondary)
-                    TextEditor(text: $patternsText)
-                        .font(.system(.caption, design: .monospaced))
-                        .frame(height: 60)
-                        .overlay(RoundedRectangle(cornerRadius: 4).strokeBorder(Color.primary.opacity(0.15)))
-                }
-                .padding(.top, 6)
-            }
             HStack {
                 Spacer()
                 Button("Abbrechen", role: .cancel) { dismiss() }
@@ -667,9 +644,6 @@ struct StationEditor: View {
         draft.streamURL = url
         let art = artworkText.trimmingCharacters(in: .whitespaces)
         draft.artworkURL = art.isEmpty ? nil : URL(string: art)
-        draft.adTitlePatterns = patternsText.split(separator: "\n").map {
-            $0.trimmingCharacters(in: .whitespaces)
-        }.filter { !$0.isEmpty }
         if isNew { radio.addStation(draft) } else { radio.updateStation(draft) }
         dismiss()
     }

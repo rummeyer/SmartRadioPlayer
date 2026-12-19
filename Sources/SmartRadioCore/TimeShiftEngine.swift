@@ -12,7 +12,6 @@ public enum EngineEvent: Sendable {
         case .title: "TITEL"
         case .segment(.opened): "WERBUNG_START"
         case .segment(.closed): "WERBUNG_ENDE"
-        case .segment(.discarded): "VERWORFEN"
         case .skipped: "SPRUNG"
         }
     }
@@ -21,7 +20,7 @@ public enum EngineEvent: Sendable {
         switch self {
         case .note(_, let t): t
         case .title(_, let t): t
-        case .segment(.opened(let s)), .segment(.discarded(let s, _)): s.detectedAt
+        case .segment(.opened(let s)): s.detectedAt
         case .segment(.closed(let s)): s.end ?? s.detectedAt
         case .skipped(let from, _, _): from
         }
@@ -37,8 +36,6 @@ public enum EngineEvent: Sendable {
             "#\(s.id) \(s.title)"
         case .segment(.closed(let s)):
             "#\(s.id) Dauer \(formatDuration(s.duration(liveTime: s.end ?? s.start)))"
-        case .segment(.discarded(let s, let reason)):
-            "#\(s.id) \(reason)"
         case .skipped(let from, let to, let title):
             "\(formatDuration(to - from)) übersprungen (\(title))"
         }
@@ -196,7 +193,6 @@ public final class TimeShiftEngine: @unchecked Sendable {
             // Zurück bleibt so viel erhalten wie nach vorn möglich: Bezugspunkt ist die Wiedergabeposition.
             buffer.anchor = cursor.flatMap { buffer.time(at: $0) }
             for frame in frames { buffer.append(frame) }
-            emit(tracker.update(liveTime: buffer.liveTime).map(EngineEvent.segment))
             tracker.prune(before: buffer.oldestTime)
             if let c = cursor, c < buffer.baseIndex { cursor = buffer.baseIndex }
         }
@@ -207,11 +203,12 @@ public final class TimeShiftEngine: @unchecked Sendable {
             let t = buffer.liveTime
             buffer.addTitle(title)
             tracker.extendDetected(to: t)
-            emit([.title(title, streamTime: t)] + tracker.titleChanged(title, at: t).map(EngineEvent.segment))
+            tracker.titleChanged(title)
+            emit([.title(title, streamTime: t)])
         }
     }
 
-    /// Exakter Titel, der ab jetzt als Werbung gilt (z. B. `icy-name`).
+    /// Exakter Titel, der kein Songname ist (z. B. `icy-name`).
     public func addExactAdTitle(_ title: String) {
         let t = title.trimmingCharacters(in: .whitespacesAndNewlines)
         guard !t.isEmpty else { return }
@@ -266,10 +263,11 @@ public final class TimeShiftEngine: @unchecked Sendable {
     private func isAd(_ event: TitleEvent) -> Bool { !event.recognized && tracker.isAdTitle(event.title) }
 
     /// Am Klang erkannter Abschnitt ohne Musik (Streamzeiten).
-    public func addSpeechSegment(start: Double, end: Double) {
+    /// `ongoing`, `certain`: siehe `AdSegmentTracker.addDetected`.
+    public func addSpeechSegment(start: Double, end: Double, ongoing: Bool = false, certain: Bool = false) {
         lock.withLock {
             emit(tracker.addDetected(start: start, end: end, title: "Sprache",
-                                       titleChanges: buffer.titles.map(\.time)).map(EngineEvent.segment))
+                                     titleChanges: buffer.titles.map(\.time), ongoing: ongoing, certain: certain).map(EngineEvent.segment))
         }
     }
 

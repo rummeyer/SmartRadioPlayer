@@ -53,9 +53,6 @@
 "Cover-URL" = "Cover URL";
 "Cover-URL (optional)" = "Cover URL (optional)";
 "Ordner" = "Folder";
-"Erkennung von Nicht-Musik" = "Non-Music Detection";
-"Titel = Sendername (icy-name) gilt als keine Musik" = "Title = station name (icy-name) counts as non-music";
-"Weitere Titel ohne Musik als reguläre Ausdrücke, einer pro Zeile:" = "More non-music titles as regular expressions, one per line:";
 "Suche" = "Search";
 "Manuell hinzufügen" = "Add Manually";
 "Einsortieren in" = "Add to";
@@ -204,11 +201,8 @@
 "in %@" = "in %@";
 "ausgelassen" = "passed over";
 "Keine Musik" = "No Music";
-"Moderation und Nachrichten am Klang erkennen" = "Detect talk and news by sound";
-"Erkennt Sprache direkt auf dem Mac, auch wenn der Sender den Songtitel stehen lässt." = "Detects speech right on your Mac, even when the station leaves the song title showing.";
 "Wird gerade gepuffert" = "Being buffered right now";
 "Titel" = "Title";
-"Verworfen" = "Discarded";
 "Sprache erkannt" = "Speech detected";
 "nach %@" = "after %@";
 "Shazam: kein Treffer für die letzten Sekunden" = "Shazam: no match for the last seconds";

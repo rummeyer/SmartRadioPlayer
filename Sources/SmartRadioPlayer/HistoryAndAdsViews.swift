@@ -379,7 +379,6 @@ extension EngineEvent {
         case .title, .skipped: String(localized: "Titel")      // nach dem Sprung läuft dieser Titel
         case .segment(.opened): String(localized: "Keine Musik")
         case .segment(.closed): String(localized: "Musik")
-        case .segment(.discarded): String(localized: "Verworfen")
         }
     }
 
@@ -393,8 +392,6 @@ extension EngineEvent {
             s.title == "Sprache" ? String(localized: "Sprache erkannt") : s.title
         case .segment(.closed(let s)):
             String(localized: "nach \(formatDuration(s.duration(liveTime: s.end ?? s.start)))")
-        case .segment(.discarded(_, let reason)):
-            reason
         case .skipped(_, _, let title):
             title.isEmpty ? String(localized: "Titel noch unbekannt") : title
         }

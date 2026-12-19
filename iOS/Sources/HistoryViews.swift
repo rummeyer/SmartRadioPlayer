@@ -164,7 +164,6 @@ struct NoMusicView: View {
 struct SettingsView: View {
     @EnvironmentObject private var radio: RadioController
     @Environment(\.dismiss) private var dismiss
-    @AppStorage(SettingsKey.detectSpeech) private var detectSpeech = true
     @AppStorage(SettingsKey.playOnLaunch) private var playOnLaunch = true
     @AppStorage(SettingsKey.clearHistoryOnLaunch) private var clearHistoryOnLaunch = false
     @AppStorage(SettingsKey.songLinkTarget) private var songLink = SongLinkTarget.appleMusic.rawValue
@@ -176,7 +175,6 @@ struct SettingsView: View {
                     Picker("Wenn keine Musik läuft", selection: $radio.mode) {
                         ForEach(SkipMode.allCases) { Text(LocalizedStringKey($0.label)).tag($0) }
                     }
-                    Toggle("Moderation und Nachrichten am Klang erkennen", isOn: $detectSpeech)
                     Picker("Sicherheitsabstand am Songanfang", selection: $radio.cutMargin.songStart) { CutMarginOptions() }
                     Picker("Sicherheitsabstand am Songende", selection: $radio.cutMargin.songEnd) { CutMarginOptions() }
                     Text("Schneidet um Werbung und Moderation etwas mehr weg. Läuft über dem Anfang der Songs noch ein Jingle, hilft dort ein größerer Wert.")

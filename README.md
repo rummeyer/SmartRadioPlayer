@@ -39,7 +39,7 @@
 - [iPhone](#iphone) — [tabs](#tabs) · [player](#player) · [iPad](#ipad) · [on the phone](#on-the-phone) · [installing](#installing)
 - [How it decides what is music](#how-it-decides-what-is-music)
 - [Building](#building)
-- [Stations and rules](#stations-and-rules)
+- [Stations](#stations)
 - [How it works](#how-it-works)
 - [Limits](#limits)
 
@@ -104,7 +104,7 @@ Your stations as tiles or as a list (the two buttons on the top right). Point at
   <img src="docs/screenshot-add-station.png" alt="Add Station: a search for 'piano' with results showing name, format and bitrate, each with a plus button" width="780">
 </p>
 
-**Search** looks the station up in [radio-browser.info](https://www.radio-browser.info), the open station directory, and the ⊕ adds it. **Add Manually** takes a name, a stream URL and a cover. *Add to* picks the folder. Each station can be edited later, its rules included.
+**Search** looks the station up in [radio-browser.info](https://www.radio-browser.info), the open station directory, and the ⊕ adds it. **Add Manually** takes a name, a stream URL and a cover. *Add to* picks the folder. Each station can be edited later.
 
 ### History
 
@@ -165,7 +165,7 @@ Closing the window only hides it: buffering goes on. The radio icon in the menu 
 ### Settings
 
 <p align="center">
-  <img src="docs/screenshot-settings.png" alt="Settings: Appearance with color mode and language; Behavior with Hide Dock Icon, Play last station on launch, Buffer on Launch, Maximum Buffer, Check for Updates Automatically and Close Button; Skip with When There's No Music (Off, Mute, Skip) and Detect talk and news by sound" width="520">
+  <img src="docs/screenshot-settings.png" alt="Settings: Appearance with color mode and language; Behavior with Hide Dock Icon, Play last station on launch, Buffer on Launch, Maximum Buffer, Check for Updates Automatically and Close Button; Skip with When There's No Music (Off, Mute, Skip)" width="520">
 </p>
 
 - **Appearance**: light, dark or automatic; English or German, as the Mac is set or for this app alone.
@@ -174,7 +174,6 @@ Closing the window only hides it: buffering goes on. The radio icon in the menu 
   - **Off** plays everything.
   - **Mute** plays silence instead.
   - **Skip** jumps to the end of the section once it is in the buffer, and mutes until then.
-  - **Detect talk and news by sound** turns the sound analysis on or off.
   - **Safety Margin at Song Start** and **at Song End** (Off to 5 s, normally 1 s) cut that much more after and before every section without music, so no scrap of an ad or a voice slips through. In return, a song may lose a moment there. A larger value at the start helps when a station plays its jingle over the first seconds. Direct changes from one song to the next are not touched.
 - **Audio Output**: *AirPlay-capable* (default) or *Direct*, which reacts faster to skips but has no AirPlay.
 - **Music**: Shazam on or off, and whether songs open in Apple Music, Spotify or Shazam.
@@ -186,7 +185,7 @@ You can skip at most as much as you are behind live. With about ten minutes of n
 
 ## iPhone
 
-The same radio also runs on the iPhone and iPad (iOS or iPadOS 17 or later), built from the same core: buffering ahead, skipping what isn't music, sound analysis, Shazam and the station search. Like the Mac app it starts empty; the stations sync with the Mac through iCloud (see [Stations and rules](#stations-and-rules)).
+The same radio also runs on the iPhone and iPad (iOS or iPadOS 17 or later), built from the same core: buffering ahead, skipping what isn't music, sound analysis, Shazam and the station search. Like the Mac app it starts empty; the stations sync with the Mac through iCloud (see [Stations](#stations)).
 
 <p align="center">
   <img src="docs/screenshot-iphone-stations.png" alt="iPhone, Stations: the All/Favorites switch, two folders, and My Stations with the playing one on light red; the mini player and the tab bar at the bottom" width="200">
@@ -206,7 +205,7 @@ The same radio also runs on the iPhone and iPad (iOS or iPadOS 17 or later), bui
 
 - **Mini player.** A bar above the tab bar with cover, title, station and artist, play and next track, as in Apple Music. On iOS 26.1 and later it sits in the tab bar's own accessory slot and shrinks with it when you scroll; before that it floats just above the tab bar.
 - **Full player.** A tap on the mini player opens it: the station, the large cover (song cover from Shazam, otherwise the station logo) on a blurred background, the favorite star, the song time (when Shazam knows it; drag to move within the song), the buffer bar (tap or drag to jump, red parts contain no music), the head start and the **LIVE** badge, previous/next track, ±30 seconds, play and pause. The buffering button below the buffer bar blinks red while buffering; a tap stops buffering and the download and turns it black (white in dark mode), without touching playback, just [as on the Mac](#stopping-the-buffering). Below: Shazam (blue once recognized), the Apple Music link, AirPlay, the sleep timer (moon) and the quick settings.
-- **Settings.** What to do when there's no music (Off, Mute, Skip), recognizing talk by its sound, the safety margins, and *Restart with Head Start*; Shazam on or off, even volume, skipping disliked songs, and whether songs open in Apple Music, Spotify or Shazam; keeping the previous station buffering, playing the last station on launch and how long to buffer before that, and starting with an empty history.
+- **Settings.** What to do when there's no music (Off, Mute, Skip), the safety margins, and *Restart with Head Start*; Shazam on or off, even volume, skipping disliked songs, and whether songs open in Apple Music, Spotify or Shazam; keeping the previous station buffering, playing the last station on launch and how long to buffer before that, and starting with an empty history.
 
 ### iPad
 
@@ -252,19 +251,15 @@ The script generates the Xcode project from `iOS/project.yml`, builds a release 
 
 ## How it decides what is music
 
-The app combines three sources:
+The sound decides, on every station alike:
 
-1. **The titles the station sends.** Shoutcast and Icecast streams send the current title with the audio. A title counts as *no music* when it:
-   - is the stream's own name (`icy-name`), the way some stations mark their ad breaks;
-   - names the station, such as *Funkelfunk – Music to Unwind* or *Simply Good Music. Simply Kupferwelle* (both invented);
-   - starts with `*` or says *Jingle*, *News*, *Traffic* or *Weather*;
-   - is empty, once the station has sent real song titles;
-   - matches one of the station's own rules.
-2. **The sound itself.** Apple's on-device sound classifier ([SoundAnalysis](https://developer.apple.com/documentation/soundanalysis)) checks the buffer just behind live in 3-second windows. Clear speech, even over a music bed, marks a section as talk. This catches presenters who talk over a song's intro, and news or ads that leave the last song title showing. Short music stings inside talk are bridged; sections under 9 seconds are ignored. If a new title follows within 10 seconds of the talk, the section reaches up to it, as there is usually still a jingle in between. Measured on real broadcasts, songs (sung ones too), film music and choirs stay well below the threshold.
-3. **Shazam as a safety net.** If Shazam recognizes a song inside a section marked as no music, that section ends right there and the song becomes the title. Stations that send no titles, or leave their own name showing while music plays, get their song titles this way: the app listens again about every 5 seconds.
-4. **The gap between two songs.** Shazam knows when a song ends, but not whether the next one starts right away. So the app checks: if talk follows, even briefly, or if the next song really starts later, the part in between is skipped, even when it doesn't sound like talk, such as an ad with music.
+1. **The sound itself.** Apple's on-device sound classifier ([SoundAnalysis](https://developer.apple.com/documentation/soundanalysis)) checks the buffer just behind live in 3-second windows. Clear speech, even over a music bed, marks a section as *no music*: presenters, news, ads, station announcements. Singing and rap have classes of their own, so vocals don't count as talk. Short music stings inside talk are bridged; sections under 9 seconds are ignored. If a new title follows within 10 seconds of the talk, the section reaches up to it, as there is usually still a jingle in between.
+2. **Shazam, checked against the sound.** Ads often run over music Shazam knows. So when Shazam names a song, the app first checks whether somebody is talking there: if so, it isn't a song. Where Shazam hears a song and nobody clearly talks over it, nothing counts as *no music*, so a sung intro is kept.
+3. **The gap between two songs.** Shazam knows when a song ends, but not whether the next one starts right away. So the app checks: if talk follows, even briefly, or if the next song really starts later, the part in between is skipped, even when it doesn't sound like talk, such as an ad with music.
 
-Where Shazam hears the song itself, nothing counts as *no music*, so a sung or spoken intro is kept. If the station doesn't play a song from its beginning or fades it in early, the app looks for the place where it can first be heard and starts it there.
+The titles a station sends never skip anything. Many stations leave the last song title showing during their ads, or show their own name while music plays. The app uses titles only to name songs; a title that is just the station's name, a slogan, *Jingle*, *News* or the like is not taken for a song name.
+
+An ad with music only and no voice can't be told from a song by its sound. If the station doesn't play a song from its beginning or fades it in early, the app looks for the place where it can first be heard and starts it there.
 
 All of it runs ahead of what you hear, so the decision is made long before playback gets there.
 
@@ -305,7 +300,7 @@ Shazam answers only apps it knows.
 
 Right after switching the service on, Apple may take a while to know it everywhere. Until then some requests fail, and the app tries again after a few seconds, or after two minutes if it fails three times in a row. Without Shazam, everything else works and the app shows the titles the station sends.
 
-## Stations and rules
+## Stations
 
 Stations, folders and favourites sync between the Mac and the iPhone through iCloud (the key-value store of the iCloud account both devices are signed in to). The newest change wins; when a device syncs for the first time, its stations are added to those already in iCloud. Edits made directly in the JSON files are synced with the next change in the app. The history, the last station, the settings and the volume stay on each device.
 
@@ -315,10 +310,7 @@ The stations are kept in `~/Library/Application Support/SmartRadioPlayer/station
 |---|---|
 | `streamURL` | The MP3 or AAC stream. |
 | `folder` | The folder it is in, or none for Home. |
-| `icyNameIsAd` | A title equal to the stream's own name (`icy-name`) counts as no music. |
-| `adTitlePatterns` | Regular expressions: a title that matches counts as no music. |
-| `minAdDuration` / `maxAdDuration` | Shorter sections are dropped; longer ones are taken for a mistake. |
-| `startPadding` / `endPadding` | Seconds added before and after a section, as the titles and the audio don't change in exactly the same moment. The *Safety Margins* from Settings come on top. |
+| `maxAdDuration` | While talk goes on, the app stays silent until its end is known, but no longer than this (normally 8 minutes). |
 | `titleDelays` | Learned by the app: how many seconds after a song's start the station announces it (the last 25 measurements). Delete it to start over. |
 | `bufferCapacity` | How many seconds the buffer keeps behind the play position, and the most it buffers ahead. At most half of *Maximum Buffer*. |
 
@@ -329,8 +321,8 @@ Every title, section and skip is written to `~/Library/Logs/SmartRadioPlayer/` a
 ```
 stream ─► ICY parser ─► audio frames ─► time-shift buffer ◄─ cursor ─► AVPlayer (AirPlay) / AudioQueue
              │                              ▲      │
-             └─ StreamTitle ─► title rules ─┤      └─► SoundAnalysis (speech) ─┐
-                                            └──────── sections without music ◄─┘
+             └─ StreamTitle ─► song names ──┤      └─► SoundAnalysis (speech), Shazam ─┐
+                                            └──────────── sections without music ◄─────┘
 ```
 
 All in Swift, with no dependencies.
@@ -346,7 +338,7 @@ All in Swift, with no dependencies.
 - **Unencrypted streams.** For a station with an `http://` address the app tries `https://` first and falls back to the plain connection, as some stations offer nothing else.
 - **MP3 and AAC streams only**, HE-AAC (AAC+) included. HLS playlists, Ogg and Opus are not supported.
 - **The buffer lives in memory.** Two hours at 192 kbit/s take about 170 MB, and *Maximum Buffer* in Settings halves that if you like. Switching stations or quitting starts a new buffer, unless the previous station keeps buffering (see [Settings](#settings)).
-- **Detection depends on the station.** It relies on what the station sends and on how it sounds. Other stations may need rules of their own, and a rap song might be taken for talk.
+- **Detection isn't perfect.** An ad without any voice passes for music, and a spoken passage over 9 seconds inside a song may be taken for talk.
 - **For your own listening.** Saving or passing on a station's program may be restricted by copyright and by the station's terms.
 
 ## License

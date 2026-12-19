@@ -60,21 +60,20 @@ public struct TitleClassifier: @unchecked Sendable {
 public enum TrackerChange: Equatable, Sendable {
     case opened(AdSegment)
     case closed(AdSegment)
-    case discarded(AdSegment, reason: String)
 }
 
-/// Macht aus Titelwechseln Werbeabschnitte (Start/Ende in Streamzeit).
+/// Sammelt die Abschnitte ohne Musik (Start/Ende in Streamzeit).
 public struct AdSegmentTracker {
     public let classifier: TitleClassifier
-    public let minDuration: Double
     public let maxDuration: Double
-    public let startPadding: Double
-    public let endPadding: Double
     public private(set) var segments: [AdSegment] = []
     /// Exakte Titel, die als Werbung gelten (z. B. der `icy-name` des Streams).
     public var exactAdTitles: Set<String> = []
     private var nextID = 1
-    private var suppressed = false
+    /// Bis hierhin ist der offene Abschnitt am Klang geprüft.
+    private var openUntil = 0.0
+    /// Eindeutige Sprache: Auch ein von Shazam erkannter Song (Musikbett einer Werbung) macht sie nicht zu Musik.
+    private var certain: [ClosedRange<Double>] = []
     /// Alles, was am Klang als „keine Musik“ erkannt wurde. Ein errechneter Songanfang kann zu früh liegen:
     /// Werden Abschnitte danach gekürzt, bleibt die Sprache trotzdem draußen (`restoreDetected`).
     private var detected: [ClosedRange<Double>] = []
@@ -83,13 +82,13 @@ public struct AdSegmentTracker {
     /// Zuletzt am Klang erkannter Abschnitt (für `extendDetected`).
     private var lastDetectedID: Int?
 
-    /// Markennamen des Senders (z. B. „Klassik Radio“, „SWR3“). Ein Titel, der die Marke nennt,
-    /// ist kein Musiktitel, sondern Jingle, Slogan, Moderation oder Werbung.
+    /// Markennamen des Senders (z. B. „Klassik Radio“, „SWR3“). Ein Titel, der die Marke nennt, ist kein Songname.
     public var brandNames: Set<String> = []
     /// Ob der Sender schon echte Titel geschickt hat – erst dann gilt ein leerer Titel als „keine Musik“
     /// (sonst würde ein Sender ganz ohne Metadaten durchgehend stummgeschaltet).
     public private(set) var hasSeenSongTitle = false
 
+    /// Kein Songname. Übersprungen wird deswegen nichts, siehe `titleChanged`.
     public func isAdTitle(_ title: String) -> Bool {
         let t = title.trimmingCharacters(in: .whitespacesAndNewlines)
         if exactAdTitles.contains(t) || classifier.isAd(title) { return true }
@@ -124,44 +123,35 @@ public struct AdSegmentTracker {
     public init(profile: StationProfile) {
         classifier = TitleClassifier(patterns: profile.adTitlePatterns, emptyTitleIsAd: profile.emptyTitleIsAd)
         if let brand = Self.brand(from: profile.name) { brandNames.insert(brand) }
-        minDuration = profile.minAdDuration
         maxDuration = profile.maxAdDuration
-        startPadding = profile.startPadding
-        endPadding = profile.endPadding
     }
 
     private var openIndex: Int? { segments.lastIndex(where: { $0.end == nil }) }
 
-    public mutating func titleChanged(_ title: String, at time: Double) -> [TrackerChange] {
-        let isNonMusic = isAdTitle(title)
-        if !isNonMusic { hasSeenSongTitle = true }
-        if isNonMusic {
-            guard openIndex == nil, !suppressed else { return [] }
-            let segment = AdSegment(id: nextID, start: max(0, time - startPadding), end: nil,
-                                    title: title, detectedAt: time)
-            nextID += 1
-            segments.append(segment)
-            return [.opened(segment)]
-        }
-        suppressed = false
-        guard let i = openIndex else { return [] }
-        if time - segments[i].detectedAt < minDuration {
-            let s = segments.remove(at: i)
-            restoreDetected()
-            return [.discarded(s, reason: "kürzer als \(Int(minDuration)) s")]
-        }
-        segments[i].end = time + endPadding
-        return [.closed(segments[i])]
+    /// Ein Titel sagt nur, wie ein Song heißt. Ob gerade Musik läuft, entscheidet allein der Klang: Der Sendername steht
+    /// oft auch über Musik (gemessen: die ersten 20 s jeder Verbindung), und Werbung läuft auch unter Songtiteln.
+    public mutating func titleChanged(_ title: String) {
+        if !isAdTitle(title) { hasSeenSongTitle = true }
     }
 
     /// Fügt einen am Klang erkannten, abgeschlossenen Abschnitt ohne Musik hinzu (z. B. Moderation).
     /// Liegt er komplett in einem bekannten Abschnitt, passiert nichts.
     /// `titleChanges`: Zeiten der schon bekannten Titelwechsel, siehe `titleGap`.
     /// Beginnt er wie ein schon erkannter, wächst dieser nur: Lange Sprache wird gemeldet, während sie noch läuft.
-    public mutating func addDetected(start: Double, end: Double, title: String,
-                                     titleChanges: [Double] = []) -> [TrackerChange] {
-        Self.subtract(confirmedMusic, from: start...max(start, end)).flatMap {
-            addSpeech(start: $0.lowerBound, end: $0.upperBound, title: title, titleChanges: titleChanges)
+    /// `ongoing`: Sie geht noch weiter; der Abschnitt bleibt offen (stumm), bis das Ende bekannt ist.
+    /// `certain`: eindeutig Sprache, auch wenn Shazam darunter Musik erkennt.
+    public mutating func addDetected(start: Double, end: Double, title: String, titleChanges: [Double] = [],
+                                     ongoing: Bool = false, certain isCertain: Bool = false) -> [TrackerChange] {
+        let range = start...max(start, end)
+        if isCertain {
+            certain.removeAll { $0.lowerBound == start && $0.upperBound <= end }
+            certain.append(range)
+            confirmedMusic = confirmedMusic.flatMap { Self.subtract([range], from: $0) }
+        }
+        return Self.subtract(confirmedMusic, from: range).flatMap {
+            // Endlos lange nicht stumm bleiben (Wortsendung): Dann gilt nur, was schon geprüft ist.
+            addSpeech(start: $0.lowerBound, end: $0.upperBound, title: title, titleChanges: titleChanges,
+                      ongoing: ongoing && $0.upperBound == range.upperBound && end - start < maxDuration)
         }
     }
 
@@ -169,6 +159,10 @@ public struct AdSegmentTracker {
     /// Sprache klang, war Gesang. Song und „keine Musik“ überschneiden sich nie.
     public mutating func musicHeard(from start: Double, to end: Double) {
         guard end > start else { return }
+        for part in Self.subtract(certain, from: start...end) { confirmMusic(from: part.lowerBound, to: part.upperBound) }
+    }
+
+    private mutating func confirmMusic(from start: Double, to end: Double) {
         if let last = confirmedMusic.last, start <= last.upperBound + 0.5, end >= last.lowerBound {
             confirmedMusic[confirmedMusic.count - 1] = min(start, last.lowerBound)...max(end, last.upperBound)
         } else {
@@ -176,7 +170,12 @@ public struct AdSegmentTracker {
         }
         detected = detected.flatMap { Self.subtract(confirmedMusic, from: $0) }
         segments = segments.flatMap { segment -> [AdSegment] in
-            guard segment.title == Self.speechTitle, let end = segment.end else { return [segment] }
+            guard segment.title == Self.speechTitle else { return [segment] }
+            // Beim offenen Abschnitt zählt nur, was schon geprüft ist.
+            let end = segment.end ?? max(openUntil, segment.start)
+            if segment.end == nil, !confirmedMusic.contains(where: { $0.lowerBound < end && $0.upperBound > segment.start }) {
+                return [segment]
+            }
             return Self.subtract(confirmedMusic, from: segment.start...end).enumerated().map { i, rest in
                 if i > 0 { nextID += 1 }
                 return AdSegment(id: i == 0 ? segment.id : nextID - 1, start: rest.lowerBound, end: rest.upperBound,
@@ -204,22 +203,24 @@ public struct AdSegmentTracker {
     }
 
     private mutating func addSpeech(start: Double, end detectedEnd: Double, title: String,
-                                    titleChanges: [Double]) -> [TrackerChange] {
-        let end = titleChanges.first { $0 > detectedEnd && $0 <= detectedEnd + Self.titleGap } ?? detectedEnd
+                                    titleChanges: [Double], ongoing: Bool) -> [TrackerChange] {
+        let end = ongoing ? detectedEnd : titleChanges.first { $0 > detectedEnd && $0 <= detectedEnd + Self.titleGap } ?? detectedEnd
         guard end > start else { return [] }
         detected.removeAll { $0.lowerBound == start && $0.upperBound <= detectedEnd }
         detected.append(start...max(start, detectedEnd))
-        if let i = segments.firstIndex(where: { $0.id == lastDetectedID && $0.start == start }), let old = segments[i].end {
-            segments[i].end = max(old, end)
-            return []
+        if ongoing { openUntil = detectedEnd }
+        if let i = segments.firstIndex(where: { $0.id == lastDetectedID && $0.start == start }) {
+            let wasOpen = segments[i].end == nil
+            segments[i].end = ongoing ? nil : max(segments[i].end ?? end, end)
+            return wasOpen && !ongoing ? [.closed(segments[i])] : []
         }
         guard !segments.contains(where: { $0.start <= start && ($0.end ?? .infinity) >= end }) else { return [] }
-        let segment = AdSegment(id: nextID, start: start, end: end, title: title, detectedAt: start)
+        let segment = AdSegment(id: nextID, start: start, end: ongoing ? nil : end, title: title, detectedAt: start)
         lastDetectedID = segment.id
         nextID += 1
         segments.append(segment)
         segments.sort { $0.start < $1.start }
-        return [.closed(segment)]
+        return [ongoing ? .opened(segment) : .closed(segment)]
     }
 
     /// Kommt so kurz nach erkannter Sprache ein neuer Titel, beginnt erst dort der Song; dazwischen liegt
@@ -239,7 +240,6 @@ public struct AdSegmentTracker {
         for i in segments.indices {
             guard let end = segments[i].end, start > segments[i].start else { continue }
             if end == time { segments[i].end = start }
-            else if end == time + endPadding { segments[i].end = start + endPadding }
         }
         extendDetected(to: start)
         restoreDetected()
@@ -265,34 +265,20 @@ public struct AdSegmentTracker {
         return start
     }
 
-    /// Beendet den offenen Block von außen (z. B. weil Shazam Musik erkennt, der Sender aber den
-    /// Titel nach einem Pre-Roll nicht zurücksetzt). Bis zum nächsten Nicht-Werbetitel kein neuer Block.
+    /// Beendet den offenen Abschnitt, weil Shazam dort Musik ohne Sprache erkannt hat.
     public mutating func forceClose(at time: Double) -> [TrackerChange] {
         guard let i = openIndex else { return [] }
-        suppressed = true
-        if time - segments[i].detectedAt < minDuration {
-            let s = segments.remove(at: i)
-            restoreDetected()
-            return [.discarded(s, reason: "Musik erkannt")]
-        }
-        segments[i].end = time
+        segments[i].end = max(time, segments[i].start)
         let closed = segments[i]
         restoreDetected()
         return [.closed(closed)]
-    }
-
-    /// Verwirft offene Blöcke, die unplausibel lang werden (bis zum nächsten Nicht-Werbetitel).
-    public mutating func update(liveTime: Double) -> [TrackerChange] {
-        guard let i = openIndex, liveTime - segments[i].detectedAt > maxDuration else { return [] }
-        suppressed = true
-        let s = segments.remove(at: i)
-        return [.discarded(s, reason: "länger als \(Int(maxDuration / 60)) min")]
     }
 
     public mutating func prune(before time: Double) {
         segments.removeAll { ($0.end ?? .infinity) < time }
         detected.removeAll { $0.upperBound < time }
         confirmedMusic.removeAll { $0.upperBound < time }
+        certain.removeAll { $0.upperBound < time }
     }
 }
 

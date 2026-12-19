@@ -11,19 +11,23 @@ public final class SpeechDetector: @unchecked Sendable {
         public let duration: Double
         public let speech: Double
         public let music: Double
+        /// Gesang oder Rap, der höhere Wert.
+        public let vocals: Double
 
-        public init(start: Double, duration: Double, speech: Double, music: Double) {
+        public init(start: Double, duration: Double, speech: Double, music: Double, vocals: Double = 0) {
             self.start = start
             self.duration = duration
             self.speech = speech
             self.music = music
+            self.vocals = vocals
         }
 
         public var end: Double { start + duration }
         /// Sprache klar erkannt. Moderation und Werbung laufen oft über einem Musikbett, daher zählt
         /// eine hohe Sprach-Sicherheit auch bei Musik im Hintergrund; in Songs (auch mit Gesang)
-        /// lag „speech“ in Messungen nie über 0,45.
-        public var isSpeech: Bool { speech >= 0.6 || (speech >= 0.5 && music < 0.5) }
+        /// lag „speech“ in Messungen höchstens bei 0,64. Geht es so hoch, war auch „singing“ hoch (0,61 bei 0,68),
+        /// in Werbung dagegen blieb es unter 0,36.
+        public var isSpeech: Bool { (speech >= 0.6 || (speech >= 0.5 && music < 0.5)) && speech - vocals >= 0.3 }
     }
 
     public static let windowDuration = 3.0
@@ -60,8 +64,20 @@ public final class SpeechDetector: @unchecked Sendable {
             guard let r = result as? SNClassificationResult else { return }
             func confidence(_ id: String) -> Double { r.classification(forIdentifier: id)?.confidence ?? 0 }
             windows.append(Window(start: offset + r.timeRange.start.seconds, duration: r.timeRange.duration.seconds,
-                                  speech: confidence("speech"), music: confidence("music")))
+                                  speech: confidence("speech"), music: confidence("music"),
+                                  vocals: max(confidence("singing"), confidence("choir_singing"), confidence("rapping"))))
         }
+    }
+
+    /// Wird in diesem Ausschnitt überwiegend geredet? Dann ist ein Treffer von Shazam nur das Musikbett.
+    public static func isTalk(_ windows: [Window]) -> Bool {
+        !windows.isEmpty && windows.filter(\.isSpeech).count * 2 >= windows.count
+    }
+
+    /// Eindeutig Sprache und kein Gesang: hohe Sicherheit im Mittel des ganzen Abschnitts.
+    public static func isCertain(_ windows: [Window], in range: ClosedRange<Double>) -> Bool {
+        let speech = windows.filter { $0.start >= range.lowerBound && $0.end <= range.upperBound + 0.1 }.map(\.speech)
+        return !speech.isEmpty && speech.reduce(0, +) / Double(speech.count) >= 0.7
     }
 
     /// So bald nach einem errechneten Songende muss Sprache beginnen, um zum Übergang zu gehören;

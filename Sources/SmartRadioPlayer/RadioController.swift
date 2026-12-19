@@ -167,7 +167,6 @@ final class RadioController: ObservableObject {
     private var assumedStarts: Set<Double> = []
     /// So lange bleiben die Klangfenster erhalten: Der Sender meldet den Titel oft erst lange nach dem Übergang.
     private static let speechMemory = 180.0
-    private var detectsSpeech: Bool { UserDefaults.standard.object(forKey: SettingsKey.detectSpeech) as? Bool ?? true }
     /// Wechselt mit jedem neuen Puffer (Senderwechsel, Neustart) – Streamzeiten gelten nur innerhalb einer Sitzung.
     private(set) var sessionID = UUID()
 
@@ -908,12 +907,10 @@ final class RadioController: ObservableObject {
             else { continue }
             // Erst prüfen, ob dort wirklich Musik beginnt und nicht Moderation oder Werbung.
             var music = start
-            if detectsSpeech {
-                let (block, open) = SpeechDetector.transition(speechWindows, at: start)
-                if open { continue }
-                if let block { engine.addSpeechSegment(start: block.lowerBound, end: block.upperBound) }
-                music = engine.musicStart(after: start)
-            }
+            let (block, open) = SpeechDetector.transition(speechWindows, at: start)
+            if open { continue }
+            if let block { engine.addSpeechSegment(start: block.lowerBound, end: block.upperBound) }
+            music = engine.musicStart(after: start)
             guard music < event.announced - 1 else { continue }
             if titleDelay.estimate != nil { skipGap(before: music) }
             if moveTitle(event, to: music, located: false) { return }      // Streamzeiten haben sich geändert
@@ -946,7 +943,6 @@ final class RadioController: ObservableObject {
     /// Ein Songanfang, der nur aus dem Ende des vorigen Songs folgt, sagt nicht, ob dort schon Musik läuft:
     /// Folgt Moderation oder Werbung, wird sie zum übersprungenen Abschnitt.
     private func checkTransitions() {
-        guard detectsSpeech else { return }
         for start in assumedStarts {
             let (block, open) = SpeechDetector.transition(speechWindows, at: start)
             if let block { engine.addSpeechSegment(start: block.lowerBound, end: block.upperBound) }
@@ -1008,7 +1004,10 @@ final class RadioController: ObservableObject {
         Task { [weak self] in
             guard let self else { return }
             do {
-                var found = try await shazam.match(frames: engine.audio(from: window, to: window + Self.probeLength))
+                let frames = engine.audio(from: window, to: window + Self.probeLength)
+                var found = try await shazam.match(frames: frames)
+                // Werbung und Moderation laufen oft über einem Stück, das Shazam kennt: Wird darüber geredet, ist es kein Song.
+                if found != nil, await isTalk(frames) { found = nil }
                 var trusted = false
                 if self.engine === engine {
                     if let found { songPositions.add(found, window: window) }
@@ -1629,10 +1628,17 @@ final class RadioController: ObservableObject {
 
     // MARK: Sprache erkennen
 
+    private func isTalk(_ frames: [AudioFrame]) async -> Bool {
+        let detector = speechDetector
+        return await Task.detached(priority: .utility) {
+            SpeechDetector.isTalk((try? detector.classify(frames: frames, startTime: 0)) ?? [])
+        }.value
+    }
+
     /// Analysiert neu eingetroffenes Audio in Stücken von 15–60 s auf Sprache und meldet abgeschlossene
     /// Sprachabschnitte als „keine Musik“. Läuft am Live-Ende, also weit vor der Wiedergabe.
     private func analyzeSpeech() {
-        guard !speechBusy, detectsSpeech else { return }
+        guard !speechBusy else { return }
         let s = snapshot
         let from = max(speechAnalyzedUntil, s.oldestTime)
         guard s.liveTime - from >= 9 else { return }
@@ -1652,13 +1658,15 @@ final class RadioController: ObservableObject {
                 self.speechWindows += windows
                 let (runs, pending) = SpeechDetector.speechRuns(self.speechWindows)
                 for run in runs where run.lowerBound >= self.speechCommittedUntil {
-                    engine.addSpeechSegment(start: run.lowerBound, end: run.upperBound)
+                    engine.addSpeechSegment(start: run.lowerBound, end: run.upperBound,
+                                            certain: SpeechDetector.isCertain(self.speechWindows, in: run))
                     self.speechCommittedUntil = run.upperBound
                 }
                 // Lange Sprache schon melden, während sie noch läuft: Sonst wäre sie bei kurzem Puffer längst zu hören.
                 if let pending, pending >= self.speechCommittedUntil,
                    let end = self.speechWindows.last(where: \.isSpeech)?.end, end - pending >= 9 {
-                    engine.addSpeechSegment(start: pending, end: end)
+                    engine.addSpeechSegment(start: pending, end: end, ongoing: true,
+                                            certain: SpeechDetector.isCertain(self.speechWindows, in: pending...end))
                 }
                 let keepFrom = min(pending ?? to, to - Self.speechMemory)
                 self.speechWindows.removeAll { $0.end < keepFrom }

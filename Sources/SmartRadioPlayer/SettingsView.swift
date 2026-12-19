@@ -22,7 +22,6 @@ private struct GeneralSettings: View {
     @AppStorage(SettingsKey.hideDockIcon) private var hideDockIcon = false
     @AppStorage(SettingsKey.playOnLaunch) private var playOnLaunch = true
     @AppStorage(Updater.automaticKey) private var checkForUpdates = true
-    @AppStorage(SettingsKey.detectSpeech) private var detectSpeech = true
     @AppStorage(SettingsKey.clearHistoryOnLaunch) private var clearHistoryOnLaunch = false
     @AppStorage(SettingsKey.songLinkTarget) private var songLinkTarget: SongLinkTarget = .appleMusic
     @AppStorage(SettingsKey.audioOutput) private var audioOutput = PlaybackOutput.Kind.airplay.rawValue
@@ -129,12 +128,6 @@ private struct GeneralSettings: View {
                     Label("Wenn keine Musik läuft", systemImage: "megaphone")
                 }
                 .pickerStyle(.segmented)
-
-                Toggle(isOn: $detectSpeech) {
-                    Label("Moderation und Nachrichten am Klang erkennen", systemImage: "waveform")
-                }
-                Text("Erkennt Sprache direkt auf dem Mac, auch wenn der Sender den Songtitel stehen lässt.")
-                    .font(.caption).foregroundStyle(.secondary)
 
                 Picker(selection: $radio.cutMargin.songStart) {
                     CutMarginOptions()
