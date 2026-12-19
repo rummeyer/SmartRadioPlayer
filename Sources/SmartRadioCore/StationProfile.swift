@@ -1,6 +1,6 @@
 import Foundation
 
-/// Senderspezifische Einstellungen inkl. Regeln für die Werbeerkennung.
+/// Ein Sender der Liste. Regeln für die Erkennung gibt es hier bewusst keine: Sie gelten für alle Sender gleich.
 /// Die Senderliste liegt in ~/Library/Application Support/SmartRadioPlayer/stations.json
 /// und kann dort ohne Neubau angepasst oder erweitert werden.
 public struct StationProfile: Codable, Equatable, Identifiable, Sendable {
@@ -12,75 +12,40 @@ public struct StationProfile: Codable, Equatable, Identifiable, Sendable {
     public var folder: String?
     /// Als Favorit markiert (Stern).
     public var isFavorite: Bool
-    /// Reguläre Ausdrücke: passt der StreamTitle, gilt der Abschnitt als Werbung.
-    public var adTitlePatterns: [String]
-    /// Titel == `icy-name` des Streams gilt als Werbung (bei streamABC/Klassik Radio steht während
-    /// Pre-Roll und Spots der Sendername im Titel).
-    public var icyNameIsAd: Bool
-    public var emptyTitleIsAd: Bool
-    /// Kürzere Abschnitte werden verworfen (z. B. kurze Senderkennungen).
-    public var minAdDuration: Double
-    /// Längere offene Abschnitte gelten als Fehlklassifikation und werden verworfen.
-    public var maxAdDuration: Double
-    /// Metadaten laufen dem Ton nicht exakt synchron – Abschnitte etwas großzügiger schneiden.
-    public var startPadding: Double
-    public var endPadding: Double
-    /// Mindestabstand des Sprungziels zum Live-Ende.
-    public var safetyMargin: Double
     /// Puffergröße in Sekunden (Standard 1 h, zusammen mit dem Vorlauf höchstens 2 h: ≈ 170 MB RAM bei 192 kbit/s).
     public var bufferCapacity: Double
     /// Gelernt: wie viele Sekunden nach dem Songanfang der Sender seine Titel meldet (jüngste Messungen zuletzt).
     public var titleDelays: [Double]?
 
+    public static let standardCapacity = 3600.0
+
     enum CodingKeys: String, CodingKey {
-        case id, name, streamURL, artworkURL, folder, isFavorite, adTitlePatterns, icyNameIsAd, emptyTitleIsAd
-        case minAdDuration, maxAdDuration, startPadding, endPadding, safetyMargin, bufferCapacity, titleDelays
+        case id, name, streamURL, artworkURL, folder, isFavorite, bufferCapacity, titleDelays
     }
 
     public init(id: String, name: String, streamURL: URL, artworkURL: URL? = nil, folder: String? = nil,
-                isFavorite: Bool = false,
-                adTitlePatterns: [String] = ["(?i)\\bwerbung\\b"],
-                icyNameIsAd: Bool = true, emptyTitleIsAd: Bool = false, minAdDuration: Double = 5,
-                maxAdDuration: Double = 480, startPadding: Double = 0.5, endPadding: Double = 0.5,
-                safetyMargin: Double = 1.5, bufferCapacity: Double = 3600) {
+                isFavorite: Bool = false, bufferCapacity: Double = Self.standardCapacity) {
         self.id = id
         self.name = name
         self.streamURL = streamURL
         self.artworkURL = artworkURL
         self.folder = folder
         self.isFavorite = isFavorite
-        self.adTitlePatterns = adTitlePatterns
-        self.icyNameIsAd = icyNameIsAd
-        self.emptyTitleIsAd = emptyTitleIsAd
-        self.minAdDuration = minAdDuration
-        self.maxAdDuration = maxAdDuration
-        self.startPadding = startPadding
-        self.endPadding = endPadding
-        self.safetyMargin = safetyMargin
         self.bufferCapacity = bufferCapacity
     }
 
     /// Fehlende Felder bekommen Standardwerte – so bleiben ältere JSON-Dateien lesbar.
     public init(from decoder: Decoder) throws {
         let c = try decoder.container(keyedBy: CodingKeys.self)
-        let d = StationProfile(id: "", name: "", streamURL: URL(string: "about:blank")!, adTitlePatterns: [])
         id = try c.decode(String.self, forKey: .id)
         name = try c.decode(String.self, forKey: .name)
         streamURL = try c.decode(URL.self, forKey: .streamURL)
         artworkURL = try c.decodeIfPresent(URL.self, forKey: .artworkURL)
         folder = try c.decodeIfPresent(String.self, forKey: .folder)
         isFavorite = try c.decodeIfPresent(Bool.self, forKey: .isFavorite) ?? false
-        adTitlePatterns = try c.decodeIfPresent([String].self, forKey: .adTitlePatterns) ?? []
-        icyNameIsAd = try c.decodeIfPresent(Bool.self, forKey: .icyNameIsAd) ?? d.icyNameIsAd
-        emptyTitleIsAd = try c.decodeIfPresent(Bool.self, forKey: .emptyTitleIsAd) ?? d.emptyTitleIsAd
-        minAdDuration = try c.decodeIfPresent(Double.self, forKey: .minAdDuration) ?? d.minAdDuration
-        maxAdDuration = try c.decodeIfPresent(Double.self, forKey: .maxAdDuration) ?? d.maxAdDuration
-        startPadding = try c.decodeIfPresent(Double.self, forKey: .startPadding) ?? d.startPadding
-        endPadding = try c.decodeIfPresent(Double.self, forKey: .endPadding) ?? d.endPadding
-        safetyMargin = try c.decodeIfPresent(Double.self, forKey: .safetyMargin) ?? d.safetyMargin
         // 7500 war bis 1.2.13 der Standard und steht in jedem gespeicherten Sender.
         let capacity = try c.decodeIfPresent(Double.self, forKey: .bufferCapacity)
-        bufferCapacity = capacity == 7500 ? d.bufferCapacity : capacity ?? d.bufferCapacity
+        bufferCapacity = capacity == 7500 ? Self.standardCapacity : capacity ?? Self.standardCapacity
         titleDelays = try c.decodeIfPresent([Double].self, forKey: .titleDelays)
     }
 }

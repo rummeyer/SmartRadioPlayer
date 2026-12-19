@@ -148,7 +148,7 @@ public final class StationBufferer: @unchecked Sendable {
             guard let self else { return }
             parser.reset()
             lastTitle = nil
-            if engine.profile.icyNameIsAd, let icyName { engine.addExactAdTitle(icyName) }
+            if let icyName { engine.addExactAdTitle(icyName) }
         }
         client.onAudio = { [weak self] data in
             guard let self else { return }

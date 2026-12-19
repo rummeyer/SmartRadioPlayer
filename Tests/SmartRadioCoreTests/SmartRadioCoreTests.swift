@@ -6,8 +6,7 @@ import XCTest
 private let klassikRadio = StationProfile(
     id: "klassikradio-live",
     name: "Klassik Radio - Live",
-    streamURL: URL(string: "https://stream.klassikradio.de/live/mp3-192/www.klassikradio.de/")!,
-    adTitlePatterns: ["^Klassik Radio - Deutschland national$", "(?i)\\bwerbung\\b"]
+    streamURL: URL(string: "https://stream.klassikradio.de/live/mp3-192/www.klassikradio.de/")!
 )
 
 /// MPEG-1 Layer III, 192 kbit/s, 44,1 kHz, Stereo
@@ -19,16 +18,6 @@ private func loudFrame() -> AudioFrame {
     var bytes = [UInt8](repeating: 0x55, count: h.frameLength)
     bytes[0..<4] = header192[0..<4]
     return AudioFrame(header: h, data: Data(bytes))
-}
-
-private func testProfile() -> StationProfile {
-    var p = klassikRadio
-    p.startPadding = 0
-    p.endPadding = 0
-    p.minAdDuration = 5
-    p.maxAdDuration = 300
-    p.safetyMargin = 1
-    return p
 }
 
 final class ICYParserTests: XCTestCase {
@@ -145,16 +134,9 @@ final class AACTests: XCTestCase {
 }
 
 final class DetectionTests: XCTestCase {
-    func testShowTitleIsNotAd() {
-        let c = TitleClassifier(patterns: klassikRadio.adTitlePatterns, emptyTitleIsAd: false)
-        XCTAssertTrue(c.isAd("Klassik Radio - Deutschland national"))
-        XCTAssertFalse(c.isAd("Klassik Radio - Musik zum Entspannen und Geniessen"))
-        XCTAssertFalse(c.isAd("Wolfgang Amadeus Mozart - Sinfonie Nr.41"))
-    }
-
     /// Der Sendername steht oft über Musik, und Werbung läuft unter Songtiteln: Titel schneiden nichts heraus.
     func testTitlesNeverSkipAnything() {
-        let engine = TimeShiftEngine(profile: testProfile(), mode: .skip)
+        let engine = TimeShiftEngine(profile: klassikRadio, mode: .skip)
         engine.addExactAdTitle("Beats Radio national")
         for title in ["Beats Radio national", "Werbung", "*** Jingle", "farfetch'd - The Look Of Love"] {
             engine.ingest(title: title)
@@ -180,27 +162,27 @@ final class DetectionTests: XCTestCase {
 
     /// Solange geredet wird, bleibt der Abschnitt offen; eine endlose Wortsendung gilt nur bis zur geprüften Stelle.
     func testRunningTalkIsOpenUntilItsEndIsKnown() {
-        var t = AdSegmentTracker(profile: testProfile())
+        var t = AdSegmentTracker(profile: klassikRadio)
         _ = t.addDetected(start: 60, end: 69, title: "Sprache", ongoing: true)
         XCTAssertEqual(t.segments.map(\.end), [nil])
         XCTAssertEqual(SkipPolicy.decide(time: 80, segments: t.segments, liveTime: 200, mode: .skip), .mute)
         _ = t.addDetected(start: 60, end: 100, title: "Sprache", ongoing: true)
         XCTAssertEqual(t.addDetected(start: 60, end: 100, title: "Sprache").count, 1)
         XCTAssertEqual(t.segments.map(\.end), [100])
-        _ = t.addDetected(start: 200, end: 600, title: "Sprache", ongoing: true)    // Grenze im Test: 300 s
-        XCTAssertEqual(t.segments.map(\.end), [100, 600])
+        _ = t.addDetected(start: 200, end: 700, title: "Sprache", ongoing: true)    // über der Grenze von 480 s
+        XCTAssertEqual(t.segments.map(\.end), [100, 700])
     }
 
     /// „Out of Sea“: Shazam kennt das Musikbett der Werbung. Eindeutige Sprache bleibt trotzdem draußen, vorher wie nachher.
     func testRecognizedMusicUnderClearTalkStaysSkipped() {
-        var t = AdSegmentTracker(profile: testProfile())
+        var t = AdSegmentTracker(profile: klassikRadio)
         _ = t.addDetected(start: 100, end: 130, title: "Sprache", certain: true)
         t.musicHeard(from: 95, to: 140)
         XCTAssertEqual(t.segments.map { [$0.start, $0.end ?? -1] }, [[100, 130]])
         _ = t.addDetected(start: 110, end: 138, title: "Sprache")                    // unsicher: Dort ist der Song belegt
         XCTAssertEqual(t.segments.map { [$0.start, $0.end ?? -1] }, [[100, 130]])
 
-        t = AdSegmentTracker(profile: testProfile())
+        t = AdSegmentTracker(profile: klassikRadio)
         t.musicHeard(from: 95, to: 140)
         _ = t.addDetected(start: 100, end: 130, title: "Sprache", certain: true)
         XCTAssertEqual(t.segments.map { [$0.start, $0.end ?? -1] }, [[100, 130]])
@@ -209,7 +191,7 @@ final class DetectionTests: XCTestCase {
     /// Beats Radio: Mitten im Werbeblock lief ein Spot 27 s lang nur mit Klavier und Gesang. Das ist kein Song.
     func testShortMusicInsideABreakIsSkipped() {
         func spans(_ prepare: (inout AdSegmentTracker) -> Void, songs: [Double] = [159], next: Double = 340) -> [[Double]] {
-            var t = AdSegmentTracker(profile: testProfile())
+            var t = AdSegmentTracker(profile: klassikRadio)
             _ = t.addDetected(start: 286, end: 313, title: "Sprache")
             prepare(&t)
             _ = t.addDetected(start: next, end: next + 12, title: "Sprache", songs: songs, ongoing: true)
@@ -224,7 +206,7 @@ final class DetectionTests: XCTestCase {
 
     /// Hört Shazam im offenen Abschnitt einen Song, endet er dort.
     func testSongClosesUncertainRunningTalk() {
-        var t = AdSegmentTracker(profile: testProfile())
+        var t = AdSegmentTracker(profile: klassikRadio)
         _ = t.addDetected(start: 100, end: 120, title: "Sprache", ongoing: true)
         t.musicHeard(from: 50, to: 60)
         XCTAssertEqual(t.segments.map(\.end), [nil])
@@ -239,7 +221,7 @@ final class DetectionTests: XCTestCase {
     }
 
     func testBrandSlogansAndEmptyTitlesAreNotMusic() {
-        var swr3 = testProfile()
+        var swr3 = klassikRadio
         swr3.name = "SWR3"
         var tracker = AdSegmentTracker(profile: swr3)
         XCTAssertFalse(tracker.isAdTitle(""))                                   // noch keine echten Titel gesehen
@@ -250,6 +232,8 @@ final class DetectionTests: XCTestCase {
         XCTAssertTrue(tracker.isAdTitle("*** Jingle"))
         XCTAssertTrue(tracker.isAdTitle("*** Verkehr"))
         XCTAssertTrue(tracker.isAdTitle("Nachrichten"))
+        XCTAssertTrue(tracker.isAdTitle("Werbung"))
+        XCTAssertTrue(tracker.isAdTitle("Commercials"))
 
         let klassik = AdSegmentTracker(profile: klassikRadio)
         XCTAssertTrue(klassik.isAdTitle("Klassik Radio - Musik zum Entspannen und Geniessen"))
@@ -269,11 +253,56 @@ final class DetectionTests: XCTestCase {
         windows += (10..<14).map { w(Double($0) * 3, 0.1, 0.9) }
         let result = SpeechDetector.speechRuns(windows)
         XCTAssertEqual(result.runs, [15...30])
-        XCTAssertNil(result.pendingStart)
+        XCTAssertNil(result.pending)
+        XCTAssertNil(result.openSince)
         // Läuft die Sprache bis ans Ende, ist der Abschnitt noch offen.
         let open = SpeechDetector.speechRuns(Array(windows.prefix(10)))
         XCTAssertTrue(open.runs.isEmpty)
-        XCTAssertEqual(open.pendingStart, 15)
+        XCTAssertEqual(open.pending, 15...30)
+        XCTAssertEqual(open.openSince, 12)
+    }
+
+    /// Werte aus Aufnahmen von Beats Radio, SWR3 und Capital London.
+    func testShortStationCallsAndLaughterCount() {
+        func runs(_ values: [(Double, Double, Double)]) -> [ClosedRange<Double>] {
+            let song = (0.05, 0.8, 0.5)
+            return SpeechDetector.speechRuns(([song, song] + values + [song, song]).enumerated().map { i, v in
+                SpeechDetector.Window(start: Double(i) * 3, duration: 3, speech: v.0, music: v.1, vocals: v.2)
+            }).runs
+        }
+        // „Einfach gute Musik vom Rheinland bis zum Bodensee. Einfach SWR3.“
+        XCTAssertEqual(runs([(0.72, 0.82, 0.02), (0.85, 0.59, 0.24)]), [6...12])
+        // Gesungen („Cozy Little Christmas“) – kein Abschnitt.
+        XCTAssertEqual(runs([(0.86, 0.81, 0.44), (0.60, 0.81, 0.15)]), [])
+        // Ein Fenster allein genügt nicht, auch nicht neben Gesang.
+        XCTAssertEqual(runs([(0.84, 0.65, 0.09)]), [])
+        XCTAssertEqual(runs([(0.80, 0.65, 0.67), (0.82, 0.62, 0.70), (0.70, 0.62, 0.60)]), [])
+        // Lachen mitten in der Moderation trennt nicht und gehört auch am Rand dazu.
+        XCTAssertEqual(runs([(0.81, 0.75, 0.61)] + Array(repeating: (0.82, 0.6, 0.1), count: 5) + [(0.80, 0.65, 0.67), (0.82, 0.62, 0.70), (0.89, 0.68, 0.21)]),
+                       [6...33])
+        // Gerappt, 9 und 15 s (bigFM US Rap und Deutschrap) – beides kein Abschnitt.
+        XCTAssertEqual(runs([(0.82, 0.58, 0.34), (0.87, 0.46, 0.48), (0.69, 0.52, 0.28)]), [])
+        XCTAssertEqual(runs([(0.82, 0.69, 0.60), (0.65, 0.48, 0.62), (0.75, 0.52, 0.41), (0.75, 0.38, 0.34), (0.70, 0.23, 0.03)]), [])
+        // Der halbe Satz vor einer Werbung gehört dazu („Weißt du noch? Kindheitserinnerungen,“), leiser Gesang nicht.
+        let ad = [(0.61, 0.87, 0.04), (0.72, 0.79, 0.02), (0.67, 0.94, 0.09)]
+        XCTAssertEqual(runs([(0.36, 0.95, 0.06)] + ad), [6...18])
+        XCTAssertEqual(runs([(0.34, 0.89, 0.45)] + ad), [9...18])
+        // Für sich allein ist er keine Sprache.
+        XCTAssertEqual(runs([(0.56, 0.85, 0.15), (0.55, 0.84, 0.07), (0.55, 0.84, 0.07), (0.55, 0.84, 0.07)]), [])
+    }
+
+    /// Im Betrieb kommen die Fenster nach und nach: Was als laufend gemeldet wurde, muss später genauso anfangen.
+    func testOngoingSpeechKeepsItsStart() {
+        let scores = [0.05, 0.05, 0.4, 0.8, 0.8, 0.8, 0.4, 0.8, 0.8, 0.8, 0.45, 0.05, 0.05, 0.05]
+        let windows = scores.enumerated().map { SpeechDetector.Window(start: Double($0) * 3, duration: 3, speech: $1, music: 0.7) }
+        var pending = 0
+        for count in 1...windows.count {
+            let result = SpeechDetector.speechRuns(Array(windows.prefix(count)))
+            if let range = result.pending { pending += 1; XCTAssertEqual(range.lowerBound, 6) }
+            if let run = result.runs.first { XCTAssertEqual(run, 6...33) }
+        }
+        XCTAssertGreaterThan(pending, 3)
+        XCTAssertEqual(SpeechDetector.speechRuns(windows).runs, [6...33])
     }
 
     /// Nach dem errechneten Songende kommt erst Moderation: Der nächste Song beginnt dahinter.
@@ -301,7 +330,7 @@ final class DetectionTests: XCTestCase {
 
     func testDetectedSpeechSurvivesAnAssumedSongStart() {
         // Der Songanfang wird zu früh errechnet, mitten in der Sprache.
-        var t = AdSegmentTracker(profile: testProfile())
+        var t = AdSegmentTracker(profile: klassikRadio)
         _ = t.addDetected(start: 103, end: 140, title: "Sprache", titleChanges: [145])
         t.titleMoved(from: 145, to: 110)
         XCTAssertTrue(t.segments.contains { $0.contains(139) })
@@ -312,7 +341,7 @@ final class DetectionTests: XCTestCase {
     }
 
     func testLongSpeechGrowsWhileItRuns() {
-        var t = AdSegmentTracker(profile: testProfile())
+        var t = AdSegmentTracker(profile: klassikRadio)
         XCTAssertEqual(t.addDetected(start: 60, end: 69, title: "Sprache").count, 1)
         XCTAssertEqual(t.addDetected(start: 60, end: 90, title: "Sprache"), [])
         XCTAssertEqual(t.segments.map(\.end), [90])
@@ -324,7 +353,7 @@ final class DetectionTests: XCTestCase {
             AdSegment(id: 2, start: 500, end: nil, title: "x", detectedAt: 500),
         ]
         func d(_ t: Double, live: Double = 1000, _ m: SkipMode = .skip) -> PlaybackDecision {
-            SkipPolicy.decide(time: t, segments: segments, liveTime: live, mode: m, safetyMargin: 1)
+            SkipPolicy.decide(time: t, segments: segments, liveTime: live, mode: m)
         }
         XCTAssertEqual(d(50), .play)
         XCTAssertEqual(d(150), .jump(to: 200))
@@ -337,7 +366,7 @@ final class DetectionTests: XCTestCase {
     func testCutMarginWidensBothEnds() {
         let segments = [AdSegment(id: 1, start: 100, end: 200, title: "x", detectedAt: 100)]
         func d(_ t: Double, live: Double = 1000, _ m: SkipMode = .skip) -> PlaybackDecision {
-            SkipPolicy.decide(time: t, segments: segments, liveTime: live, mode: m, safetyMargin: 1, margin: CutMargin(songEnd: 2, songStart: 2))
+            SkipPolicy.decide(time: t, segments: segments, liveTime: live, mode: m, margin: CutMargin(songEnd: 2, songStart: 2))
         }
         XCTAssertEqual(d(97.9), .play)
         XCTAssertEqual(d(98), .jump(to: 202))
@@ -350,11 +379,11 @@ final class DetectionTests: XCTestCase {
 
     func testDetectedSpeechReachesToTheNextTitle() {
         // Titelwechsel schon bekannt …
-        var t = AdSegmentTracker(profile: testProfile())
+        var t = AdSegmentTracker(profile: klassikRadio)
         _ = t.addDetected(start: 1577, end: 1607, title: "Sprache", titleChanges: [1270, 1614, 1615])
         XCTAssertEqual(t.segments[0].end, 1614)
         // … oder er kommt erst danach; weit entfernte zählen nicht.
-        t = AdSegmentTracker(profile: testProfile())
+        t = AdSegmentTracker(profile: klassikRadio)
         _ = t.addDetected(start: 1577, end: 1607, title: "Sprache", titleChanges: [1270, 1700])
         XCTAssertEqual(t.segments[0].end, 1607)
         t.extendDetected(to: 1700)
@@ -367,7 +396,7 @@ final class DetectionTests: XCTestCase {
 final class EngineTests: XCTestCase {
     /// Der Sender lässt seinen Werbetitel stehen, Shazam erkennt aber schon Musik.
     func testRecognizedMusicBecomesTheTitle() throws {
-        let engine = TimeShiftEngine(profile: testProfile(), mode: .skip)
+        let engine = TimeShiftEngine(profile: klassikRadio, mode: .skip)
         let second = Int(1 / loudFrame().duration)
         engine.ingest(title: "Klassik Radio - Deutschland national")
         engine.ingest(frames: Array(repeating: loudFrame(), count: 30 * second))
@@ -388,7 +417,7 @@ final class EngineTests: XCTestCase {
 
     /// Sender ganz ohne Titel: Jeder erkannte Song wird zum Titel.
     func testRecognizedSongsWithoutAnyStationTitle() {
-        let engine = TimeShiftEngine(profile: testProfile(), mode: .skip)
+        let engine = TimeShiftEngine(profile: klassikRadio, mode: .skip)
         engine.ingest(frames: Array(repeating: loudFrame(), count: 1600))
         XCTAssertEqual(engine.musicRecognized("A - Eins", at: 4), 4)
         XCTAssertEqual(engine.musicRecognized("B - Zwei", at: 24), 24)
@@ -398,7 +427,7 @@ final class EngineTests: XCTestCase {
 
     /// Der Sender meldet den Titel zu spät: Er rückt an den Songanfang, der schon am Klang erkannte geht darin auf.
     func testLateTitleMovesToSongStart() throws {
-        let engine = TimeShiftEngine(profile: testProfile(), mode: .skip)
+        let engine = TimeShiftEngine(profile: klassikRadio, mode: .skip)
         let ten = Array(repeating: loudFrame(), count: Int(10 / loudFrame().duration))
         engine.ingest(title: "A - Eins")
         for _ in 0..<5 { engine.ingest(frames: ten) }
@@ -417,10 +446,22 @@ final class EngineTests: XCTestCase {
         buffer.addTitle("B - Zwei")
         XCTAssertEqual(buffer.moveTitle(at: buffer.liveTime, to: 20, located: true), [19])
         XCTAssertEqual(buffer.titles.map(\.title), ["B - Zwei"])
+
+        // Beim Einschalten stand noch der Titel davor, obwohl schon „Zwei“ lief: Der neue tritt an seine Stelle.
+        buffer = TimeShiftBuffer(capacity: 1000)
+        ten.forEach { buffer.append($0) }
+        buffer.addTitle("A - Eins")
+        let stale = buffer.liveTime
+        for _ in 0..<3 { ten.forEach { buffer.append($0) } }
+        buffer.addTitle("B - Zwei")
+        XCTAssertNil(buffer.moveTitle(at: buffer.liveTime, to: stale, located: true))
+        XCTAssertEqual(buffer.moveTitle(at: buffer.liveTime, to: stale, located: true, replacing: true), [stale])
+        XCTAssertEqual(buffer.titles.map(\.title), ["B - Zwei"])
+        XCTAssertEqual(buffer.titles.map(\.time), [stale])
     }
 
     func testMovedTitleShortensTheSectionBeforeIt() {
-        var t = AdSegmentTracker(profile: testProfile())
+        var t = AdSegmentTracker(profile: klassikRadio)
         _ = t.addDetected(start: 60, end: 92, title: "Sprache", titleChanges: [100])
         t.titleMoved(from: 100, to: 94)
         XCTAssertEqual(t.segments[0].end, 94)
@@ -436,7 +477,7 @@ final class EngineTests: XCTestCase {
         [6.1, 6.0, 6.2, 6.1, 6.1].forEach { d.add($0) }                         // Sender hat umgestellt
         XCTAssertEqual(d.estimate, 6.1)
 
-        var station = testProfile()
+        var station = klassikRadio
         station.titleDelays = d.samples
         let decoded = try JSONDecoder().decode(StationProfile.self, from: JSONEncoder().encode(station))
         XCTAssertEqual(decoded.titleDelays, d.samples)
@@ -608,7 +649,7 @@ final class EngineTests: XCTestCase {
     }
 
     func testNewSongIsInsertedAfterStationTitle() {
-        let engine = TimeShiftEngine(profile: testProfile(), mode: .skip)
+        let engine = TimeShiftEngine(profile: klassikRadio, mode: .skip)
         engine.ingest(title: "Johann Sebastian Bach - Air")
         engine.ingest(frames: Array(repeating: loudFrame(), count: 400))
         XCTAssertEqual(engine.musicRecognized("B", at: 5, newSong: true), 5)
@@ -620,7 +661,7 @@ final class EngineTests: XCTestCase {
 
     /// Filmsuite: Zwischen zwei erkannten Teilen bleibt ein falscher Treffer für Sekunden stehen. Er entfällt und wird übersprungen.
     func testShortSongPieceIsSkipped() throws {
-        let engine = TimeShiftEngine(profile: testProfile(), mode: .skip)
+        let engine = TimeShiftEngine(profile: klassikRadio, mode: .skip)
         engine.ingest(title: "Klaus Badelt - Fluch der Karibik / Filmsuite")
         engine.ingest(frames: Array(repeating: loudFrame(), count: 1600))
         XCTAssertEqual(engine.musicRecognized("Klaus Badelt - The Medallion Calls", at: 10, newSong: true), 10)
@@ -649,7 +690,7 @@ final class EngineTests: XCTestCase {
     }
 
     func testRecognizedMusicDoesNotReplaceStationTitle() {
-        let engine = TimeShiftEngine(profile: testProfile(), mode: .skip)
+        let engine = TimeShiftEngine(profile: klassikRadio, mode: .skip)
         engine.ingest(title: "Johann Sebastian Bach - Air")
         engine.ingest(frames: Array(repeating: loudFrame(), count: 400))
         XCTAssertNil(engine.musicRecognized("Falsch", at: 5))
@@ -657,7 +698,7 @@ final class EngineTests: XCTestCase {
     }
 
     private func makeEngine(_ mode: SkipMode) -> TimeShiftEngine {
-        let engine = TimeShiftEngine(profile: testProfile(), mode: mode)
+        let engine = TimeShiftEngine(profile: klassikRadio, mode: mode)
         let frame = loudFrame()                                  // ≈ 26 ms
         engine.ingest(title: "Wolfgang Amadeus Mozart - Jupiter")
         engine.ingest(frames: Array(repeating: frame, count: 400))
@@ -881,7 +922,7 @@ final class EngineTests: XCTestCase {
 
     /// Hinter der Wiedergabeposition bleibt so viel erhalten wie die Kapazität (= möglicher Vorlauf).
     func testBufferKeepsHistoryBehindPlayhead() {
-        var p = testProfile()
+        var p = klassikRadio
         p.bufferCapacity = 20                               // 20 s zurück, höchstens 40 s insgesamt
         let engine = TimeShiftEngine(profile: p, mode: .off)
         let d = 1152.0 / 44100
@@ -899,7 +940,7 @@ final class EngineTests: XCTestCase {
 
     /// Kleinerer Puffer im laufenden Betrieb: Der Rest fällt sofort weg, die Wiedergabe rückt an den Anfang.
     func testMaxBufferShrinksWhilePlaying() {
-        let engine = TimeShiftEngine(profile: testProfile(), mode: .off, maxBuffer: 80)
+        let engine = TimeShiftEngine(profile: klassikRadio, mode: .off, maxBuffer: 80)
         XCTAssertEqual(engine.snapshot().capacity, 80)
         let second = Int((44100.0 / 1152).rounded(.up))
         engine.ingest(frames: Array(repeating: loudFrame(), count: 35 * second))
@@ -931,7 +972,6 @@ final class EngineTests: XCTestCase {
         let json = #"[{"id":"x","name":"X","streamURL":"https://example.com/s"}]"#
         let p = try JSONDecoder().decode([StationProfile].self, from: Data(json.utf8))
         XCTAssertEqual(p[0].bufferCapacity, 3600)
-        XCTAssertTrue(p[0].icyNameIsAd)
         // Der frühere Standard wird ersetzt, eine selbst gesetzte Größe bleibt.
         func capacity(_ value: Int) throws -> Double {
             let json = #"{"id":"x","name":"X","streamURL":"https://example.com/s","bufferCapacity":\#(value)}"#
@@ -1383,7 +1423,7 @@ final class SkipListTests: XCTestCase {
 
     func testEngineJumpsOverBlockedSong() throws {
         let d = loudFrame().duration
-        let engine = TimeShiftEngine(profile: testProfile(), mode: .off)      // unabhängig von „Keine Musik“
+        let engine = TimeShiftEngine(profile: klassikRadio, mode: .off)      // unabhängig von „Keine Musik“
         for title in ["A - 1", "B - 2", "C - 3"] {
             engine.ingest(title: title)
             engine.ingest(frames: Array(repeating: loudFrame(), count: 400))
@@ -1469,7 +1509,7 @@ final class EvenVolumeTests: XCTestCase {
     }
 
     func testEngineTagsFramesAndMP3GetsLouder() {
-        let engine = TimeShiftEngine(profile: testProfile(), mode: .skip)
+        let engine = TimeShiftEngine(profile: klassikRadio, mode: .skip)
         for title in ["A - 1", "B - 2"] {
             engine.ingest(title: title)
             engine.ingest(frames: Array(repeating: loudFrame(), count: 100))

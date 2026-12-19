@@ -1,4 +1,5 @@
 import AVKit
+import Combine
 import SmartRadioCore
 import SwiftUI
 
@@ -38,8 +39,13 @@ struct Artwork: View {
         .frame(width: size, height: size)
         .clipShape(RoundedRectangle(cornerRadius: corner ?? max(4, size * 0.1), style: .continuous))
         .task(id: url) {
-            guard let url, ArtworkLoader.cached(url) == nil else { return }
+            // Auch ein schon geladenes übernehmen: Im verdeckten Tab entsteht die Zeile, bevor der Mini-Player es geladen hat.
+            guard let url, loaded?.url != url else { return }
             if let image = await ArtworkLoader.load(url) { loaded = (url, image) }
+        }
+        // Eine andere Ansicht hat es geladen, vielleicht nachdem es hier gescheitert war.
+        .onReceive(ArtworkLoader.arrived) { url, image in
+            if url == self.url, loaded?.url != url { loaded = (url, image) }
         }
     }
 
@@ -64,6 +70,9 @@ enum ArtworkLoader {
         c.countLimit = 200
         return c
     }()
+
+    /// Jedes neu geladene Cover, unter der ursprünglichen Adresse.
+    static let arrived = PassthroughSubject<(url: URL, image: UIImage), Never>()
 
     static func cached(_ url: URL) -> UIImage? { cache.object(forKey: url as NSURL) }
 
@@ -91,6 +100,7 @@ enum ArtworkLoader {
                    (response as? HTTPURLResponse).map({ 200..<300 ~= $0.statusCode }) ?? true,
                    let image = UIImage(data: data) {
                     cache.setObject(image, forKey: url as NSURL)
+                    arrived.send((url, image))
                     return image
                 }
             }

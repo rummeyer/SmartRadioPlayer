@@ -241,10 +241,10 @@ public final class TimeShiftEngine: @unchecked Sendable {
 
     /// Verlegt einen gemeldeten Titel an den Songanfang. `located`: Dort wurde der Song auch gehört.
     /// Ergebnis: Zeiten der dabei zusammengefassten, am Klang erkannten Titel; `nil`, wenn nichts geändert wurde.
-    public func moveTitle(at time: Double, to start: Double, located: Bool) -> [Double]? {
+    public func moveTitle(at time: Double, to start: Double, located: Bool, replacing: Bool = false) -> [Double]? {
         lock.withLock { () -> [Double]? in
             guard start >= buffer.oldestTime,
-                  let absorbed = buffer.moveTitle(at: time, to: start, located: located) else { return nil }
+                  let absorbed = buffer.moveTitle(at: time, to: start, located: located, replacing: replacing) else { return nil }
             if located, let announced = buffer.titles.first(where: { $0.time == start })?.announced {
                 // Abschnitte enden an der Meldung, auch wenn der Titel inzwischen schon einmal verlegt wurde.
                 tracker.titleMoved(from: announced, to: start)
@@ -266,7 +266,7 @@ public final class TimeShiftEngine: @unchecked Sendable {
     /// `ongoing`, `certain`: siehe `AdSegmentTracker.addDetected`.
     public func addSpeechSegment(start: Double, end: Double, ongoing: Bool = false, certain: Bool = false) {
         lock.withLock {
-            emit(tracker.addDetected(start: start, end: end, title: "Sprache",
+            emit(tracker.addDetected(start: start, end: end, title: AdSegmentTracker.speechTitle,
                                      titleChanges: buffer.titles.map(\.time),
                                      songs: buffer.titles.filter { !isAd($0) }.map(\.time), ongoing: ongoing, certain: certain).map(EngineEvent.segment))
         }
@@ -346,7 +346,7 @@ public final class TimeShiftEngine: @unchecked Sendable {
     /// Nimmt ausgelieferten, aber ungehörten Ton zurück. Dazwischen übersprungene Abschnitte zählen nicht:
     /// Sie wurden nie ausgeliefert.
     public func seek(by delta: TimeInterval) {
-        move(by: delta) { ($0.end ?? .infinity) + cutMarginValue.songStart <= buffer.liveTime - profile.safetyMargin }
+        move(by: delta) { ($0.end ?? .infinity) + cutMarginValue.songStart <= buffer.liveTime - SkipPolicy.safetyMargin }
     }
 
     /// „30 s vor/zurück“: Beim Überspringen zählt nur Musik. Sonst landete ein Sprung in einem Abschnitt ohne Musik
@@ -363,7 +363,7 @@ public final class TimeShiftEngine: @unchecked Sendable {
     /// Stelle `seconds` vor dem Cursor, ohne ihn zu bewegen: was zu hören ist, wenn so viel noch ungehört ist.
     public func playTime(before seconds: TimeInterval) -> Double? {
         lock.withLock {
-            target(by: -seconds) { ($0.end ?? .infinity) + cutMarginValue.songStart <= buffer.liveTime - profile.safetyMargin }
+            target(by: -seconds) { ($0.end ?? .infinity) + cutMarginValue.songStart <= buffer.liveTime - SkipPolicy.safetyMargin }
         }
     }
 
@@ -380,7 +380,7 @@ public final class TimeShiftEngine: @unchecked Sendable {
         return noMusic + blockedValue.filter(canSkip).map { (start: $0.start, end: $0.end) }
     }
 
-    private func canSkip(_ song: BlockedSong) -> Bool { song.end <= buffer.liveTime - profile.safetyMargin }
+    private func canSkip(_ song: BlockedSong) -> Bool { song.end <= buffer.liveTime - SkipPolicy.safetyMargin }
 
     public func goLive(margin: TimeInterval = 2) {
         lock.withLock {
@@ -412,7 +412,7 @@ public final class TimeShiftEngine: @unchecked Sendable {
                     }
                 }
                 let decision = SkipPolicy.decide(time: t, segments: tracker.segments, liveTime: buffer.liveTime,
-                                                 mode: modeValue, safetyMargin: profile.safetyMargin, margin: cutMarginValue)
+                                                 mode: modeValue, margin: cutMarginValue)
                 if case .jump(let target) = decision, tries < 8 {
                     let next = buffer.index(atOrAfter: target)
                     if next > c, next < buffer.endIndex {

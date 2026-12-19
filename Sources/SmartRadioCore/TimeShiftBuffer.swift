@@ -72,9 +72,10 @@ public struct TimeShiftBuffer {
 
     /// Verlegt den vom Sender gemeldeten Titel bei `time` nach `start`. Am Klang erkannte Titel, die damit
     /// denselben Song bezeichnen, gehen in ihm auf (Ergebnis: deren Zeiten). `nil`, wenn der Platz nicht passt.
-    public mutating func moveTitle(at time: Double, to start: Double, located: Bool) -> [Double]? {
+    /// `replacing`: auch ein gemeldeter Titel genau bei `start` entfällt, weil er zum vorigen Song gehörte.
+    public mutating func moveTitle(at time: Double, to start: Double, located: Bool, replacing: Bool = false) -> [Double]? {
         guard let i = titles.firstIndex(where: { $0.time == time && !$0.recognized }) else { return nil }
-        let absorbed = titles[..<i].filter { $0.recognized && $0.time >= start - 5 }.map(\.time)
+        let absorbed = titles[..<i].filter { $0.recognized && $0.time >= start - 5 || replacing && $0.time == start }.map(\.time)
         var rest = titles
         let old = rest.remove(at: i)
         rest.removeAll { absorbed.contains($0.time) }

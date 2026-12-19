@@ -40,23 +40,6 @@ public struct AdSegment: Identifiable, Equatable, Sendable {
     }
 }
 
-public struct TitleClassifier: @unchecked Sendable {
-    private let regexes: [NSRegularExpression]
-    public let emptyTitleIsAd: Bool
-
-    public init(patterns: [String], emptyTitleIsAd: Bool) {
-        regexes = patterns.compactMap { try? NSRegularExpression(pattern: $0) }
-        self.emptyTitleIsAd = emptyTitleIsAd
-    }
-
-    public func isAd(_ title: String) -> Bool {
-        let t = title.trimmingCharacters(in: .whitespacesAndNewlines)
-        if t.isEmpty { return emptyTitleIsAd }
-        let range = NSRange(t.startIndex..., in: t)
-        return regexes.contains { $0.firstMatch(in: t, range: range) != nil }
-    }
-}
-
 public enum TrackerChange: Equatable, Sendable {
     case opened(AdSegment)
     case closed(AdSegment)
@@ -64,8 +47,8 @@ public enum TrackerChange: Equatable, Sendable {
 
 /// Sammelt die Abschnitte ohne Musik (Start/Ende in Streamzeit).
 public struct AdSegmentTracker {
-    public let classifier: TitleClassifier
-    public let maxDuration: Double
+    /// Länger bleibt ein offener Abschnitt nicht stumm (Wortsendung).
+    static let maxDuration = 480.0
     public private(set) var segments: [AdSegment] = []
     /// Exakte Titel, die als Werbung gelten (z. B. der `icy-name` des Streams).
     public var exactAdTitles: Set<String> = []
@@ -91,7 +74,7 @@ public struct AdSegmentTracker {
     /// Kein Songname. Übersprungen wird deswegen nichts, siehe `titleChanged`.
     public func isAdTitle(_ title: String) -> Bool {
         let t = title.trimmingCharacters(in: .whitespacesAndNewlines)
-        if exactAdTitles.contains(t) || classifier.isAd(title) { return true }
+        if exactAdTitles.contains(t) { return true }
         if t.isEmpty { return hasSeenSongTitle }
         let lower = t.lowercased()
         let range = NSRange(t.startIndex..., in: t)
@@ -103,9 +86,10 @@ public struct AdSegmentTracker {
     }
 
     /// Senderübergreifende Muster für Titel ohne Musik: Dekor-Titel wie „*** Verkehr“, Jingles,
-    /// Nachrichten, Verkehr, Wetter.
+    /// Werbung, Nachrichten, Verkehr, Wetter.
     static let generalNonMusic: [NSRegularExpression] = [
-        #"^\s*\*"#, #"(?i)\bjingles?\b"#, #"(?i)^(nachrichten|news|verkehr|wetter|traffic|weather)\b"#,
+        #"^\s*\*"#, #"(?i)\b(jingles?|werbung)\b"#, #"(?i)^(commercials?|advertisement)$"#,
+        #"(?i)^(nachrichten|news|verkehr|wetter|traffic|weather)\b"#,
     ].compactMap { try? NSRegularExpression(pattern: $0) }
 
     /// Marke aus einem Namen ableiten: Teil vor „ - “ bzw. „ | “, mindestens 3 Zeichen.
@@ -121,9 +105,7 @@ public struct AdSegmentTracker {
     }
 
     public init(profile: StationProfile) {
-        classifier = TitleClassifier(patterns: profile.adTitlePatterns, emptyTitleIsAd: profile.emptyTitleIsAd)
         if let brand = Self.brand(from: profile.name) { brandNames.insert(brand) }
-        maxDuration = profile.maxAdDuration
     }
 
     private var openIndex: Int? { segments.lastIndex(where: { $0.end == nil }) }
@@ -153,7 +135,7 @@ public struct AdSegmentTracker {
         return Self.subtract(confirmedMusic, from: range).flatMap {
             // Endlos lange nicht stumm bleiben (Wortsendung): Dann gilt nur, was schon geprüft ist.
             addSpeech(start: $0.lowerBound, end: $0.upperBound, title: title, titleChanges: titleChanges,
-                      ongoing: ongoing && $0.upperBound == range.upperBound && end - start < maxDuration)
+                      ongoing: ongoing && $0.upperBound == range.upperBound && end - start < Self.maxDuration)
         }
     }
 
@@ -271,7 +253,7 @@ public struct AdSegmentTracker {
             $0.start <= range.lowerBound && ($0.end ?? .infinity) >= range.upperBound
         }) {
             segments.append(AdSegment(id: nextID, start: range.lowerBound, end: range.upperBound,
-                                      title: "Sprache", detectedAt: range.lowerBound))
+                                      title: Self.speechTitle, detectedAt: range.lowerBound))
             nextID += 1
         }
         segments.sort { $0.start < $1.start }
@@ -322,11 +304,14 @@ public struct CutMargin: Equatable, Sendable {
 }
 
 public enum SkipPolicy {
+    /// Mindestabstand des Sprungziels zum Live-Ende.
+    static let safetyMargin = 1.5
+
     /// - Überspringen: Ist das Ende des Blocks bereits gepuffert, direkt dorthin springen,
     ///   sonst stumm warten, bis das Ende eintrifft (dann Sprung).
     /// - Stumm: im Block stummschalten.
     public static func decide(time: Double, segments: [AdSegment], liveTime: Double,
-                              mode: SkipMode, safetyMargin: Double = 1.5, margin: CutMargin = CutMargin()) -> PlaybackDecision {
+                              mode: SkipMode, margin: CutMargin = CutMargin()) -> PlaybackDecision {
         guard mode != .off, let segment = segments.first(where: {
             time >= $0.start - margin.songEnd && time < ($0.end ?? .infinity) + margin.songStart
         }) else { return .play }

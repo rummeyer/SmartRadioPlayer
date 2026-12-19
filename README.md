@@ -254,7 +254,7 @@ The script generates the Xcode project from `iOS/project.yml`, builds a release 
 
 The sound decides, on every station alike:
 
-1. **The sound itself.** Apple's on-device sound classifier ([SoundAnalysis](https://developer.apple.com/documentation/soundanalysis)) checks the buffer just behind live in 3-second windows. Clear speech, even over a music bed, marks a section as *no music*: presenters, news, ads, station announcements. Singing and rap have classes of their own, so vocals don't count as talk. Short music stings inside talk are bridged; sections under 9 seconds are ignored. If a new title follows within 10 seconds of the talk, the section reaches up to it, as there is usually still a jingle in between.
+1. **The sound itself.** Apple's on-device sound classifier ([SoundAnalysis](https://developer.apple.com/documentation/soundanalysis)) checks the buffer just behind live in 3-second windows. Clear speech, even over a music bed, marks a section as *no music*: presenters, news, ads, station announcements. Singing and rap have classes of their own, so vocals don't count as talk. Short music stings inside talk are bridged. On average a section has to sound far more like speech than like singing or rap, because rap can pass for talk for a while; a single 3-second window never counts on its own. If a new title follows within 10 seconds of the talk, the section reaches up to it, as there is usually still a jingle in between.
 2. **Shazam, checked against the sound.** Ads often run over music Shazam knows. So when Shazam names a song, the app first checks whether somebody is talking there: if so, it isn't a song. Where Shazam hears a song and nobody clearly talks over it, nothing counts as *no music*, so a sung intro is kept.
 3. **The gap between two songs.** Shazam knows when a song ends, but not whether the next one starts right away. So the app checks: if talk follows, even briefly, or if the next song really starts later, the part in between is skipped, even when it doesn't sound like talk, such as an ad with music.
 
@@ -311,11 +311,12 @@ The stations are kept in `~/Library/Application Support/SmartRadioPlayer/station
 |---|---|
 | `streamURL` | The MP3 or AAC stream. |
 | `folder` | The folder it is in, or none for Home. |
-| `maxAdDuration` | While talk goes on, the app stays silent until its end is known, but no longer than this (normally 8 minutes). |
 | `titleDelays` | Learned by the app: how many seconds after a song's start the station announces it (the last 25 measurements). Delete it to start over. |
 | `bufferCapacity` | How many seconds the buffer keeps behind the play position, and the most it buffers ahead. At most half of *Maximum Buffer*. |
 
 Every title, section and skip is written to `~/Library/Logs/SmartRadioPlayer/` as a tab-separated file. `research/icy_logger.py` logs a stream's titles without the app.
+
+There are no detection rules per station: every station is judged by the same ones. While talk goes on, the app stays silent until its end is known, but no longer than 8 minutes.
 
 ## How it works
 
@@ -339,7 +340,7 @@ All in Swift, with no dependencies.
 - **Unencrypted streams.** For a station with an `http://` address the app tries `https://` first and falls back to the plain connection, as some stations offer nothing else.
 - **MP3 and AAC streams only**, HE-AAC (AAC+) included. HLS playlists, Ogg and Opus are not supported.
 - **The buffer lives in memory.** Two hours at 192 kbit/s take about 170 MB, and *Maximum Buffer* in Settings halves that if you like. Switching stations or quitting starts a new buffer, unless the previous station keeps buffering (see [Settings](#settings)).
-- **Detection isn't perfect.** An ad without any voice passes for music, and a spoken passage over 9 seconds inside a song may be taken for talk.
+- **Detection isn't perfect.** An ad without any voice passes for music, a spoken passage inside a song may be taken for talk, and a station call of 3 seconds is usually heard.
 - **For your own listening.** Saving or passing on a station's program may be restricted by copyright and by the station's terms.
 
 ## License

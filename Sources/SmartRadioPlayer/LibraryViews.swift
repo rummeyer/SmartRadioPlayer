@@ -276,21 +276,7 @@ struct StationTile: View {
             .font(.system(size: pt(9)))
             .foregroundStyle(.secondary)
         }
-        .padding(8)
-        .frame(width: pt(98), alignment: .leading)
-        .background(RoundedRectangle(cornerRadius: 10, style: .continuous).fill(Color.barSurface))
-        .overlay(
-            RoundedRectangle(cornerRadius: 10, style: .continuous)
-                .strokeBorder(targeted ? Color.accentColor : (isCurrent ? Color.red.opacity(0.65) : .clear),
-                              lineWidth: 2)
-        )
-        .scaleEffect(targeted ? 1.06 : 1)
-        .animation(.easeOut(duration: 0.15), value: targeted)
-        .contentShape(Rectangle())
-        .onTapGesture { radio.select(station) }
-        .accessibilityElement(children: .combine)
-        .accessibilityAddTraits(.isButton)
-        .accessibilityAction { radio.select(station) }
+        .tile(ring: isCurrent ? .red.opacity(0.65) : .clear, targeted: targeted) { radio.select(station) }
         .overlay(alignment: .topTrailing) {
             if hovering && !targeted {
                 HStack(spacing: 4) {
@@ -308,6 +294,37 @@ struct StationTile: View {
             if case .station(let id) = dragged { actions.dropOnStation(id, station, spot) }
         }) { ArtworkView(url: station.artworkURL, size: pt(56), placeholder: "radio") })
         .help(isCurrent ? Text("Wiedergabe starten/pausieren") : Text("\(station.name) hören"))
+    }
+}
+
+private extension View {
+    /// Gemeinsame Fläche von Sender- und Ordnerkacheln: Rand, Vergrößerung beim Ablegen, Antippen.
+    func tile(ring: Color, targeted: Bool, action: @escaping () -> Void) -> some View {
+        let shape = RoundedRectangle(cornerRadius: 10, style: .continuous)
+        return padding(8)
+            .frame(width: pt(98), alignment: .leading)
+            .background(shape.fill(Color.barSurface))
+            .overlay(shape.strokeBorder(targeted ? Color.accentColor : ring, lineWidth: 2))
+            .scaleEffect(targeted ? 1.06 : 1)
+            .animation(.easeOut(duration: 0.15), value: targeted)
+            .contentShape(Rectangle())
+            .onTapGesture(perform: action)
+            .accessibilityElement(children: .combine)
+            .accessibilityAddTraits(.isButton)
+            .accessibilityAction { action() }
+    }
+}
+
+private struct FolderContextMenu: View {
+    let open: () -> Void
+    let rename: () -> Void
+    let delete: () -> Void
+
+    var body: some View {
+        Button("Öffnen", action: open)
+        Button("Umbenennen …", action: rename)
+        Divider()
+        Button("Ordner löschen …", role: .destructive, action: delete)
     }
 }
 
@@ -340,21 +357,7 @@ struct FolderTile: View {
             .font(.system(size: pt(9)))
             .foregroundStyle(.secondary)
         }
-        .padding(8)
-        .frame(width: pt(98), alignment: .leading)
-        .background(RoundedRectangle(cornerRadius: 10, style: .continuous).fill(Color.barSurface))
-        .overlay(
-            RoundedRectangle(cornerRadius: 10, style: .continuous)
-                .strokeBorder(targeted ? Color.accentColor : (containsCurrent ? Color.red.opacity(0.35) : .clear),
-                              lineWidth: 2)
-        )
-        .scaleEffect(targeted ? 1.06 : 1)
-        .animation(.easeOut(duration: 0.15), value: targeted)
-        .contentShape(Rectangle())
-        .onTapGesture { open() }
-        .accessibilityElement(children: .combine)
-        .accessibilityAddTraits(.isButton)
-        .accessibilityAction { open() }
+        .tile(ring: containsCurrent ? .red.opacity(0.35) : .clear, targeted: targeted, action: open)
         .overlay(alignment: .topTrailing) {
             if hovering && !targeted {
                 HStack(spacing: 4) {
@@ -365,12 +368,7 @@ struct FolderTile: View {
             }
         }
         .onHover { hovering = $0 }
-        .contextMenu {
-            Button("Öffnen", action: open)
-            Button("Umbenennen …", action: rename)
-            Divider()
-            Button("Ordner löschen …", role: .destructive, action: delete)
-        }
+        .contextMenu { FolderContextMenu(open: open, rename: rename, delete: delete) }
         .gridCell()
         .modifier(LibraryDragDrop(item: .folder(name), axis: .horizontal, gap: 0, spot: $dropSpot, onDrop: drop) {
             FolderArtwork(stations: stations, size: pt(56))
@@ -545,12 +543,7 @@ struct FolderRow: View {
         .contentShape(Rectangle())
         .onTapGesture(perform: open)
         .onHover { hovering = $0 }
-        .contextMenu {
-            Button("Öffnen", action: open)
-            Button("Umbenennen …", action: rename)
-            Divider()
-            Button("Ordner löschen …", role: .destructive, action: delete)
-        }
+        .contextMenu { FolderContextMenu(open: open, rename: rename, delete: delete) }
         .modifier(LibraryDragDrop(item: .folder(name), axis: .vertical, gap: 2, spot: $dropSpot, onDrop: drop) {
             FolderArtwork(stations: stations, size: pt(40))
         })

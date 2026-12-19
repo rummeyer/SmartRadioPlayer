@@ -163,6 +163,8 @@ final class RadioController: ObservableObject {
     private var speechWindows: [SpeechDetector.Window] = []
     private var speechBusy = false
     private var speechCommittedUntil = 0.0
+    /// Als noch laufend gemeldete Sprache.
+    private var ongoingSpeech: ClosedRange<Double>?
     /// Songanfänge, die nur aus dem Ende des vorigen Songs folgen: Dort kann noch Moderation oder Werbung kommen.
     private var assumedStarts: Set<Double> = []
     /// So lange bleiben die Klangfenster erhalten: Der Sender meldet den Titel oft erst lange nach dem Übergang.
@@ -698,8 +700,12 @@ final class RadioController: ObservableObject {
                 // Inzwischen anderer Sender: Streamzeiten gelten dort nicht.
                 // Noch der vorige Song: Der Titel kam früher als der Song, später erneut versuchen.
                 // Ein einzelner Treffer, der nicht zum Sendertitel passt, kann falsch sein: `followMusic` klärt es.
-                if let found, self.engine === engine, previousTrack.map({ !$0.isSameSong(as: found.track) }) ?? true,
-                   (found.confirmed && found.isExact) || Self.track(found.track, matches: event.title) {
+                // Wird darüber geredet, ist er nur das Musikbett.
+                var fits = found.map { Self.track($0.track, matches: event.title) } ?? false
+                if let found, !fits, found.confirmed, found.isExact {
+                    fits = await !isTalk(engine.audio(from: c.start, to: c.start + ShazamRecognizer.pieceLength))
+                }
+                if let found, fits, self.engine === engine, previousTrack.map({ !$0.isSameSong(as: found.track) }) ?? true {
                     store(found.track, for: event)
                     if let start = found.start, start <= event.announced + ShazamRecognizer.pieceLength {
                         if !event.postponed { addTitleDelay(event.announced - start) }
@@ -842,8 +848,8 @@ final class RadioController: ObservableObject {
     /// Sender melden Titel oft erst lange nach dem Songanfang: Titel dorthin verlegen, wo der Song beginnt.
     /// Alles, was sich den Titel über seine Streamzeit merkt, zieht mit um.
     @discardableResult
-    private func moveTitle(_ event: TitleInfo, to start: Double, located: Bool) -> Bool {
-        guard let absorbed = engine.moveTitle(at: event.time, to: start, located: located) else { return false }
+    private func moveTitle(_ event: TitleInfo, to start: Double, located: Bool, replacing: Bool = false) -> Bool {
+        guard let absorbed = engine.moveTitle(at: event.time, to: start, located: located, replacing: replacing) else { return false }
         snapshot = engine.snapshot()
         let old = Set(absorbed + [event.time])
         let track = (recognized[event.time] ?? absorbed.compactMap { recognized[$0] }.last)?.readable(for: event.title)
@@ -1149,8 +1155,12 @@ final class RadioController: ObservableObject {
         placeHeldSong()
         let events = snapshot.titleEvents
         for (heard, event) in zip(events, events.dropFirst())
-        where heard.recognized && !event.recognized && !event.isAd && !event.postponed && event.announced == event.time {
+        where !heard.isAd && !event.recognized && !event.isAd && !event.postponed && event.announced == event.time {
             guard let track = recognized[heard.time] else { continue }
+            if !heard.recognized {
+                if isStale(heard, before: event), moveTitle(event, to: heard.time, located: heard.located, replacing: true) { return }
+                continue
+            }
             // Gleicher Name, oder der Song läuft nach der Meldung noch.
             let stillHeard = follower.current.map { $0.track.isSameSong(as: track) && $0.lastHeard >= event.announced } ?? false
             let sameSong = recognized[event.time]?.isSameSong(as: track)
@@ -1181,7 +1191,6 @@ final class RadioController: ObservableObject {
         return start
     }
 
-    /// Manuelle Erkennung des aktuellen Titels (auch nach erfolglosen Versuchen).
     /// Manuelle Erkennung: nimmt die letzten 12 s, die tatsächlich zu hören waren –
     /// nicht den Anfang des Titels (der kann Moderation oder ein Jingle sein).
     func recognizeNow() {
@@ -1382,6 +1391,7 @@ final class RadioController: ObservableObject {
         let speechAnalyzedUntil: Double
         let speechWindows: [SpeechDetector.Window]
         let speechCommittedUntil: Double
+        let ongoingSpeech: ClosedRange<Double>?
         let assumedStarts: Set<Double>
         let level: EvenVolume
         let allowedTimes: [Double]
@@ -1403,7 +1413,8 @@ final class RadioController: ObservableObject {
                              recognized: recognized, attempts: attempts, rechecks: rechecks, songPositions: songPositions, titleDelay: titleDelay,
                              follower: follower, passedOver: passedOver, heldSong: heldSong, locatedSongs: locatedSongs,
                              lastHistoryEventTime: lastHistoryEventTime, seenTitle: seenTitle, speechAnalyzedUntil: speechAnalyzedUntil,
-                             speechWindows: speechWindows, speechCommittedUntil: speechCommittedUntil, assumedStarts: assumedStarts,
+                             speechWindows: speechWindows, speechCommittedUntil: speechCommittedUntil, ongoingSpeech: ongoingSpeech,
+                             assumedStarts: assumedStarts,
                              level: level, allowedTimes: allowedTimes, countedSkips: countedSkips)
     }
 
@@ -1445,6 +1456,7 @@ final class RadioController: ObservableObject {
         speechAnalyzedUntil = p.speechAnalyzedUntil
         speechWindows = p.speechWindows
         speechCommittedUntil = p.speechCommittedUntil
+        ongoingSpeech = p.ongoingSpeech
         assumedStarts = p.assumedStarts
         level = p.level
         allowedTimes = p.allowedTimes
@@ -1641,19 +1653,24 @@ final class RadioController: ObservableObject {
                 self.speechBusy = false
                 self.speechAnalyzedUntil = to
                 self.speechWindows += windows
-                let (runs, pending) = SpeechDetector.speechRuns(self.speechWindows)
+                let (runs, pending, openSince) = SpeechDetector.speechRuns(self.speechWindows)
                 for run in runs where run.lowerBound >= self.speechCommittedUntil {
                     engine.addSpeechSegment(start: run.lowerBound, end: run.upperBound,
                                             certain: SpeechDetector.isCertain(self.speechWindows, in: run))
                     self.speechCommittedUntil = run.upperBound
                 }
                 // Lange Sprache schon melden, während sie noch läuft: Sonst wäre sie bei kurzem Puffer längst zu hören.
-                if let pending, pending >= self.speechCommittedUntil,
-                   let end = self.speechWindows.last(where: \.isSpeech)?.end, end - pending >= 9 {
-                    engine.addSpeechSegment(start: pending, end: end, ongoing: true,
-                                            certain: SpeechDetector.isCertain(self.speechWindows, in: pending...end))
+                if let pending, pending.lowerBound >= self.speechCommittedUntil {
+                    engine.addSpeechSegment(start: pending.lowerBound, end: pending.upperBound, ongoing: true,
+                                            certain: SpeechDetector.isCertain(self.speechWindows, in: pending))
                 }
-                let keepFrom = min(pending ?? to, to - Self.speechMemory)
+                // Als laufend gemeldet, zählt aber doch nicht (Rap): abschließen, sonst bliebe es stumm.
+                if let open = self.ongoingSpeech, pending?.lowerBound != open.lowerBound,
+                   !runs.contains(where: { $0.lowerBound == open.lowerBound }) {
+                    engine.addSpeechSegment(start: open.lowerBound, end: open.upperBound)
+                }
+                self.ongoingSpeech = pending
+                let keepFrom = min(openSince ?? to, to - Self.speechMemory)
                 self.speechWindows.removeAll { $0.end < keepFrom }
             }
         }
@@ -1664,6 +1681,7 @@ final class RadioController: ObservableObject {
         speechWindows.removeAll()
         speechBusy = false
         speechCommittedUntil = 0
+        ongoingSpeech = nil
         assumedStarts.removeAll()
     }
 
@@ -1693,12 +1711,19 @@ final class RadioController: ObservableObject {
             ?? (now - s.oldestTime > 3 ? s.oldestTime : nil)
     }
 
+    /// Beim Einschalten nannte der Sender noch den vorigen Titel, Shazam hörte aber schon den Song, den er jetzt meldet.
+    private func isStale(_ heard: TitleInfo, before event: TitleInfo) -> Bool {
+        guard !heard.recognized, let track = recognized[heard.time], event.announced - heard.time <= TitleDelay.maximum else { return false }
+        return Self.track(track, matches: event.title) && !Self.track(track, matches: heard.title)
+    }
+
     /// Der Sender meldet den Song erst jetzt, den Shazam schon eingetragen hat: kein weiterer Song.
     /// `mergeAnnouncedSongs` fasst beide zusammen, sobald Shazam nicht mehr beschäftigt ist.
     private func isLateAnnouncement(_ event: TitleInfo) -> Bool {
         guard !event.isAd, !event.recognized, !event.postponed, event.announced == event.time,
-              let heard = snapshot.titleEvents.last(where: { $0.time < event.time }), heard.recognized,
-              event.announced - heard.time <= TitleDelay.maximum, let track = recognized[heard.time] else { return false }
+              let heard = snapshot.titleEvents.last(where: { $0.time < event.time }), !heard.isAd else { return false }
+        guard heard.recognized else { return isStale(heard, before: event) }
+        guard event.announced - heard.time <= TitleDelay.maximum, let track = recognized[heard.time] else { return false }
         return Self.track(track, matches: event.title)
     }
 
@@ -1802,8 +1827,8 @@ final class RadioController: ObservableObject {
         stations = library.stations
         folders = library.folders
         if let updated = stations.first(where: { $0.id == station.id }) {
-            if updated.streamURL != station.streamURL || updated.adTitlePatterns != station.adTitlePatterns {
-                // Stream oder Regeln anderswo geändert: Puffern mit neuem Profil neu starten.
+            if updated.streamURL != station.streamURL {
+                // Stream anderswo geändert: Puffern neu starten.
                 let wasPlaying = isPlayingOrWaiting
                 select(updated)
                 if !wasPlaying { playWhenReady = false }
@@ -1864,8 +1889,8 @@ final class RadioController: ObservableObject {
         if let f = updated.folder, !folders.contains(f) { folders.append(f) }
         persistLibrary()
         if updated.id == station.id {
-            if old.streamURL != updated.streamURL || old.adTitlePatterns != updated.adTitlePatterns {
-                // Stream oder Regeln geändert: Puffern mit neuem Profil neu starten.
+            if old.streamURL != updated.streamURL {
+                // Stream geändert: Puffern neu starten.
                 let wasPlaying = isPlayingOrWaiting
                 station = old
                 select(updated)
@@ -1998,7 +2023,7 @@ final class RadioController: ObservableObject {
 
 private extension RadioController.ParkedStation {
     func matches(_ other: StationProfile) -> Bool {
-        station.id == other.id && station.streamURL == other.streamURL && station.adTitlePatterns == other.adTitlePatterns
+        station.id == other.id && station.streamURL == other.streamURL
     }
 }
 
@@ -2027,7 +2052,7 @@ extension RadioController {
         func image(_ name: String) -> URL { artwork.appendingPathComponent(name + ".png") }
         func demo(_ id: String, _ name: String, folder: String? = nil, favorite: Bool = false) -> StationProfile {
             StationProfile(id: id, name: name, streamURL: URL(string: "https://example.com/\(id)")!, artworkURL: image(id),
-                           folder: folder, isFavorite: favorite, adTitlePatterns: ["^(Werbung|Commercials)$"])
+                           folder: folder, isFavorite: favorite)
         }
         let quiet = german ? "Zum Arbeiten" : "For Work", evening = german ? "Abends" : "Evenings"
         folders = [quiet, evening]

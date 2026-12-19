@@ -9,22 +9,11 @@
   ],
   "stations" : [
     {
-      "adTitlePatterns" : [
-        "^Klassik Radio - Deutschland national$",
-        "(?i)\\bwerbung\\b"
-      ],
       "artworkURL" : "https://images.ctfassets.net/jkv7j7ridlow/3G9Ju68DU3KHxCfVOuzZIo/aef9d1bde5d42d45a7d32c75cb02b88a/Klassik_Radio_Select_Aggregatoren_klassik-radio_360x360.jpg",
       "bufferCapacity" : 3600,
-      "emptyTitleIsAd" : false,
-      "endPadding" : 0.5,
-      "icyNameIsAd" : true,
       "id" : "klassikradio-live",
       "isFavorite" : true,
-      "maxAdDuration" : 480,
-      "minAdDuration" : 5,
       "name" : "Klassik Radio - Live",
-      "safetyMargin" : 1.5,
-      "startPadding" : 0.5,
       "streamURL" : "https://stream.klassikradio.de/live/mp3-192/www.klassikradio.de/",
       "titleDelays" : [
         50.7,
@@ -32,22 +21,11 @@
       ]
     },
     {
-      "adTitlePatterns" : [
-        "^Klassik Radio Movie national$",
-        "(?i)\\bwerbung\\b"
-      ],
       "artworkURL" : "https://images.ctfassets.net/jkv7j7ridlow/kla-12756/bfdcaa3a3ff2c04279eec7f34c1c1e25/2022-06_Klassik_Radio_Select_Aggregatoren_movie_360x360.jpg",
       "bufferCapacity" : 3600,
-      "emptyTitleIsAd" : false,
-      "endPadding" : 0.5,
-      "icyNameIsAd" : true,
       "id" : "klassikradio-movie",
       "isFavorite" : true,
-      "maxAdDuration" : 480,
-      "minAdDuration" : 5,
       "name" : "Klassik Radio - Movie",
-      "safetyMargin" : 1.5,
-      "startPadding" : 0.5,
       "streamURL" : "https://live.streams.klassikradio.de/klassikradio-movie/stream/mp3",
       "titleDelays" : [
         6.3,
@@ -63,23 +41,12 @@
       ]
     },
     {
-      "adTitlePatterns" : [
-        "^Games Music$",
-        "(?i)\\bwerbung\\b"
-      ],
       "artworkURL" : "https://cdn-radiotime-logos.tunein.com/s25028q.png",
       "bufferCapacity" : 3600,
-      "emptyTitleIsAd" : false,
-      "endPadding" : 0.5,
       "folder" : "Soundtracks Filme, Serien & Games",
-      "icyNameIsAd" : true,
       "id" : "klassikradio-games",
       "isFavorite" : true,
-      "maxAdDuration" : 480,
-      "minAdDuration" : 5,
       "name" : "Klassik Radio - Games",
-      "safetyMargin" : 1.5,
-      "startPadding" : 0.5,
       "streamURL" : "https://stream.klassikradio.de/games/mp3-192/www.klassikradio.de/",
       "titleDelays" : [
         28.1,
@@ -110,21 +77,11 @@
       ]
     },
     {
-      "adTitlePatterns" : [
-        "(?i)\\bwerbung\\b"
-      ],
       "artworkURL" : "https://krs3.fra1.cdn.digitaloceanspaces.com/images/stations/beats-radio-920-678764de4cc5f055178733.jpg",
       "bufferCapacity" : 3600,
-      "emptyTitleIsAd" : false,
-      "endPadding" : 0.5,
-      "icyNameIsAd" : true,
       "id" : "rb-57d09e05-50cb-4acd-819e-d73145c18f2f",
       "isFavorite" : true,
-      "maxAdDuration" : 480,
-      "minAdDuration" : 5,
       "name" : "Beats Radio",
-      "safetyMargin" : 1.5,
-      "startPadding" : 0.5,
       "streamURL" : "https://live.streams.klassikradio.de/beats-radio/stream/mp3",
       "titleDelays" : [
         12.6,
@@ -134,670 +91,320 @@
       ]
     },
     {
-      "adTitlePatterns" : [
-        "(?i)\\bwerbung\\b"
-      ],
       "artworkURL" : "https://swr3.de/assets/swr3/icons/apple-touch-icon.png",
       "bufferCapacity" : 3600,
-      "emptyTitleIsAd" : false,
-      "endPadding" : 0.5,
-      "icyNameIsAd" : true,
       "id" : "rb-240d28b9-7858-48d2-a816-9cf8e1875fe8",
       "isFavorite" : false,
-      "maxAdDuration" : 480,
-      "minAdDuration" : 5,
       "name" : "SWR3",
-      "safetyMargin" : 1.5,
-      "startPadding" : 0.5,
       "streamURL" : "https://liveradio.swr.de/sw282p3/swr3/play.mp3"
     },
     {
-      "adTitlePatterns" : [
-        "(?i)\\bwerbung\\b"
-      ],
       "artworkURL" : "https://images.ctfassets.net/jkv7j7ridlow/1IucVLgoBG0d1ZRVJ8EUtZ/b6d208d4af1104c4838a306e6c56c355/Plus__Mobil-Banner_Website__29_.png?w=400&h=400&fit=fill&fm=jpg",
       "bufferCapacity" : 3600,
-      "emptyTitleIsAd" : false,
-      "endPadding" : 0.5,
       "folder" : "Lounge & Chillout Music",
-      "icyNameIsAd" : true,
       "id" : "beats-nudisco",
       "isFavorite" : false,
-      "maxAdDuration" : 480,
-      "minAdDuration" : 5,
       "name" : "Beats Radio - Nu-Disco",
-      "safetyMargin" : 1.5,
-      "startPadding" : 0.5,
       "streamURL" : "https://stream.klassikradio.de/beats-nudisco/mp3-192/www.klassikradio.de/"
     },
     {
-      "adTitlePatterns" : [
-        "(?i)\\bwerbung\\b"
-      ],
       "artworkURL" : "https://images.ctfassets.net/jkv7j7ridlow/5zsKZQ3dtw4SaGae4CsVjC/5070ca857a4d93f54328c67d2c18a880/KRS_Lounge_920.jpg?w=400&h=400&fit=fill&fm=jpg",
       "bufferCapacity" : 3600,
-      "emptyTitleIsAd" : false,
-      "endPadding" : 0.5,
       "folder" : "Lounge & Chillout Music",
-      "icyNameIsAd" : true,
       "id" : "beats-ambient-lounge",
       "isFavorite" : false,
-      "maxAdDuration" : 480,
-      "minAdDuration" : 5,
       "name" : "Beats Radio - Ambient Lounge",
-      "safetyMargin" : 1.5,
-      "startPadding" : 0.5,
       "streamURL" : "https://stream.klassikradio.de/lounge/mp3-192/www.klassikradio.de/"
     },
     {
-      "adTitlePatterns" : [
-        "(?i)\\bwerbung\\b"
-      ],
       "artworkURL" : "https://images.ctfassets.net/jkv7j7ridlow/2Ob9Gj2TIFfE6pMHJaYQgB/e773e2878ff63715906153c01a3accdd/Plus__Mobil-Banner_Website__18_.png?w=400&h=400&fit=fill&fm=jpg",
       "bufferCapacity" : 3600,
-      "emptyTitleIsAd" : false,
-      "endPadding" : 0.5,
       "folder" : "Lounge & Chillout Music",
-      "icyNameIsAd" : true,
       "id" : "beats-easy-work",
       "isFavorite" : false,
-      "maxAdDuration" : 480,
-      "minAdDuration" : 5,
       "name" : "Beats Radio - Easy Work Lounge",
-      "safetyMargin" : 1.5,
-      "startPadding" : 0.5,
       "streamURL" : "https://stream.klassikradio.de/lounge-beat/mp3-192/www.klassikradio.de/"
     },
     {
-      "adTitlePatterns" : [
-        "(?i)\\bwerbung\\b"
-      ],
       "artworkURL" : "https://images.ctfassets.net/jkv7j7ridlow/4y3gFJRDErocyQmA0FDPN5/92d50e169ca0f5ed67691454fc08b487/Plus__Mobil-Banner_Website__25_.png?w=400&h=400&fit=fill&fm=jpg",
       "bufferCapacity" : 3600,
-      "emptyTitleIsAd" : false,
-      "endPadding" : 0.5,
       "folder" : "Klassische Musik",
-      "icyNameIsAd" : true,
       "id" : "klassikradio-dreams",
       "isFavorite" : false,
-      "maxAdDuration" : 480,
-      "minAdDuration" : 5,
       "name" : "Klassik Radio - Klassik Dreams",
-      "safetyMargin" : 1.5,
-      "startPadding" : 0.5,
       "streamURL" : "https://stream.klassikradio.de/dreams/mp3-192/www.klassikradio.de/"
     },
     {
-      "adTitlePatterns" : [
-        "(?i)\\bwerbung\\b"
-      ],
       "artworkURL" : "https://images.ctfassets.net/jkv7j7ridlow/4ndXD5qZk7gyB9Gn1Dwyei/506f26deb2303d9a02858a0872f51a1b/Plus__Mobil-Banner_Website__28_.png?w=400&h=400&fit=fill&fm=jpg",
       "bufferCapacity" : 3600,
-      "emptyTitleIsAd" : false,
-      "endPadding" : 0.5,
       "folder" : "Klassische Musik",
-      "icyNameIsAd" : true,
       "id" : "klassikradio-mozart",
       "isFavorite" : false,
-      "maxAdDuration" : 480,
-      "minAdDuration" : 5,
       "name" : "Klassik Radio - Best of Mozart",
-      "safetyMargin" : 1.5,
-      "startPadding" : 0.5,
       "streamURL" : "https://stream.klassikradio.de/mozart/mp3-192/www.klassikradio.de/"
     },
     {
-      "adTitlePatterns" : [
-        "(?i)\\bwerbung\\b"
-      ],
       "artworkURL" : "https://images.ctfassets.net/jkv7j7ridlow/bJ2QMMhH0inXPfhGsa8Qy/fad500cb3c245494ac43ca1a1a2f181b/Plus__Mobil-Banner_Website__75_.png?w=400&h=400&fit=fill&fm=jpg",
       "bufferCapacity" : 3600,
-      "emptyTitleIsAd" : false,
-      "endPadding" : 0.5,
       "folder" : "Klassische Musik",
-      "icyNameIsAd" : true,
       "id" : "klassikradio-purebach",
       "isFavorite" : false,
-      "maxAdDuration" : 480,
-      "minAdDuration" : 5,
       "name" : "Klassik Radio - Best of Bach",
-      "safetyMargin" : 1.5,
-      "startPadding" : 0.5,
       "streamURL" : "https://stream.klassikradio.de/purebach/mp3-192/www.klassikradio.de/"
     },
     {
-      "adTitlePatterns" : [
-        "(?i)\\bwerbung\\b"
-      ],
       "artworkURL" : "https://images.ctfassets.net/jkv7j7ridlow/7cDjaojiKs4teCwr9sQ6rO/898f9eac476eb03134030adf6765d0dc/Plus__Mobil-Banner_Website__74_.png?w=400&h=400&fit=fill&fm=jpg",
       "bufferCapacity" : 3600,
-      "emptyTitleIsAd" : false,
-      "endPadding" : 0.5,
       "folder" : "Klassische Musik",
-      "icyNameIsAd" : true,
       "id" : "klassikradio-beethoven",
       "isFavorite" : false,
-      "maxAdDuration" : 480,
-      "minAdDuration" : 5,
       "name" : "Klassik Radio - Best of Beethoven",
-      "safetyMargin" : 1.5,
-      "startPadding" : 0.5,
       "streamURL" : "https://stream.klassikradio.de/beethoven/mp3-192/www.klassikradio.de/"
     },
     {
-      "adTitlePatterns" : [
-        "(?i)\\bwerbung\\b"
-      ],
       "artworkURL" : "https://images.ctfassets.net/jkv7j7ridlow/1gAdPqnDJfAlH2EolOVjKf/cafbea29c6756c5743d04ef88fc0dbe5/Plus__Mobil-Banner_Website__37_.png?w=400&h=400&fit=fill&fm=jpg",
       "bufferCapacity" : 3600,
-      "emptyTitleIsAd" : false,
-      "endPadding" : 0.5,
       "folder" : "Klassische Musik",
-      "icyNameIsAd" : true,
       "id" : "klassikradio-newclassics",
       "isFavorite" : false,
-      "maxAdDuration" : 480,
-      "minAdDuration" : 5,
       "name" : "Klassik Radio - New Classics",
-      "safetyMargin" : 1.5,
-      "startPadding" : 0.5,
       "streamURL" : "https://stream.klassikradio.de/newclassics/mp3-192/www.klassikradio.de/"
     },
     {
-      "adTitlePatterns" : [
-        "(?i)\\bwerbung\\b"
-      ],
       "artworkURL" : "https://images.ctfassets.net/jkv7j7ridlow/2zbYzRdsiENLhJniUVG9Gj/457427ffa1fcf410e763fc5dc9dfbb90/klassik-am-morgen-small-65cf41f9316cb223676110-2.jpg?w=400&h=400&fit=fill&fm=jpg",
       "bufferCapacity" : 3600,
-      "emptyTitleIsAd" : false,
-      "endPadding" : 0.5,
       "folder" : "Klassische Musik",
-      "icyNameIsAd" : true,
       "id" : "klassikradio-klassikammorgen",
       "isFavorite" : false,
-      "maxAdDuration" : 480,
-      "minAdDuration" : 5,
       "name" : "Klassik Radio - Klassik am Morgen",
-      "safetyMargin" : 1.5,
-      "startPadding" : 0.5,
       "streamURL" : "https://stream.klassikradio.de/klassikammorgen/mp3-192/www.klassikradio.de/"
     },
     {
-      "adTitlePatterns" : [
-        "(?i)\\bwerbung\\b"
-      ],
       "artworkURL" : "https://images.ctfassets.net/jkv7j7ridlow/1duurZLmTCFpj43PNb2kOW/5f9a64a1c77cef34140f62e639a5294b/Plus__Mobil-Banner_Website__31_.png?w=400&h=400&fit=fill&fm=jpg",
       "bufferCapacity" : 3600,
-      "emptyTitleIsAd" : false,
-      "endPadding" : 0.5,
       "folder" : "Klassische Musik",
-      "icyNameIsAd" : true,
       "id" : "klassikradio-beruhigend",
       "isFavorite" : false,
-      "maxAdDuration" : 480,
-      "minAdDuration" : 5,
       "name" : "Klassik Radio - Beruhigende Klassik",
-      "safetyMargin" : 1.5,
-      "startPadding" : 0.5,
       "streamURL" : "https://stream.klassikradio.de/beruhigend/mp3-192/www.klassikradio.de/"
     },
     {
-      "adTitlePatterns" : [
-        "(?i)\\bwerbung\\b"
-      ],
       "artworkURL" : "https://images.ctfassets.net/jkv7j7ridlow/2mFOZzWnrsh2k1yp02qZ8M/7d7bd31e2f16a66032494fd84451e4bc/Klavier_Solo_920.jpg?w=400&h=400&fit=fill&fm=jpg",
       "bufferCapacity" : 3600,
-      "emptyTitleIsAd" : false,
-      "endPadding" : 0.5,
       "folder" : "Klassische Musik",
-      "icyNameIsAd" : true,
       "id" : "klassikradio-piano",
       "isFavorite" : false,
-      "maxAdDuration" : 480,
-      "minAdDuration" : 5,
       "name" : "Klassik Radio - Klavier Solo",
-      "safetyMargin" : 1.5,
-      "startPadding" : 0.5,
       "streamURL" : "https://stream.klassikradio.de/piano/mp3-192/www.klassikradio.de/"
     },
     {
-      "adTitlePatterns" : [
-        "(?i)\\bwerbung\\b"
-      ],
       "artworkURL" : "https://images.ctfassets.net/jkv7j7ridlow/6aVP41HU38dI4kkK13Bh4G/1f766523d51c0892fe58f9d9972f6410/Plus__Mobil-Banner_Website__26_.png?w=400&h=400&fit=fill&fm=jpg",
       "bufferCapacity" : 3600,
-      "emptyTitleIsAd" : false,
-      "endPadding" : 0.5,
       "folder" : "Klassische Musik",
-      "icyNameIsAd" : true,
       "id" : "klassikradio-barock",
       "isFavorite" : false,
-      "maxAdDuration" : 480,
-      "minAdDuration" : 5,
       "name" : "Klassik Radio - Barock",
-      "safetyMargin" : 1.5,
-      "startPadding" : 0.5,
       "streamURL" : "https://stream.klassikradio.de/barock/mp3-192/www.klassikradio.de/"
     },
     {
-      "adTitlePatterns" : [
-        "(?i)\\bwerbung\\b"
-      ],
       "artworkURL" : "https://images.ctfassets.net/jkv7j7ridlow/2T73bLWl3pvSb2HSSekWze/83d9a205ff04d015537928dcd169fde8/Gute_Laune_Klassik.jpg?w=400&h=400&fit=fill&fm=jpg",
       "bufferCapacity" : 3600,
-      "emptyTitleIsAd" : false,
-      "endPadding" : 0.5,
       "folder" : "Klassische Musik",
-      "icyNameIsAd" : true,
       "id" : "klassikradio-feelgoodklassik",
       "isFavorite" : false,
-      "maxAdDuration" : 480,
-      "minAdDuration" : 5,
       "name" : "Klassik Radio - Gute Laune Klassik",
-      "safetyMargin" : 1.5,
-      "startPadding" : 0.5,
       "streamURL" : "https://stream.klassikradio.de/feelgoodklassik/mp3-192/www.klassikradio.de/"
     },
     {
-      "adTitlePatterns" : [
-        "(?i)\\bwerbung\\b"
-      ],
       "artworkURL" : "https://images.ctfassets.net/jkv7j7ridlow/4mj7cammQGt7WFQ7iApC27/feb063d0f5ad5c1838d189a58934259b/Best_of_Oper.jpg?w=400&h=400&fit=fill&fm=jpg",
       "bufferCapacity" : 3600,
-      "emptyTitleIsAd" : false,
-      "endPadding" : 0.5,
       "folder" : "Klassische Musik",
-      "icyNameIsAd" : true,
       "id" : "klassikradio-opera",
       "isFavorite" : false,
-      "maxAdDuration" : 480,
-      "minAdDuration" : 5,
       "name" : "Klassik Radio - Best of Oper",
-      "safetyMargin" : 1.5,
-      "startPadding" : 0.5,
       "streamURL" : "https://stream.klassikradio.de/opera/mp3-192/www.klassikradio.de/"
     },
     {
-      "adTitlePatterns" : [
-        "(?i)\\bwerbung\\b"
-      ],
       "artworkURL" : "https://images.ctfassets.net/jkv7j7ridlow/2cmkhRdSAUq6PozGii8Mol/7586c69da597801bd7b4f045c6f6da5e/Plus__Mobil-Banner_Website__12_.png?w=400&h=400&fit=fill&fm=jpg",
       "bufferCapacity" : 3600,
-      "emptyTitleIsAd" : false,
-      "endPadding" : 0.5,
       "folder" : "Klassische Musik",
-      "icyNameIsAd" : true,
       "id" : "klassikradio-pianonewclassics",
       "isFavorite" : false,
-      "maxAdDuration" : 480,
-      "minAdDuration" : 5,
       "name" : "Klassik Radio - Piano Atmospheres",
-      "safetyMargin" : 1.5,
-      "startPadding" : 0.5,
       "streamURL" : "https://stream.klassikradio.de/pianonewclassics/mp3-192/www.klassikradio.de/"
     },
     {
-      "adTitlePatterns" : [
-        "(?i)\\bwerbung\\b"
-      ],
       "artworkURL" : "https://images.ctfassets.net/jkv7j7ridlow/6XxrGIAujYNaD0k39C4aQR/74210389e4519e2b2fc429e15a00bc4a/Klassik_zum_Kochen.jpg?w=400&h=400&fit=fill&fm=jpg",
       "bufferCapacity" : 3600,
-      "emptyTitleIsAd" : false,
-      "endPadding" : 0.5,
       "folder" : "Klassische Musik",
-      "icyNameIsAd" : true,
       "id" : "klassikradio-klassikzumkochen",
       "isFavorite" : false,
-      "maxAdDuration" : 480,
-      "minAdDuration" : 5,
       "name" : "Klassik Radio - Klassik zum Kochen",
-      "safetyMargin" : 1.5,
-      "startPadding" : 0.5,
       "streamURL" : "https://stream.klassikradio.de/klassikzumkochen/mp3-192/www.klassikradio.de/"
     },
     {
-      "adTitlePatterns" : [
-        "(?i)\\bwerbung\\b"
-      ],
       "artworkURL" : "https://images.ctfassets.net/jkv7j7ridlow/7iZqBrNGOIPPQslpJfq0ge/3558c3db837d713a657d0121c5ba483b/Dinner_Klassik_920.jpg?w=400&h=400&fit=fill&fm=jpg",
       "bufferCapacity" : 3600,
-      "emptyTitleIsAd" : false,
-      "endPadding" : 0.5,
       "folder" : "Klassische Musik",
-      "icyNameIsAd" : true,
       "id" : "klassikradio-weinabend",
       "isFavorite" : false,
-      "maxAdDuration" : 480,
-      "minAdDuration" : 5,
       "name" : "Klassik Radio - Dinner Klassik",
-      "safetyMargin" : 1.5,
-      "startPadding" : 0.5,
       "streamURL" : "https://stream.klassikradio.de/weinabend/mp3-192/www.klassikradio.de/"
     },
     {
-      "adTitlePatterns" : [
-        "(?i)\\bwerbung\\b"
-      ],
       "artworkURL" : "https://images.ctfassets.net/jkv7j7ridlow/5F56KCnbj8qtTFg3F7WHIH/4e4608ae3a7c0188ca7123498988676c/Plus__Mobil-Banner_Website__20_.png?w=400&h=400&fit=fill&fm=jpg",
       "bufferCapacity" : 3600,
-      "emptyTitleIsAd" : false,
-      "endPadding" : 0.5,
       "folder" : "Klassische Musik",
-      "icyNameIsAd" : true,
       "id" : "klassikradio-romantik",
       "isFavorite" : false,
-      "maxAdDuration" : 480,
-      "minAdDuration" : 5,
       "name" : "Klassik Radio - Romantischer Abend",
-      "safetyMargin" : 1.5,
-      "startPadding" : 0.5,
       "streamURL" : "https://stream.klassikradio.de/romantik/mp3-192/www.klassikradio.de/"
     },
     {
-      "adTitlePatterns" : [
-        "(?i)\\bwerbung\\b"
-      ],
       "artworkURL" : "https://images.ctfassets.net/jkv7j7ridlow/3ugcI5KKy4BzNxuV4fD8mo/79364343f815346be196a967114acbe1/chormusik-65afa7e1a9989158095662.jpg?w=400&h=400&fit=fill&fm=jpg",
       "bufferCapacity" : 3600,
-      "emptyTitleIsAd" : false,
-      "endPadding" : 0.5,
       "folder" : "Klassische Musik",
-      "icyNameIsAd" : true,
       "id" : "klassikradio-chor",
       "isFavorite" : false,
-      "maxAdDuration" : 480,
-      "minAdDuration" : 5,
       "name" : "Klassik Radio - Best of Chormusik",
-      "safetyMargin" : 1.5,
-      "startPadding" : 0.5,
       "streamURL" : "https://stream.klassikradio.de/chor/mp3-192/www.klassikradio.de/"
     },
     {
-      "adTitlePatterns" : [
-        "(?i)\\bwerbung\\b"
-      ],
       "artworkURL" : "https://images.ctfassets.net/jkv7j7ridlow/7fFLPIopuoUWPJu3zR1bJR/5c725d61ec023e5288180b54ff8f8694/klassik-hits-fuer-kids-small-65b9fd4b4cff9674623630.jpg?w=400&h=400&fit=fill&fm=jpg",
       "bufferCapacity" : 3600,
-      "emptyTitleIsAd" : false,
-      "endPadding" : 0.5,
       "folder" : "Klassische Musik",
-      "icyNameIsAd" : true,
       "id" : "klassikradio-klassikfuerkinder",
       "isFavorite" : false,
-      "maxAdDuration" : 480,
-      "minAdDuration" : 5,
       "name" : "Klassik Radio - Klassik Hits für Kids",
-      "safetyMargin" : 1.5,
-      "startPadding" : 0.5,
       "streamURL" : "https://stream.klassikradio.de/klassikfuerkinder/mp3-192/www.klassikradio.de/"
     },
     {
-      "adTitlePatterns" : [
-        "(?i)\\bwerbung\\b"
-      ],
       "artworkURL" : "https://images.ctfassets.net/jkv7j7ridlow/3ORbIVFKEfWYCrAqAQH8ni/244147eeeb9ae0a7a618e65c5cdce4e5/Plus__Mobil-Banner_Website__21_.png?w=400&h=400&fit=fill&fm=jpg",
       "bufferCapacity" : 3600,
-      "emptyTitleIsAd" : false,
-      "endPadding" : 0.5,
       "folder" : "Soundtracks Filme, Serien & Games",
-      "icyNameIsAd" : true,
       "id" : "klassikradio-moviedreams",
       "isFavorite" : false,
-      "maxAdDuration" : 480,
-      "minAdDuration" : 5,
       "name" : "Klassik Radio - Movie Dreams",
-      "safetyMargin" : 1.5,
-      "startPadding" : 0.5,
       "streamURL" : "https://stream.klassikradio.de/moviedreams/mp3-192/www.klassikradio.de/"
     },
     {
-      "adTitlePatterns" : [
-        "(?i)\\bwerbung\\b"
-      ],
       "artworkURL" : "https://images.ctfassets.net/jkv7j7ridlow/4TUVLUqenhb5h1DM7FTfdA/5a2ef2f726185d204c03a93517d90eb3/Movie_Heroes.jpg?w=400&h=400&fit=fill&fm=jpg",
       "bufferCapacity" : 3600,
-      "emptyTitleIsAd" : false,
-      "endPadding" : 0.5,
       "folder" : "Soundtracks Filme, Serien & Games",
-      "icyNameIsAd" : true,
       "id" : "klassikradio-movieheroes",
       "isFavorite" : false,
-      "maxAdDuration" : 480,
-      "minAdDuration" : 5,
       "name" : "Klassik Radio - Movie Heroes",
-      "safetyMargin" : 1.5,
-      "startPadding" : 0.5,
       "streamURL" : "https://stream.klassikradio.de/movieheroes/mp3-192/www.klassikradio.de/"
     },
     {
-      "adTitlePatterns" : [
-        "(?i)\\bwerbung\\b"
-      ],
       "artworkURL" : "https://images.ctfassets.net/jkv7j7ridlow/67FV7RSM9aVy2nHgZxomYs/8b01cb0b55cd441d707ccc41a239669f/Plus__Mobil-Banner_Website__39_.png?w=400&h=400&fit=fill&fm=jpg",
       "bufferCapacity" : 3600,
-      "emptyTitleIsAd" : false,
-      "endPadding" : 0.5,
       "folder" : "Soundtracks Filme, Serien & Games",
-      "icyNameIsAd" : true,
       "id" : "klassikradio-filmklassiker",
       "isFavorite" : false,
-      "maxAdDuration" : 480,
-      "minAdDuration" : 5,
       "name" : "Klassik Radio - Filmmusik Klassiker",
-      "safetyMargin" : 1.5,
-      "startPadding" : 0.5,
       "streamURL" : "https://stream.klassikradio.de/filmklassiker/mp3-192/www.klassikradio.de/",
       "titleDelays" : [
         8
       ]
     },
     {
-      "adTitlePatterns" : [
-        "(?i)\\bwerbung\\b"
-      ],
       "artworkURL" : "https://images.ctfassets.net/jkv7j7ridlow/hgSSKRbkC7GyeIPJFiWtR/8553de5c4c8ffe183b2199c3cf928356/Plus__Mobil-Banner_Website__16_.png?w=400&h=400&fit=fill&fm=jpg",
       "bufferCapacity" : 3600,
-      "emptyTitleIsAd" : false,
-      "endPadding" : 0.5,
       "folder" : "Lounge & Chillout Music",
-      "icyNameIsAd" : true,
       "id" : "beats-chillout-beats",
       "isFavorite" : false,
-      "maxAdDuration" : 480,
-      "minAdDuration" : 5,
       "name" : "Beats Radio - Chillout Beats",
-      "safetyMargin" : 1.5,
-      "startPadding" : 0.5,
       "streamURL" : "https://klassikr.streamabc.net/klr-chilloutbeats-aac-128-5665488"
     },
     {
-      "adTitlePatterns" : [
-        "(?i)\\bwerbung\\b"
-      ],
       "artworkURL" : "https://images.ctfassets.net/jkv7j7ridlow/2hAiJrYLfrejMIATgffWdi/98ca29232a05bca62b3b7f49d44e2bfe/Smooth_Jazz.jpg?w=400&h=400&fit=fill&fm=jpg",
       "bufferCapacity" : 3600,
-      "emptyTitleIsAd" : false,
-      "endPadding" : 0.5,
       "folder" : "Jazz",
-      "icyNameIsAd" : true,
       "id" : "klassikradio-smooth",
       "isFavorite" : false,
-      "maxAdDuration" : 480,
-      "minAdDuration" : 5,
       "name" : "Klassik Radio - Smooth Jazz",
-      "safetyMargin" : 1.5,
-      "startPadding" : 0.5,
       "streamURL" : "https://stream.klassikradio.de/smooth/mp3-192/www.klassikradio.de/"
     },
     {
-      "adTitlePatterns" : [
-        "(?i)\\bwerbung\\b"
-      ],
       "artworkURL" : "https://images.ctfassets.net/jkv7j7ridlow/17I9nKxJ36gXZPyma4MjDc/9364d4b6a048eb2215fca79dddb97322/Dinner_Jazz.jpg?w=400&h=400&fit=fill&fm=jpg",
       "bufferCapacity" : 3600,
-      "emptyTitleIsAd" : false,
-      "endPadding" : 0.5,
       "folder" : "Jazz",
-      "icyNameIsAd" : true,
       "id" : "klassikradio-dinnerjazz",
       "isFavorite" : false,
-      "maxAdDuration" : 480,
-      "minAdDuration" : 5,
       "name" : "Klassik Radio - Dinner Jazz",
-      "safetyMargin" : 1.5,
-      "startPadding" : 0.5,
       "streamURL" : "https://stream.klassikradio.de/dinnerjazz/mp3-192/www.klassikradio.de/"
     },
     {
-      "adTitlePatterns" : [
-        "(?i)\\bwerbung\\b"
-      ],
       "artworkURL" : "https://images.ctfassets.net/jkv7j7ridlow/36bNKMiVIuxYxkexeyjJmH/c0fd31d22afc39d3e8e1fbcd58b431d2/Plus__Mobil-Banner_Website__22_.png?w=400&h=400&fit=fill&fm=jpg",
       "bufferCapacity" : 3600,
-      "emptyTitleIsAd" : false,
-      "endPadding" : 0.5,
       "folder" : "Mentale Gesundheit",
-      "icyNameIsAd" : true,
       "id" : "klassikradio-relax",
       "isFavorite" : false,
-      "maxAdDuration" : 480,
-      "minAdDuration" : 5,
       "name" : "Klassik Radio - Easy Relax",
-      "safetyMargin" : 1.5,
-      "startPadding" : 0.5,
       "streamURL" : "https://stream.klassikradio.de/relax/mp3-192/www.klassikradio.de/"
     },
     {
-      "adTitlePatterns" : [
-        "(?i)\\bwerbung\\b"
-      ],
       "artworkURL" : "https://images.ctfassets.net/jkv7j7ridlow/4JEx4DkuXf9loUn6y6IGGN/325f364f4f960746718690d209ac357e/Healing_Spirits.jpg?w=400&h=400&fit=fill&fm=jpg",
       "bufferCapacity" : 3600,
-      "emptyTitleIsAd" : false,
-      "endPadding" : 0.5,
       "folder" : "Mentale Gesundheit",
-      "icyNameIsAd" : true,
       "id" : "klassikradio-healing",
       "isFavorite" : false,
-      "maxAdDuration" : 480,
-      "minAdDuration" : 5,
       "name" : "Klassik Radio - Healing Spirits",
-      "safetyMargin" : 1.5,
-      "startPadding" : 0.5,
       "streamURL" : "https://stream.klassikradio.de/healing/mp3-192/www.klassikradio.de/"
     },
     {
-      "adTitlePatterns" : [
-        "(?i)\\bwerbung\\b"
-      ],
       "artworkURL" : "https://images.ctfassets.net/jkv7j7ridlow/neP4vcRVmEEvYtvAhq5mH/b69ff4abd3a8d4535bc61b91bb003e28/Plus__Mobil-Banner_Website__38_.png?w=400&h=400&fit=fill&fm=jpg",
       "bufferCapacity" : 3600,
-      "emptyTitleIsAd" : false,
-      "endPadding" : 0.5,
       "folder" : "Mentale Gesundheit",
-      "icyNameIsAd" : true,
       "id" : "klassikradio-yoga",
       "isFavorite" : false,
-      "maxAdDuration" : 480,
-      "minAdDuration" : 5,
       "name" : "Klassik Radio - Yoga",
-      "safetyMargin" : 1.5,
-      "startPadding" : 0.5,
       "streamURL" : "https://stream.klassikradio.de/yoga/mp3-192/www.klassikradio.de/"
     },
     {
-      "adTitlePatterns" : [
-        "(?i)\\bwerbung\\b"
-      ],
       "artworkURL" : "https://images.ctfassets.net/jkv7j7ridlow/5ugBs0PK3V7PGSMwtTq0sG/45e730c7dd9afed195f3b3be018e1113/Meditation.jpg?w=400&h=400&fit=fill&fm=jpg",
       "bufferCapacity" : 3600,
-      "emptyTitleIsAd" : false,
-      "endPadding" : 0.5,
       "folder" : "Mentale Gesundheit",
-      "icyNameIsAd" : true,
       "id" : "klassikradio-meditation",
       "isFavorite" : false,
-      "maxAdDuration" : 480,
-      "minAdDuration" : 5,
       "name" : "Klassik Radio - Meditation",
-      "safetyMargin" : 1.5,
-      "startPadding" : 0.5,
       "streamURL" : "https://stream.klassikradio.de/meditation/mp3-192/www.klassikradio.de/"
     },
     {
-      "adTitlePatterns" : [
-        "(?i)\\bwerbung\\b"
-      ],
       "artworkURL" : "https://images.ctfassets.net/jkv7j7ridlow/4Nwy62xK0vGb99P2f90dhE/cc003e58e63a8f013cf56d4cc2353cc1/Plus__Mobil-Banner_Website__30_.png?w=400&h=400&fit=fill&fm=jpg",
       "bufferCapacity" : 3600,
-      "emptyTitleIsAd" : false,
-      "endPadding" : 0.5,
       "folder" : "Weltmusik und Crossover",
-      "icyNameIsAd" : true,
       "id" : "klassikradio-brazil",
       "isFavorite" : false,
-      "maxAdDuration" : 480,
-      "minAdDuration" : 5,
       "name" : "Klassik Radio - Brazil",
-      "safetyMargin" : 1.5,
-      "startPadding" : 0.5,
       "streamURL" : "https://stream.klassikradio.de/brazil/mp3-192/www.klassikradio.de/"
     },
     {
-      "adTitlePatterns" : [
-        "(?i)\\bwerbung\\b"
-      ],
       "artworkURL" : "https://images.ctfassets.net/jkv7j7ridlow/2wxnT2c5wVkR0GbUiu80Wt/ad345041d1473ef2ce70d6f7b3586048/Plus_Mobil-Banner_Website_-_2026-10-20T143604.204.png?w=400&h=400&fit=fill&fm=jpg",
       "bufferCapacity" : 3600,
-      "emptyTitleIsAd" : false,
-      "endPadding" : 0.5,
       "folder" : "Weltmusik und Crossover",
-      "icyNameIsAd" : true,
       "id" : "klassikradio-musical",
       "isFavorite" : false,
-      "maxAdDuration" : 480,
-      "minAdDuration" : 5,
       "name" : "Klassik Radio - Best of Musical",
-      "safetyMargin" : 1.5,
-      "startPadding" : 0.5,
       "streamURL" : "https://stream.klassikradio.de/musical/mp3-192/www.klassikradio.de/"
     },
     {
-      "adTitlePatterns" : [
-        "(?i)\\bwerbung\\b"
-      ],
       "artworkURL" : "https://images.ctfassets.net/jkv7j7ridlow/5Cz1YsnRsGSJqlnK5VkkVH/e8dde2f4bd0d2c1f1c3796d4b7a3b34b/rock-meets-classic-659c16486a51c208668862.jpg?w=400&h=400&fit=fill&fm=jpg",
       "bufferCapacity" : 3600,
-      "emptyTitleIsAd" : false,
-      "endPadding" : 0.5,
       "folder" : "Weltmusik und Crossover",
-      "icyNameIsAd" : true,
       "id" : "klassikradio-rockclassic",
       "isFavorite" : false,
-      "maxAdDuration" : 480,
-      "minAdDuration" : 5,
       "name" : "Klassik Radio - Rock meets Classic",
-      "safetyMargin" : 1.5,
-      "startPadding" : 0.5,
       "streamURL" : "https://stream.klassikradio.de/rockclassic/mp3-192/www.klassikradio.de/"
     },
     {
-      "adTitlePatterns" : [
-        "(?i)\\bwerbung\\b"
-      ],
       "artworkURL" : "https://images.ctfassets.net/jkv7j7ridlow/7cWKZepqeS5BLdLOVsIOXG/b4bd108f07d9e23ec092077dd3fdc0d5/Rock_Classics.jpg?w=400&h=400&fit=fill&fm=jpg",
       "bufferCapacity" : 3600,
-      "emptyTitleIsAd" : false,
-      "endPadding" : 0.5,
       "folder" : "Weltmusik und Crossover",
-      "icyNameIsAd" : true,
       "id" : "klassikradio-klassikrock",
       "isFavorite" : false,
-      "maxAdDuration" : 480,
-      "minAdDuration" : 5,
       "name" : "Klassik Radio - Rock Classics",
-      "safetyMargin" : 1.5,
-      "startPadding" : 0.5,
       "streamURL" : "https://stream.klassikradio.de/klassikrock/mp3-192/www.klassikradio.de/"
     }
   ]

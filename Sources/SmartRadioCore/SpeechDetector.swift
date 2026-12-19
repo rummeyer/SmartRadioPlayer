@@ -28,6 +28,30 @@ public final class SpeechDetector: @unchecked Sendable {
         /// lag „speech“ in Messungen höchstens bei 0,64. Geht es so hoch, war auch „singing“ hoch (0,61 bei 0,68),
         /// in Werbung dagegen blieb es unter 0,36.
         public var isSpeech: Bool { (speech >= 0.6 || (speech >= 0.5 && music < 0.5)) && speech - vocals >= 0.3 }
+        /// Für sich allein könnte das auch Gesang sein; direkt an klarer Sprache ist es Lachen, Rufen oder ein gesungener
+        /// Jingle (gemessen: Sprache 0,82 bei Gesang 0,70 mitten in einer Moderation).
+        var mayBeSpeech: Bool { isSpeech || (speech >= 0.6 && speech > vocals) }
+        /// Ein halber Satz am Anfang oder Ende einer Ansage. Zählt nur direkt neben erkannter Sprache.
+        var isFaintSpeech: Bool { speech >= 0.35 && speech - vocals >= 0.2 }
+    }
+
+    /// Fenster, die zusammen ein Stück Sprache ergeben können.
+    struct Passage {
+        var windows: [Window]
+        var range: ClosedRange<Double> { windows[0].start...windows[windows.count - 1].end }
+        /// Deutlich mehr Sprache als Gesang. Gemessen auf zehn Sendern: Ansagen, Moderation und Werbung fast immer über 0,52,
+        /// gerappte und gesungene Stellen von 6 bis 15 s, die nach Sprache klangen, höchstens 0,45.
+        private var isClear: Bool { windows.reduce(0) { $0 + $1.speech - $1.vocals } >= 0.5 * Double(windows.count) }
+        /// Mindestens 9 s von der ersten bis zur letzten klaren Sprache.
+        var isLong: Bool {
+            guard let first = windows.first(where: \.isSpeech), let last = windows.last(where: \.isSpeech) else { return false }
+            return last.end - first.start >= 9 && isClear
+        }
+        /// Kurze Ansage zwischen zwei Songs („This is Beats Radio“).
+        var isShortTalk: Bool {
+            windows.count(where: \.isSpeech) >= 2 && isClear && SpeechDetector.isCertain(windows, in: range)
+        }
+        var counts: Bool { isLong || isShortTalk }
     }
 
     public static let windowDuration = 3.0
@@ -106,28 +130,37 @@ public final class SpeechDetector: @unchecked Sendable {
         return ((first - boundary <= 5 ? boundary : first)...last, open)
     }
 
-    /// Zusammenhängende Sprachabschnitte: kurze Musikfetzen (Jingle-Akzente) bis `bridge` Sekunden
-    /// werden überbrückt, Abschnitte unter `minDuration` verworfen. Ein Abschnitt, der bis ans Ende
-    /// der Fenster reicht, ist noch nicht abgeschlossen und wird nicht geliefert.
-    public static func speechRuns(_ windows: [Window], minDuration: Double = 9, bridge: Double = 3.5)
-        -> (runs: [ClosedRange<Double>], pendingStart: Double?) {
-        var runs: [ClosedRange<Double>] = []
-        var start: Double?
-        var lastSpeechEnd: Double?
-        for w in windows.sorted(by: { $0.start < $1.start }) {
-            if w.isSpeech {
-                if start == nil { start = w.start }
-                lastSpeechEnd = w.end
-            } else if let s = start, let e = lastSpeechEnd, w.end - e > bridge {
-                if e - s >= minDuration { runs.append(s...e) }
-                start = nil
-                lastSpeechEnd = nil
+    /// Zusammenhängende Sprachabschnitte: Musikfetzen von einem Fenster (Jingle-Akzente) werden überbrückt. Ein Abschnitt,
+    /// der bis ans Ende der Fenster reicht, ist noch nicht abgeschlossen: Er kommt in `pending`, sobald er lang genug ist.
+    /// `openSince`: Ab hier müssen die Fenster aufgehoben werden.
+    public static func speechRuns(_ windows: [Window])
+        -> (runs: [ClosedRange<Double>], pending: ClosedRange<Double>?, openSince: Double?) {
+        let windows = windows.sorted { $0.start < $1.start }
+        var passages: [Passage] = []
+        for w in windows where w.mayBeSpeech {
+            if let last = passages.last, w.start - last.range.upperBound <= bridge {
+                passages[passages.count - 1].windows.append(w)
+            } else {
+                passages.append(Passage(windows: [w]))
             }
         }
-        if let s = start, let e = lastSpeechEnd, let last = windows.map(\.end).max(), last - e > bridge {
-            if e - s >= minDuration { runs.append(s...e) }
-            return (runs, nil)
+        let openSince = passages.last.flatMap { last in
+            windows[windows.count - 1].end - last.range.upperBound <= bridge ? last.range.lowerBound : nil
         }
-        return (runs, start)
+        var runs: [ClosedRange<Double>] = []
+        for passage in passages where passage.counts {
+            var (start, end) = (passage.range.lowerBound, passage.range.upperBound)
+            if let before = windows.last(where: { $0.start < start }), before.isFaintSpeech, start - before.end < 0.5,
+               before.start >= runs.last?.upperBound ?? 0 { start = before.start }
+            if let after = windows.first(where: { $0.start > passage.windows.last!.start }), after.isFaintSpeech,
+               after.start - end < 0.5 { end = after.end }
+            runs.append(start...end)
+        }
+        guard let openSince else { return (runs, nil, nil) }
+        let last = passages.last?.counts == true ? runs.popLast() : nil
+        // Das Fenster davor kann noch dazugehören.
+        return (runs, passages.last?.isLong == true ? last : nil, openSince - windowDuration)
     }
+
+    private static let bridge = 3.5
 }
