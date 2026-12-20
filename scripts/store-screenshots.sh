@@ -12,7 +12,7 @@ BUNDLE_ID=com.rummeyer.SmartRadioPlayer
 ART="$ROOT/build/demo-art"
 cd "$ROOT/iOS"
 xcodegen generate --quiet
-swift "$ROOT/scripts/demo-art.swift" "$ART"
+for lang in de en; do swift "$ROOT/scripts/demo-art.swift" "$ART/$lang" $lang; done
 xcrun simctl bootstatus "$DEVICE" -b >/dev/null
 xcodebuild -project SmartRadioPlayer-iOS.xcodeproj -scheme SmartRadioPlayer-iOS -configuration Debug \
   -destination "platform=iOS Simulator,name=$DEVICE" -derivedDataPath "$ROOT/build/ios-sim" build -quiet
@@ -22,7 +22,7 @@ shoot() {
   local lang=$1 name=$2; shift 2
   mkdir -p "$ROOT/appstore/screenshots/$lang$SUB"
   xcrun simctl launch --terminate-running-process "$DEVICE" $BUNDLE_ID -AppleLanguages "($lang)" -AppleLocale "${lang}_$([ $lang = de ] && echo DE || echo US)" \
-    -demoArtwork "$ART" "$@" >/dev/null
+    -demoArtwork "$ART/$lang" "$@" >/dev/null
   sleep 6
   xcrun simctl io "$DEVICE" screenshot --mask=ignored "$ROOT/build/shot.png" 2>/dev/null
   # Apple nimmt keine Bilder mit Alphakanal: über JPEG ohne Verlust an sichtbarer Qualität.

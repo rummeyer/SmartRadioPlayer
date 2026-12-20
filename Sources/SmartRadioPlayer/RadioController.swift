@@ -1508,8 +1508,18 @@ final class RadioController: ObservableObject {
     /// Der automatische Start wartet noch auf die eingestellte Pufferzeit.
     var isLaunchWaiting: Bool { isAutostarting && playWhenReady }
 
-    /// Im Hintergrund lässt iOS die App nicht so lange puffern, wie eingestellt ist. Der automatische Start beginnt dann
-    /// nicht früher, sondern beim nächsten Öffnen von vorn. Falsch, wenn gar keiner wartet.
+    /// Im Hintergrund lässt iOS die App nicht so lange puffern, wie eingestellt ist; nur wer spielt, darf weiterladen.
+    /// Soll der letzte Sender beim Start spielen, beginnt er dort deshalb schon nach `minimumBuffer`.
+    var startsEarlyInBackground: Bool {
+        isLaunchWaiting && (UserDefaults.standard.object(forKey: SettingsKey.playOnLaunch) as? Bool ?? true)
+    }
+
+    func startEarlyInBackground() {
+        if startsEarlyInBackground, hasMinimumBuffer { play() }
+    }
+
+    /// Der automatische Start kann im Hintergrund nicht beginnen: Er wartet beim nächsten Öffnen von vorn.
+    /// Falsch, wenn gar keiner wartet.
     func cancelWaitingLaunch() -> Bool {
         guard isLaunchWaiting else { return false }
         playWhenReady = false
@@ -2077,6 +2087,8 @@ extension RadioController {
                     demo("s3", german ? "Radio Morgentau" : "Radio Morningdew", favorite: true),
                     demo("s4", german ? "Kaktus & Klavier" : "Cactus & Keys"),
                     demo("s5", german ? "Papiermond" : "Papermoon Radio", favorite: true),
+                    demo("s9", german ? "Polarfuchs" : "Arctic Fox FM"), demo("s10", german ? "Tintenfisch Beats" : "Octobeat"),
+                    demo("s11", german ? "Wolkenkiosk" : "Cloud Kiosk"), demo("s12", german ? "Zitronen-Lounge" : "Lemon Lounge"),
                     demo("s6", "Station 6", folder: quiet), demo("s7", "Station 7", folder: quiet),
                     demo("s8", "Station 8", folder: evening)]
         station = stations[0]
@@ -2099,6 +2111,9 @@ extension RadioController {
         }
         let times = engine.snapshot().titleEvents.map(\.time)
         engine.addSpeechSegment(start: times[4] + 2, end: times[4] + 31)
+        for (i, song) in songs.enumerated() where song.artist.isEmpty {
+            engine.addSpeechSegment(start: times[i], end: i + 1 < times.count ? times[i + 1] : times[i] + song.length)
+        }
         // Bis in den siebten Song spielen und dabei wirklich überspringen.
         engine.startPlayback(delay: engine.snapshot().liveTime)
         while let now = engine.snapshot().playTime, now < times[5] + 74 { _ = engine.nextFrames(maxBytes: .max, maxPackets: 200) }

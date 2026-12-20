@@ -11,7 +11,7 @@ final class AudioSupport {
     private var cancellables: Set<AnyCancellable> = []
     private var nowPlaying: NowPlayingCenter?
     private var sessionActive = false
-    private var idleLimit = IdleStreamLimit(limit: 20)
+    private var idleLimit = IdleStreamLimit(limit: 30)
     private var backgroundTask = UIBackgroundTaskIdentifier.invalid
     /// Der Stream wurde vom Zeitlimit angehalten (nicht von Hand): beim Öffnen der App läuft er wieder an.
     private var stoppedByLimit = false
@@ -54,8 +54,8 @@ final class AudioSupport {
         try? AVAudioSession.sharedInstance().setActive(true)
     }
 
-    /// Pausiert im Hintergrund läuft der Stream nur noch kurz weiter (damit eine kleine Pause nichts kostet).
-    /// Die Zeit dafür gibt iOS als Hintergrundaufgabe, höchstens etwa 30 s; danach hält es die App an.
+    /// Pausiert im Hintergrund läuft der Stream nur noch kurz weiter (damit eine kleine Pause nichts kostet): 30 s.
+    /// Länger gibt iOS auch als Hintergrundaufgabe nicht; endet sie früher, ruft es `stopIdling` auf.
     private func enforceIdleLimit() {
         let inBackground = UIApplication.shared.applicationState == .background
         if !radio.isStreamingPaused { stoppedByLimit = false }
@@ -63,6 +63,7 @@ final class AudioSupport {
             stoppedByLimit = false
             radio.resumeStreaming()
         }
+        if inBackground { radio.startEarlyInBackground() }
         let idle = inBackground && radio.hasStation && !radio.isPlaying && !radio.isStreamingPaused
         if idle { beginBackgroundTask() }
         if idleLimit.isExceeded(idle: idle) {
@@ -72,10 +73,12 @@ final class AudioSupport {
         }
     }
 
-    /// Wartet eine von Hand gestartete Wiedergabe noch auf den Puffer, beginnt sie jetzt; sonst endet der Stream.
+    /// Wartet eine Wiedergabe noch auf den Puffer, beginnt sie jetzt; sonst endet der Stream.
     private func stopIdling() {
         // Spielt sie inzwischen, ist nichts zu beenden.
-        if !radio.isPlaying, radio.cancelWaitingLaunch() {
+        if radio.startsEarlyInBackground, radio.playWithoutWaiting() {
+            // Der automatische Start beginnt mit dem, was da ist.
+        } else if !radio.isPlaying, radio.cancelWaitingLaunch() {
             stoppedByLimit = true
         } else if !radio.isPlaying, !(radio.isPlayingOrWaiting && radio.playWithoutWaiting()) {
             radio.pause()
