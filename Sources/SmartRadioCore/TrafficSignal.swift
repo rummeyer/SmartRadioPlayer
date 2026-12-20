@@ -23,20 +23,8 @@ public struct TrafficSignal: Equatable, Sendable {
     /// Vollständige Signale in diesen Frames. `startTime` ist die Streamzeit des ersten.
     public static func find(in frames: [AudioFrame], startTime: Double) throws -> [TrafficSignal] {
         guard !frames.isEmpty else { return [] }
-        return try frames.withTemporaryFile { url in
-            let file = try AVAudioFile(forReading: url)
-            guard let buffer = AVAudioPCMBuffer(pcmFormat: file.processingFormat, frameCapacity: 1 << 16) else { return [] }
-            var samples: [Float] = []
-            samples.reserveCapacity(Int(file.length))
-            while file.framePosition < file.length {
-                try file.read(into: buffer)
-                guard buffer.frameLength > 0, let channels = buffer.floatChannelData else { break }
-                for i in 0..<Int(buffer.frameLength) {
-                    samples.append((0..<Int(file.processingFormat.channelCount)).reduce(0) { $0 + channels[$1][i] })
-                }
-            }
-            return find(in: samples, sampleRate: file.processingFormat.sampleRate, startTime: startTime)
-        }
+        let (samples, sampleRate) = try frames.decoded()
+        return find(in: samples, sampleRate: sampleRate, startTime: startTime)
     }
 
     static func find(in samples: [Float], sampleRate: Double, startTime: Double) -> [TrafficSignal] {
@@ -104,5 +92,26 @@ extension [AudioFrame] {
         try data.write(to: url)
         defer { try? FileManager.default.removeItem(at: url) }
         return try body(url)
+    }
+
+    /// Alle Abtastwerte, die Kanäle zusammengezählt.
+    func decoded() throws -> (samples: [Float], sampleRate: Double) {
+        try withTemporaryFile { try Self.decode($0) }
+    }
+
+    static func decode(_ url: URL) throws -> (samples: [Float], sampleRate: Double) {
+        let file = try AVAudioFile(forReading: url)
+        let format = file.processingFormat
+        guard let buffer = AVAudioPCMBuffer(pcmFormat: format, frameCapacity: 1 << 16) else { return ([], format.sampleRate) }
+        var samples: [Float] = []
+        samples.reserveCapacity(Int(file.length))
+        while file.framePosition < file.length {
+            try file.read(into: buffer)
+            guard buffer.frameLength > 0, let channels = buffer.floatChannelData else { break }
+            for i in 0..<Int(buffer.frameLength) {
+                samples.append((0..<Int(format.channelCount)).reduce(0) { $0 + channels[$1][i] })
+            }
+        }
+        return (samples, format.sampleRate)
     }
 }

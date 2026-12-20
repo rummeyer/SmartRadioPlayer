@@ -50,14 +50,17 @@ final class SoundTests: XCTestCase {
             try run("/usr/bin/say", ["-v", voice, "-o", spoken.path, text])
             let frames = try frames(of: spoken)
             let length = frames.reduce(0) { $0 + $1.duration }
-            let windows = try SpeechDetector().classify(frames: frames, startTime: 100)
-            XCTAssertGreaterThanOrEqual(windows.count, 3, voice)
-            XCTAssertEqual(windows.first?.start ?? 0, 100, accuracy: 0.1)
-            XCTAssertTrue(SpeechDetector.isTalk(windows), voice)
-            var timeline = SpeechTimeline()
-            let section = try XCTUnwrap(timeline.add(windows, signals: [], until: 100 + length).first, voice)
-            XCTAssertEqual(section.range.lowerBound, 100, accuracy: 0.1)
-            XCTAssertTrue(section.isCertain, voice)
+            // Mit Apples Erkennung und mit dem eigenen Netz, das im Hintergrund einspringt.
+            for windows in try [SpeechDetector().classify(frames: frames, startTime: 100),
+                                SpeechDetector(appleIsBlocked: true).classify(frames: frames, startTime: 100)] {
+                XCTAssertGreaterThanOrEqual(windows.count, 3, voice)
+                XCTAssertEqual(windows.first?.start ?? 0, 100, accuracy: 0.1)
+                XCTAssertTrue(SpeechDetector.isTalk(windows), voice)
+                var timeline = SpeechTimeline()
+                let section = try XCTUnwrap(timeline.add(windows, signals: [], until: 100 + length).first, voice)
+                XCTAssertEqual(section.range.lowerBound, 100, accuracy: 0.1)
+                XCTAssertTrue(section.isCertain, voice)
+            }
         }
     }
 
@@ -68,9 +71,10 @@ final class SoundTests: XCTestCase {
             let beat = t.truncatingRemainder(dividingBy: 0.5)
             return chords[Int(t / 2) % 4].reduce(0) { $0 + 0.12 * exp(-3 * beat) * (sin(2 * .pi * $1 * t) + 0.4 * sin(4 * .pi * $1 * t)) }
         })
-        let windows = try SpeechDetector().classify(frames: frames, startTime: 0)
-        XCTAssertFalse(windows.isEmpty)
-        XCTAssertTrue(SpeechDetector.speechRuns(windows).runs.isEmpty)
+        for windows in try [SpeechDetector().classify(frames: frames, startTime: 0), SpeechDetector(appleIsBlocked: true).classify(frames: frames, startTime: 0)] {
+            XCTAssertFalse(windows.isEmpty)
+            XCTAssertTrue(SpeechDetector.speechRuns(windows).runs.isEmpty)
+        }
         XCTAssertTrue(try TrafficSignal.find(in: frames, startTime: 0).isEmpty)
     }
 
@@ -84,6 +88,32 @@ final class SoundTests: XCTestCase {
         let announcement = try XCTUnwrap(TrafficSignal.announcements(found).first)
         XCTAssertEqual(announcement.lowerBound, 53, accuracy: 0.2)
         XCTAssertEqual(announcement.upperBound, 61.6, accuracy: 0.2)
+    }
+
+    func testOwnNetStepsInWhenAppleIsBlocked() throws {
+        let frames = try frames(of: write(60) { 0.3 * sin(2 * .pi * 440 * $0) })
+        XCTAssertFalse(try SpeechDetector().analyze(frames: frames, startTime: 0).usedOwnNet)
+        let start = Date()
+        let analysis = try SpeechDetector(appleIsBlocked: true).analyze(frames: frames, startTime: 0)
+        print("60 s Ton in", Date().timeIntervalSince(start), "s")
+        XCTAssertTrue(analysis.usedOwnNet)
+        XCTAssertEqual(analysis.windows.count, 20, accuracy: 1)
+    }
+
+    func testDisagreementsAreReported() {
+        func windows(_ speech: [Double]) -> [SpeechDetector.Window] {
+            speech.enumerated().map { .init(start: Double($0) * 3, duration: 3, speech: $1, music: 0.1) }
+        }
+        XCTAssertTrue(SpeechDetector.disagreements(apple: windows([0.9, 0.9, 0.1]), own: windows([0.9, 0.1, 0.1])).isEmpty)
+        XCTAssertEqual(SpeechDetector.disagreements(apple: windows([0.1, 0.9, 0.9]), own: windows([0.1, 0.2, 0.2])),
+                       ["Spracherkennung uneinig 3–9: Apple 0.90/0.10/0.00, eigene 0.20/0.10/0.00"])
+    }
+
+    /// Ohne gültige Gewichte gäbe es im Hintergrund keine Erkennung.
+    func testPackedWeights() {
+        XCTAssertNil(SpeechNet(packed: Data()))
+        XCTAssertNil(SpeechNet(packed: Data(count: 100)))
+        XCTAssertEqual(SpeechNet.standard.classify([Float](repeating: 0, count: SpeechNet.steps * SpeechNet.bands)[...]).count, 3)
     }
 
     func testNothingToAnalyze() throws {

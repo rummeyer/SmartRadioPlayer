@@ -165,6 +165,7 @@ final class RadioController: ObservableObject {
     private let speechDetector = SpeechDetector()
     private var speech = SpeechTimeline()
     private var speechBusy = false
+    private var speechUsesOwnNet = false
     /// Songanfänge, die nur aus dem Ende des vorigen Songs folgen: Dort kann noch Moderation oder Werbung kommen.
     private var assumedStarts: Set<Double> = []
     /// Wechselt mit jedem neuen Puffer (Senderwechsel, Neustart) – Streamzeiten gelten nur innerhalb einer Sitzung.
@@ -1671,17 +1672,28 @@ final class RadioController: ObservableObject {
         let engine = engine
         let run = analysisRun
         Task.detached(priority: .utility) { [weak self] in
-            let windows = (try? detector.classify(frames: frames, startTime: from)) ?? []
+            let analysis = try? detector.analyze(frames: frames, startTime: from)
             let signals = (try? TrafficSignal.find(in: signalFrames, startTime: signalsFrom)) ?? []
             await MainActor.run {
                 guard let self, self.analysisRun == run else { return }
                 self.speechBusy = false
-                for section in self.speech.add(windows, signals: signals, until: to) {
+                if let analysis { self.logSpeech(analysis, at: from) }
+                for section in self.speech.add(analysis?.windows ?? [], signals: signals, until: to) {
                     engine.addSpeechSegment(start: section.range.lowerBound, end: section.range.upperBound,
                                             ongoing: section.isOngoing, certain: section.isCertain)
                 }
             }
         }
+    }
+
+    /// Nur ins Protokoll: In der Ereignisliste wäre das für niemanden von Interesse.
+    private func logSpeech(_ analysis: SpeechDetector.Analysis, at time: Double) {
+        var notes = analysis.disagreements
+        if analysis.usedOwnNet != speechUsesOwnNet {
+            speechUsesOwnNet = analysis.usedOwnNet
+            notes.append(speechUsesOwnNet ? "Spracherkennung: Apples ist gesperrt, die eigene übernimmt" : "Spracherkennung: wieder Apples")
+        }
+        logger.write(notes.map { LoggedEvent(date: Date(), event: .note($0, streamTime: time)) })
     }
 
     private func resetSpeech() {

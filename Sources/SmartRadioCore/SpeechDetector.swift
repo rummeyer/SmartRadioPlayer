@@ -2,8 +2,8 @@ import AVFoundation
 import Foundation
 import SoundAnalysis
 
-/// Unterscheidet Musik von Sprache (Moderation, Nachrichten, Werbung) direkt auf dem Mac –
-/// mit Apples eingebautem Klangklassifikator (SoundAnalysis), ohne Server.
+/// Unterscheidet Musik von Sprache (Moderation, Nachrichten, Werbung) direkt auf dem Gerät, ohne Server: mit Apples
+/// eingebautem Klangklassifikator (SoundAnalysis) und, wo iOS ihn sperrt (App im Hintergrund), mit `SpeechNet`.
 /// Analysiert wird der Puffer kurz hinter Live, also lange bevor die Stelle zu hören ist.
 public final class SpeechDetector: @unchecked Sendable {
     public struct Window: Sendable, Equatable {
@@ -59,12 +59,78 @@ public final class SpeechDetector: @unchecked Sendable {
 
     public static let windowDuration = 3.0
 
-    public init() {}
+    /// Wie im Hintergrund auf dem iPhone, für Tests.
+    private let appleIsBlocked: Bool
 
-    /// Klassifiziert MP3-Frames in Fenstern zu je 3 s. `startTime` ist die Streamzeit des ersten Frames.
+    public init() { appleIsBlocked = false }
+
+    init(appleIsBlocked: Bool) { self.appleIsBlocked = appleIsBlocked }
+
+    /// Ergebnis für ein Stück des Puffers.
+    public struct Analysis: Sendable {
+        public let windows: [Window]
+        /// Apples Erkennung war gesperrt, das eigene Netz ist eingesprungen.
+        public let usedOwnNet: Bool
+        /// Wo beide verschieden urteilen; daraus lernt das Netz für die nächste Version.
+        public let disagreements: [String]
+    }
+
+    /// Klassifiziert Frames in Fenstern zu je 3 s. `startTime` ist die Streamzeit des ersten Frames.
     public func classify(frames: [AudioFrame], startTime: Double) throws -> [Window] {
-        guard !frames.isEmpty else { return [] }
-        return try frames.withTemporaryFile { url in
+        try analyze(frames: frames, startTime: startTime, compare: false).windows
+    }
+
+    /// Wie `classify`. Geht beides, läuft das eigene Netz zum Vergleich mit; es zählt Apples Urteil.
+    public func analyze(frames: [AudioFrame], startTime: Double, compare: Bool = true) throws -> Analysis {
+        guard !frames.isEmpty else { return Analysis(windows: [], usedOwnNet: false, disagreements: []) }
+        guard !appleIsBlocked, let windows = try? classifyWithApple(frames: frames, startTime: startTime) else {
+            return Analysis(windows: try classifyOnCPU(frames: frames, startTime: startTime), usedOwnNet: true, disagreements: [])
+        }
+        let own = compare ? (try? classifyOnCPU(frames: frames, startTime: startTime)) ?? [] : []
+        return Analysis(windows: windows, usedOwnNet: false, disagreements: Self.disagreements(apple: windows, own: own))
+    }
+
+    /// Einzelne Fenster sind oft Grenzfälle, erst zwei hintereinander sind einen Eintrag wert.
+    static func disagreements(apple: [Window], own: [Window]) -> [String] {
+        var groups: [[(apple: Window, own: Window)]] = [], previous = false
+        for (a, o) in zip(apple, own) {
+            let differs = a.isSpeech != o.isSpeech
+            if differs {
+                if previous, groups[groups.count - 1][0].apple.isSpeech == a.isSpeech {
+                    groups[groups.count - 1].append((a, o))
+                } else {
+                    groups.append([(a, o)])
+                }
+            }
+            previous = differs
+        }
+        return groups.filter { $0.count >= 2 }.map { group in
+            func means(_ windows: [Window]) -> String {
+                [\Window.speech, \.music, \.vocals].map { value in
+                    String(format: "%.2f", windows.reduce(0) { $0 + $1[keyPath: value] } / Double(windows.count))
+                }.joined(separator: "/")
+            }
+            let range = String(format: "%.0f–%.0f", group[0].apple.start, group[group.count - 1].apple.end)
+            return "Spracherkennung uneinig \(range): Apple \(means(group.map(\.apple))), eigene \(means(group.map(\.own)))"
+        }
+    }
+
+    func classifyOnCPU(frames: [AudioFrame], startTime: Double) throws -> [Window] {
+        let (samples, sampleRate) = try frames.decoded()
+        return Self.windows(SpeechNet.features(samples, sampleRate: sampleRate).map { SpeechNet.standard.classify($0[...]) },
+                            startTime: startTime)
+    }
+
+    /// Je Fenster Sprache, Musik und Gesang, wie `SpeechNet` sie liefert.
+    public static func windows(_ scores: [[Float]], startTime: Double) -> [Window] {
+        scores.enumerated().map { i, score in
+            Window(start: startTime + Double(i) * windowDuration, duration: windowDuration,
+                   speech: Double(score[0]), music: Double(score[1]), vocals: Double(score[2]))
+        }
+    }
+
+    private func classifyWithApple(frames: [AudioFrame], startTime: Double) throws -> [Window] {
+        try frames.withTemporaryFile { url in
             let analyzer = try SNAudioFileAnalyzer(url: url)
             let request = try SNClassifySoundRequest(classifierIdentifier: .version1)
             request.windowDuration = CMTime(seconds: Self.windowDuration, preferredTimescale: 1000)
@@ -72,6 +138,7 @@ public final class SpeechDetector: @unchecked Sendable {
             let collector = Collector(offset: startTime)
             try analyzer.add(request, withObserver: collector)
             analyzer.analyze()
+            if let error = collector.error { throw error }
             return collector.windows
         }
     }
@@ -79,8 +146,11 @@ public final class SpeechDetector: @unchecked Sendable {
     private final class Collector: NSObject, SNResultsObserving, @unchecked Sendable {
         let offset: Double
         var windows: [Window] = []
+        var error: Error?
 
         init(offset: Double) { self.offset = offset }
+
+        func request(_ request: SNRequest, didFailWithError error: Error) { self.error = error }
 
         func request(_ request: SNRequest, didProduce result: SNResult) {
             guard let r = result as? SNClassificationResult else { return }
