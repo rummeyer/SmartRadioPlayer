@@ -4,11 +4,9 @@
 "Startseite" = "Home";
 "Sender hinzufügen" = "Add Station";
 "Wiedergabeverlauf" = "History";
-"Werbung" = "Ads";
 "Aus" = "Off";
 "Stumm" = "Mute";
 "Überspringen" = "Skip";
-"Was passiert, wenn keine Musik läuft" = "What happens when there’s no music";
 "Meine Sender" = "My Stations";
 "Neuer Ordner" = "New Folder";
 "Kacheln" = "Tiles";
@@ -97,7 +95,6 @@
 "Neu mit Vorlauf starten" = "Restart with Head Start";
 "Shazam-Erkennung" = "Shazam Recognition";
 "Einstellungen …" = "Settings…";
-"Puffer (rechts = Live). Rot: keine Musik. Klicken zum Springen." = "Buffer (right = live). Red: no music. Click to jump.";
 
 /* Verlauf & Werbung */
 "Noch nichts gehört" = "Nothing played yet";
@@ -106,12 +103,9 @@
 "Hinter Live" = "Behind Live";
 "Gepuffert" = "Buffered";
 "Übersprungen" = "Skipped";
-"Erkannte Abschnitte ohne Musik (%lld)" = "Detected Non-Music Sections (%lld)";
-"Noch keine" = "None yet";
 "Ereignisse" = "Events";
 "vor %@" = "%@ ago";
 "· %@" = "· %@";
-"läuft" = "running";
 "Getrennt" = "Disconnected";
 "Puffert" = "Buffering";
 "Neuverbindung in %lld s" = "Reconnecting in %lld s";
@@ -364,3 +358,19 @@
 "Spielt" = "Playing";
 "Spielt den Sender oder hält ihn an." = "Plays or pauses the station.";
 "Gefällt mir nicht" = "Dislike";
+"Tag" = "Day";
+"Zeit" = "Time";
+"OK" = "OK";
+"Shazam: Stelle in %@ nachgehört" = "Shazam: checked the position in %@";
+"Shazam: Stelle in %@ nachgehört, Tempo weicht ab" = "Shazam: checked the position in %@, tempo differs";
+"%@ gehört nicht zu %@: neu erkennen" = "%1$@ does not belong to %2$@: recognizing again";
+"%@ läuft noch: %@ beginnt %lld s später" = "%1$@ is still playing: %2$@ starts %3$lld s later";
+"Songanfang %@ s vor der Meldung: %@" = "Song starts %1$@ s before the announcement: %2$@";
+"Lücke zwischen zwei Songs: %lld s" = "Gap between two songs: %lld s";
+"Shazam: %@ – %@ (%@)" = "Shazam: %1$@ – %2$@ (%3$@)";
+"Wiedergabe fehlgeschlagen: %@" = "Playback failed: %@";
+"Spracherkennung: Apples ist gesperrt, die eigene übernimmt" = "Speech detection: Apple's is blocked, the app's own takes over";
+"Spracherkennung: wieder Apples" = "Speech detection: Apple's again";
+"Gefällt mir nicht: %@ übersprungen" = "Dislike: %@ skipped";
+"Lokaler Audio-Server konnte nicht starten" = "The local audio server could not start";
+"Unbekannter Titel" = "Unknown Title";

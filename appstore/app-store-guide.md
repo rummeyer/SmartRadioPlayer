@@ -1,15 +1,15 @@
 # App Store release, step by step
 
-For **Smart Radio Player on iPhone and iPad**, version 1.2.63 (73), as a paid app, one-time purchase. Checked against Apple's help pages on December 18, 2026.
+For **Smart Radio Player on iPhone and iPad**, version 1.2.64 (74), as a paid app, one-time purchase. Checked against Apple's help pages on December 18, 2026.
 
-## Updating from 1.2.23 to 1.2.63
+## Updating from 1.2.23 to 1.2.64
 
-1. Try build **73 (1.2.63)** from TestFlight on a real iPhone first, also with the screen locked.
-2. In App Store Connect, click the **+** next to *iOS App* in the sidebar and enter `1.2.63`. Texts, pictures and review details are carried over from 1.2.23.
+1. Try build **74 (1.2.64)** from TestFlight on a real iPhone first, also with the screen locked.
+2. In App Store Connect, click the **+** next to *iOS App* in the sidebar and enter `1.2.64`. Texts, pictures and review details are carried over from 1.2.23.
 3. **What's New**: paste the texts below, one per language.
 4. **Screenshots**: replace the pictures in both languages and for both devices (step 9). All of them are new.
 5. **Description** in both languages: paste again from step 9. New are the lines about Spotify, the playlists, Favorite Songs and HLS stations.
-6. **Build**: add **73 (1.2.63)**.
+6. **Build**: add **74 (1.2.64)**.
 7. **App Review Information → Notes**: paste again from step 10. New is the paragraph about Apple Music, and the one about recording is more exact.
 8. **App Store Version Release**: *Automatically release this version* puts the update out as soon as it is approved. Then **Save → Add for Review → Draft Submissions → Submit for Review**.
 
@@ -28,7 +28,7 @@ NEU
 • Unbeliebte Songs überspringen (Einstellungen)
 • Mehrere Sender puffern und ohne Wartezeit zurückwechseln (Einstellungen)
 • Alle Songs gleich laut (Einstellungen)
-• Statistik: wie lange du hörst und welche Sender am meisten
+• Statistik: wie lange du hörst und welche Sender am meisten, über iCloud von allen Geräten zusammengezählt
 • Gehörte Songs einer Playlist in Apple Music hinzufügen (mit Apple-Music-Abo)
 • Songs in Spotify öffnen
 • Voriger und nächster Song auf dem Sperrbildschirm und im Kontrollzentrum
@@ -58,7 +58,7 @@ NEW
 • Skip disliked songs (Settings)
 • Buffer multiple stations and switch back without waiting (Settings)
 • Even volume for all songs (Settings)
-• Statistics: how long you listen, and your top stations
+• Statistics: how long you listen, and your top stations, added up across your devices through iCloud
 • Add songs you heard to a playlist in Apple Music (with an Apple Music subscription)
 • Open songs in Spotify
 • Previous and next song on the Lock Screen and in Control Center
@@ -200,7 +200,7 @@ Why this fits: you run no server and the app contains no analytics or advertisin
 Click the iOS version in the sidebar and set **Version** to
 
 ```text
-1.2.63
+1.2.64
 ```
 
 ### Screenshots
@@ -348,7 +348,7 @@ https://rummeyer.github.io/SmartRadioPlayer/
 
 ### Build
 
-**Build → Add Build → 73 (1.2.63)**. If Apple asks about encryption: the app only uses the standard encryption built into iOS (HTTPS). The build already declares this, so the question normally does not appear.
+**Build → Add Build → 73 (1.2.64)**. If Apple asks about encryption: the app only uses the standard encryption built into iOS (HTTPS). The build already declares this, so the question normally does not appear.
 
 ## Step 10: App Review Information
 
@@ -367,7 +367,7 @@ The buffer is limited to 2 hours, is never written to a file, and is gone when t
 HOW TO TEST
 1. Open Add (iPad: Add Station), search for any station, for example "jazz", and tap the plus button.
 2. Open Stations (iPad: Home) and tap the station. Playback starts after about 30 seconds of music are buffered; the play button is greyed out until then.
-3. Sections without music appear red in the buffer bar of the full player (iPad: also in the bar at the bottom). The app skips them when playback reaches them. This can be changed in Settings (Off, Mute, Skip).
+3. Sections without music appear red in the buffer bar of the full player (iPad: also in the bar at the bottom). The app skips them when playback reaches them. This can be changed in Settings (Play, Mute, Skip).
 4. The song time with its slider appears once Shazam has recognized the song.
 
 WHY NSAllowsArbitraryLoads IS SET
@@ -404,7 +404,7 @@ Smart Radio Player does not provide, host or re-stream any content and ships wit
 **About skipping ads**
 
 ```text
-Skipping works like fast-forwarding in any time-shift player: it moves the playback position within audio that is already buffered on the device. The app does not modify, block or replace the broadcaster's stream, and it does not insert ads of its own. The user can turn skipping off in Settings (Off, Mute, Skip).
+Skipping works like fast-forwarding in any time-shift player: it moves the playback position within audio that is already buffered on the device. The app does not modify, block or replace the broadcaster's stream, and it does not insert ads of its own. The user can turn skipping off in Settings (Play, Mute, Skip).
 ```
 
 ## Step 13: Going live

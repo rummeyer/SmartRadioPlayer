@@ -5,13 +5,16 @@ import Foundation
 struct CodecSetup: Equatable {
     var format: AudioStreamBasicDescription
     var cookie: Data
+    /// Was einen neuen Decoder verlangt; ohne Angabe das ganze Cookie. Bei Vorbis ohne die Kommentare,
+    /// bei FLAC ohne Länge und MD5: Die ändern sich mit jedem Song, der Decoder aber muss nicht neu anfangen.
+    var decoderKey: Data?
 
     var sampleRate: Double { format.mSampleRate }
     var channels: Int { Int(format.mChannelsPerFrame) }
 
     static func == (a: CodecSetup, b: CodecSetup) -> Bool {
         a.format.mFormatID == b.format.mFormatID && a.format.mSampleRate == b.format.mSampleRate
-            && a.format.mChannelsPerFrame == b.format.mChannelsPerFrame && a.cookie == b.cookie
+            && a.format.mChannelsPerFrame == b.format.mChannelsPerFrame && (a.decoderKey ?? a.cookie) == (b.decoderKey ?? b.cookie)
     }
 }
 
@@ -84,7 +87,7 @@ enum OggCodec: Equatable {
                 cookie.append(UInt8(n))
             }
             for header in headers.prefix(3) { cookie.append(header) }
-            return CodecSetup(format: f, cookie: cookie)
+            return CodecSetup(format: f, cookie: cookie, decoderKey: headers[0] + headers[2])
         case .flac:
             // 0x7F "FLAC" Version(2) Anzahl(2) "fLaC", dann der STREAMINFO-Block mit seinem Kopf.
             guard b.count >= 13 + 38 else { return nil }
@@ -178,6 +181,6 @@ struct FLACStreamInfo {
         }
         var cookie = Data([0, 0, 0, 50]) + Data("dfLa".utf8) + Data([0, 0, 0, 0])
         cookie += Data([0x80, 0, 0, 34]) + block
-        return CodecSetup(format: f, cookie: cookie)
+        return CodecSetup(format: f, cookie: cookie, decoderKey: block.prefix(18))
     }
 }

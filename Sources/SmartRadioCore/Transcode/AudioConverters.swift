@@ -27,7 +27,7 @@ final class PacketDecoder {
     init?(_ setup: CodecSetup) {
         self.setup = setup
         channels = setup.channels
-        guard (1 ... 2).contains(channels) else { return nil }
+        guard (1 ... 2).contains(channels) else { return nil }   // Surround: siehe StreamTranscoder.failure
         var input = setup.format
         var output = floatFormat(rate: setup.sampleRate, channels: channels)
         var ref: AudioConverterRef?
@@ -100,6 +100,8 @@ final class AACEncoder {
     private var input: UnsafeMutablePointer<Float>?
     private var inputFrames = 0
     private var inputOffset = 0
+    /// Beim Abschließen: „Ende“ statt „mehr“, damit der Encoder seinen Rest herausgibt.
+    private var ending = false
 
     /// Raten über 48 kHz (88,2 und 96 kHz bei FLAC) und ungewöhnliche werden umgerechnet.
     static func outputRate(for rate: Double) -> Double {
@@ -144,6 +146,19 @@ final class AACEncoder {
         input = pointer
         inputFrames = samples.count / channels
         inputOffset = 0
+        return drain()
+    }
+
+    /// Gibt die Samples heraus, die noch auf einen ganzen Frame warten; danach ist der Encoder fertig.
+    func finish() -> Data {
+        guard !ending else { return Data() }
+        ending = true
+        inputFrames = 0
+        inputOffset = 0
+        return drain()
+    }
+
+    private func drain() -> Data {
         var result = Data()
         let packets = 8
         var buffer = [UInt8](repeating: 0, count: maxPacketSize * packets)
@@ -158,7 +173,7 @@ final class AACEncoder {
                     let left = me.inputFrames - me.inputOffset
                     guard left > 0, let input = me.input else {
                         count.pointee = 0
-                        return waitForMore
+                        return me.ending ? noErr : waitForMore
                     }
                     let frames = min(left, Int(count.pointee))
                     data.pointee.mNumberBuffers = 1

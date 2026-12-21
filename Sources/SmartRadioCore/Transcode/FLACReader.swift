@@ -13,6 +13,9 @@ struct FLACReader {
     private var inMetadata = true
     /// Ab hier wird nach dem Ende des laufenden Frames gesucht.
     private var searchFrom = 0
+    /// Gültige Frame-Köpfe hinter `start`, bei denen der Frame davor nicht stimmte: Kandidaten für den nächsten Frame,
+    /// falls der bei `start` kaputt ist.
+    private var candidates: [Int] = []
     static let giveUpAfter = 256 * 1024
 
     static func looksLikeFLAC(_ data: Data) -> Bool { data.starts(with: Array("fLaC".utf8)) }
@@ -64,13 +67,27 @@ struct FLACReader {
         guard start + 16 <= b.count else {
             buffer.removeFirst(max(0, min(start, b.count - 16)))
             searchFrom = 0
+            candidates = []
             return events
         }
         var next = max(start + 16, searchFrom)
+        var candidates = start == 0 ? self.candidates : []
         while next + 16 <= b.count {
-            if Self.headerLength(b, at: next) != nil, Self.crc16(b, start, next) == 0 {
-                events.append(.frame(Data(b[start ..< next])))
-                start = next
+            if Self.headerLength(b, at: next) != nil {
+                if Self.crc16(b, start, next) == 0 {
+                    events.append(.frame(Data(b[start ..< next])))
+                    start = next
+                } else if let good = candidates.first(where: { Self.crc16(b, $0, next) == 0 }) {
+                    // Der Frame bei `start` ist kaputt; ab `good` stimmt es wieder: ihn auslassen.
+                    events.append(.frame(Data(b[good ..< next])))
+                    start = next
+                } else {
+                    candidates.append(next)
+                    if candidates.count > 16 { candidates.removeFirst() }
+                    next += 1
+                    continue
+                }
+                candidates = []
                 next = start + 16
                 continue
             }
@@ -78,10 +95,12 @@ struct FLACReader {
         }
         buffer.removeFirst(start)
         searchFrom = max(16, next - start)
+        self.candidates = candidates.map { $0 - start }
         // Ohne gültiges Ende nach so viel Daten: Der Frame war kaputt, weitersuchen ab dem nächsten Kopf.
         if buffer.count > Self.giveUpAfter {
             buffer.removeFirst(1)
             searchFrom = 0
+            self.candidates = []
         }
         return events
     }

@@ -76,7 +76,7 @@ The bar at the bottom is always there, whichever tab is open.
 | ♫ | Opens the song in Apple Music, or in Spotify or Shazam (see Settings). For Spotify it opens a search for title and artist. |
 | Thumb up | You like the song: it goes into your *Favorite Songs*. A thumb up also lifts a thumb down. |
 | Thumb down | *Dislike*: the song is not played again, and it goes on to the next one. Shown when *Skip disliked songs* is on (see [Settings](#settings)). To undo it, choose *Play Again* in the song's context menu or in the list in Settings, or give the song a thumb up. |
-| Sliders | Quick settings: what to do when there's no music (Off, Mute, Skip), *Restart with Head Start*, Shazam on or off, the sleep timer, and the way to Settings. |
+| Sliders | Quick settings: what to do when there's no music (Play, Mute, Skip), *Restart with Head Start*, Shazam on or off, the sleep timer, and the way to Settings. |
 | Moon | The time left while the sleep timer runs: 15, 30 or 60 minutes, or until the song ends. The sound fades out, then playback and buffering stop. |
 | AirPlay | Picks where the sound goes, a HomePod for example. Artist, title, station and cover go to macOS's *Now Playing* too, so Control Center and the media keys work. |
 | 🔈 and slider | Volume. A click on the speaker mutes and unmutes. Over AirPlay a change takes a few seconds to be heard (macOS 14.2 or later). |
@@ -119,7 +119,7 @@ Everything you actually heard, with the time, the station, the length and, once 
 - **Jump.** A click on any song that is still in the buffer plays it from its start. Songs that are no longer in the buffer, such as those from before the last launch, are dimmed.
 - **Add Songs to Playlist** next to *Played*, shown when songs open in Apple Music (see [Settings](#settings)), adds the recognized songs shown (all, or only your favorite songs) to the playlist *My Radio Songs* in your Apple Music library, much like Shazam keeps its own. The first time it creates the playlist; after that it only adds songs heard since you last used the command, in the order they played. Songs you removed from the playlist are not added again unless you hear them again. Each device remembers this for its own history. You can rename the playlist. It needs an Apple Music subscription with library syncing on. Songs without an Apple Music link are left out.
 - **Filter and sort** with the round button next to *Played*, like for the stations: *Favorite Songs Only* shows only the songs you gave a thumb up, and the songs can be sorted by time or title. On iPhone, a switch above the list does the filtering. Which songs you like syncs through iCloud between Mac, iPhone and iPad.
-- **Statistics** next to *Played* (on iPhone in the ••• menu of the history) shows how long you listened, which stations you heard most, and how much was skipped: for 7 days, 30 days or all time. Each device keeps its own statistics; *Clear History* leaves them alone.
+- **Statistics** next to *Played* (on iPhone in the ••• menu of the history) shows how long you listened, which stations you heard most, and how much was skipped: for 7 days, 30 days or all time. With iCloud, the statistics add up what you heard on all your devices, also when two play at the same time; *Delete* clears them everywhere, *Clear History* leaves them alone.
 - **Clear History** in the context menu empties the list and keeps only the song playing now. To start with an empty list every time, turn on *Clear History on Launch* in the [Settings](#settings).
 - **Buffering.** A small pulsing red dot marks the song being buffered right now.
 
@@ -168,7 +168,7 @@ Closing the window only hides it: buffering goes on. The radio icon in the menu 
 ### Settings
 
 <p align="center">
-  <img src="docs/screenshot-settings.png" alt="Settings: Appearance with color mode and language; Behavior with Hide Dock Icon, Play last station on launch, Buffer Multiple Stations, Buffer on Launch, Maximum Buffer, Check for Updates Automatically and Close Button; Skip with When There's No Music (Off, Mute, Skip)" width="520">
+  <img src="docs/screenshot-settings.png" alt="Settings: Appearance with color mode and language; Behavior with Hide Dock Icon, Play last station on launch, Buffer Multiple Stations, Buffer on Launch, Maximum Buffer, Check for Updates Automatically and Close Button; Skip with When There's No Music (Play, Mute, Skip)" width="520">
 </p>
 
 - **Appearance**: light, dark or automatic; English or German, as the Mac is set or for this app alone.
@@ -179,7 +179,7 @@ Closing the window only hides it: buffering goes on. The radio icon in the menu 
   - **What it costs:** twice the data and twice the memory while both run.
   - **Turn it off** and the waiting station stops at once.
 - **Skip**:
-  - **Off** plays everything.
+  - **Play** plays everything, ads and talk included.
   - **Mute** plays silence instead.
   - **Skip** jumps to the end of the section once it is in the buffer, and mutes until then.
   - **Safety Margin at Song Start** and **at Song End** (Off to 5 s, normally 1 s) cut that much more after and before every section without music, so no scrap of an ad or a voice slips through. In return, a song may lose a moment there. A larger value at the start helps when a station plays its jingle over the first seconds. Direct changes from one song to the next are not touched.
@@ -214,7 +214,7 @@ The same radio also runs on the iPhone and iPad (iOS or iPadOS 17 or later), bui
 
 - **Mini player.** A bar above the tab bar with cover, title, station and artist, play and next track, as in Apple Music. On iOS 26.1 and later it sits in the tab bar's own accessory slot and shrinks with it when you scroll; before that it floats just above the tab bar.
 - **Full player.** A tap on the mini player opens it: the station with its favorite star, the large cover (song cover from Shazam, otherwise the station logo) on a blurred background, title and artist with the thumb up, the song time (when Shazam knows it; drag to move within the song), the buffer bar (tap or drag to jump, red parts contain no music), the head start and the **LIVE** badge, previous/next track, ±30 seconds, play and pause. The buffering button below the buffer bar blinks red while buffering; a tap stops buffering and the download and turns it black (white in dark mode), without touching playback, just [as on the Mac](#stopping-the-buffering). Below: Shazam (blue once recognized), the Apple Music link, AirPlay, the sleep timer (moon) and the quick settings.
-- **Settings.** What to do when there's no music (Off, Mute, Skip), the safety margins, and *Restart with Head Start*; Shazam on or off, even volume, skipping disliked songs, and whether songs open in Apple Music, Spotify or Shazam; buffering multiple stations, playing the last station on launch and how long to buffer before that, and starting with an empty history.
+- **Settings.** What to do when there's no music (Play, Mute, Skip), the safety margins, and *Restart with Head Start*; Shazam on or off, even volume, skipping disliked songs, and whether songs open in Apple Music, Spotify or Shazam; buffering multiple stations, playing the last station on launch and how long to buffer before that, and starting with an empty history.
 
 ### iPad
 

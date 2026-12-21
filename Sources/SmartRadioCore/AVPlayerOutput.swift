@@ -60,7 +60,7 @@ public final class LoopbackStreamServer: @unchecked Sendable {
         listener = l
         guard let port = l.port?.rawValue, port != 0 else {
             throw NSError(domain: "LoopbackStreamServer", code: 1,
-                          userInfo: [NSLocalizedDescriptionKey: "Lokaler Audio-Server konnte nicht starten"])
+                          userInfo: [NSLocalizedDescriptionKey: String(localized: "Lokaler Audio-Server konnte nicht starten")])
         }
         return port
     }

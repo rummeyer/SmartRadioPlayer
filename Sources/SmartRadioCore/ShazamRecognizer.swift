@@ -114,7 +114,7 @@ public final class ShazamRecognizer: @unchecked Sendable {
         switch result {
         case .match(let match):
             guard let item = match.mediaItems.first else { return nil }
-            let track = RecognizedTrack(title: item.title ?? "Unbekannter Titel", artist: item.artist,
+            let track = RecognizedTrack(title: item.title ?? String(localized: "Unbekannter Titel"), artist: item.artist,
                                    artworkURL: item.artworkURL, appleMusicURL: item.appleMusicURL,
                                    webURL: item.webURL, shazamID: item.shazamID,
                                    duration: item.songs.first?.duration ?? RecognizedTrack.length(in: item.webURL))

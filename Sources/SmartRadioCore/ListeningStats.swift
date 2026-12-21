@@ -1,6 +1,6 @@
 import Foundation
 
-/// Was gehört wurde: je Tag die Zeit pro Sender. Bleibt auf dem Gerät.
+/// Was gehört wurde: je Tag die Zeit pro Sender. Jedes Gerät führt seine eigene; `StatsSync` zählt die der anderen dazu.
 public struct ListeningStats: Codable, Equatable, Sendable {
     public struct Record: Codable, Equatable, Sendable {
         /// Sekunden je Sendername.
@@ -55,6 +55,16 @@ public struct ListeningStats: Codable, Equatable, Sendable {
             for day in daily.keys.filter({ $0 < oldest }) { older.add(daily.removeValue(forKey: day) ?? Record()) }
         }
         edit(&daily[today, default: Record()])
+    }
+
+    /// Zusammen mit denen anderer Geräte: Zeiten je Tag und Sender addiert.
+    public func adding(_ others: [ListeningStats]) -> ListeningStats {
+        var all = self
+        for other in others {
+            for (day, record) in other.daily { all.daily[day, default: Record()].add(record) }
+            all.older.add(other.older)
+        }
+        return all
     }
 
     /// Die letzten `days` Tage samt heute, ältester zuerst; Tage ohne Radio sind leer.

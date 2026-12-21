@@ -7,7 +7,7 @@ public enum SkipMode: String, CaseIterable, Codable, Identifiable, Sendable {
 
     public var label: String {
         switch self {
-        case .off: "Aus"
+        case .off: "Abspielen"   // alles spielen, auch Werbung und Moderation
         case .mute: "Stumm"
         case .skip: "Überspringen"
         }

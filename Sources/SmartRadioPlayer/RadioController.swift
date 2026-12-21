@@ -198,7 +198,10 @@ final class RadioController: ObservableObject {
     @Published private(set) var sleepRemaining: Double?
     private var sleepVolume = 1.0
 
+    /// Die eigene Hörstatistik; `allStats` zählt die anderen Geräte dazu.
     private(set) var stats = ListeningStats()
+    private var statsSync: StatsSync?
+    var allStats: ListeningStats { stats.adding(statsSync?.others ?? []) }
     private var statsClock: (date: Date, engine: ObjectIdentifier, skipped: Double)?
     private var statsSaved = Date()
     private var ticks = 0
@@ -281,6 +284,11 @@ final class RadioController: ObservableObject {
                 self?.save(remote, to: Self.favoritesURL)
             }
             favoritesSync?.start()
+            statsSync = StatsSync(onReset: { [weak self] in
+                self?.stats = ListeningStats()
+                self?.saveStats()
+            }, onChange: { [weak self] in self?.objectWillChange.send() })
+            statsSync?.start()
         }
     }
 
@@ -740,11 +748,13 @@ final class RadioController: ObservableObject {
     private func saveStats() {
         statsSaved = Date()
         save(stats, to: Self.statsURL)
+        statsSync?.didChange(stats)
     }
 
     func resetStats() {
         stats = ListeningStats()
-        saveStats()
+        save(stats, to: Self.statsURL)
+        statsSync?.reset(stats)
         objectWillChange.send()
     }
 
@@ -870,7 +880,8 @@ final class RadioController: ObservableObject {
                 let match = try await shazam.match(frames: engine.audio(from: start, to: heard))
                 if let match, self.engine === engine, match.track.isSameSong(as: known) {
                     songPositions.add(match, window: start)
-                    engine.note("Shazam: Stelle in \(known.title) nachgehört\(match.isExact ? "" : ", Tempo weicht ab")")
+                    engine.note(match.isExact ? String(localized: "Shazam: Stelle in \(known.title) nachgehört")
+                                         : String(localized: "Shazam: Stelle in \(known.title) nachgehört, Tempo weicht ab"))
                 }
                 shazamSucceeded()
             } catch {
@@ -937,7 +948,7 @@ final class RadioController: ObservableObject {
         for i in history.indices where history[i].session == sessionID && history[i].eventTime == previous.time {
             history[i].track = nil
         }
-        engine.note("\(known.title) gehört nicht zu \(previous.title): neu erkennen")
+        engine.note(String(localized: "\(known.title) gehört nicht zu \(previous.title): neu erkennen"))
     }
 
     /// Stelle, die gerade zu hören ist: Die Ausgabe hat schon mehr bekommen, als sie abgespielt hat.
@@ -986,7 +997,7 @@ final class RadioController: ObservableObject {
             let track = recognized[event.time].flatMap { $0.isSameSong(as: known) ? nil : $0 }
             forget(event, track: track.map { (target, $0) })
         }
-        engine.note("\(known.title) läuft noch: \(event.title) beginnt \(Int(target - event.time)) s später")
+        engine.note(String(localized: "\(known.title) läuft noch: \(event.title) beginnt \(Int(target - event.time)) s später"))
     }
 
     /// Der Titel gilt an dieser Stelle nicht mehr; `track` zieht an die neue Stelle um.
@@ -1057,7 +1068,7 @@ final class RadioController: ObservableObject {
         }
         saveHistory()
         if abs(event.announced - start) >= 1 {
-            engine.note("Songanfang \(String(format: "%.1f", event.announced - start)) s vor der Meldung: \(event.title)")
+            engine.note(String(localized: "Songanfang \(String(format: "%.1f", event.announced - start)) s vor der Meldung: \(event.title)"))
         }
         return true
     }
@@ -1094,7 +1105,7 @@ final class RadioController: ObservableObject {
         guard let gap = follower.gap(before: start, windowLength: Self.probeLength),
               !snapshot.titleEvents.contains(where: { !$0.isAd && $0.time > gap.lowerBound + 1 && $0.time < start - 1 }) else { return }
         engine.addSpeechSegment(start: gap.lowerBound, end: gap.upperBound)
-        engine.note("Lücke zwischen zwei Songs: \(Int(gap.upperBound - gap.lowerBound)) s")
+        engine.note(String(localized: "Lücke zwischen zwei Songs: \(Int(gap.upperBound - gap.lowerBound)) s"))
     }
 
     /// Ein Songteil unter 5 s ist kein Song: Titel und Verlaufseintrag entfallen, der Bereich wird übersprungen.
@@ -1428,7 +1439,7 @@ final class RadioController: ObservableObject {
         mergeRepeatedSong()
         saveHistory()
         if favoriteSongs.learn(track) { favoritesChanged() }
-        engine.note("Shazam: \(track.title) – \(track.artist ?? "?") (\(event.title))")
+        engine.note(String(localized: "Shazam: \(track.title) – \(track.artist ?? "?") (\(event.title))"))
     }
 
     // MARK: Verlauf
@@ -1753,7 +1764,7 @@ final class RadioController: ObservableObject {
             UserDefaults.standard.set(true, forKey: Self.wasPlayingKey)
             errorMessage = nil
         } catch {
-            errorMessage = "Wiedergabe fehlgeschlagen: \(error)"
+            errorMessage = String(localized: "Wiedergabe fehlgeschlagen: \(error.localizedDescription)")
         }
     }
 
@@ -1885,7 +1896,8 @@ final class RadioController: ObservableObject {
         var notes = analysis.disagreements
         if analysis.usedOwnNet != speechUsesOwnNet {
             speechUsesOwnNet = analysis.usedOwnNet
-            notes.append(speechUsesOwnNet ? "Spracherkennung: Apples ist gesperrt, die eigene übernimmt" : "Spracherkennung: wieder Apples")
+            notes.append(speechUsesOwnNet ? String(localized: "Spracherkennung: Apples ist gesperrt, die eigene übernimmt")
+                                           : String(localized: "Spracherkennung: wieder Apples"))
         }
         logger.write(notes.map { LoggedEvent(date: Date(), event: .note($0, streamTime: time)) })
     }

@@ -40,7 +40,7 @@ struct MenuBarView: View {
             }
         }
         Picker("Wenn keine Musik läuft", selection: $radio.mode) {
-            ForEach(SkipMode.allCases) { Text($0.label).tag($0) }
+            ForEach(SkipMode.allCases) { Text(LocalizedStringKey($0.label)).tag($0) }
         }
         Button("Mit Shazam erkennen") { radio.recognizeNow() }
         Divider()

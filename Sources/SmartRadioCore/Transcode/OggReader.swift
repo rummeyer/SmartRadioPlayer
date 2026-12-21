@@ -16,6 +16,10 @@ struct OggReader {
     /// Ein Paket, das über das Ende einer Seite hinausgeht.
     private var partial = Data()
     private var partialSerial: UInt32?
+    /// Das laufende Paket hat keinen Anfang (Seite davor fehlte) oder ist zu groß: bis zu seinem Ende verwerfen.
+    private var discarding = false
+    /// Größer ist kein Paket eines Radiosenders (Köpfe mit Cover eingeschlossen).
+    static let maxPacket = 1 << 20
     /// Bei so viel Daten ohne gültige Seite ist es kein Ogg.
     static let giveUpAfter = 64 * 1024
     private(set) var sawPage = false
@@ -69,16 +73,29 @@ struct OggReader {
         let serial = UInt32(bytes[14]) | UInt32(bytes[15]) << 8 | UInt32(bytes[16]) << 16 | UInt32(bytes[17]) << 24
         let isFirstPage = flags & 0x02 != 0
         // Fortsetzung nur, wenn sie zum selben Strom gehört; sonst ist der Rest verloren.
-        if flags & 0x01 == 0 || partialSerial != serial { partial = Data() }
+        let continued = flags & 0x01 != 0
+        if !continued || partialSerial != serial {
+            // Fortsetzung, deren Anfang fehlt: Das Stück gehört zu keinem ganzen Paket.
+            discarding = continued
+            partial = Data()
+        } else if partial.isEmpty {
+            // Derselbe Strom, aber das vorige Paket war zu Ende: Die Seite mit dem Anfang fehlt.
+            discarding = true
+        }
         var packets: [OggPacket] = []
         var offset = 27 + table.count
         var firstOfPage = isFirstPage
         for lace in table {
-            partial.append(contentsOf: bytes[offset ..< offset + Int(lace)])
+            if !discarding { partial.append(contentsOf: bytes[offset ..< offset + Int(lace)]) }
             offset += Int(lace)
+            if partial.count > Self.maxPacket {
+                discarding = true
+                partial = Data()
+            }
             if lace < 255 {
-                packets.append(OggPacket(serial: serial, isFirst: firstOfPage, data: partial))
+                if !discarding { packets.append(OggPacket(serial: serial, isFirst: firstOfPage, data: partial)) }
                 firstOfPage = false
+                discarding = false
                 partial = Data()
             }
         }

@@ -150,6 +150,74 @@ final class TranscodeTests: XCTestCase {
         XCTAssertNil(VorbisDecoder(CodecSetup(format: f, cookie: cookie)))
     }
 
+    func testContinuationWithoutItsStartIsDropped() throws {
+        let a = Data(repeating: 1, count: 40), b = Data(repeating: 2, count: 600), c = Data(repeating: 3, count: 50)
+        var ogg = OggWriter(serial: 1)
+        ogg.add(a, first: true)
+        ogg.add(b, splitAt: 510)
+        ogg.add(c)
+        // Die Seite mit dem Anfang von b geht verloren.
+        let starts = (0 ..< ogg.data.count - 3).filter { ogg.data[$0 ..< $0 + 4] == Data("OggS".utf8) }
+        var damaged = ogg.data
+        damaged.removeSubrange(starts[1] ..< starts[2])
+        var reader = OggReader()
+        XCTAssertEqual(reader.feed(damaged)?.map(\.data), [a, c])
+    }
+
+    func testDecoderStaysWhenOnlyTheCommentsChange() throws {
+        let id = Data([1]) + Data("vorbis".utf8) + Data([0, 0, 0, 0, 2, 0x44, 0xAC, 0, 0]) + Data(repeating: 0, count: 14)
+        let setup = Data([5]) + Data("vorbis".utf8) + Data(repeating: 7, count: 20)
+        func comment(_ title: String) -> Data { Data([3]) + Data("vorbis".utf8) + Self.comments(["TITLE=\(title)"]) }
+        let first = try XCTUnwrap(OggCodec.vorbis.setup(from: [id, comment("Eins"), setup]))
+        let second = try XCTUnwrap(OggCodec.vorbis.setup(from: [id, comment("Zwei"), setup]))
+        XCTAssertNotEqual(first.cookie, second.cookie)
+        XCTAssertEqual(first, second)
+        XCTAssertNotEqual(first, try XCTUnwrap(OggCodec.vorbis.setup(from: [id, comment("Eins"), setup + Data([9])])))
+    }
+
+    func testDamagedFLACFrameCostsOnlyThatFrame() throws {
+        var flac = try Self.flacFile(seconds: 3)
+        flac[flac.count / 2] ^= 0x5A
+        let outputs = try transcode(flac)
+        XCTAssertEqual(outputs.duration, 3, accuracy: 0.3)
+    }
+
+    func testEncoderHandsOverItsRestWhenFinished() throws {
+        let encoder = try XCTUnwrap(AACEncoder(rate: 44100, channels: 2))
+        let tone = (0 ..< 3000).map { Float(sin(Double($0 / 2) * 0.05)) * 0.3 }   // 1500 Frames
+        var parser = AudioFrameParser()
+        let before = parser.feed(encoder.encode(tone)).count
+        let after = parser.feed(encoder.finish()).count
+        XCTAssertGreaterThan(after, 0)
+        XCTAssertGreaterThanOrEqual((before + after) * 1024, 1500)
+        XCTAssertTrue(encoder.finish().isEmpty)
+    }
+
+    func testStationSwitchingToAnUnknownCodecIsReported() throws {
+        var ogg = OggWriter(serial: 1)
+        ogg.add(Self.opusHead, first: true)
+        ogg.add(Data("OpusTags".utf8) + Self.comments([]))
+        for packet in try Self.opusPackets(seconds: 1) { ogg.add(packet) }
+        ogg.serial = 2
+        ogg.add(Data("Speex   ".utf8) + Data(repeating: 0, count: 72), first: true)
+        for _ in 0 ..< 250 { ogg.add(Data(repeating: 1, count: 20)) }
+        let transcoder = try XCTUnwrap(StreamTranscoder.make(for: ogg.data))
+        let outputs = ogg.data.chunked(4096).flatMap { transcoder.feed($0) }
+        XCTAssertEqual(outputs.last, .unsupported("Ogg Speex"))
+        XCTAssertTrue(outputs.contains { if case .audio = $0 { true } else { false } })
+    }
+
+    func testSurroundIsNamedInTheMessage() throws {
+        var head = [UInt8](Self.opusHead)
+        head[9] = 6
+        head[18] = 1   // Kanalbelegung 1 (Surround) braucht noch eine Tabelle
+        var ogg = OggWriter(serial: 1)
+        ogg.add(Data(head) + Data([4, 2, 0, 4, 1, 2, 3, 5]), first: true)
+        ogg.add(Data("OpusTags".utf8) + Self.comments([]))
+        let transcoder = try XCTUnwrap(StreamTranscoder.make(for: ogg.data))
+        XCTAssertEqual(transcoder.feed(ogg.data), [.unsupported("Opus Surround (6 Kanäle)")])
+    }
+
     func testSearchOffersOggAndFLAC() throws {
         func station(_ codec: String) throws -> RadioBrowserStation {
             try JSONDecoder().decode(RadioBrowserStation.self, from: Data("""

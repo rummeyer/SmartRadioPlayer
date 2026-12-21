@@ -235,7 +235,7 @@ struct StatisticsView: View {
     }
 
     var body: some View {
-        let total = radio.stats.total(days: period.days)
+        let total = radio.allStats.total(days: period.days)
         // Nur kurz hineingehört: „0 min“ sagt nichts.
         let stations = total.topStations.filter { $0.seconds >= 60 }.prefix(10)
         NavigationStack {
@@ -248,7 +248,7 @@ struct StatisticsView: View {
                         tile("Gehört", listeningTime(total.seconds))
                         tile("Übersprungen", listeningTime(total.skipped))
                     }
-                    if let days = period.days { chart(radio.stats.recent(days)) }
+                    if let days = period.days { chart(radio.allStats.recent(days)) }
                 }
                 if !stations.isEmpty {
                     Section("Sender") {
@@ -269,7 +269,7 @@ struct StatisticsView: View {
             .toolbar {
                 ToolbarItem(placement: .confirmationAction) { Button("Fertig") { dismiss() } }
                 ToolbarItem(placement: .cancellationAction) {
-                    Button("Löschen", role: .destructive) { confirmReset = true }.disabled(radio.stats.isEmpty)
+                    Button("Löschen", role: .destructive) { confirmReset = true }.disabled(radio.allStats.isEmpty)
                 }
             }
             .confirmation("Statistik löschen?", isPresented: $confirmReset, message: "Das lässt sich nicht rückgängig machen.") {
