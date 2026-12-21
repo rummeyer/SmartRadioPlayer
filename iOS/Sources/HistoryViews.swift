@@ -186,6 +186,58 @@ struct NoMusicView: View {
     }
 }
 
+/// Zeile mit Symbol wie in den Mac-Einstellungen: Symbol in Textfarbe, nicht in der Akzentfarbe.
+private struct SettingLabel: View {
+    let title: LocalizedStringKey
+    let icon: String
+
+    init(_ title: LocalizedStringKey, _ icon: String) {
+        self.title = title
+        self.icon = icon
+    }
+
+    var body: some View {
+        // Schmaler als ein Label, damit lange Namen mit ihrem Wert in eine Zeile passen.
+        HStack(spacing: 10) {
+            Image(systemName: icon).foregroundStyle(.primary).frame(width: 24)
+                .accessibilityHidden(true)
+            Text(title)
+        }
+    }
+}
+
+/// Auswahl mit Symbol in einer Zeile: Symbol, Name, Menü. Ein Picker mit Symbol im Namen setzt den Wert sonst darunter.
+private struct SettingPicker<Value: Hashable, Options: View>: View {
+    let title: LocalizedStringKey
+    let icon: String
+    @Binding var selection: Value
+    @ViewBuilder let options: () -> Options
+
+    init(_ title: LocalizedStringKey, _ icon: String, selection: Binding<Value>, @ViewBuilder options: @escaping () -> Options) {
+        self.title = title
+        self.icon = icon
+        _selection = selection
+        self.options = options
+    }
+
+    var body: some View {
+        HStack(spacing: 10) {
+            Image(systemName: icon).foregroundStyle(.primary).frame(width: 24)
+                .accessibilityHidden(true)
+            HStack(spacing: 4) {
+                Text(title)
+                    .alignmentGuide(.listRowSeparatorLeading) { $0[.leading] }
+                Spacer(minLength: 0)
+                // Ohne eigenen Namen: Ein versteckter Name nimmt sonst trotzdem Platz.
+                Picker(selection: $selection, content: options) { EmptyView() }
+                    .labelsHidden()
+                    .fixedSize()
+                    .accessibilityLabel(Text(title))
+            }
+        }
+    }
+}
+
 /// Einstellungen (vom Zahnrad und aus dem Player).
 struct SettingsView: View {
     @EnvironmentObject private var radio: RadioController
@@ -198,44 +250,44 @@ struct SettingsView: View {
         NavigationStack {
             Form {
                 Section("Überspringen") {
-                    Picker("Wenn keine Musik läuft", selection: $radio.mode) {
+                    SettingPicker("Wenn keine Musik läuft", "megaphone", selection: $radio.mode) {
                         ForEach(SkipMode.allCases) { Text(LocalizedStringKey($0.label)).tag($0) }
                     }
-                    Picker("Sicherheitsabstand am Songanfang", selection: $radio.cutMargin.songStart) { CutMarginOptions() }
-                    Picker("Sicherheitsabstand am Songende", selection: $radio.cutMargin.songEnd) { CutMarginOptions() }
+                    SettingPicker("Sicherheitsabstand am Songanfang", "scissors", selection: $radio.cutMargin.songStart) { CutMarginOptions() }
+                    SettingPicker("Sicherheitsabstand am Songende", "scissors", selection: $radio.cutMargin.songEnd) { CutMarginOptions() }
                     Text("Schneidet um Werbung und Moderation etwas mehr weg. Läuft über dem Anfang der Songs noch ein Jingle, hilft dort ein größerer Wert.")
                         .font(.caption).foregroundStyle(.secondary)
-                    Button("Neu mit Vorlauf starten") { radio.restartWithDelay(); dismiss() }
+                    Button { radio.restartWithDelay(); dismiss() } label: { SettingLabel("Neu mit Vorlauf starten", "gobackward") }
                         .disabled(!radio.canRestartWithDelay)
                 }
                 Section("Musik") {
-                    Toggle("Shazam-Erkennung", isOn: $radio.shazamEnabled)
-                    Toggle("Gleichmäßige Lautstärke", isOn: $radio.evenVolume)
-                    Toggle("Unbeliebte Songs überspringen", isOn: $radio.skipsDisliked)
+                    Toggle(isOn: $radio.shazamEnabled) { SettingLabel("Shazam-Erkennung", "shazam.logo") }
+                    Toggle(isOn: $radio.evenVolume) { SettingLabel("Gleichmäßige Lautstärke", "speaker.wave.2") }
+                    Toggle(isOn: $radio.skipsDisliked) { SettingLabel("Unbeliebte Songs überspringen", "hand.thumbsdown") }
                     if radio.skipsDisliked {
                         NavigationLink { DislikedSongsView() } label: {
-                            LabeledContent("Unbeliebte Songs", value: radio.skipList.blocked.count.formatted())
+                            LabeledContent { Text(radio.skipList.blocked.count.formatted()) } label: { SettingLabel("Unbeliebte Songs", "list.bullet") }
                         }
                     }
-                    Picker("Songs öffnen in", selection: $songLink) {
+                    SettingPicker("Songs öffnen in", "music.note", selection: $songLink) {
                         ForEach(SongLinkTarget.allCases) { Text($0.label).tag($0.rawValue) }
                     }
                 }
                 Section("Verhalten") {
-                    Toggle("Letzten Sender beim Start abspielen", isOn: $playOnLaunch)
-                    Toggle("Mehrere Sender puffern", isOn: $radio.buffersPrevious)
-                    Picker("Puffern beim Start", selection: $radio.initialBufferMinutes) { InitialBufferOptions() }
+                    Toggle(isOn: $playOnLaunch) { SettingLabel("Letzten Sender beim Start abspielen", "play.circle") }
+                    Toggle(isOn: $radio.buffersPrevious) { SettingLabel("Mehrere Sender puffern", "arrow.left.arrow.right") }
+                    SettingPicker("Puffern beim Start", "clock.arrow.circlepath", selection: $radio.initialBufferMinutes) { InitialBufferOptions() }
                     InitialBufferHint()
-                    Picker("Maximaler Puffer", selection: $radio.maxBufferMinutes) { MaxBufferOptions() }
+                    SettingPicker("Maximaler Puffer", "memorychip", selection: $radio.maxBufferMinutes) { MaxBufferOptions() }
                     MaxBufferHint()
-                    Toggle("Verlauf beim Start leeren", isOn: $clearHistoryOnLaunch)
+                    Toggle(isOn: $clearHistoryOnLaunch) { SettingLabel("Verlauf beim Start leeren", "clock.badge.xmark") }
                 }
                 Section {
                     Text("Pausiert hört die App im Hintergrund nach wenigen Sekunden auf zu puffern. Auf dem iPhone reicht der Puffer bis zu einer Stunde zurück.")
                         .font(.caption).foregroundStyle(.secondary)
                 }
                 Section {
-                    Link(destination: AppLinks.privacy) { Label("Datenschutz", systemImage: "hand.raised") }
+                    Link(destination: AppLinks.privacy) { SettingLabel("Datenschutz", "hand.raised") }
                 }
             }
             .navigationTitle("Einstellungen")
