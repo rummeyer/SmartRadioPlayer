@@ -2,35 +2,58 @@ import SmartRadioCore
 import SwiftUI
 import UniformTypeIdentifiers
 
-/// Einstellungen im Stil von Eter: Reiter „Einstellungen“ und „Info“, gruppierte Abschnitte.
+/// Einstellungen in Reitern wie bei den Apps von Apple; jeder mit wenigen, gruppierten Abschnitten.
 struct SettingsView: View {
+    /// `-settingsTab playback` für scripts/mac-screenshots.sh.
+    @State private var tab = LaunchOption.value("settingsTab") ?? "general"
+
     var body: some View {
-        TabView {
+        TabView(selection: $tab) {
             GeneralSettings()
-                .tabItem { Label("Einstellungen", systemImage: "gearshape") }
+                .tabItem { Label("Allgemein", systemImage: "gearshape") }.tag("general")
+            PlaybackSettings()
+                .tabItem { Label("Wiedergabe", systemImage: "play.circle") }.tag("playback")
+            SkipSettings()
+                .tabItem { Label("Überspringen", systemImage: "forward") }.tag("skip")
+            MusicSettings()
+                .tabItem { Label("Musik", systemImage: "music.note") }.tag("music")
+            DataSettings()
+                .tabItem { Label("Daten", systemImage: "externaldrive") }.tag("data")
             AboutView()
-                .tabItem { Label("Info", systemImage: "info.circle") }
+                .tabItem { Label("Info", systemImage: "info.circle") }.tag("about")
         }
-        .frame(width: 520, height: 640)
+        .frame(width: 540, height: 540)
+    }
+}
+
+/// Zeile mit Symbol, Namen und einer kleinen Erklärung darunter.
+private struct ExplainedLabel: View {
+    let title: LocalizedStringKey
+    let detail: LocalizedStringKey?
+    let icon: String
+
+    init(_ title: LocalizedStringKey, detail: LocalizedStringKey?, icon: String) {
+        self.title = title
+        self.detail = detail
+        self.icon = icon
+    }
+
+    var body: some View {
+        Label {
+            VStack(alignment: .leading, spacing: 2) {
+                Text(title)
+                if let detail { Text(detail).font(.caption).foregroundStyle(.secondary) }
+            }
+        } icon: { Image(systemName: icon) }
     }
 }
 
 private struct GeneralSettings: View {
-    @EnvironmentObject private var radio: RadioController
     @AppStorage(SettingsKey.appearance) private var appearance: AppearanceMode = .system
     @AppStorage(SettingsKey.language) private var language: LanguageChoice = .system
     @AppStorage(SettingsKey.hideDockIcon) private var hideDockIcon = false
-    @AppStorage(SettingsKey.playOnLaunch) private var playOnLaunch = true
     @AppStorage(Updater.automaticKey) private var checkForUpdates = true
-    @AppStorage(SettingsKey.clearHistoryOnLaunch) private var clearHistoryOnLaunch = false
-    @AppStorage(SettingsKey.songLinkTarget) private var songLinkTarget: SongLinkTarget = .appleMusic
-    @AppStorage(SettingsKey.audioOutput) private var audioOutput = PlaybackOutput.Kind.airplay.rawValue
     @State private var languageChanged = false
-    @State private var confirmClearHistory = false
-    @State private var showsDisliked = false
-    @State private var showsStationsResult = false
-    @State private var stationsHeading: LocalizedStringKey = ""
-    @State private var stationsResult = ""
 
     var body: some View {
         Form {
@@ -65,23 +88,41 @@ private struct GeneralSettings: View {
                 }
             }
 
-            Section("Verhalten") {
+            Section("App") {
                 Toggle(isOn: $hideDockIcon) {
-                    Label {
-                        VStack(alignment: .leading, spacing: 2) {
-                            Text("App-Symbol im Dock ausblenden")
-                            Text("Die App bleibt über das Radio-Symbol in der Menüleiste erreichbar.")
-                                .font(.caption).foregroundStyle(.secondary)
-                        }
-                    } icon: { Image(systemName: "dock.rectangle") }
+                    ExplainedLabel("App-Symbol im Dock ausblenden",
+                                   detail: "Die App bleibt über das Radio-Symbol in der Menüleiste erreichbar.", icon: "dock.rectangle")
                 }
                 .onChange(of: hideDockIcon) { _, hidden in AppControl.applyDockIcon(hidden: hidden) }
 
+                LabeledContent {
+                    Text("Fenster ausblenden").foregroundStyle(.secondary)
+                } label: {
+                    ExplainedLabel("Schließen-Knopf", detail: "Das Puffern läuft weiter. Beenden über das Menü (⌘Q).", icon: "xmark.circle")
+                }
+
+                Toggle(isOn: $checkForUpdates) {
+                    // Screenshots ohne fremde Marken
+                    ExplainedLabel("Automatisch nach Updates suchen",
+                                   detail: RadioController.isDemo ? nil : "Bei jedem Start auf GitHub. Von Hand: Smart Radio Player → Nach Updates suchen …",
+                                   icon: "arrow.down.circle")
+                }
+            }
+        }
+        .formStyle(.grouped)
+    }
+}
+
+private struct PlaybackSettings: View {
+    @EnvironmentObject private var radio: RadioController
+    @AppStorage(SettingsKey.playOnLaunch) private var playOnLaunch = true
+    @AppStorage(SettingsKey.audioOutput) private var audioOutput = PlaybackOutput.Kind.airplay.rawValue
+
+    var body: some View {
+        Form {
+            Section("Start") {
                 Toggle(isOn: $playOnLaunch) {
                     Label("Beim Start zuletzt gehörten Sender abspielen", systemImage: "play.circle")
-                }
-                Toggle(isOn: $radio.buffersPrevious) {
-                    Label("Mehrere Sender puffern", systemImage: "arrow.left.arrow.right")
                 }
                 Picker(selection: $radio.initialBufferMinutes) {
                     InitialBufferOptions()
@@ -89,39 +130,42 @@ private struct GeneralSettings: View {
                     Label("Puffern beim Start", systemImage: "clock.arrow.circlepath")
                 }
                 InitialBufferHint()
+            }
+
+            Section("Puffer") {
+                Toggle(isOn: $radio.buffersPrevious) {
+                    Label("Mehrere Sender puffern", systemImage: "arrow.left.arrow.right")
+                }
                 Picker(selection: $radio.maxBufferMinutes) {
                     MaxBufferOptions()
                 } label: {
                     Label("Maximaler Puffer", systemImage: "memorychip")
                 }
                 MaxBufferHint()
-
-                Toggle(isOn: $checkForUpdates) {
-                    Label {
-                        VStack(alignment: .leading, spacing: 2) {
-                            Text("Automatisch nach Updates suchen")
-                            if !RadioController.isDemo {      // Screenshots ohne fremde Marken
-                                Text("Bei jedem Start auf GitHub. Von Hand: Smart Radio Player → Nach Updates suchen …")
-                                    .font(.caption).foregroundStyle(.secondary)
-                            }
-                        }
-                    } icon: { Image(systemName: "arrow.down.circle") }
-                }
-
-                LabeledContent {
-                    Text("Fenster ausblenden").foregroundStyle(.secondary)
-                } label: {
-                    Label {
-                        VStack(alignment: .leading, spacing: 2) {
-                            Text("Schließen-Knopf")
-                            Text("Das Puffern läuft weiter. Beenden über das Menü (⌘Q).")
-                                .font(.caption).foregroundStyle(.secondary)
-                        }
-                    } icon: { Image(systemName: "xmark.circle") }
-                }
             }
 
-            Section("Überspringen") {
+            Section("Audioausgabe") {
+                Picker(selection: $audioOutput) {
+                    ForEach(PlaybackOutput.Kind.allCases) { Text($0.label).tag($0.rawValue) }
+                } label: {
+                    Label("Audioausgabe", systemImage: "airplayaudio")
+                }
+                .onChange(of: audioOutput) { _, _ in radio.applyAudioOutput() }
+                Text("AirPlay-fähig spielt über AVPlayer, damit der AirPlay-Knopf greift. Direkt reagiert schneller auf Sprünge, aber ohne AirPlay.")
+                    .font(.caption).foregroundStyle(.secondary)
+            }
+        }
+        .formStyle(.grouped)
+    }
+}
+
+private struct SkipSettings: View {
+    @EnvironmentObject private var radio: RadioController
+    @State private var showsDisliked = false
+
+    var body: some View {
+        Form {
+            Section("Ohne Musik") {
                 Picker(selection: $radio.mode) {
                     ForEach(SkipMode.allCases) { Text(LocalizedStringKey($0.label)).tag($0) }
                 } label: {
@@ -143,27 +187,7 @@ private struct GeneralSettings: View {
                     .font(.caption).foregroundStyle(.secondary)
             }
 
-            Section("Audioausgabe") {
-                Picker(selection: $audioOutput) {
-                    ForEach(PlaybackOutput.Kind.allCases) { Text($0.label).tag($0.rawValue) }
-                } label: {
-                    Label("Audioausgabe", systemImage: "airplayaudio")
-                }
-                .onChange(of: audioOutput) { _, _ in radio.applyAudioOutput() }
-                Text("AirPlay-fähig spielt über AVPlayer, damit der AirPlay-Knopf greift. Direkt reagiert schneller auf Sprünge, aber ohne AirPlay.")
-                    .font(.caption).foregroundStyle(.secondary)
-            }
-
-            Section("Musik") {
-                Toggle(isOn: $radio.shazamEnabled) {
-                    Label("Shazam-Liedererkennung", systemImage: "shazam.logo")
-                }
-                if let status = radio.shazamStatus {
-                    Text(status).font(.caption).foregroundStyle(.orange)
-                }
-                Toggle(isOn: $radio.evenVolume) {
-                    Label("Gleichmäßige Lautstärke", systemImage: "speaker.wave.2")
-                }
+            Section("Songs") {
                 Toggle(isOn: $radio.skipsDisliked) {
                     Label("Unbeliebte Songs überspringen", systemImage: "hand.thumbsdown")
                 }
@@ -179,6 +203,32 @@ private struct GeneralSettings: View {
                         .foregroundStyle(.secondary)
                     }
                 }
+            }
+        }
+        .formStyle(.grouped)
+        .sheet(isPresented: $showsDisliked) {
+            NavigationStack {
+                DislikedSongsView()
+                    .toolbar { ToolbarItem(placement: .confirmationAction) { Button("Fertig") { showsDisliked = false } } }
+            }
+            .frame(width: 420, height: 400)
+        }
+    }
+}
+
+private struct MusicSettings: View {
+    @EnvironmentObject private var radio: RadioController
+    @AppStorage(SettingsKey.songLinkTarget) private var songLinkTarget: SongLinkTarget = .appleMusic
+
+    var body: some View {
+        Form {
+            Section("Erkennung") {
+                Toggle(isOn: $radio.shazamEnabled) {
+                    Label("Shazam-Liedererkennung", systemImage: "shazam.logo")
+                }
+                if let status = radio.shazamStatus {
+                    Text(status).font(.caption).foregroundStyle(.orange)
+                }
                 Picker(selection: $songLinkTarget) {
                     ForEach(SongLinkTarget.allCases) { Text($0.label).tag($0) }
                 } label: {
@@ -186,7 +236,27 @@ private struct GeneralSettings: View {
                 }
             }
 
-            Section("Daten") {
+            Section("Klang") {
+                Toggle(isOn: $radio.evenVolume) {
+                    Label("Gleichmäßige Lautstärke", systemImage: "speaker.wave.2")
+                }
+            }
+        }
+        .formStyle(.grouped)
+    }
+}
+
+private struct DataSettings: View {
+    @EnvironmentObject private var radio: RadioController
+    @AppStorage(SettingsKey.clearHistoryOnLaunch) private var clearHistoryOnLaunch = false
+    @State private var confirmClearHistory = false
+    @State private var showsStationsResult = false
+    @State private var stationsHeading: LocalizedStringKey = ""
+    @State private var stationsResult = ""
+
+    var body: some View {
+        Form {
+            Section("Verlauf") {
                 Toggle(isOn: $clearHistoryOnLaunch) {
                     Label("Verlauf beim Start leeren", systemImage: "clock.badge.xmark")
                 }
@@ -195,6 +265,9 @@ private struct GeneralSettings: View {
                 } label: {
                     Label("Verlauf löschen", systemImage: "clock.arrow.circlepath")
                 }
+            }
+
+            Section("Dateien") {
                 LabeledContent {
                     HStack {
                         Button("Exportieren …", action: exportStations).disabled(radio.stations.isEmpty)
@@ -213,13 +286,6 @@ private struct GeneralSettings: View {
         .formStyle(.grouped)
         .confirmationDialog("Wiedergabeverlauf löschen?", isPresented: $confirmClearHistory) {
             Button("Löschen", role: .destructive) { radio.clearHistory() }
-        }
-        .sheet(isPresented: $showsDisliked) {
-            NavigationStack {
-                DislikedSongsView()
-                    .toolbar { ToolbarItem(placement: .confirmationAction) { Button("Fertig") { showsDisliked = false } } }
-            }
-            .frame(width: 420, height: 400)
         }
         .alert(stationsHeading, isPresented: $showsStationsResult) { Button("OK") {} } message: { Text(stationsResult) }
     }

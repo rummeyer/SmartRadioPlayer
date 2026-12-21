@@ -374,3 +374,11 @@
 "Gefällt mir nicht: %@ übersprungen" = "Dislike: %@ skipped";
 "Lokaler Audio-Server konnte nicht starten" = "The local audio server could not start";
 "Unbekannter Titel" = "Unknown Title";
+"Allgemein" = "General";
+"App" = "App";
+"Start" = "Launch";
+"Ohne Musik" = "Without Music";
+"Songs" = "Songs";
+"Erkennung" = "Recognition";
+"Klang" = "Sound";
+"Dateien" = "Files";
