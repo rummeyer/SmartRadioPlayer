@@ -37,7 +37,7 @@ public enum EngineEvent: Sendable {
         case .segment(.closed(let s)):
             "#\(s.id) Dauer \(formatDuration(s.duration(liveTime: s.end ?? s.start)))"
         case .skipped(let from, let to, let title):
-            "\(formatDuration(to - from)) übersprungen (\(title))"
+            "\(formatDuration(to - from)) übersprungen, weiter mit: \(title.isEmpty ? "?" : title)"
         }
     }
 }

@@ -211,7 +211,9 @@ public struct AdSegmentTracker {
         detected.removeAll { $0.lowerBound == start && $0.upperBound <= detectedEnd }
         detected.append(start...max(start, detectedEnd))
         if ongoing { openUntil = detectedEnd }
-        if let i = segments.firstIndex(where: { $0.id == lastDetectedID && $0.start == start }) {
+        // Der eigene offene Abschnitt zählt auch, wenn inzwischen ein anderer dazukam (z. B. die Lücke zwischen
+        // zwei Songs, die eine Sekunde früher beginnt): Sonst bliebe er offen und alles danach stumm.
+        if let i = segments.firstIndex(where: { $0.start == start && ($0.id == lastDetectedID || $0.end == nil) }) {
             let wasOpen = segments[i].end == nil
             segments[i].end = ongoing ? nil : max(segments[i].end ?? end, end)
             return wasOpen && !ongoing ? [.closed(segments[i])] : []

@@ -335,3 +335,4 @@
 "Puffern geht weiter – davor fehlt ein Stück" = "Buffering resumed – a piece is missing before this";
 "Übersprungen (%lld)" = "Skipped (%lld)";
 "Noch nichts" = "Nothing yet";
+"%@ · weiter mit %@" = "%@ · then %@";

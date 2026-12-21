@@ -902,6 +902,17 @@ final class EngineTests: XCTestCase {
         XCTAssertEqual(engine.snapshot().delay(startDelay: 10), 5, accuracy: 0.03)
     }
 
+    /// Kommt während laufender Sprache ein zweiter Abschnitt dazu, der etwas früher beginnt (Lücke zwischen zwei
+    /// Songs), schließt das Ende der Sprache trotzdem den offenen Abschnitt (gemessen: danach blieb alles stumm).
+    func testOpenSpeechClosesAfterOverlappingGap() {
+        var t = AdSegmentTracker(profile: klassikRadio)
+        _ = t.addDetected(start: 723, end: 740, title: "Sprache", ongoing: true)
+        _ = t.addDetected(start: 722, end: 770, title: "Sprache")
+        _ = t.addDetected(start: 723, end: 768, title: "Sprache")
+        XCTAssertFalse(t.segments.contains { $0.end == nil })
+        XCTAssertEqual(SkipPolicy.decide(time: 800, segments: t.segments, liveTime: 900, mode: .skip), .play)
+    }
+
     /// Dieselbe Pause, zweimal erkannt, zählt in „Keine Musik“ einmal; was noch kommt, zählt schon mit.
     func testSkipsMergeOverlappingSections() {
         var s = EngineSnapshot()

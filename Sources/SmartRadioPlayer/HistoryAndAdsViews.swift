@@ -382,7 +382,8 @@ extension EngineEvent {
     var displayKind: String {
         switch self {
         case .note: String(localized: "Hinweis")
-        case .title, .skipped: String(localized: "Titel")      // nach dem Sprung läuft dieser Titel
+        case .title: String(localized: "Titel")
+        case .skipped: String(localized: "Übersprungen")
         case .segment(.opened): String(localized: "Keine Musik")
         case .segment(.closed): String(localized: "Musik")
         }
@@ -398,8 +399,10 @@ extension EngineEvent {
             s.title == "Sprache" ? String(localized: "Sprache erkannt") : s.title
         case .segment(.closed(let s)):
             String(localized: "nach \(formatDuration(s.duration(liveTime: s.end ?? s.start)))")
-        case .skipped(_, _, let title):
-            title.isEmpty ? String(localized: "Titel noch unbekannt") : title
+        case .skipped(let from, let to, let title):
+            // Der Titel ist das, was nach dem Sprung läuft, nicht das Übersprungene.
+            title.isEmpty ? formatDuration(to - from)
+                : String(localized: "\(formatDuration(to - from)) · weiter mit \(title)")
         }
     }
 }
