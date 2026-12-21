@@ -125,7 +125,7 @@ struct PlayerView: View {
                     }
                     .accessibilityElement(children: .combine)
                     Spacer()
-                    SongRatingButtons().font(.title2)
+                    // Wie auf dem Mac: erst der Stern für den Sender, dann die Daumen für den Song.
                     Button { radio.toggleFavorite() } label: {
                         Image(systemName: radio.isCurrentFavorite ? "star.fill" : "star")
                             .font(.title2)
@@ -133,6 +133,7 @@ struct PlayerView: View {
                     }
                     .accessibilityLabel(Text("Sender ist Favorit"))
                     .accessibilityValue(radio.isCurrentFavorite ? Text("Ein") : Text("Aus"))
+                    SongRatingButtons().font(.title2)
                 }
 
                 SongProgressView(layout: .stacked, keepsSpace: true, barHeight: 5)
