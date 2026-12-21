@@ -154,87 +154,25 @@ struct SongRatingMenuItems: View {
     }
 }
 
-/// Lieblingssongs: alle mit Daumen hoch, mit Link zum Song.
-struct FavoriteSongsView: View {
-    @EnvironmentObject private var radio: RadioController
-    @Environment(\.dismiss) private var dismiss
-    @Environment(\.openURL) private var openURL
-    @AppStorage(SettingsKey.songLinkTarget) private var songLink = SongLinkTarget.appleMusic
-    @StateObject private var export = PlaylistExport()
-    /// Als eigenes Blatt mit „Fertig“.
-    var sheet = false
+/// Verlauf: alle gespielten Songs oder nur die mit Daumen hoch – wie „Alle“ und „Favoriten“ bei den Sendern.
+enum HistoryFilter: String { case all, liked }
+
+struct HistoryFilterPicker: View {
+    @Binding var filter: HistoryFilter
 
     var body: some View {
-        let songs = radio.favoriteSongs.songs
-        Group {
-            if songs.isEmpty {
-                ContentUnavailableView("Noch keine Lieblingssongs", systemImage: "hand.thumbsup",
-                                       description: Text("Daumen hoch beim laufenden Song oder im Verlauf."))
-            } else {
-                List(songs) { entry in row(entry) }
-            }
+        Picker("Anzeigen", selection: $filter) {
+            Text("Alle").tag(HistoryFilter.all)
+            Text("Lieblingssongs").tag(HistoryFilter.liked)
         }
-        .navigationTitle("Lieblingssongs")
-        .toolbar {
-            // Nur mit Apple Music als Musik-App: Die Playlist liegt dort.
-            if songLink == .appleMusic {
-                ToolbarItem(placement: .primaryAction) {
-                    Button { export.add(radio.favoriteSongs) } label: {
-                        Label("Lieblingssongs zur Playlist hinzufügen", systemImage: "text.badge.plus")
-                    }
-                    .disabled(export.running || PlaylistExport.songs(radio.favoriteSongs).isEmpty)
-                    .help("Lieblingssongs zur Playlist hinzufügen")
-                }
-            }
-            if sheet { ToolbarItem(placement: .confirmationAction) { Button("Fertig") { dismiss() } } }
-        }
-        .playlistExport(export)
-        #if os(macOS)
-        .frame(minWidth: 420, minHeight: 420)
-        #endif
+        .pickerStyle(.segmented)
     }
+}
 
-    /// Ohne erkannten Song nur über die Suche bei Spotify; Apple Music und Shazam brauchen den erkannten.
-    private func link(_ entry: FavoriteSong) -> SongLink? {
-        if let track = entry.track { return songLink.link(to: track) }
-        guard songLink == .spotify else { return nil }
-        return spotifySearch(title: entry.song.title, artist: entry.song.artist).map { SongLink(url: $0, target: .spotify) }
-    }
-
-    private func row(_ entry: FavoriteSong) -> some View {
-        HStack(spacing: 10) {
-            Group {
-                if let artwork = entry.track?.artworkURL {
-                    AsyncImage(url: artwork) { $0.resizable().scaledToFill() } placeholder: { Color.secondary.opacity(0.15) }
-                } else {
-                    Image(systemName: "music.note").foregroundStyle(.secondary)
-                        .frame(maxWidth: .infinity, maxHeight: .infinity).background(Color.secondary.opacity(0.12))
-                }
-            }
-            .frame(width: pt(40), height: pt(40))
-            .clipShape(RoundedRectangle(cornerRadius: 5))
-            .accessibilityHidden(true)
-            VStack(alignment: .leading, spacing: 2) {
-                Text(entry.song.title).lineLimit(1)
-                if let artist = entry.song.artist { Text(artist).font(.caption).foregroundStyle(.secondary).lineLimit(1) }
-            }
-            .accessibilityElement(children: .combine)
-            Spacer()
-            if let link = link(entry) {
-                Button { openURL(link.url) } label: { Image(systemName: "arrow.up.forward.square") }
-                    .buttonStyle(.borderless)
-                    .help(link.label)
-                    .accessibilityLabel(Text(link.label))
-            }
-            Button { radio.removeFavorite(entry.song) } label: { Image(systemName: "hand.thumbsup.fill") }
-                .buttonStyle(.borderless)
-                .foregroundStyle(Color.accentColor)
-                .help("Gefällt mir nicht mehr")
-                .accessibilityLabel(Text("Gefällt mir nicht mehr"))
-        }
-        .contextMenu {
-            Button("Gefällt mir nicht mehr") { radio.removeFavorite(entry.song) }
-        }
+extension RadioController {
+    /// Was der Verlauf mit diesem Filter zeigt (und was zur Playlist kommt).
+    func history(_ filter: HistoryFilter) -> [HistoryItem] {
+        filter == .all ? history : history.filter { isFavorite($0) }
     }
 }
 
@@ -262,18 +200,6 @@ struct DislikedSongsView: View {
             }
         }
         .navigationTitle("Nie wieder spielen")
-    }
-}
-
-/// Öffnet die Lieblingssongs als Blatt.
-struct FavoriteSongsButton: View {
-    @State private var shown = LaunchOption.value("screenshotFavorites") == "1"
-
-    var body: some View {
-        Button { shown = true } label: { Label("Lieblingssongs", systemImage: "hand.thumbsup") }
-            .sheet(isPresented: $shown) {
-                NavigationStack { FavoriteSongsView(sheet: true) }
-            }
     }
 }
 

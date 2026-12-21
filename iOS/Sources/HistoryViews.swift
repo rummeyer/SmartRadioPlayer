@@ -7,14 +7,19 @@ struct PhoneHistoryView: View {
     @StateObject private var export = PlaylistExport()
     @AppStorage(SettingsKey.songLinkTarget) private var songLink: SongLinkTarget = .appleMusic
     @State private var showsStatistics = LaunchOption.value("screenshotStats") == "1"
-    @State private var showsFavorites = LaunchOption.value("screenshotFavorites") == "1"
+    @AppStorage("historyFilter") private var filter: HistoryFilter = .all
     @Environment(\.dynamicTypeSize) private var typeSize
     private var large: Bool { typeSize.isAccessibilitySize }
 
     var body: some View {
         NavigationStack {
             List {
-                let upcoming = radio.upcomingTitles
+                if !radio.history.isEmpty {
+                    HistoryFilterPicker(filter: $filter)
+                        .listRowBackground(Color.clear)
+                        .listRowInsets(EdgeInsets())
+                }
+                let upcoming = filter == .all ? radio.upcomingTitles : []
                 if !upcoming.isEmpty {
                     Section("Im Vorlauf") {
                         ForEach(upcoming) { event in
@@ -50,8 +55,10 @@ struct PhoneHistoryView: View {
                     if radio.history.isEmpty {
                         Text("Gespielte Titel erscheinen hier – mit Shazam-Infos, sobald erkannt.")
                             .foregroundStyle(.secondary)
+                    } else if filter == .liked && shown.isEmpty {
+                        Text("Noch keine Lieblingssongs").foregroundStyle(.secondary)
                     }
-                    ForEach(radio.history) { item in
+                    ForEach(shown) { item in
                         historyRow(item)
                     }
                 }
@@ -60,17 +67,15 @@ struct PhoneHistoryView: View {
             .playlistExport(export)
             // Nicht im Menü selbst: Mit ihm verschwände auch das Blatt.
             .sheet(isPresented: $showsStatistics) { StatisticsView() }
-            .sheet(isPresented: $showsFavorites) { NavigationStack { FavoriteSongsView(sheet: true) } }
             .toolbar {
                 ToolbarItem(placement: .topBarTrailing) {
                     Menu {
                         if songLink == .appleMusic {
-                            Button { export.add(radio.history) } label: {
+                            Button { export.add(shown) } label: {
                                 Label("Songs zur Playlist hinzufügen", systemImage: "text.badge.plus")
                             }
-                            .disabled(export.running || PlaylistExport.songs(radio.history).isEmpty)
+                            .disabled(export.running || PlaylistExport.songs(shown).isEmpty)
                         }
-                        Button { showsFavorites = true } label: { Label("Lieblingssongs", systemImage: "hand.thumbsup") }
                         Button { showsStatistics = true } label: { Label("Statistik", systemImage: "chart.bar") }
                         Button("Verlauf leeren", role: .destructive) { radio.clearHistory() }
                     } label: { Image(systemName: "ellipsis.circle") }
@@ -78,6 +83,9 @@ struct PhoneHistoryView: View {
             }
         }
     }
+
+    /// Gespielte Songs mit dem gewählten Filter.
+    private var shown: [HistoryItem] { radio.history(filter) }
 
     private func historyRow(_ item: HistoryItem) -> some View {
         let jumpable = radio.canJump(to: item)

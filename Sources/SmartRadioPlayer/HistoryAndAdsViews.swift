@@ -6,9 +6,15 @@ struct HistoryView: View {
     @Environment(\.layoutWidth) private var layoutWidth
     @StateObject private var export = PlaylistExport()
     @AppStorage(SettingsKey.songLinkTarget) private var songLink: SongLinkTarget = .appleMusic
+    @AppStorage("historyFilter") private var filter: HistoryFilter = .all
+
+    /// Gespielte Songs mit dem gewählten Filter.
+    private var shown: [HistoryItem] { radio.history(filter) }
 
     /// Titel im Vorlauf; läuft am Live-Ende gerade keine Musik, trotzdem zeigen, wo gepuffert wird.
     private var upcomingWithBuffering: [TitleInfo] {
+        // Lieblingssongs: nur, was schon lief.
+        guard filter == .all else { return [] }
         var upcoming = radio.upcomingTitles
         if let live = radio.snapshot.titleEvents.last, live.isAd, let play = radio.snapshot.playTime,
            live.time > play + 0.5 {
@@ -58,8 +64,9 @@ struct HistoryView: View {
                         HStack {
                             Text("Gespielt")
                             Spacer()
+                            HistoryFilterPicker(filter: $filter).labelsHidden().fixedSize().controlSize(.small)
+                                .padding(.trailing, 12)
                             if songLink == .appleMusic { playlistButton }
-                            FavoriteSongsButton().font(.system(size: pt(11))).buttonStyle(.borderless).padding(.leading, 12)
                             StatisticsButton().font(.system(size: pt(11))).buttonStyle(.borderless).padding(.leading, 12)
                         }
                     }
@@ -83,11 +90,11 @@ struct HistoryView: View {
         if export.running {
             ProgressView().controlSize(.small)
         } else {
-            Button { export.add(radio.history) } label: {
+            Button { export.add(shown) } label: {
                 Label("Songs zur Playlist hinzufügen", systemImage: "text.badge.plus").font(.system(size: pt(11)))
             }
             .buttonStyle(.borderless)
-            .disabled(PlaylistExport.songs(radio.history).isEmpty)
+            .disabled(PlaylistExport.songs(shown).isEmpty)
             .help("Neue Songs zu „Meine Radio-Titel“ hinzufügen")
         }
     }
@@ -96,13 +103,17 @@ struct HistoryView: View {
     @ViewBuilder
     private var exportMenuItem: some View {
         if songLink == .appleMusic {
-            Button("Songs zur Playlist hinzufügen") { export.add(radio.history) }
-                .disabled(export.running || PlaylistExport.songs(radio.history).isEmpty)
+            Button("Songs zur Playlist hinzufügen") { export.add(shown) }
+                .disabled(export.running || PlaylistExport.songs(shown).isEmpty)
         }
     }
 
+    @ViewBuilder
     private var playedRows: some View {
-                    ForEach(radio.history) { item in
+                    if filter == .liked && shown.isEmpty {
+                        Text("Noch keine Lieblingssongs").foregroundStyle(.secondary)
+                    }
+                    ForEach(shown) { item in
                         HistoryRow(item: item, jumpable: radio.canJump(to: item), current: radio.isCurrent(item),
                                    buffering: radio.isCurrent(item)
                                        && item.eventTime == radio.snapshot.titleEvents.last?.time,

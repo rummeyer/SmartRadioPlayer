@@ -1,8 +1,8 @@
 import SmartRadioCore
 import SwiftUI
 
-/// Fügt die gehörten Songs der Playlist „Meine Radio-Titel“ in Apple Music hinzu, wie Shazam seine eigene führt,
-/// und die Lieblingssongs einer eigenen. Jeweils nur, was seit dem letzten Mal dazukam.
+/// Fügt die gehörten Songs der Playlist „Meine Radio-Titel“ in Apple Music hinzu, wie Shazam seine eigene führt –
+/// so, wie der Verlauf sie gerade zeigt (alle oder nur Lieblingssongs). Nur, was seit dem letzten Mal dazukam.
 @MainActor
 final class PlaylistExport: ObservableObject {
     @Published var showsResult = false
@@ -25,12 +25,6 @@ final class PlaylistExport: ObservableObject {
                description: String(localized: "Im Radio gehört mit Smart Radio Player"))
     }
 
-    private static var liked: Target {
-        Target(memoryKey: "appleMusicFavoritesPlaylist", name: String(localized: "Meine Lieblingssongs aus dem Radio"),
-               names: ["Meine Lieblingssongs aus dem Radio", "My Favorite Radio Songs"],
-               description: String(localized: "Im Radio gehört und gemocht, mit Smart Radio Player"))
-    }
-
     /// Songs mit Apple-Music-Link, in der Reihenfolge, in der sie liefen.
     static func songs(_ history: [HistoryItem]) -> [AppleMusicPlaylist.Heard] {
         history.reversed().compactMap { item in
@@ -38,16 +32,7 @@ final class PlaylistExport: ObservableObject {
         }
     }
 
-    /// Lieblingssongs mit Apple-Music-Link, in der Reihenfolge, in der sie gemocht wurden.
-    static func songs(_ favorites: FavoriteSongs) -> [AppleMusicPlaylist.Heard] {
-        favorites.songs.reversed().compactMap { entry in
-            entry.track?.appleMusicURL.flatMap(AppleMusicPlaylist.songID).map { .init(id: $0, date: entry.added) }
-        }
-    }
-
     func add(_ history: [HistoryItem]) { add(Self.songs(history), to: Self.heard) }
-
-    func add(_ favorites: FavoriteSongs) { add(Self.songs(favorites), to: Self.liked) }
 
     private func add(_ songs: [AppleMusicPlaylist.Heard], to target: Target) {
         guard !running else { return }

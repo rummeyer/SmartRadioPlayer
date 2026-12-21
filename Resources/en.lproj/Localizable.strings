@@ -339,12 +339,8 @@
 "Gefällt mir nicht mehr" = "Remove Like";
 "Lieblingssongs" = "Favorite Songs";
 "Noch keine Lieblingssongs" = "No Favorite Songs Yet";
-"Daumen hoch beim laufenden Song oder im Verlauf." = "Give a song a thumbs up while it plays or in the history.";
 "Ein" = "On";
 "Neu in „%@“: %lld. Es kann einen Moment dauern, bis sie dort erscheinen." = "New in “%@”: %lld. They may take a moment to show up there.";
-"Meine Lieblingssongs aus dem Radio" = "My Favorite Radio Songs";
-"Im Radio gehört und gemocht, mit Smart Radio Player" = "Heard and liked on the radio with Smart Radio Player";
-"Lieblingssongs zur Playlist hinzufügen" = "Add Favorite Songs to Playlist";
 "%@ hinter Live" = "%@ behind live";
 "Sender ist Favorit" = "Station Is Favorite";
 "Puffer" = "Buffer";
