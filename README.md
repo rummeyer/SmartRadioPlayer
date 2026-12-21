@@ -182,7 +182,7 @@ Closing the window only hides it: buffering goes on. The radio icon in the menu 
   - **Play** plays everything, ads and talk included.
   - **Mute** plays silence instead.
   - **Skip** jumps to the end of the section once it is in the buffer, and mutes until then.
-  - **Safety Margin at Song Start** and **at Song End** (Off to 5 s, normally 1 s) cut that much more after and before every section without music, so no scrap of an ad or a voice slips through. In return, a song may lose a moment there. A larger value at the start helps when a station plays its jingle over the first seconds. Direct changes from one song to the next are not touched.
+  - **Safety Margin at Song Start** and **at Song End** (Off to 10 s, normally 1 s) cut that much more after and before every section without music, so no scrap of an ad or a voice slips through. In return, a song may lose a moment there. A larger value at the start helps when a station plays its jingle over the first seconds. Direct changes from one song to the next are not touched.
 - **Audio Output**: *AirPlay-capable* (default) or *Direct*, which reacts faster to skips but has no AirPlay.
 - **Music**: Shazam on or off, and whether songs open in Apple Music, Spotify or Shazam.
   - *Even volume* plays all songs equally loud. Each song gets one fixed level, so quiet and loud passages within it stay as they are. With the direct audio output it works for MP3 stations only.
