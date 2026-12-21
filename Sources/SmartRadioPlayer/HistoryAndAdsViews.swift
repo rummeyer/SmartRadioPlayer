@@ -265,7 +265,7 @@ struct AdsView: View {
             Stat(label: "Hinter Live", value: radio.hasStation ? formatDuration(radio.displayedDelay) : "—")
             Stat(label: "Gepuffert", value: formatDuration(radio.snapshot.bufferedDuration))
             Stat(label: "Übersprungen",
-                 value: "\(radio.snapshot.skippedCount)× · \(formatDuration(radio.snapshot.skippedSeconds))")
+                 value: "\(radio.snapshot.skips.count)× · \(formatDuration(radio.snapshot.skipsDuration))")
         }
     }
 
@@ -284,12 +284,12 @@ struct AdsView: View {
             .padding(.top, 16)
 
             List {
-                Section("Erkannte Abschnitte ohne Musik (\(radio.snapshot.segments.count))") {
-                    if radio.snapshot.segments.isEmpty {
-                        Text("Noch keine").foregroundStyle(.secondary)
+                Section("Übersprungen (\(radio.snapshot.skips.count))") {
+                    if radio.snapshot.skips.isEmpty {
+                        Text("Noch nichts").foregroundStyle(.secondary)
                     }
-                    ForEach(radio.snapshot.segments.reversed()) { segment in
-                        SegmentRow(segment: segment, snapshot: radio.snapshot)
+                    ForEach(radio.snapshot.skips.reversed(), id: \.lowerBound) { skip in
+                        SkipRow(skip: skip, snapshot: radio.snapshot)
                     }
                 }
                 Section("Ereignisse") {
@@ -325,21 +325,27 @@ private struct Stat: View {
     }
 }
 
-private struct SegmentRow: View {
-    let segment: AdSegment
+private struct SkipRow: View {
+    let skip: ClosedRange<Double>
     let snapshot: EngineSnapshot
 
     var body: some View {
         HStack {
-            Image(systemName: segment.end == nil ? "dot.radiowaves.left.and.right" : "megaphone")
-                .foregroundStyle(segment.end == nil ? .orange : .red)
-            Text("vor \(formatDuration(snapshot.liveTime - segment.start))").monospacedDigit()
-            Text("· \(formatDuration(segment.duration(liveTime: snapshot.liveTime)))").monospacedDigit()
-            if segment.end == nil { Text("läuft").foregroundStyle(.orange) }
+            Image(systemName: "megaphone").foregroundStyle(.red)
+            Text("vor \(formatDuration(snapshot.liveTime - skip.lowerBound))").monospacedDigit()
+            Text("· \(formatDuration(skip.upperBound - skip.lowerBound))").monospacedDigit()
             Spacer()
-            Text(segment.title == "Sprache" ? String(localized: "Sprache erkannt") : segment.title)
-                .foregroundStyle(.secondary).lineLimit(1)
+            Text(skipLabel(skip, snapshot)).foregroundStyle(.secondary).lineLimit(1)
         }
+    }
+}
+
+/// „Sprache erkannt“, der Titel des Abschnitts oder allgemein „Keine Musik“.
+func skipLabel(_ skip: ClosedRange<Double>, _ snapshot: EngineSnapshot) -> String {
+    switch snapshot.label(of: skip) {
+    case "Sprache": String(localized: "Sprache erkannt")
+    case let title?: title
+    case nil: String(localized: "Keine Musik")
     }
 }
 

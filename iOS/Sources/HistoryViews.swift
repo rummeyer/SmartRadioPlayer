@@ -119,19 +119,18 @@ struct NoMusicView: View {
                     HStack {
                         stat("Hinter Live", radio.hasStation ? formatDuration(radio.displayedDelay) : "—")
                         stat("Gepuffert", formatDuration(radio.snapshot.bufferedDuration))
-                        stat("Übersprungen", "\(radio.snapshot.skippedCount)× · \(formatDuration(radio.snapshot.skippedSeconds))")
+                        stat("Übersprungen", "\(radio.snapshot.skips.count)× · \(formatDuration(radio.snapshot.skipsDuration))")
                     }
                 }
-                Section("Erkannte Abschnitte ohne Musik (\(radio.snapshot.segments.count))") {
-                    if radio.snapshot.segments.isEmpty { Text("Noch keine").foregroundStyle(.secondary) }
-                    ForEach(radio.snapshot.segments.reversed()) { segment in
+                Section("Übersprungen (\(radio.snapshot.skips.count))") {
+                    if radio.snapshot.skips.isEmpty { Text("Noch nichts").foregroundStyle(.secondary) }
+                    ForEach(radio.snapshot.skips.reversed(), id: \.lowerBound) { skip in
                         HStack {
-                            Image(systemName: segment.title == "Sprache" ? "waveform" : "megaphone")
+                            Image(systemName: radio.snapshot.label(of: skip) == "Sprache" ? "waveform" : "megaphone")
                                 .foregroundStyle(.red)
-                            Text(segment.title == "Sprache" ? String(localized: "Sprache erkannt") : segment.title)
-                                .lineLimit(1)
+                            Text(skipLabel(skip, radio.snapshot)).lineLimit(1)
                             Spacer()
-                            Text(formatDuration(segment.duration(liveTime: radio.snapshot.liveTime)))
+                            Text(formatDuration(skip.upperBound - skip.lowerBound))
                                 .monospacedDigit().foregroundStyle(.secondary)
                         }
                     }

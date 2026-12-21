@@ -127,7 +127,7 @@ Everything you actually heard, with the time, the station, the length and, once 
   <img src="docs/screenshot-no-music.png" alt="No Music tab: how far behind live, how much is buffered and how much was skipped; the detected sections without music; and a list of events: titles, sections and skips" width="780">
 </p>
 
-What the app found and did: how far you are behind live, how much is buffered, how often and how long it skipped (each section without music counts once, jumping around by hand doesn't). Below that, the sections without music it detected, and a log of events: titles, sections, Shazam results. Handy to see what a station sends.
+What the app found and did: how far you are behind live, how much is buffered, and how many breaks without music it skips in the buffer, and how long they are together, also those it hasn't reached yet. Below that, each of these breaks, and a log of events: titles, sections, Shazam results. Handy to see what a station sends.
 
 ### Mini player
 

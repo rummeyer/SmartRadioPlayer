@@ -902,6 +902,18 @@ final class EngineTests: XCTestCase {
         XCTAssertEqual(engine.snapshot().delay(startDelay: 10), 5, accuracy: 0.03)
     }
 
+    /// Dieselbe Pause, zweimal erkannt, zählt in „Keine Musik“ einmal; was noch kommt, zählt schon mit.
+    func testSkipsMergeOverlappingSections() {
+        var s = EngineSnapshot()
+        s.liveTime = 400
+        s.segments = [AdSegment(id: 1, start: 100, end: 163, title: "Sprache", detectedAt: 100),
+                      AdSegment(id: 2, start: 102, end: 165, title: "Sprache", detectedAt: 102),
+                      AdSegment(id: 3, start: 200, end: 240, title: "Sprache", detectedAt: 200),
+                      AdSegment(id: 4, start: 380, end: nil, title: "Sprache", detectedAt: 380)]
+        XCTAssertEqual(s.skips, [100...165, 200...240, 380...400])
+        XCTAssertEqual(s.skipsDuration, 125)
+    }
+
     func testEachSectionCountsAsSkippedOnce() {
         let engine = makeEngine(.skip)
         engine.startPlayback(delay: 10_000)

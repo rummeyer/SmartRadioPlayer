@@ -98,6 +98,27 @@ public struct EngineSnapshot: Sendable {
     public var skippedSeconds = 0.0
     /// Alle Sprünge der Wiedergabe über solche Abschnitte, auch wiederholte.
     public var jumps = 0
+    /// Was im Puffer übersprungen wird, ob schon gehört oder nicht, ältestes zuerst. Abschnitte, die sich
+    /// überlappen oder aneinandergrenzen, sind eine Pause des Senders und zählen einmal.
+    public var skips: [ClosedRange<Double>] {
+        var merged: [ClosedRange<Double>] = []
+        for s in segments.sorted(by: { $0.start < $1.start }) {
+            let end = s.end ?? liveTime
+            guard end > s.start else { continue }
+            if let last = merged.last, s.start <= last.upperBound + 1 {
+                merged[merged.count - 1] = last.lowerBound...max(last.upperBound, end)
+            } else {
+                merged.append(s.start...end)
+            }
+        }
+        return merged
+    }
+    public var skipsDuration: Double { skips.reduce(0) { $0 + $1.upperBound - $1.lowerBound } }
+
+    /// Wofür ein Sprung stand: „Sprache“ oder der Titel des Abschnitts, der dort liegt.
+    public func label(of skip: ClosedRange<Double>) -> String? {
+        segments.first { $0.start < skip.upperBound && ($0.end ?? liveTime) > skip.lowerBound }?.title
+    }
 
     public init() {}
 

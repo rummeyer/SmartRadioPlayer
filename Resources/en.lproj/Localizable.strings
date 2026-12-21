@@ -333,3 +333,5 @@
 "Hält die Wiedergabe nach einer Zeit oder am Ende des Songs an." = "Pauses playback after a while or at the end of the song.";
 "Sleep-Timer: ${duration}" = "Sleep timer: ${duration}";
 "Puffern geht weiter – davor fehlt ein Stück" = "Buffering resumed – a piece is missing before this";
+"Übersprungen (%lld)" = "Skipped (%lld)";
+"Noch nichts" = "Nothing yet";
