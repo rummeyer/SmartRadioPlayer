@@ -435,6 +435,7 @@ extension EngineEvent {
         switch self {
         case .note: String(localized: "Hinweis")
         case .title: String(localized: "Titel")
+        case .station: String(localized: "event.station", defaultValue: "Sender")
         case .skipped: String(localized: "Übersprungen")
         case .segment(.opened): String(localized: "Keine Musik")
         case .segment(.closed): String(localized: "Musik")
@@ -445,7 +446,7 @@ extension EngineEvent {
         switch self {
         case .note(let text, _):
             text
-        case .title(let title, _):
+        case .title(let title, _), .station(let title, _):
             title
         case .segment(.opened(let s)):
             s.title == "Sprache" ? String(localized: "Sprache erkannt") : s.title

@@ -2,6 +2,8 @@ import Foundation
 
 public enum EngineEvent: Sendable {
     case title(String, streamTime: Double)
+    /// Der Sender nennt als Titel nur seinen eigenen Namen (`icy-name`).
+    case station(String, streamTime: Double)
     case segment(TrackerChange)
     case skipped(from: Double, to: Double, title: String)
     case note(String, streamTime: Double)
@@ -10,6 +12,7 @@ public enum EngineEvent: Sendable {
         switch self {
         case .note: "INFO"
         case .title: "TITEL"
+        case .station: "SENDER"
         case .segment(.opened): "WERBUNG_START"
         case .segment(.closed): "WERBUNG_ENDE"
         case .skipped: "SPRUNG"
@@ -19,7 +22,7 @@ public enum EngineEvent: Sendable {
     public var streamTime: Double {
         switch self {
         case .note(_, let t): t
-        case .title(_, let t): t
+        case .title(_, let t), .station(_, let t): t
         case .segment(.opened(let s)): s.detectedAt
         case .segment(.closed(let s)): s.end ?? s.detectedAt
         case .skipped(let from, _, _): from
@@ -30,7 +33,7 @@ public enum EngineEvent: Sendable {
         switch self {
         case .note(let text, _):
             text
-        case .title(let title, _):
+        case .title(let title, _), .station(let title, _):
             title
         case .segment(.opened(let s)):
             "#\(s.id) \(s.title)"
@@ -225,9 +228,13 @@ public final class TimeShiftEngine: @unchecked Sendable {
             buffer.addTitle(title)
             tracker.extendDetected(to: t)
             tracker.titleChanged(title)
-            emit([.title(title, streamTime: t)])
+            emit([stationNames.contains(title.trimmingCharacters(in: .whitespacesAndNewlines))
+                  ? .station(title, streamTime: t) : .title(title, streamTime: t)])
         }
     }
+
+    /// Namen, unter denen sich der Sender meldet: Kommt einer als Titel, steht im Protokoll „Sender“.
+    private var stationNames: Set<String> = []
 
     /// Exakter Titel, der kein Songname ist (z. B. `icy-name`).
     public func addExactAdTitle(_ title: String) {
@@ -235,6 +242,7 @@ public final class TimeShiftEngine: @unchecked Sendable {
         guard !t.isEmpty else { return }
         lock.withLock {
             _ = tracker.exactAdTitles.insert(t)
+            stationNames.insert(t)
             if let brand = AdSegmentTracker.brand(from: t) { tracker.brandNames.insert(brand) }
         }
     }

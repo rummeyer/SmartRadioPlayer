@@ -149,6 +149,15 @@ final class DetectionTests: XCTestCase {
         XCTAssertEqual(drain(engine).count, 1600)
     }
 
+    /// Meldet sich der Sender als Titel mit seinem eigenen Namen, steht im Protokoll „Sender“ statt „Titel“.
+    func testStationNameAsTitleIsLoggedAsStation() {
+        let engine = TimeShiftEngine(profile: klassikRadio, mode: .skip)
+        engine.addExactAdTitle("antenne 1 Stuttgart")
+        engine.ingest(title: "antenne 1 Stuttgart")
+        engine.ingest(title: "RAG 'N' BONE MAN - HUMAN")
+        XCTAssertEqual(engine.drainEvents().map(\.event.kind), ["SENDER", "TITEL"])
+    }
+
     /// Gemessen: Gesang (dasding), Werbung über Musik und Senderkennung (Beats Radio).
     func testVocalsAreNotTalk() {
         func window(_ speech: Double, _ music: Double, _ vocals: Double) -> Bool {
