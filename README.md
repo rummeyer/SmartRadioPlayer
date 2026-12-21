@@ -325,7 +325,7 @@ Right after switching the service on, Apple may take a while to know it everywhe
 
 ## Stations
 
-Stations, folders and favourites sync between the Mac and the iPhone through iCloud (the key-value store of the iCloud account both devices are signed in to). The newest change wins; when a device syncs for the first time, its stations are added to those already in iCloud. Edits made directly in the JSON files are synced with the next change in the app. The history, the last station, the settings and the volume stay on each device.
+Stations, folders and favourites sync between the Mac and the iPhone through iCloud (the key-value store of the iCloud account both devices are signed in to). The newest change wins; when a device syncs for the first time, its stations are added to those already in iCloud. Edits made directly in the JSON files are synced with the next change in the app. Liked songs sync the same way. The listening statistics work differently: each device writes only its own under its own key, and the statistics screen adds them up, so two devices playing at once never overwrite each other; clearing sets a date, and every device that sees it clears its own. The history, disliked songs, the last station, the settings and the volume stay on each device.
 
 The stations are kept in `~/Library/Application Support/SmartRadioPlayer/stations.json`, the folders in `folders.json` next to it. Both are readable JSON. *Export* in Settings → Data writes both to one file; *Import* reads that file or a `stations.json`. Per station:
 
