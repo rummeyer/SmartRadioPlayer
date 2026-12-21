@@ -55,3 +55,29 @@ public struct SongPositions: Sendable {
             ? SongProgress(position: max(0, position), duration: duration, start: point.start) : nil
     }
 }
+
+/// Song erkannt, aber ohne Laufzeitleiste (Treffer nicht ganz genau, oder der Song geht nach einer Pause weiter):
+/// Wann die App selbst noch einmal nachhört, wie mit dem Shazam-Knopf. 10 s nachdem die Leiste fehlt, höchstens zweimal pro Song.
+public struct PositionRecheck: Sendable {
+    public static let wait = 10.0
+    public static let again = 20.0
+    public static let tries = 2
+
+    private var song: Double?
+    private var done = 0
+    private var due: Double?
+
+    public init() {}
+
+    /// `song`: Streamzeit des Titels; `heard`: was gerade zu hören ist; `missing`: die Leiste fehlt.
+    /// `true`: jetzt nachhören.
+    public mutating func isDue(song: Double, heard: Double, missing: Bool) -> Bool {
+        if self.song != song { (self.song, done, due) = (song, 0, nil) }
+        guard missing else { due = nil; return false }
+        guard let at = due else { due = heard + Self.wait; return false }
+        guard heard >= at, done < Self.tries else { return false }
+        done += 1
+        due = heard + Self.again
+        return true
+    }
+}

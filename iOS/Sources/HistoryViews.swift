@@ -223,7 +223,7 @@ struct SettingsView: View {
                 }
                 Section("Verhalten") {
                     Toggle("Letzten Sender beim Start abspielen", isOn: $playOnLaunch)
-                    Toggle("Vorherigen Sender weiter puffern", isOn: $radio.buffersPrevious)
+                    Toggle("Mehrere Sender puffern", isOn: $radio.buffersPrevious)
                     Picker("Puffern beim Start", selection: $radio.initialBufferMinutes) { InitialBufferOptions() }
                     InitialBufferHint()
                     Picker("Maximaler Puffer", selection: $radio.maxBufferMinutes) { MaxBufferOptions() }

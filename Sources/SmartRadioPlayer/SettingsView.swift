@@ -81,7 +81,7 @@ private struct GeneralSettings: View {
                     Label("Beim Start zuletzt gehörten Sender abspielen", systemImage: "play.circle")
                 }
                 Toggle(isOn: $radio.buffersPrevious) {
-                    Label("Vorherigen Sender weiter puffern", systemImage: "arrow.left.arrow.right")
+                    Label("Mehrere Sender puffern", systemImage: "arrow.left.arrow.right")
                 }
                 Picker(selection: $radio.initialBufferMinutes) {
                     InitialBufferOptions()

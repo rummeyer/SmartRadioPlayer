@@ -141,6 +141,7 @@ final class RadioController: ObservableObject {
     private var attempts: [Double: Int] = [:]
     private var rechecks: [Double: Int] = [:]
     private var songPositions = SongPositions()
+    private var positionRecheck = PositionRecheck()
     /// Nach einem Fehler (z. B. HTTP 401 vom Shazam-Server) erst nach einer Pause erneut versuchen.
     private var shazamRetryAfter: Date?
     private var shazamErrors = 0
@@ -494,6 +495,7 @@ final class RadioController: ObservableObject {
         updateHistory()
         fillHistoryDurations()
         recheckSong()
+        recheckPosition()
         scheduleRecognition()
         followMusic()
         analyzeSpeech()
@@ -785,6 +787,33 @@ final class RadioController: ObservableObject {
                 shazamSucceeded()
             } catch {
                 attempts[event.time] = c.attempt   // Fehlversuch nicht mitzählen
+                shazamFailed(error)
+            }
+            isRecognizing = false
+        }
+    }
+
+    /// Song erkannt, aber die Laufzeitleiste fehlt: noch einmal hören, was gerade läuft, wie mit dem Shazam-Knopf.
+    /// Nur ein Treffer genau dieses Songs zählt, und nur für die Stelle im Song, nicht für den Namen.
+    private func recheckPosition() {
+        guard shazamEnabled, isPlaying, !isRecognizing, let heard = heardTime,
+              let event = snapshot.currentTitle, !event.isAd, let known = recognized[event.time], known.duration != nil else { return }
+        if let retry = shazamRetryAfter, Date() < retry { return }
+        guard positionRecheck.isDue(song: event.time, heard: heard, missing: songProgress == nil) else { return }
+        let start = max(event.time, snapshot.oldestTime, heard - ShazamRecognizer.pieceLength)
+        guard heard - start >= 5 else { return }
+        let engine = engine
+        isRecognizing = true
+        Task { [weak self] in
+            guard let self else { return }
+            do {
+                let match = try await shazam.match(frames: engine.audio(from: start, to: heard))
+                if let match, self.engine === engine, match.track.isSameSong(as: known) {
+                    songPositions.add(match, window: start)
+                    engine.note("Shazam: Stelle in \(known.title) nachgehört\(match.isExact ? "" : ", Tempo weicht ab")")
+                }
+                shazamSucceeded()
+            } catch {
                 shazamFailed(error)
             }
             isRecognizing = false
@@ -1562,6 +1591,7 @@ final class RadioController: ObservableObject {
         attempts.removeAll()
         rechecks.removeAll()
         songPositions = SongPositions()
+        positionRecheck = PositionRecheck()
         titleDelay = TitleDelay(samples: station.titleDelays ?? [])
         follower = SongFollower()
         passedOver = PassedOver()

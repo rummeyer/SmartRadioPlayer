@@ -993,6 +993,19 @@ final class EngineTests: XCTestCase {
         XCTAssertEqual(positions.progress(of: song, at: 110)?.position, 40)
     }
 
+    func testPositionRecheckWaitsAndStops() {
+        var check = PositionRecheck()
+        XCTAssertFalse(check.isDue(song: 100, heard: 110, missing: true))   // Leiste fehlt: erst warten
+        XCTAssertFalse(check.isDue(song: 100, heard: 115, missing: true))
+        XCTAssertTrue(check.isDue(song: 100, heard: 120, missing: true))    // nach 10 s nachhören
+        XCTAssertFalse(check.isDue(song: 100, heard: 130, missing: true))
+        XCTAssertTrue(check.isDue(song: 100, heard: 140, missing: true))    // zweiter Versuch 20 s später
+        XCTAssertFalse(check.isDue(song: 100, heard: 200, missing: true))   // dann nicht mehr
+        XCTAssertFalse(check.isDue(song: 300, heard: 300, missing: false))  // nächster Song mit Leiste
+        XCTAssertFalse(check.isDue(song: 300, heard: 400, missing: true))   // Leiste fehlt jetzt (nach Pause): wieder warten
+        XCTAssertTrue(check.isDue(song: 300, heard: 410, missing: true))
+    }
+
     func testSteadyDelayHoldsStillWhilePlaying() {
         var delay = SteadyDelay()
         let start = Date(timeIntervalSince1970: 0)
