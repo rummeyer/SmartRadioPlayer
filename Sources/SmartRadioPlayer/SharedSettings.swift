@@ -128,7 +128,7 @@ struct MaxBufferHint: View {
 
 struct InitialBufferHint: View {
     var body: some View {
-        Text("So lange puffert die App, bevor der letzte Sender von selbst losspielt. Mehr Puffer heißt mehr Werbung überspringen. Von Hand kannst du schon nach 30 s starten.")
+        Text("So lange puffert die App, bevor ein Sender losspielt: beim Start und nach einem Senderwechsel. Mehr Puffer heißt mehr Werbung überspringen. Von Hand kannst du schon nach 30 s starten.")
             .font(.caption).foregroundStyle(.secondary)
     }
 }

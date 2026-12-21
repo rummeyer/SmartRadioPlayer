@@ -68,7 +68,7 @@ final class RadioController: ObservableObject {
         }
     }
 
-    /// So viel wird gepuffert, bevor der letzte Sender beim Start der App von selbst weiterspielt.
+    /// So viel wird gepuffert, bevor ein Sender von selbst losspielt: beim Start der App und nach einem Senderwechsel.
     /// Höchstens so weit hinter Live beginnt jede Wiedergabe. 0: `minimumBuffer`.
     @Published var initialBufferMinutes: Double {
         didSet { UserDefaults.standard.set(initialBufferMinutes, forKey: "initialBufferMinutes") }
@@ -154,8 +154,11 @@ final class RadioController: ObservableObject {
     private var locatedSongs: Set<Double> = []
     /// Wiedergabe gewünscht, aber es ist noch nicht genug gepuffert.
     @Published private var playWhenReady = false
-    /// Der Sender vom letzten Mal startet von selbst: erst mit der eingestellten Pufferzeit. Von Hand geht es schon nach `minimumBuffer`.
+    /// Der Start wartet auf die eingestellte Pufferzeit: beim Starten der App und nach einem Senderwechsel.
+    /// „Abspielen“ beginnt schon nach `minimumBuffer`.
     private var isAutostarting = false
+    /// Die Wartezeit begann mit einem Senderwechsel, nicht beim Start der App.
+    private var waitsAfterSelect = false
     /// iPhone und iPad: Siri, Kurzbefehle und Widgets wecken die App auch ohne Fenster. Von selbst spielt sie erst, wenn man sie öffnet.
     private var autostartsWhenOpened = false
     /// Sein Puffern brach im Hintergrund ab: Die eingestellte Pufferzeit beginnt beim Öffnen von vorn.
@@ -1356,15 +1359,15 @@ final class RadioController: ObservableObject {
             togglePlay()
             return
         }
-        // Wartet der automatische Start noch, gilt seine Pufferzeit auch für den neuen Sender; „Abspielen“ kürzt sie ab.
-        let stillStarting = isLaunchWaiting
+        // Auch ein neuer Sender beginnt erst mit der eingestellten Pufferzeit; „Abspielen“ kürzt sie ab.
         let waiting = takeParked(for: newStation)
         let leaving = park()
         station = newStation
         UserDefaults.standard.set(newStation.id, forKey: "lastStationID")
         if let waiting { resume(waiting) } else { replacePipeline() }
         parked = leaving
-        isAutostarting = stillStarting
+        isAutostarting = true
+        waitsAfterSelect = true
         autostartsWhenOpened = false
         playWhenReady = true
     }
@@ -1505,13 +1508,14 @@ final class RadioController: ObservableObject {
         isPlaying = false
     }
 
-    /// Der automatische Start wartet noch auf die eingestellte Pufferzeit.
+    /// Der Start wartet noch auf die eingestellte Pufferzeit.
     var isLaunchWaiting: Bool { isAutostarting && playWhenReady }
 
     /// Im Hintergrund lässt iOS die App nicht so lange puffern, wie eingestellt ist; nur wer spielt, darf weiterladen.
-    /// Soll der letzte Sender beim Start spielen, beginnt er dort deshalb schon nach `minimumBuffer`.
+    /// Nach einem Senderwechsel, oder wenn der letzte Sender beim Start spielen soll, beginnt er dort deshalb schon
+    /// nach `minimumBuffer`.
     var startsEarlyInBackground: Bool {
-        isLaunchWaiting && (UserDefaults.standard.object(forKey: SettingsKey.playOnLaunch) as? Bool ?? true)
+        isLaunchWaiting && (waitsAfterSelect || UserDefaults.standard.object(forKey: SettingsKey.playOnLaunch) as? Bool ?? true)
     }
 
     func startEarlyInBackground() {
@@ -1537,6 +1541,7 @@ final class RadioController: ObservableObject {
         if launchBufferIsStale { startNewBuffer() }
         launchBufferIsStale = false
         isAutostarting = true
+        waitsAfterSelect = false
         playWhenReady = true
     }
 
@@ -1554,7 +1559,7 @@ final class RadioController: ObservableObject {
         guard let format = engine.format,
               engine.isPlaybackActive || hasMinimumBuffer else {
             if !playWhenReady { playWhenReady = true }
-            if isStreamingPaused { startNewBuffer() }      // ohne Puffern füllt sich der Puffer nicht
+            resumeStreaming()      // ohne Puffern füllt sich der Puffer nicht
             return
         }
         playWhenReady = false
@@ -1616,18 +1621,17 @@ final class RadioController: ObservableObject {
     func resumeStreaming() {
         guard hasStation, isStreamingPaused else { return }
         isStreamingPaused = false
+        if snapshot.bufferedDuration > 0 { engine.note(String(localized: "Puffern geht weiter – davor fehlt ein Stück")) }
         bufferer.start()
         startParked()
     }
 
-    /// Wieder eingeschaltet, beginnt ein neuer Puffer: Zwischen altem und neuem Ton fehlt ein Stück, der Abstand
-    /// zu Live wäre falsch. Lief die Wiedergabe, geht sie weiter, sobald genug gepuffert ist.
+    /// Wieder eingeschaltet, geht es im selben Puffer weiter: Was schon darin liegt, bleibt hörbar. Zwischen altem
+    /// und neuem Ton fehlt dann das Stück, in dem nicht gepuffert wurde.
     func toggleStreaming() {
         guard hasStation else { return }
         if isStreamingPaused {
-            let resume = isPlayingOrWaiting
-            startNewBuffer()
-            playWhenReady = resume
+            resumeStreaming()
         } else {
             playWhenReady = false      // sonst schaltete das Warten auf den Puffer ihn gleich wieder ein
             pauseStreaming()

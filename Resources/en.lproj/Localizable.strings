@@ -91,7 +91,7 @@
 "1,5 Stunden" = "1.5 hours";
 "2 Stunden" = "2 hours";
 "Der Puffer liegt im Arbeitsspeicher: 2 Stunden brauchen bei 192 kbit/s rund 170 MB. Die Hälfte reicht zurück, die Hälfte voraus." = "The buffer lives in memory: 2 hours take about 170 MB at 192 kbit/s. Half reaches back, half ahead.";
-"So lange puffert die App, bevor der letzte Sender von selbst losspielt. Mehr Puffer heißt mehr Werbung überspringen. Von Hand kannst du schon nach 30 s starten." = "How long the app buffers before the last station starts by itself. More buffer means more ads it can skip. You can press play yourself after 30 s.";
+"So lange puffert die App, bevor ein Sender losspielt: beim Start und nach einem Senderwechsel. Mehr Puffer heißt mehr Werbung überspringen. Von Hand kannst du schon nach 30 s starten." = "How long the app buffers before a station starts playing: on launch and after switching stations. More buffer means more ads skipped. You can start by hand after 30 s.";
 "%lld min" = "%lld min";
 "Neu mit Vorlauf starten" = "Restart with Head Start";
 "Shazam-Erkennung" = "Shazam Recognition";
@@ -332,3 +332,4 @@
 "60 Minuten" = "60 Minutes";
 "Hält die Wiedergabe nach einer Zeit oder am Ende des Songs an." = "Pauses playback after a while or at the end of the song.";
 "Sleep-Timer: ${duration}" = "Sleep timer: ${duration}";
+"Puffern geht weiter – davor fehlt ein Stück" = "Buffering resumed – a piece is missing before this";
