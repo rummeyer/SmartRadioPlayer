@@ -479,6 +479,26 @@ final class DetectionTests: XCTestCase {
 }
 
 final class EngineTests: XCTestCase {
+    /// Der Sender blendet mitten im Song kurz seinen Namen ein und dann wieder denselben Titel: Das ist kein neuer Song.
+    func testStationNameFlashedDuringASongDoesNotRepeatIt() {
+        let engine = TimeShiftEngine(profile: klassikRadio, mode: .skip)
+        let second = Int(1 / loudFrame().duration)
+        engine.addExactAdTitle("Klassik Radio Movie")
+        engine.ingest(title: "James Horner - For the Love of a Princess")
+        engine.ingest(frames: Array(repeating: loudFrame(), count: 7 * second))
+        engine.ingest(title: "Klassik Radio Movie - Filmzitat Dirty Dancing")
+        engine.ingest(frames: Array(repeating: loudFrame(), count: 8 * second))
+        engine.ingest(title: "James Horner - For the Love of a Princess")
+        engine.ingest(frames: Array(repeating: loudFrame(), count: 60 * second))
+        XCTAssertEqual(engine.snapshot().titleEvents.map(\.title), ["James Horner - For the Love of a Princess"])
+
+        // Nach einer langen Pause ist es wirklich wieder derselbe Song.
+        engine.ingest(title: "Klassik Radio Movie - Filmzitat Dirty Dancing")
+        engine.ingest(frames: Array(repeating: loudFrame(), count: 120 * second))
+        engine.ingest(title: "James Horner - For the Love of a Princess")
+        XCTAssertEqual(engine.snapshot().titleEvents.count, 3)
+    }
+
     /// Der Sender lässt seinen Werbetitel stehen, Shazam erkennt aber schon Musik.
     func testRecognizedMusicBecomesTheTitle() throws {
         let engine = TimeShiftEngine(profile: klassikRadio, mode: .skip)

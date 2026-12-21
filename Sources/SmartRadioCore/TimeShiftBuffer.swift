@@ -64,6 +64,16 @@ public struct TimeShiftBuffer {
         titles.append(TitleEvent(time: liveTime, title: title))
     }
 
+    /// Der Sender blendet mitten im Song kurz etwas anderes ein, meist seinen Namen, und meldet dann wieder `title`:
+    /// Liegt zwischen beiden nur so eine Einblendung (`isInterlude`) und begann sie vor höchstens `within` Sekunden,
+    /// läuft der Song einfach weiter. Die Einblendung entfällt; Ergebnis `true`, dann kommt `title` nicht noch einmal dazu.
+    public mutating func resumeTitle(_ title: String, within: Double, isInterlude: (TitleEvent) -> Bool) -> Bool {
+        guard let song = titles.lastIndex(where: { !isInterlude($0) }), song < titles.count - 1,
+              titles[song].title == title, liveTime - titles[song + 1].time <= within else { return false }
+        titles.removeSubrange((song + 1)...)
+        return true
+    }
+
     /// Nachträglich erkannter Titel ab `time`.
     public mutating func insertRecognizedTitle(_ title: String, at time: Double) {
         let i = titles.firstIndex { $0.time > time } ?? titles.count

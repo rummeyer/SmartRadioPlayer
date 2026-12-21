@@ -225,7 +225,7 @@ public final class TimeShiftEngine: @unchecked Sendable {
     public func ingest(title: String) {
         lock.withLock {
             let t = buffer.liveTime
-            buffer.addTitle(title)
+            if !buffer.resumeTitle(title, within: Self.interludeLimit, isInterlude: isAd) { buffer.addTitle(title) }
             tracker.extendDetected(to: t)
             tracker.titleChanged(title)
             emit([stationNames.contains(title.trimmingCharacters(in: .whitespacesAndNewlines))
@@ -288,6 +288,9 @@ public final class TimeShiftEngine: @unchecked Sendable {
     }
 
     public func removeTitle(at time: Double) -> Bool { lock.withLock { buffer.removeTitle(at: time) } }
+
+    /// So lange darf eine Einblendung mitten im Song dauern, damit der Titel danach als derselbe Song gilt.
+    static let interludeLimit = 30.0
 
     private func isAd(_ event: TitleEvent) -> Bool { !event.recognized && tracker.isAdTitle(event.title) }
 
