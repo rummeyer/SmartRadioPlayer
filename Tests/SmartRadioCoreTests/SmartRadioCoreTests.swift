@@ -1227,6 +1227,75 @@ final class UpdatesTests: XCTestCase {
         XCTAssertNil(try Updates.available(in: release("v1.2.0", assets: ["Source.tar.gz"]), current: current))
     }
 
+    func testOtherZipNameIsTakenWhenTheUsualOneIsMissing() throws {
+        let u = try Updates.available(in: release("v1.2.0", assets: ["Source.tar.gz", "SmartRadioPlayer-mac.zip"]),
+                                      current: AppVersion("1.1.0")!)
+        XCTAssertEqual(u?.download.lastPathComponent, "SmartRadioPlayer-mac.zip")
+        XCTAssertEqual(u?.notes, "notes")
+    }
+
+    /// Ein App-Ordner mit Info.plist, wie ihn `Bundle` liest.
+    private func fakeApp(in dir: URL, name: String, id: String, version: String) throws -> URL {
+        let app = dir.appendingPathComponent("\(name).app")
+        let contents = app.appendingPathComponent("Contents")
+        try FileManager.default.createDirectory(at: contents, withIntermediateDirectories: true)
+        let info: [String: Any] = ["CFBundleIdentifier": id, "CFBundleShortVersionString": version,
+                                   "CFBundlePackageType": "APPL", "CFBundleExecutable": name]
+        try PropertyListSerialization.data(fromPropertyList: info, format: .xml, options: 0)
+            .write(to: contents.appendingPathComponent("Info.plist"))
+        return app
+    }
+
+    private func zip(_ items: [URL], to file: URL) throws {
+        let staging = file.deletingLastPathComponent().appendingPathComponent("staging-\(UUID().uuidString)")
+        try FileManager.default.createDirectory(at: staging, withIntermediateDirectories: true)
+        for item in items { try FileManager.default.copyItem(at: item, to: staging.appendingPathComponent(item.lastPathComponent)) }
+        let p = Process()
+        p.executableURL = URL(fileURLWithPath: "/usr/bin/ditto")
+        p.arguments = ["-c", "-k", staging.path, file.path]
+        try p.run()
+        p.waitUntilExit()
+        XCTAssertEqual(p.terminationStatus, 0)
+    }
+
+    func testUnpackFindsExactlyOneApp() throws {
+        let dir = FileManager.default.temporaryDirectory.appendingPathComponent("SRPUnpackTest-\(UUID().uuidString)")
+        defer { try? FileManager.default.removeItem(at: dir) }
+        let source = dir.appendingPathComponent("source")
+        let app = try fakeApp(in: source, name: "SmartRadioPlayer", id: "com.example.radio", version: "1.2.0")
+        let one = dir.appendingPathComponent("one.zip")
+        try zip([app], to: one)
+        let unpacked = try Updates.unpack(one, into: dir.appendingPathComponent("a"))
+        XCTAssertEqual(unpacked.lastPathComponent, "SmartRadioPlayer.app")
+
+        let other = try fakeApp(in: source, name: "Other", id: "com.example.other", version: "1.0")
+        let two = dir.appendingPathComponent("two.zip")
+        try zip([app, other], to: two)
+        XCTAssertThrowsError(try Updates.unpack(two, into: dir.appendingPathComponent("b"))) {
+            guard case UpdateError.unpack = $0 else { return XCTFail("erwartet: unpack, nicht \($0)") }
+        }
+    }
+
+    func testVerifyRejectsOtherAppOtherVersionAndUnsignedRunningApp() throws {
+        let dir = FileManager.default.temporaryDirectory.appendingPathComponent("SRPVerifyTest-\(UUID().uuidString)")
+        defer { try? FileManager.default.removeItem(at: dir) }
+        let running = try fakeApp(in: dir.appendingPathComponent("old"), name: "SmartRadioPlayer", id: "com.example.radio", version: "1.1.0")
+        let other = try fakeApp(in: dir.appendingPathComponent("x"), name: "Other", id: "com.example.other", version: "1.2.0")
+        let wrong = try fakeApp(in: dir.appendingPathComponent("y"), name: "SmartRadioPlayer", id: "com.example.radio", version: "1.3.0")
+        let right = try fakeApp(in: dir.appendingPathComponent("z"), name: "SmartRadioPlayer", id: "com.example.radio", version: "1.2.0")
+        let version = AppVersion("1.2.0")
+        XCTAssertThrowsError(try Updates.verify(other, like: running, version: version)) {
+            guard case UpdateError.notThisApp = $0 else { return XCTFail("erwartet: notThisApp, nicht \($0)") }
+        }
+        XCTAssertThrowsError(try Updates.verify(wrong, like: running, version: version)) {
+            guard case UpdateError.wrongVersion = $0 else { return XCTFail("erwartet: wrongVersion, nicht \($0)") }
+        }
+        // Die laufende App ist hier nicht signiert: Dann lässt sich das Update nicht prüfen und wird abgelehnt.
+        XCTAssertThrowsError(try Updates.verify(right, like: running, version: version)) {
+            guard case UpdateError.unsignedRunning = $0 else { return XCTFail("erwartet: unsignedRunning, nicht \($0)") }
+        }
+    }
+
     func testSwapScriptReplacesTheApp() throws {
         let dir = FileManager.default.temporaryDirectory.appendingPathComponent("SRPUpdateTest-\(UUID().uuidString)")
         defer { try? FileManager.default.removeItem(at: dir) }

@@ -68,14 +68,14 @@ The bar at the bottom is always there, whichever tab is open.
 | ▶︎ / ❚❚ | Play and pause. Pausing doesn't stop the buffering, so the head start grows while you are away. Greyed out only until the first 30 seconds of music are buffered. |
 | ⏺ | **Buffering on or off.** Blinks red while the station is being buffered; a click stops buffering and the download, and it turns black (white in dark mode). See [Stopping the buffering](#stopping-the-buffering). |
 | Cover | The song's cover from Shazam, or the station logo. A click opens the [mini player](#mini-player). |
-| Title | What is playing now, as Shazam knows it or as the station sends it. While there is no music it shows the station name and *Buffering…*; if music plays that neither the station nor Shazam can name, *Title not known yet*. |
+| Title | What is playing now, as Shazam knows it or as the station sends it. While there is no music it shows the station name and *Buffering…*; if music plays that neither the station nor Shazam can name, *Title not known yet*. Before you press play, it shows the song playback will start with, and Shazam recognizes it already then. |
 | **LIVE** / **−12:30** | How far behind live you are. Red **LIVE** means you are at the live edge. A click jumps there. Before playback starts, it shows how far behind live it would begin. While you listen it stands still, and drops when something is skipped. |
 | ★ | Marks the station as a favorite. |
 | **1:14** ▬▬ **−2:04** | Song time: elapsed, progress and remaining, also in the mini player. Shown when Shazam knows the song's length and where in the song you are. Drag the bar to move within the song, as far as it is buffered (the brighter part). |
 | Shazam | Recognizes the last 12 seconds you actually heard. **Blue**: the song is recognized. **Red**: not (yet). **Grey**: Shazam is off or its server refused the request. |
 | ♫ | Opens the song in Apple Music, or in Spotify or Shazam (see Settings). For Spotify it opens a search for title and artist. |
 | Thumb up | You like the song: it goes into your *Favorite Songs*. A thumb up also lifts a thumb down. |
-| Thumb down | Never play this song again and go to the next one. Shown when *Skip disliked songs* is on (see [Settings](#settings)). To undo it, choose *Play Again* in the song's context menu or in the list in Settings, or give the song a thumb up. |
+| Thumb down | *Dislike*: the song is not played again, and it goes on to the next one. Shown when *Skip disliked songs* is on (see [Settings](#settings)). To undo it, choose *Play Again* in the song's context menu or in the list in Settings, or give the song a thumb up. |
 | Sliders | Quick settings: what to do when there's no music (Off, Mute, Skip), *Restart with Head Start*, Shazam on or off, the sleep timer, and the way to Settings. |
 | Moon | The time left while the sleep timer runs: 15, 30 or 60 minutes, or until the song ends. The sound fades out, then playback and buffering stop. |
 | AirPlay | Picks where the sound goes, a HomePod for example. Artist, title, station and cover go to macOS's *Now Playing* too, so Control Center and the media keys work. |
@@ -168,7 +168,7 @@ Closing the window only hides it: buffering goes on. The radio icon in the menu 
 ### Settings
 
 <p align="center">
-  <img src="docs/screenshot-settings.png" alt="Settings: Appearance with color mode and language; Behavior with Hide Dock Icon, Play last station on launch, Buffer on Launch, Maximum Buffer, Check for Updates Automatically and Close Button; Skip with When There's No Music (Off, Mute, Skip)" width="520">
+  <img src="docs/screenshot-settings.png" alt="Settings: Appearance with color mode and language; Behavior with Hide Dock Icon, Play last station on launch, Buffer Multiple Stations, Buffer on Launch, Maximum Buffer, Check for Updates Automatically and Close Button; Skip with When There's No Music (Off, Mute, Skip)" width="520">
 </p>
 
 - **Appearance**: light, dark or automatic; English or German, as the Mac is set or for this app alone.
@@ -186,7 +186,7 @@ Closing the window only hides it: buffering goes on. The radio icon in the menu 
 - **Audio Output**: *AirPlay-capable* (default) or *Direct*, which reacts faster to skips but has no AirPlay.
 - **Music**: Shazam on or off, and whether songs open in Apple Music, Spotify or Shazam.
   - *Even volume* plays all songs equally loud. Each song gets one fixed level, so quiet and loud passages within it stay as they are. With the direct audio output it works for MP3 stations only.
-  - *Skip disliked songs* jumps over songs you marked *Never Play Again* (thumb down, or the context menu in the history) and songs you skipped three times with *Next Track*. The app counts skips even while this is off; a skip in the last 20 seconds of a song doesn't count. A song is skipped once its end is buffered. The *Disliked Songs* list below the switch brings songs back, and clicking a skipped song plays it anyway.
+  - *Skip disliked songs* jumps over songs you marked *Dislike* (thumb down, or the context menu in the history) and songs you skipped three times with *Next Track*. The app counts skips even while this is off; a skip in the last 20 seconds of a song doesn't count. A song is skipped once its end is buffered. The *Disliked Songs* list below the switch brings songs back, and clicking a skipped song plays it anyway.
 - **Data**: start with an empty history on every launch (off by default), clear the history now (the song playing stays), export the station list with its folders to a JSON file or import one (only stations you don't have yet are added, nothing is replaced), open the folder with the logs.
 
 You can skip at most as much as you are behind live. With about ten minutes of non-music an hour, half an hour of head start lasts some three hours. When ads have used up part of it, *Restart with Head Start* goes back to the time you set, as soon as that much is in the buffer: set to 15 minutes and 10 minutes behind live, it jumps to 15 and plays the 5 minutes in between again.
@@ -197,8 +197,8 @@ The same radio also runs on the iPhone and iPad (iOS or iPadOS 17 or later), bui
 
 <p align="center">
   <img src="docs/screenshot-iphone-stations.png" alt="iPhone, Stations: the All/Favorites switch, two folders, and My Stations with the playing one on light red; the mini player and the tab bar at the bottom" width="200">
-  <img src="docs/screenshot-iphone-player.png" alt="iPhone, full player: the station, the song cover, title and artist, favorite star, song time, buffer bar, the red buffering button, the badge with the distance to live, previous, 30 seconds back, pause, 30 seconds forward, next; below AirPlay and quick settings" width="200">
-  <img src="docs/screenshot-iphone-history.png" alt="iPhone, History: the songs played with cover, title, artist, time and length, and above them the songs buffered ahead" width="200">
+  <img src="docs/screenshot-iphone-player.png" alt="iPhone, full player: the station with its favorite star, the song cover, title and artist with the thumb up, song time, buffer bar, the red buffering button, the badge with the distance to live, previous, 30 seconds back, pause, 30 seconds forward, next; below AirPlay and quick settings" width="200">
+  <img src="docs/screenshot-iphone-history.png" alt="iPhone, History: the All/Favorite Songs switch, the songs buffered ahead, and below them the songs played with cover, title, artist, time and length" width="200">
   <img src="docs/screenshot-iphone-no-music.png" alt="iPhone, No Music: behind live, buffered and skipped, the sections without music found, and the event log with titles and skips" width="200">
   <img src="docs/screenshot-iphone-widgets.png" alt="iPhone Home Screen with the widgets: Radio in medium size with cover, thumbs up, pause and next and the stations below, Stations in medium and small size, and Radio in small size" width="200">
 </p>
@@ -206,14 +206,14 @@ The same radio also runs on the iPhone and iPad (iOS or iPadOS 17 or later), bui
 ### Tabs
 
 - **Stations.** A switch at the top shows **All** (folders first, then the stations on Home) or only **Favorites**, and the app remembers the choice. A tap plays a station, or pauses the one already playing. The selected station has a light red background, as on the Mac, also while it is paused or buffering; so does the folder it is in. *Edit* shows handles for changing the order of stations and folders. Swipe right to star a station, left to delete it. Its context menu has *Move to*, with *New Folder*. Swipe a folder to the left to delete it with all the stations in it; the app asks first. The gear opens Settings.
-- **Add.** Searches [radio-browser.info](https://www.radio-browser.info), the open station directory. ⊕ adds a station; formats the app cannot play (Ogg, FLAC, video) are marked *not supported*. The + at the top adds a station by hand: name, stream URL and an optional cover URL. The first station you add is selected right away and starts buffering.
+- **Add.** Searches [radio-browser.info](https://www.radio-browser.info), the open station directory. ⊕ adds a station; formats the app cannot play (video streams) are marked *not supported*. The + at the top adds a station by hand: name, stream URL and an optional cover URL. The first station you add is selected right away and starts buffering.
 - **History.** *In the buffer* lists the songs already buffered ahead, with how soon they come. *Played* lists what you heard, with cover and Shazam details. The context menu jumps to a song while it is still in the buffer or opens it in the music app you chose. The chart button opens the [statistics](#history). The menu at the top right adds the songs to your [Apple Music playlist](#history); *Clear History* is there too and keeps the song playing now.
 - **No Music.** The sections without music found in the buffer, and the event log: titles, ads, talk found by the sound analysis, Shazam matches.
 
 ### Player
 
 - **Mini player.** A bar above the tab bar with cover, title, station and artist, play and next track, as in Apple Music. On iOS 26.1 and later it sits in the tab bar's own accessory slot and shrinks with it when you scroll; before that it floats just above the tab bar.
-- **Full player.** A tap on the mini player opens it: the station, the large cover (song cover from Shazam, otherwise the station logo) on a blurred background, the favorite star, the song time (when Shazam knows it; drag to move within the song), the buffer bar (tap or drag to jump, red parts contain no music), the head start and the **LIVE** badge, previous/next track, ±30 seconds, play and pause. The buffering button below the buffer bar blinks red while buffering; a tap stops buffering and the download and turns it black (white in dark mode), without touching playback, just [as on the Mac](#stopping-the-buffering). Below: Shazam (blue once recognized), the Apple Music link, AirPlay, the sleep timer (moon) and the quick settings.
+- **Full player.** A tap on the mini player opens it: the station with its favorite star, the large cover (song cover from Shazam, otherwise the station logo) on a blurred background, title and artist with the thumb up, the song time (when Shazam knows it; drag to move within the song), the buffer bar (tap or drag to jump, red parts contain no music), the head start and the **LIVE** badge, previous/next track, ±30 seconds, play and pause. The buffering button below the buffer bar blinks red while buffering; a tap stops buffering and the download and turns it black (white in dark mode), without touching playback, just [as on the Mac](#stopping-the-buffering). Below: Shazam (blue once recognized), the Apple Music link, AirPlay, the sleep timer (moon) and the quick settings.
 - **Settings.** What to do when there's no music (Off, Mute, Skip), the safety margins, and *Restart with Head Start*; Shazam on or off, even volume, skipping disliked songs, and whether songs open in Apple Music, Spotify or Shazam; buffering multiple stations, playing the last station on launch and how long to buffer before that, and starting with an empty history.
 
 ### iPad
@@ -221,7 +221,7 @@ The same radio also runs on the iPhone and iPad (iOS or iPadOS 17 or later), bui
 The iPad has the window of the Mac app, sized for fingers: the same [tabs, tiles and folders](#home), [History](#history), [No Music](#no-music) and the [player bar](#the-player-bar), full screen or in a window, upright or sideways. The status bar is hidden to leave the space to the app.
 
 <p align="center">
-  <img src="docs/screenshot-ipad-home.png" alt="iPad, Home: folders and stations as tiles, the playing station outlined in red, and the player bar at the bottom with previous, 30 seconds back, pause, 30 seconds forward, next, cover, title, buffering button, distance to live, favorite star, the button that opens the song, settings, AirPlay and the timeline" width="780">
+  <img src="docs/screenshot-ipad-home.png" alt="iPad, Home: folders and stations as tiles, the playing station outlined in red, and the player bar at the bottom with previous, 30 seconds back, pause, 30 seconds forward, next, cover, title, buffering button, distance to live, favorite star, thumb up, the button that opens the song, settings, AirPlay and the timeline" width="780">
 </p>
 <p align="center">
   <img src="docs/screenshot-ipad-history.png" alt="iPad, History: the songs buffered ahead with how soon they come, below them the songs played with cover, title, artist, time, station and length" width="256">
@@ -240,7 +240,7 @@ The iPad has the window of the Mac app, sized for fingers: the same [tabs, tiles
 
 - **Lock screen and Control Center:** title, cover, length and position of songs Shazam knows, play and pause, previous and next track, and dragging within the song, so AirPods and car controls work too.
 - **Widgets:** *Radio* shows the cover, song and station with play and pause; the medium size adds a thumbs up for the song, the next track and your stations, and there is one for the lock screen. *Stations* plays a station with one tap, favorites first. On iOS 18 and later, Control Center gets two buttons: *Play Radio* and *Like*. The buttons work without opening the app, also after you closed it.
-- **Siri and Shortcuts:** say *“Play SWR3 in Smart Radio”*, *“What is playing in Smart Radio”*, *“Like this song in Smart Radio”*, *“Never play this song again in Smart Radio”* or *“Sleep timer in Smart Radio”*. The Shortcuts app has the actions *Play Station*, *Play Radio*, *Pause Radio*, *Next Track*, *Current Song*, *Like*, *Never Play Again* and *Sleep Timer*, for example to start a station every morning or when you get into the car. They work without opening the app. Also on the iPad.
+- **Siri and Shortcuts:** say *“Play SWR3 in Smart Radio”*, *“What is playing in Smart Radio”*, *“Like this song in Smart Radio”*, *“Dislike this song in Smart Radio”* or *“Sleep timer in Smart Radio”*. The Shortcuts app has the actions *Play Station*, *Play Radio*, *Pause Radio*, *Next Track*, *Current Song*, *Like*, *Dislike* and *Sleep Timer*, for example to start a station every morning or when you get into the car. They work without opening the app. Also on the iPad.
 - **Background:** while you listen, the app plays and buffers for as long as you like. Paused in the background, it stops buffering after about 30 seconds, so it no longer uses data or battery. Play on the lock screen, or opening the app, starts it again, unless you had stopped buffering yourself. Unplugging headphones or disconnecting AirPods pauses. After a call or Siri it only continues if it was playing before. If the player fails, it restarts by itself where you were.
 - **Buffer:** up to one hour behind the play position (two hours in all), like on the Mac. *Maximum Buffer* in Settings makes it smaller.
 - **Interruptions:** a call or another app pauses playback; when iOS allows it, playback resumes afterwards.
@@ -331,7 +331,7 @@ The stations are kept in `~/Library/Application Support/SmartRadioPlayer/station
 
 | Field | What it does |
 |---|---|
-| `streamURL` | The MP3 or AAC stream, an HLS playlist, or an .m3u or .pls link to one of them. |
+| `streamURL` | The MP3, AAC, Ogg or FLAC stream, an HLS playlist, or an .m3u or .pls link to one of them. |
 | `folder` | The folder it is in, or none for Home. |
 | `titleDelays` | Learned by the app: how many seconds after a song's start the station announces it (the last 25 measurements). Delete it to start over. |
 | `bufferCapacity` | How many seconds the buffer keeps behind the play position, and the most it buffers ahead. At most half of *Maximum Buffer*. |
@@ -351,7 +351,7 @@ stream ─► ICY parser ─► audio frames ─► time-shift buffer ◄─ cur
 
 All in Swift, with no dependencies.
 
-- **`SmartRadioCore`** holds the stream clients (a continuous stream or HLS, behind one `RadioStream` interface), the MP3/AAC frame parser, the buffer, the detection and the outputs. **`SmartRadioPlayer`** is the SwiftUI app.
+- **`SmartRadioCore`** holds the stream clients (a continuous stream or HLS, behind one `RadioStream` interface), the MP3/AAC frame parser, the converter for Ogg and FLAC, the buffer, the detection and the outputs. **`SmartRadioPlayer`** is the SwiftUI app.
 - **Playback.** The cleaned-up MP3 or AAC frames go either to an `AVPlayer` through a small HTTP server on `127.0.0.1` (the default, so AirPlay works) or straight to macOS's decoder through an `AudioQueue`.
 - **Skipping and muting.** Skipping moves the cursor in the buffer. Muting swaps frames for silent ones of the same length, so playback never stops.
 - **Volume over AirPlay.** macOS ignores an app's player volume there, so the app lowers the gain stored in each MP3 frame instead, without decoding it. AAC has no such simple spot, so it is decoded, scaled and encoded again.
@@ -360,7 +360,8 @@ All in Swift, with no dependencies.
 ## Limits
 
 - **Unencrypted streams.** For a station with an `http://` address the app tries `https://` first and falls back to the plain connection, as some stations offer nothing else.
-- **MP3 and AAC only**, HE-AAC (AAC+) included, as a continuous stream or via HLS (as many public broadcasters use it). Links to .m3u and .pls lists are followed. Ogg, Opus, FLAC and encrypted or fMP4 HLS are not supported. HLS streams often carry no song titles; Shazam fills in.
+- **MP3 and AAC**, HE-AAC (AAC+) included, as a continuous stream or via HLS (as many public broadcasters use it). Links to .m3u and .pls lists are followed. Encrypted or fMP4 HLS is not supported.
+- **Ogg and FLAC:** Opus, FLAC and Ogg FLAC everywhere, Ogg Vorbis on the Mac (iOS has no Vorbis decoder). The app decodes them with the system's decoders and encodes them again as AAC at 256 kbit/s as they arrive, so buffering, detection, Shazam and AirPlay work exactly as for AAC stations. Song titles come from the comments the station sends with each song. HLS streams often carry no song titles; Shazam fills in.
 - **The buffer lives in memory.** Two hours at 192 kbit/s take about 170 MB, and *Maximum Buffer* in Settings halves that if you like. Switching stations or quitting starts a new buffer, unless *Buffer Multiple Stations* keeps the previous one going (see [Settings](#settings)).
 - **Detection isn't perfect.** An ad without any voice passes for music, a spoken passage inside a song may be taken for talk, and a station call of 3 seconds is usually heard.
 - **For your own listening.** Saving or passing on a station's program may be restricted by copyright and by the station's terms.

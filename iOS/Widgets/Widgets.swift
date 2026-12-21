@@ -158,7 +158,7 @@ struct LikeControl: ControlWidget {
     var body: some ControlWidgetConfiguration {
         StaticControlConfiguration(kind: "Like", provider: RadioStateValue(liked: true)) { liked in
             ControlWidgetToggle("Gefällt mir", isOn: liked, action: LikeIntent()) { on in
-                Label(on ? "Gefällt mir" : "Gefällt mir nicht", systemImage: on ? "hand.thumbsup.fill" : "hand.thumbsup")
+                Label("Gefällt mir", systemImage: on ? "hand.thumbsup.fill" : "hand.thumbsup")
             }
         }
         .displayName("Gefällt mir")

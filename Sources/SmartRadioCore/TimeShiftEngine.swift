@@ -426,7 +426,7 @@ public final class TimeShiftEngine: @unchecked Sendable {
                         tries += 1
                         jumps += 1
                         if announcedBlocks.insert(song.end).inserted {
-                            emit([.note("Nie wieder spielen: \(song.title) übersprungen", streamTime: t)])
+                            emit([.note("Gefällt mir nicht: \(song.title) übersprungen", streamTime: t)])
                         }
                         c = next
                         continue

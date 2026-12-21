@@ -71,20 +71,19 @@ struct MiniPlayerView: View {
                     SongRatingButtons()
                 }
             }
-            if radio.songProgress == nil {
-                BufferTimeline(snapshot: radio.snapshot) { radio.seek(to: $0) }
-                    .frame(height: 4)
-                if hovering { DelayBadge() }
-            } else if hovering {
-                SongProgressView(layout: .stacked) { DelayBadge() }
-                    .font(.system(size: 10, weight: .medium))
-                // Wie in der Player-Leiste: unter dem Song auch der ganze Puffer.
-                BufferTimeline(snapshot: radio.snapshot) { radio.seek(to: $0) }
-                    .frame(height: 4)
-            } else {
-                SongProgressView()
-                    .font(.system(size: 10, weight: .medium))
+            let hasSong = radio.songProgress != nil
+            if hasSong {
+                Group {
+                    if hovering { SongProgressView(layout: .stacked) { DelayBadge() } } else { SongProgressView() }
+                }
+                .font(.system(size: 10, weight: .medium))
             }
+            // Der ganze Puffer: ohne Song immer, mit Song beim Darüberfahren darunter, wie in der Player-Leiste.
+            if !hasSong || hovering {
+                BufferTimeline(snapshot: radio.snapshot) { radio.seek(to: $0) }
+                    .frame(height: 4)
+            }
+            if !hasSong, hovering { DelayBadge() }
             if hovering {
                 transport
                 extras(now)

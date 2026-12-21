@@ -46,4 +46,22 @@ final class FavoriteSongsTests: XCTestCase {
         XCTAssertEqual(FavoritesSync.decide(local: local, hasSynced: true, cloud: cloud, now: t(5)), .push(local))
         XCTAssertEqual(FavoritesSync.decide(local: FavoriteSongs(), hasSynced: false, cloud: nil, now: t(5)), .keep)
     }
+
+    func testSyncDecisionsWithoutHistory() {
+        var local = FavoriteSongs()
+        local.toggle(a, track: nil, now: t(1))
+        var cloud = FavoriteSongs()
+        cloud.toggle(a, track: nil, now: t(2))
+        cloud.toggle(b, track: nil, now: t(3))
+        // Noch nichts in iCloud: Eigenes hochladen, auch eine leere Liste, wenn schon einmal abgeglichen.
+        XCTAssertEqual(FavoritesSync.decide(local: local, hasSynced: false, cloud: nil, now: t(5)), .push(local))
+        XCTAssertEqual(FavoritesSync.decide(local: FavoriteSongs(), hasSynced: true, cloud: nil, now: t(5)), .push(FavoriteSongs()))
+        // Erstes Mal: Leer hier oder alles schon in iCloud – dann einfach übernehmen, nichts zurückschreiben.
+        XCTAssertEqual(FavoritesSync.decide(local: FavoriteSongs(), hasSynced: false, cloud: cloud, now: t(5)), .adopt(cloud))
+        XCTAssertEqual(FavoritesSync.decide(local: local, hasSynced: false, cloud: cloud, now: t(5)), .adopt(cloud))
+        // Gleich alt: nichts zu tun.
+        var same = cloud
+        same.modified = cloud.modified
+        XCTAssertEqual(FavoritesSync.decide(local: same, hasSynced: true, cloud: cloud, now: t(5)), .keep)
+    }
 }

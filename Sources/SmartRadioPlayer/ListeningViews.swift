@@ -2,7 +2,7 @@ import Charts
 import SmartRadioCore
 import SwiftUI
 
-// Sleep-Timer, „Nie wieder spielen“ und Statistik, auf Mac, iPhone und iPad.
+// Sleep-Timer, „Gefällt mir nicht“ und Statistik, auf Mac, iPhone und iPad.
 
 extension SleepTimer.Goal {
     static let choices: [SleepTimer.Goal] = [.minutes(15), .minutes(30), .minutes(60), .endOfSong]
@@ -104,8 +104,8 @@ struct SongRatingButtons: View {
                     .barTouchArea()
             }
             .disabled(song == nil)
-            .help("Nie wieder spielen")
-            .accessibilityLabel(Text("Nie wieder spielen"))
+            .help("Gefällt mir nicht")
+            .accessibilityLabel(Text("Gefällt mir nicht"))
             .accessibilityValue(disliked ? Text("Ein") : Text("Aus"))
         }
     }
@@ -127,7 +127,7 @@ struct SongRatingMark: View {
                 .accessibilityLabel(Text("Gefällt mir"))
         case .disliked:
             Image(systemName: "hand.thumbsdown.fill").foregroundStyle(.secondary)
-                .accessibilityLabel(Text("Nie wieder spielen"))
+                .accessibilityLabel(Text("Gefällt mir nicht"))
         }
     }
 }
@@ -148,7 +148,7 @@ struct SongRatingMenuItems: View {
         .keyboardShortcut(shortcut ? KeyboardShortcut("l", modifiers: [.command, .option]) : nil)
         if dislikeEnabled {
             Button(action: dislike) {
-                Label(disliked ? "Wieder spielen" : "Nie wieder spielen", systemImage: disliked ? "arrow.uturn.backward" : "hand.thumbsdown")
+                Label(disliked ? "Wieder spielen" : "Gefällt mir nicht", systemImage: disliked ? "arrow.uturn.backward" : "hand.thumbsdown")
             }
         }
     }

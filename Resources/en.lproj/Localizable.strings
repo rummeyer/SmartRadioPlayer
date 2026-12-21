@@ -17,6 +17,7 @@
 
 /* Kacheln, Ordner, Liste */
 "%lld Sender" = "%lld stations";
+"1 Sender" = "1 station";
 "%lld" = "%lld";
 "Shazam" = "Shazam";
 "%@ hören" = "Listen to %@";
@@ -290,7 +291,6 @@
 "Songende" = "Song End";
 "Ausschalten" = "Turn Off";
 "Sleep-Timer: Wiedergabe angehalten" = "Sleep timer: playback paused";
-"Nie wieder spielen" = "Never Play Again";
 "Wieder spielen" = "Play Again";
 "wird übersprungen" = "will be skipped";
 "Keine Songs" = "No Songs";
@@ -363,4 +363,4 @@
 "Format nicht unterstützt: %@" = "Format not supported: %@";
 "Spielt" = "Playing";
 "Spielt den Sender oder hält ihn an." = "Plays or pauses the station.";
-"Gefällt mir nicht" = "Not liked";
+"Gefällt mir nicht" = "Dislike";

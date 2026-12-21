@@ -11,5 +11,5 @@
 "Stelle den Sleep-Timer in ${applicationName}" = "Stelle den Sleep-Timer in ${applicationName}";
 "Dieser Song gefällt mir in ${applicationName}" = "Dieser Song gefällt mir in ${applicationName}";
 "Gefällt mir in ${applicationName}" = "Gefällt mir in ${applicationName}";
-"Diesen Song nie wieder in ${applicationName}" = "Diesen Song nie wieder in ${applicationName}";
-"Spiele diesen Song nie wieder in ${applicationName}" = "Spiele diesen Song nie wieder in ${applicationName}";
+"Dieser Song gefällt mir nicht in ${applicationName}" = "Dieser Song gefällt mir nicht in ${applicationName}";
+"Gefällt mir nicht in ${applicationName}" = "Gefällt mir nicht in ${applicationName}";

@@ -1,15 +1,15 @@
 # App Store release, step by step
 
-For **Smart Radio Player on iPhone and iPad**, version 1.2.61 (71), as a paid app, one-time purchase. Checked against Apple's help pages on December 18, 2026.
+For **Smart Radio Player on iPhone and iPad**, version 1.2.62 (72), as a paid app, one-time purchase. Checked against Apple's help pages on December 18, 2026.
 
-## Updating from 1.2.23 to 1.2.61
+## Updating from 1.2.23 to 1.2.62
 
-1. Try build **71 (1.2.61)** from TestFlight on a real iPhone first, also with the screen locked.
-2. In App Store Connect, click the **+** next to *iOS App* in the sidebar and enter `1.2.61`. Texts, pictures and review details are carried over from 1.2.23.
+1. Try build **72 (1.2.62)** from TestFlight on a real iPhone first, also with the screen locked.
+2. In App Store Connect, click the **+** next to *iOS App* in the sidebar and enter `1.2.62`. Texts, pictures and review details are carried over from 1.2.23.
 3. **What's New**: paste the texts below, one per language.
 4. **Screenshots**: replace the pictures in both languages and for both devices (step 9). All of them are new.
 5. **Description** in both languages: paste again from step 9. New are the lines about Spotify, the playlists, Favorite Songs and HLS stations.
-6. **Build**: add **71 (1.2.61)**.
+6. **Build**: add **72 (1.2.62)**.
 7. **App Review Information → Notes**: paste again from step 10. New is the paragraph about Apple Music, and the one about recording is more exact.
 8. **App Store Version Release**: *Automatically release this version* puts the update out as soon as it is approved. Then **Save → Add for Review → Draft Submissions → Submit for Review**.
 
@@ -20,7 +20,7 @@ For **Smart Radio Player on iPhone and iPad**, version 1.2.61 (71), as a paid ap
 ```text whatsnew
 NEU
 • Daumen hoch: Lieblingssongs markieren, über iCloud abgeglichen; der Verlauf zeigt auf Wunsch nur sie
-• Mehr Sender: auch HLS-Streams, wie sie viele öffentlich-rechtliche Sender nutzen (WDR, hr, MDR, SWR, BR …)
+• Mehr Sender: auch HLS-Streams, wie sie viele öffentlich-rechtliche Sender nutzen (WDR, hr, MDR, SWR, BR …), dazu Opus und FLAC
 • VoiceOver und große Schrift überall
 • Widgets für Home- und Sperrbildschirm: aktueller Song mit Daumen hoch und deine Sender; Knöpfe fürs Kontrollzentrum (ab iOS 18)
 • Siri und Kurzbefehle: „Spiele SWR3 in Smart Radio“, „Gefällt mir in Smart Radio“, auch für Automationen
@@ -50,7 +50,7 @@ BESSER
 ```text whatsnew
 NEW
 • Thumbs up: mark your favorite songs, synced through iCloud; the history can show only those
-• More stations: HLS streams too, as many public broadcasters use them (BBC, FIP, WDR …)
+• More stations: HLS streams too, as many public broadcasters use them (BBC, FIP, WDR …), plus Opus and FLAC
 • VoiceOver and large text everywhere
 • Widgets for the Home and Lock Screen: the current song with a thumbs up, and your stations; buttons for Control Center (iOS 18 and later)
 • Siri and Shortcuts: “Play SWR3 in Smart Radio”, “Like this song in Smart Radio”, also for automations
@@ -200,7 +200,7 @@ Why this fits: you run no server and the app contains no analytics or advertisin
 Click the iOS version in the sidebar and set **Version** to
 
 ```text
-1.2.61
+1.2.62
 ```
 
 ### Screenshots
@@ -247,7 +247,7 @@ JEDER SONG MIT COVER
 
 DEINE SENDER
 • Suche im freien Verzeichnis radio-browser.info
-• Eigene Stream-Adressen (MP3 und AAC, auch per HLS)
+• Eigene Stream-Adressen (MP3, AAC, Opus und FLAC, auch per HLS)
 • Ordner und Favoriten, über iCloud auf iPhone, iPad und Mac abgeglichen
 
 ÜBERALL DABEI
@@ -303,7 +303,7 @@ EVERY SONG WITH ITS COVER
 
 YOUR STATIONS
 • Search the open directory radio-browser.info
-• Add your own stream addresses (MP3 and AAC, HLS too)
+• Add your own stream addresses (MP3, AAC, Opus and FLAC, HLS too)
 • Folders and favorites, synced through iCloud on iPhone, iPad and Mac
 
 WHEREVER YOU LISTEN
@@ -348,7 +348,7 @@ https://rummeyer.github.io/SmartRadioPlayer/
 
 ### Build
 
-**Build → Add Build → 71 (1.2.61)**. If Apple asks about encryption: the app only uses the standard encryption built into iOS (HTTPS). The build already declares this, so the question normally does not appear.
+**Build → Add Build → 72 (1.2.62)**. If Apple asks about encryption: the app only uses the standard encryption built into iOS (HTTPS). The build already declares this, so the question normally does not appear.
 
 ## Step 10: App Review Information
 

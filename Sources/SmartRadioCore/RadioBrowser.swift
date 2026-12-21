@@ -17,11 +17,11 @@ public struct RadioBrowserStation: Decodable, Identifiable, Hashable, Sendable {
     public var streamURL: URL? { URL(string: url_resolved) }
     public var artworkURL: URL? { favicon.isEmpty ? nil : URL(string: favicon.replacingOccurrences(of: "http://", with: "https://")) }
 
-    /// MP3 und AAC (auch HE-AAC, dort „AAC+“), als durchgehender Strom oder per HLS. Ohne Angabe meist auch das
-    /// oder eine Liste (.m3u, .pls), die darauf zeigt; was es wirklich ist, zeigt sich beim Verbinden.
-    /// Nicht: Ogg (Vorbis, Opus), FLAC und Sender mit Bild.
+    /// MP3 und AAC (auch HE-AAC, dort „AAC+“), als durchgehender Strom oder per HLS, dazu Ogg (Vorbis, Opus, FLAC)
+    /// und FLAC. Ohne Angabe meist auch das oder eine Liste (.m3u, .pls), die darauf zeigt; was es wirklich ist,
+    /// zeigt sich beim Verbinden. Nicht: Sender mit Bild („AAC,H.264“).
     public var isSupported: Bool {
-        ["MP3", "AAC", "AAC+", "UNKNOWN", ""].contains(codec.uppercased()) && streamURL != nil
+        ["MP3", "AAC", "AAC+", "OGG", "OPUS", "VORBIS", "FLAC", "UNKNOWN", ""].contains(codec.uppercased()) && streamURL != nil
     }
 
     public var details: String {

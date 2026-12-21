@@ -44,7 +44,7 @@ public struct SongName: Codable, Hashable, Sendable {
 public struct SkipList: Equatable, Sendable {
     public struct Entry: Codable, Equatable, Identifiable, Sendable {
         public var song: SongName
-        /// Von Hand auf „Nie wieder spielen“ gesetzt.
+        /// Von Hand auf „Gefällt mir nicht“ gesetzt.
         public var marked = false
         /// So oft weggedrückt.
         public var skips = 0

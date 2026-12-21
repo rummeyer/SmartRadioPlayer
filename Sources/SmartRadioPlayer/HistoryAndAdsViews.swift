@@ -6,8 +6,8 @@ struct HistoryView: View {
     @Environment(\.layoutWidth) private var layoutWidth
     @StateObject private var export = PlaylistExport()
     @AppStorage(SettingsKey.songLinkTarget) private var songLink: SongLinkTarget = .appleMusic
-    @AppStorage("historyFilter") private var filter: HistoryFilter = .all
-    @AppStorage("historySort") private var sort: HistorySort = .time
+    @AppStorage(SettingsKey.historyFilter) private var filter: HistoryFilter = .all
+    @AppStorage(SettingsKey.historySort) private var sort: HistorySort = .time
 
     /// Gespielte Songs mit dem gewählten Filter, in zeitlicher Folge (so kommen sie auch in die Playlist).
     private var filtered: [HistoryItem] { radio.history(filter) }
@@ -186,7 +186,7 @@ private struct UpcomingRow: View {
     let duration: Double
     /// Dieser Titel wird gerade gepuffert (Live-Ende).
     var buffering = false
-    /// Auf „Nie wieder spielen“.
+    /// Auf „Gefällt mir nicht“.
     var skipped = false
     var rating: SongRating = .none
 

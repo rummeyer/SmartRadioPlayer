@@ -352,7 +352,7 @@ struct FolderTile: View {
                 .frame(height: pt(28), alignment: .topLeading)
             HStack(spacing: 3) {
                 Image(systemName: containsCurrent && radio.isPlaying ? "waveform" : "folder.fill")
-                Text("\(stations.count) Sender")
+                stationCount(stations.count)
             }
             .font(.system(size: pt(9)))
             .foregroundStyle(.secondary)
@@ -525,7 +525,7 @@ struct FolderRow: View {
             FolderArtwork(stations: stations, size: pt(34))
             VStack(alignment: .leading, spacing: 2) {
                 Text(name).font(.system(size: pt(13), weight: .medium))
-                Text("\(stations.count) Sender").font(.system(size: pt(11))).foregroundStyle(.secondary)
+                stationCount(stations.count).font(.system(size: pt(11))).foregroundStyle(.secondary)
             }
             Spacer()
             if hovering {
@@ -984,4 +984,9 @@ struct FilterMenuButton<Items: View>: View {
         .contentShape(Circle())
         .help("Filter und Sortierung")
     }
+}
+
+/// „1 Sender“ / „3 Sender“: Im Englischen braucht die Eins die Einzahl.
+func stationCount(_ count: Int) -> Text {
+    count == 1 ? Text("1 Sender") : Text("\(count) Sender")
 }

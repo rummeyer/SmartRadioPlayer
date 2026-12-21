@@ -7,7 +7,7 @@ struct PhoneHistoryView: View {
     @StateObject private var export = PlaylistExport()
     @AppStorage(SettingsKey.songLinkTarget) private var songLink: SongLinkTarget = .appleMusic
     @State private var showsStatistics = LaunchOption.value("screenshotStats") == "1"
-    @AppStorage("historyFilter") private var filter: HistoryFilter = .all
+    @AppStorage(SettingsKey.historyFilter) private var filter: HistoryFilter = .all
     @Environment(\.dynamicTypeSize) private var typeSize
     private var large: Bool { typeSize.isAccessibilitySize }
 
@@ -202,6 +202,7 @@ private struct SettingLabel: View {
             Image(systemName: icon).foregroundStyle(.primary).frame(width: 24)
                 .accessibilityHidden(true)
             Text(title)
+                .alignmentGuide(.listRowSeparatorLeading) { $0[.leading] }
         }
     }
 }
@@ -221,19 +222,14 @@ private struct SettingPicker<Value: Hashable, Options: View>: View {
     }
 
     var body: some View {
-        HStack(spacing: 10) {
-            Image(systemName: icon).foregroundStyle(.primary).frame(width: 24)
-                .accessibilityHidden(true)
-            HStack(spacing: 4) {
-                Text(title)
-                    .alignmentGuide(.listRowSeparatorLeading) { $0[.leading] }
-                Spacer(minLength: 0)
-                // Ohne eigenen Namen: Ein versteckter Name nimmt sonst trotzdem Platz.
-                Picker(selection: $selection, content: options) { EmptyView() }
-                    .labelsHidden()
-                    .fixedSize()
-                    .accessibilityLabel(Text(title))
-            }
+        HStack(spacing: 4) {
+            SettingLabel(title, icon)
+            Spacer(minLength: 0)
+            // Ohne eigenen Namen: Ein versteckter Name nimmt sonst trotzdem Platz.
+            Picker(selection: $selection, content: options) { EmptyView() }
+                .labelsHidden()
+                .fixedSize()
+                .accessibilityLabel(Text(title))
         }
     }
 }

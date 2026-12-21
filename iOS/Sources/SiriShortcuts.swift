@@ -113,7 +113,7 @@ struct LikeSongIntent: AppIntent {
 }
 
 struct DislikeSongIntent: AppIntent {
-    static let title: LocalizedStringResource = "Nie wieder spielen"
+    static let title: LocalizedStringResource = "Gefällt mir nicht"
     static let description = IntentDescription("Der laufende Song wird künftig übersprungen, wenn das in den Einstellungen an ist.")
 
     @MainActor
@@ -183,9 +183,9 @@ struct SmartRadioShortcuts: AppShortcutsProvider {
             "Gefällt mir in \(.applicationName)",
         ], shortTitle: "Gefällt mir", systemImageName: "hand.thumbsup")
         AppShortcut(intent: DislikeSongIntent(), phrases: [
-            "Diesen Song nie wieder in \(.applicationName)",
-            "Spiele diesen Song nie wieder in \(.applicationName)",
-        ], shortTitle: "Nie wieder spielen", systemImageName: "hand.thumbsdown")
+            "Dieser Song gefällt mir nicht in \(.applicationName)",
+            "Gefällt mir nicht in \(.applicationName)",
+        ], shortTitle: "Gefällt mir nicht", systemImageName: "hand.thumbsdown")
         AppShortcut(intent: SleepTimerIntent(), phrases: [
             "Sleep-Timer in \(.applicationName)",
             "Stelle den Sleep-Timer in \(.applicationName)",

@@ -61,6 +61,8 @@ enum AppLinks {
 }
 
 enum SettingsKey {
+    static let historyFilter = "historyFilter"
+    static let historySort = "historySort"
     static let appearance = "appearance"
     static let language = "language"
     static let hideDockIcon = "hideDockIcon"

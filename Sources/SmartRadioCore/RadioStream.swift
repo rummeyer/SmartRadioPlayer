@@ -109,8 +109,22 @@ public final class StationStream: RadioStream, @unchecked Sendable {
             guard let self, let source else { return false }
             return self.lock.withLock { self.running && self.current === source }
         }
-        source.onConnected = { [weak self] name in if isCurrent() { self?.onConnected?(name) } }
-        source.onAudio = { [weak self] data in if isCurrent() { self?.onAudio?(data) } }
+        // Ogg und FLAC werden gleich hier zu AAC; je Verbindung neu, denn danach beginnt der Strom von vorn.
+        let input = AudioInput()
+        source.onConnected = { [weak self] name in
+            input.reset()
+            if isCurrent() { self?.onConnected?(name) }
+        }
+        source.onAudio = { [weak self] data in
+            guard isCurrent(), let self else { return }
+            for output in input.feed(data) {
+                switch output {
+                case .audio(let audio): onAudio?(audio)
+                case .title(let title): onTitle?(title)
+                case .unsupported(let format): fail(format)
+                }
+            }
+        }
         source.onTitle = { [weak self] title in if isCurrent() { self?.onTitle?(title) } }
         source.onStateChange = { [weak self] state in if isCurrent() || state == .idle { self?.report(state, from: source) } }
         let old = lock.withLock { () -> RadioStream? in
@@ -124,6 +138,32 @@ public final class StationStream: RadioStream, @unchecked Sendable {
         }
         guard lock.withLock({ current === source }) else { return }
         source.start()
+    }
+
+    /// Reicht MP3 und AAC unverändert durch; beginnt der Strom wie Ogg oder FLAC, geht er durch den `StreamTranscoder`.
+    /// Läuft auf der Warteschlange der Quelle.
+    private final class AudioInput: @unchecked Sendable {
+        private var head: Data? = Data()
+        private var transcoder: StreamTranscoder?
+
+        func reset() {
+            head = Data()
+            transcoder = nil
+        }
+
+        func feed(_ data: Data) -> [StreamTranscoder.Output] {
+            if let transcoder { return transcoder.feed(data) }
+            guard var pending = head else { return [.audio(data)] }
+            pending.append(data)
+            guard pending.count >= 4 else {
+                head = pending
+                return []
+            }
+            head = nil
+            guard let made = StreamTranscoder.make(for: pending) else { return [.audio(pending)] }
+            transcoder = made
+            return made.feed(pending)
+        }
     }
 
     private func report(_ state: StreamState, from source: RadioStream) {
