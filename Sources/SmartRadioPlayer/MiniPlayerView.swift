@@ -137,9 +137,11 @@ struct MiniPlayerView: View {
                     .symbolEffect(.pulse, isActive: radio.isRecognizing)
             }
             .help("Mit Shazam erkennen")
+            .accessibilityLabel(Text("Mit Shazam erkennen"))
             if let link = now.link {
                 Link(destination: link.url) { Image(systemName: "music.note.list") }
                     .help(link.label)
+                    .accessibilityLabel(Text(link.label))
             }
             HStack(spacing: 6) {
                 Button { radio.toggleMute() } label: {

@@ -1,15 +1,15 @@
 # App Store release, step by step
 
-For **Smart Radio Player on iPhone and iPad**, version 1.2.50 (60), as a paid app, one-time purchase. Checked against Apple's help pages on December 18, 2026.
+For **Smart Radio Player on iPhone and iPad**, version 1.2.51 (61), as a paid app, one-time purchase. Checked against Apple's help pages on December 18, 2026.
 
-## Updating from 1.2.23 to 1.2.50
+## Updating from 1.2.23 to 1.2.51
 
-1. Try build **60 (1.2.50)** from TestFlight on a real iPhone first, also with the screen locked.
-2. In App Store Connect, click the **+** next to *iOS App* in the sidebar and enter `1.2.50`. Texts, pictures and review details are carried over from 1.2.23.
+1. Try build **61 (1.2.51)** from TestFlight on a real iPhone first, also with the screen locked.
+2. In App Store Connect, click the **+** next to *iOS App* in the sidebar and enter `1.2.51`. Texts, pictures and review details are carried over from 1.2.23.
 3. **What's New**: paste the texts below, one per language.
 4. **Screenshots**: replace the pictures in both languages and for both devices (step 9). All of them are new.
 5. **Description** in both languages: paste again from step 9. New are the lines about Spotify and the playlist.
-6. **Build**: add **60 (1.2.50)**.
+6. **Build**: add **60 (1.2.51)**.
 7. **App Review Information → Notes**: paste again from step 10. New is the paragraph about Apple Music, and the one about recording is more exact.
 8. **App Store Version Release**: *Automatically release this version* puts the update out as soon as it is approved. Then **Save → Add for Review → Draft Submissions → Submit for Review**.
 
@@ -194,7 +194,7 @@ Why this fits: you run no server and the app contains no analytics or advertisin
 Click the iOS version in the sidebar and set **Version** to
 
 ```text
-1.2.50
+1.2.51
 ```
 
 ### Screenshots
@@ -340,7 +340,7 @@ https://rummeyer.github.io/SmartRadioPlayer/
 
 ### Build
 
-**Build → Add Build → 60 (1.2.50)**. If Apple asks about encryption: the app only uses the standard encryption built into iOS (HTTPS). The build already declares this, so the question normally does not appear.
+**Build → Add Build → 60 (1.2.51)**. If Apple asks about encryption: the app only uses the standard encryption built into iOS (HTTPS). The build already declares this, so the question normally does not appear.
 
 ## Step 10: App Review Information
 

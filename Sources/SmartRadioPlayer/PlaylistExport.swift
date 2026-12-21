@@ -1,7 +1,8 @@
 import SmartRadioCore
 import SwiftUI
 
-/// Fügt die gehörten Songs der Playlist „Meine Radio-Titel“ in Apple Music hinzu, wie Shazam seine eigene führt.
+/// Fügt die gehörten Songs der Playlist „Meine Radio-Titel“ in Apple Music hinzu, wie Shazam seine eigene führt,
+/// und die Lieblingssongs einer eigenen. Jeweils nur, was seit dem letzten Mal dazukam.
 @MainActor
 final class PlaylistExport: ObservableObject {
     @Published var showsResult = false
@@ -9,9 +10,26 @@ final class PlaylistExport: ObservableObject {
     @Published private(set) var heading: LocalizedStringKey = ""
     @Published private(set) var result = ""
 
-    private static let memoryKey = "appleMusicPlaylist"
-    /// In beiden Sprachen, damit Mac und iPhone dieselbe finden.
-    private static let names = ["Meine Radio-Titel", "My Radio Songs"]
+    /// Eine Playlist in Apple Music: wo die App sich merkt, welche es ist, und ihre Namen in beiden Sprachen,
+    /// damit Mac und iPhone dieselbe finden.
+    private struct Target {
+        let memoryKey: String
+        let name: String
+        let names: [String]
+        let description: String
+    }
+
+    private static var heard: Target {
+        Target(memoryKey: "appleMusicPlaylist", name: String(localized: "Meine Radio-Titel"),
+               names: ["Meine Radio-Titel", "My Radio Songs"],
+               description: String(localized: "Im Radio gehört mit Smart Radio Player"))
+    }
+
+    private static var liked: Target {
+        Target(memoryKey: "appleMusicFavoritesPlaylist", name: String(localized: "Meine Lieblingssongs aus dem Radio"),
+               names: ["Meine Lieblingssongs aus dem Radio", "My Favorite Radio Songs"],
+               description: String(localized: "Im Radio gehört und gemocht, mit Smart Radio Player"))
+    }
 
     /// Songs mit Apple-Music-Link, in der Reihenfolge, in der sie liefen.
     static func songs(_ history: [HistoryItem]) -> [AppleMusicPlaylist.Heard] {
@@ -20,23 +38,32 @@ final class PlaylistExport: ObservableObject {
         }
     }
 
-    func add(_ history: [HistoryItem]) {
+    /// Lieblingssongs mit Apple-Music-Link, in der Reihenfolge, in der sie gemocht wurden.
+    static func songs(_ favorites: FavoriteSongs) -> [AppleMusicPlaylist.Heard] {
+        favorites.songs.reversed().compactMap { entry in
+            entry.track?.appleMusicURL.flatMap(AppleMusicPlaylist.songID).map { .init(id: $0, date: entry.added) }
+        }
+    }
+
+    func add(_ history: [HistoryItem]) { add(Self.songs(history), to: Self.heard) }
+
+    func add(_ favorites: FavoriteSongs) { add(Self.songs(favorites), to: Self.liked) }
+
+    private func add(_ songs: [AppleMusicPlaylist.Heard], to target: Target) {
         guard !running else { return }
         running = true
         let defaults = UserDefaults.standard
-        let memory = defaults.data(forKey: Self.memoryKey).flatMap { try? JSONDecoder().decode(AppleMusicPlaylist.Memory.self, from: $0) }
-        let name = String(localized: "Meine Radio-Titel")
+        let memory = defaults.data(forKey: target.memoryKey).flatMap { try? JSONDecoder().decode(AppleMusicPlaylist.Memory.self, from: $0) }
         Task {
             do {
-                let outcome = try await AppleMusicPlaylist.add(songs: Self.songs(history),
-                                                               names: [name] + Self.names.filter { $0 != name },
-                                                               description: String(localized: "Im Radio gehört mit Smart Radio Player"),
-                                                               memory: memory)
-                if let memory = outcome.memory { defaults.set(try? JSONEncoder().encode(memory), forKey: Self.memoryKey) }
+                let outcome = try await AppleMusicPlaylist.add(songs: songs,
+                                                               names: [target.name] + target.names.filter { $0 != target.name },
+                                                               description: target.description, memory: memory)
+                if let memory = outcome.memory { defaults.set(try? JSONEncoder().encode(memory), forKey: target.memoryKey) }
                 heading = outcome.added == 0 ? "Keine neuen Songs" : "Songs hinzugefügt"
                 result = outcome.added == 0
                     ? String(localized: "Seit dem letzten Mal ist kein neuer Song dazugekommen.")
-                    : String(localized: "Neu in deiner Radio-Playlist: \(outcome.added). Es kann einen Moment dauern, bis sie dort erscheinen.")
+                    : String(localized: "Neu in „\(target.name)“: \(outcome.added). Es kann einen Moment dauern, bis sie dort erscheinen.")
                 if outcome.unavailable > 0 {
                     result += " " + String(localized: "Nicht in deinem Apple Music verfügbar: \(outcome.unavailable).")
                 }

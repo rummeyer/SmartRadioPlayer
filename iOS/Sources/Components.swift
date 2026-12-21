@@ -110,6 +110,19 @@ enum ArtworkLoader {
     }
 }
 
+/// Ab den großen Schriftgrößen der Bedienungshilfen stehen Zeilen untereinander und Titel dürfen umbrechen,
+/// statt nach wenigen Buchstaben abgeschnitten zu werden.
+struct AdaptiveRow<Content: View>: View {
+    let large: Bool
+    var spacing: CGFloat = 12
+    @ViewBuilder let content: Content
+
+    var body: some View {
+        let layout = large ? AnyLayout(VStackLayout(alignment: .leading, spacing: 6)) : AnyLayout(HStackLayout(spacing: spacing))
+        layout { content }
+    }
+}
+
 /// Der ganze Puffer, Live rechts; rot: Abschnitte ohne Musik. Tippen oder Ziehen springt dorthin.
 struct BufferBar: View {
     let snapshot: EngineSnapshot
@@ -147,6 +160,14 @@ struct BufferBar: View {
             })
         }
         .frame(height: 24)
+        // VoiceOver: nach oben und unten wischen springt 30 s vor und zurück.
+        .accessibilityElement()
+        .accessibilityLabel(Text("Puffer"))
+        .accessibilityValue(bufferAccessibilityValue(snapshot))
+        .accessibilityAdjustableAction { direction in
+            guard let play = snapshot.playTime else { return }
+            onSeek?(min(max(play + (direction == .increment ? 30 : -30), snapshot.oldestTime), snapshot.liveTime))
+        }
     }
 }
 

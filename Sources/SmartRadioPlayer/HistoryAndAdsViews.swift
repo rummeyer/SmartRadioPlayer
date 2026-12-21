@@ -39,8 +39,10 @@ struct HistoryView: View {
                                 .help("Hierhin springen")
                                 .contextMenu {
                                     Button("Hierhin springen") { radio.jump(to: event.time) }
-                                    DislikeMenuItem(enabled: radio.skipsDisliked && !event.isAd, disliked: radio.isDisliked(event)) {
-                                        radio.toggleDislike(event)
+                                    if !event.isAd {
+                                        SongRatingMenuItems(liked: radio.isFavorite(event), dislikeEnabled: radio.skipsDisliked,
+                                                            disliked: radio.isDisliked(event),
+                                                            like: { radio.toggleFavorite(event) }, dislike: { radio.toggleDislike(event) })
                                     }
                                 }
                         }
@@ -57,6 +59,7 @@ struct HistoryView: View {
                             Text("Gespielt")
                             Spacer()
                             if songLink == .appleMusic { playlistButton }
+                            FavoriteSongsButton().font(.system(size: pt(11))).buttonStyle(.borderless).padding(.leading, 12)
                             StatisticsButton().font(.system(size: pt(11))).buttonStyle(.borderless).padding(.leading, 12)
                         }
                     }
@@ -112,7 +115,9 @@ struct HistoryView: View {
                                 if let link = item.track.flatMap(songLink.link) {
                                     Link(link.label, destination: link.url)
                                 }
-                                DislikeMenuItem(enabled: radio.skipsDisliked, disliked: radio.isDisliked(item)) { radio.toggleDislike(item) }
+                                SongRatingMenuItems(liked: radio.isFavorite(item), dislikeEnabled: radio.skipsDisliked,
+                                                    disliked: radio.isDisliked(item),
+                                                    like: { radio.toggleFavorite(item) }, dislike: { radio.toggleDislike(item) })
                                 Divider()
                                 exportMenuItem
                                 Button("Verlauf leeren") { radio.clearHistory() }
@@ -350,7 +355,7 @@ func skipLabel(_ skip: ClosedRange<Double>, _ snapshot: EngineSnapshot) -> Strin
 }
 
 struct ConnectionBadge: View {
-    let state: ICYStreamClient.State
+    let state: StreamState
 
     var body: some View {
         Label(text, systemImage: "circle.fill")
@@ -365,6 +370,7 @@ struct ConnectionBadge: View {
         case .streaming: "Puffert"
         case .reconnecting(let s): "Neuverbindung in \(Int(s)) s"
         case .failed(let reason): "Fehler: \(reason)"
+        case .unsupported(let format): format.isEmpty ? "Format nicht unterstützt" : "Format nicht unterstützt: \(format)"
         }
     }
 
@@ -372,7 +378,7 @@ struct ConnectionBadge: View {
         switch state {
         case .streaming: .green
         case .connecting, .reconnecting: .orange
-        case .idle, .failed: .red
+        case .idle, .failed, .unsupported: .red
         }
     }
 }

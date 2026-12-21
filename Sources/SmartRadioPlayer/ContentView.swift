@@ -392,8 +392,10 @@ struct PlayerBar: View {
                 .barTouchArea()
         }
         .help(radio.isCurrentFavorite ? Text("Aus Favoriten entfernen") : Text("Als Favorit markieren"))
+        .accessibilityLabel(Text("Sender ist Favorit"))
+        .accessibilityValue(radio.isCurrentFavorite ? Text("Ein") : Text("Aus"))
 
-        DislikeButton()
+        SongRatingButtons()
 
         if !RadioController.isDemo {
             Button { radio.recognizeNow() } label: {
@@ -403,11 +405,13 @@ struct PlayerBar: View {
                     .barTouchArea()
             }
             .help(radio.shazamStatus.map { Text($0) } ?? (now.recognized ? Text("Von Shazam erkannt") : Text("Mit Shazam erkennen")))
+            .accessibilityLabel(Text("Mit Shazam erkennen"))
         }
 
         if let link = now.link, !layoutWidth.isNarrow {
             Link(destination: link.url) { Image(systemName: "music.note.list").barTouchArea() }
                 .help(link.label)
+                .accessibilityLabel(Text(link.label))
         }
 
         #if os(macOS)
@@ -466,6 +470,8 @@ struct DelayBadge: View {
         }
         .buttonStyle(.plain)
         .help("Abstand zu Live – klicken springt zu Live")
+        .accessibilityLabel(Text("Zu Live springen"))
+        .accessibilityValue(radio.isLive ? Text("Live") : Text("\(formatDuration(radio.displayedDelay)) hinter Live"))
     }
 
     private var text: String {
@@ -675,7 +681,13 @@ struct BufferTimeline: View {
                 }
             }
         }
-        .accessibilityHint(Text("Puffer (rechts = Live). Rot: keine Musik. Klicken zum Springen."))
+        .accessibilityElement()
+        .accessibilityLabel(Text("Puffer"))
+        .accessibilityValue(bufferAccessibilityValue(snapshot))
+        .accessibilityAdjustableAction { direction in
+            guard let play = snapshot.playTime else { return }
+            onSeek?(play + (direction == .increment ? 30 : -30))
+        }
     }
 
     private func bubble(at time: Double, secondsPerPoint: Double) -> some View {
@@ -864,3 +876,21 @@ struct AirPlayButton: NSViewRepresentable {
     func updateNSView(_ nsView: AVRoutePickerView, context: Context) { context.coordinator.onMenu = onMenu }
 }
 #endif
+
+/// Was VoiceOver zum Puffer sagt: wie viel gepuffert ist, wie weit hinter Live und wie viel davon keine Musik ist.
+func bufferAccessibilityValue(_ snapshot: EngineSnapshot) -> Text {
+    let buffered = formatDuration(snapshot.bufferedDuration)
+    let behind = snapshot.delay.map { $0 < 2 ? String(localized: "Live") : String(localized: "\(formatDuration($0)) hinter Live") }
+        ?? String(localized: "Angehalten")
+    let skips = snapshot.skips
+    let noMusic = skips.isEmpty ? "" : ", " + String(localized: "\(skips.count)× keine Musik")
+    return Text("\(buffered) gepuffert, \(behind)\(noMusic)")
+}
+
+/// Was VoiceOver zu einem Sender in der Liste sagt.
+func stationAccessibilityValue(favorite: Bool, playing: Bool, buffering: Bool) -> Text {
+    var parts: [String] = []
+    if favorite { parts.append(String(localized: "Favorit")) }
+    if playing { parts.append(String(localized: "Läuft")) } else if buffering { parts.append(String(localized: "Puffert weiter")) }
+    return Text(verbatim: parts.joined(separator: ", "))
+}

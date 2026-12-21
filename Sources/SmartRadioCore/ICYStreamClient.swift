@@ -1,21 +1,17 @@
 import Foundation
 
-/// Lädt einen ICY-Stream per URLSession, trennt Audio und Metadaten und verbindet sich
+/// Lädt einen durchgehenden Stream (MP3 oder AAC, mit ICY-Titeln) per URLSession, trennt Audio und Titel und verbindet sich
 /// bei Abbrüchen mit exponentiellem Backoff neu. Alle Callbacks laufen auf einer seriellen Queue.
-public final class ICYStreamClient: NSObject, URLSessionDataDelegate, @unchecked Sendable {
-    public enum State: Equatable, Sendable {
-        case idle
-        case connecting
-        case streaming
-        case reconnecting(in: Double)
-        case failed(String)
-    }
+/// Ist die Adresse statt eines Streams eine Liste (.m3u, .pls, HLS), meldet er das über `onPlaylist` und hört auf.
+public final class ICYStreamClient: NSObject, URLSessionDataDelegate, RadioStream, @unchecked Sendable {
+    public typealias State = StreamState
 
-    /// Wird nach jedem (Neu-)Verbindungsaufbau mit dem `icy-name` des Streams aufgerufen.
     public var onConnected: ((String?) -> Void)?
     public var onAudio: ((Data) -> Void)?
-    public var onMetadata: ((String) -> Void)?
-    public var onStateChange: ((State) -> Void)?
+    public var onTitle: ((String) -> Void)?
+    public var onStateChange: ((StreamState) -> Void)?
+    /// Die Antwort war eine Liste statt Audio; danach ist der Client angehalten.
+    public var onPlaylist: ((StreamPlaylist) -> Void)?
 
     public let url: URL
     private let delegateQueue: OperationQueue
@@ -28,6 +24,10 @@ public final class ICYStreamClient: NSObject, URLSessionDataDelegate, @unchecked
     private var secureURL: URL?
     /// Hat die Adresse schon einmal funktioniert, wird bei Abbrüchen nicht mehr auf http gewechselt.
     private var gotResponse = false
+    /// Anfang der laufenden Antwort, solange offen ist, ob sie eine Liste ist; danach `nil`.
+    private var head: Data? = Data()
+    /// `icy-name` der laufenden Antwort; gemeldet wird er erst, wenn feststeht, dass Audio kommt.
+    private var icyName: String?
 
     public init(url: URL) {
         self.url = url
@@ -72,6 +72,7 @@ public final class ICYStreamClient: NSObject, URLSessionDataDelegate, @unchecked
             config.timeoutIntervalForRequest = 20
             session = URLSession(configuration: config, delegate: self, delegateQueue: delegateQueue)
         }
+        head = Data()
         var request = URLRequest(url: secureURL ?? url)
         if secureURL != nil { request.timeoutInterval = 8 }
         request.setValue("1", forHTTPHeaderField: "Icy-MetaData")
@@ -96,23 +97,63 @@ public final class ICYStreamClient: NSObject, URLSessionDataDelegate, @unchecked
         parser = ICYParser(metaInt: Int(http.value(forHTTPHeaderField: "icy-metaint") ?? "") ?? 0)
         retryDelay = 1
         gotResponse = true
-        onConnected?(http.value(forHTTPHeaderField: "icy-name"))
-        onStateChange?(.streaming)
+        icyName = http.value(forHTTPHeaderField: "icy-name")
+        // Mit ICY-Metadaten ist es sicher ein Stream; sonst erst am Anfang der Daten prüfen, ob es eine Liste ist.
+        head = http.value(forHTTPHeaderField: "icy-metaint") == nil ? Data() : nil
+        if head == nil { announce() }
         completionHandler(.allow)
+    }
+
+    private func announce() {
+        onConnected?(icyName)
+        onStateChange?(.streaming)
     }
 
     public func urlSession(_ session: URLSession, dataTask: URLSessionDataTask, didReceive data: Data) {
         guard dataTask === task else { return }
+        if var pending = head {
+            pending.append(data)
+            switch StreamPlaylist.read(pending, base: dataTask.currentRequest?.url ?? url, complete: false) {
+            case .incomplete:
+                head = pending
+                return
+            case .notPlaylist:
+                head = nil
+                announce()
+                deliver(pending)
+            case let found:
+                foundPlaylist(found)
+            }
+            return
+        }
+        deliver(data)
+    }
+
+    private func deliver(_ data: Data) {
         for event in parser.feed(data) {
             switch event {
             case .audio(let audio): onAudio?(audio)
-            case .metadata(let meta): onMetadata?(meta)
+            case .metadata(let meta): if let title = ICYParser.streamTitle(in: meta) { onTitle?(title) }
             }
         }
     }
 
+    private func foundPlaylist(_ playlist: StreamPlaylist) {
+        shouldRun = false
+        task?.cancel()
+        task = nil
+        session?.invalidateAndCancel()
+        session = nil
+        onPlaylist?(playlist)
+    }
+
     public func urlSession(_ session: URLSession, task: URLSessionTask, didCompleteWithError error: Error?) {
         guard task === self.task, shouldRun else { return }
+        // Eine kurze Liste ist hier schon ganz angekommen.
+        if let pending = head, !pending.isEmpty {
+            let found = StreamPlaylist.read(pending, base: task.currentRequest?.url ?? url, complete: true)
+            if found != .notPlaylist && found != .incomplete { return foundPlaylist(found) }
+        }
         if secureURL != nil, !gotResponse {
             secureURL = nil
             connect()
@@ -132,35 +173,49 @@ public final class ICYStreamClient: NSObject, URLSessionDataDelegate, @unchecked
     }
 }
 
-/// Verbindet Stream → MP3-Framer → TimeShiftEngine. Läuft unabhängig von der Wiedergabe,
-/// d. h. die App nimmt ab Start ständig auf und baut so Vorlauf auf.
+/// Verbindet Stream → MP3-/AAC-Framer → TimeShiftEngine. Läuft unabhängig von der Wiedergabe,
+/// d. h. die App nimmt ab Start ständig auf und baut so Vorlauf auf. Welches Format der Sender liefert,
+/// versteckt `StationStream`.
 public final class StationBufferer: @unchecked Sendable {
     public let engine: TimeShiftEngine
-    public let client: ICYStreamClient
+    public let stream: StationStream
     private var parser = AudioFrameParser()
     private var lastTitle: String?
+    /// Seit der Verbindung empfangen, ohne dass ein einziger Frame darin war.
+    private var bytesWithoutFrames = 0
+    private var sawFrames = false
+    /// So viel Daten ohne MP3- oder AAC-Frame: Das ist ein anderes Format.
+    static let unsupportedAfter = 64 * 1024
 
     public init(engine: TimeShiftEngine) {
         self.engine = engine
-        client = ICYStreamClient(url: engine.profile.streamURL)
+        stream = StationStream(url: engine.profile.streamURL)
         // weak: Beim Senderwechsel kann der Bufferer verschwinden, während noch Callbacks anstehen.
-        client.onConnected = { [weak self] icyName in
+        stream.onConnected = { [weak self] icyName in
             guard let self else { return }
             parser.reset()
             lastTitle = nil
+            bytesWithoutFrames = 0
+            sawFrames = false
             if let icyName { engine.addExactAdTitle(icyName) }
         }
-        client.onAudio = { [weak self] data in
+        stream.onAudio = { [weak self] data in
             guard let self else { return }
-            engine.ingest(frames: parser.feed(data))
+            let frames = parser.feed(data)
+            if !frames.isEmpty { sawFrames = true }
+            if !sawFrames {
+                bytesWithoutFrames += data.count
+                if bytesWithoutFrames > Self.unsupportedAfter { stream.fail("") }
+            }
+            engine.ingest(frames: frames)
         }
-        client.onMetadata = { [weak self] meta in
-            guard let self, let title = ICYParser.streamTitle(in: meta), title != lastTitle else { return }
+        stream.onTitle = { [weak self] title in
+            guard let self, title != lastTitle else { return }
             lastTitle = title
             engine.ingest(title: title)
         }
     }
 
-    public func start() { client.start() }
-    public func stop() { client.stop() }
+    public func start() { stream.start() }
+    public func stop() { stream.stop() }
 }

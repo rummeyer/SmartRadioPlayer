@@ -41,7 +41,7 @@ final class RadioController: ObservableObject {
     @Published private(set) var folders: [String]
     @Published private(set) var station: StationProfile
     @Published private(set) var snapshot = EngineSnapshot()
-    @Published private(set) var connection: ICYStreamClient.State = .idle
+    @Published private(set) var connection: StreamState = .idle
     @Published private(set) var isPlaying = false
     /// Der Stream ist angehalten: keine Verbindung, kein Puffern. Der Puffer bleibt erhalten.
     @Published private(set) var isStreamingPaused = false
@@ -203,9 +203,13 @@ final class RadioController: ObservableObject {
     /// Gleicht Sender und Ordner per iCloud mit den anderen Geräten ab.
     private var librarySync: LibrarySync?
 
+    @Published private(set) var favoriteSongs = FavoriteSongs()
+    private var favoritesSync: FavoritesSync?
+
     private static var historyURL: URL { StationProfile.supportDirectory.appendingPathComponent("history.json") }
     private static var skipListURL: URL { StationProfile.supportDirectory.appendingPathComponent("skiplist.json") }
     private static var statsURL: URL { StationProfile.supportDirectory.appendingPathComponent("stats.json") }
+    private static var favoritesURL: URL { StationProfile.supportDirectory.appendingPathComponent("favorite-songs.json") }
 
     /// Falsch, solange noch kein Sender angelegt ist (dann ist `station` nur ein Platzhalter).
     var hasStation: Bool { station.id != StationProfile.none.id }
@@ -258,6 +262,7 @@ final class RadioController: ObservableObject {
         func load<T: Decodable>(_ url: URL) -> T? { (try? Data(contentsOf: url)).flatMap { try? JSONDecoder().decode(T.self, from: $0) } }
         skipList = SkipList(entries: load(Self.skipListURL) ?? [])
         stats = load(Self.statsURL) ?? ListeningStats()
+        favoriteSongs = load(Self.favoritesURL) ?? FavoriteSongs()
         attachBufferer()
         if station.id != StationProfile.none.id { bufferer.start() } else { playWhenReady = false }
 
@@ -267,6 +272,13 @@ final class RadioController: ObservableObject {
 
         librarySync = LibrarySync { [weak self] library in self?.adoptLibrary(library) }
         librarySync?.start()
+        if !Self.isDemo {
+            favoritesSync = FavoritesSync(local: { [weak self] in self?.favoriteSongs ?? FavoriteSongs() }) { [weak self] remote in
+                self?.favoriteSongs = remote
+                self?.save(remote, to: Self.favoritesURL)
+            }
+            favoritesSync?.start()
+        }
     }
 
     private static let wasPlayingKey = "wasPlaying"
@@ -290,7 +302,7 @@ final class RadioController: ObservableObject {
     }
 
     private func attachBufferer() {
-        bufferer.client.onStateChange = { [weak self, weak bufferer] state in
+        bufferer.stream.onStateChange = { [weak self, weak bufferer] state in
             Task { @MainActor in
                 guard let bufferer, self?.bufferer === bufferer else {
                     if let bufferer, self?.parked?.bufferer === bufferer { self?.parked?.connection = state }
@@ -349,6 +361,7 @@ final class RadioController: ObservableObject {
             case .streaming: sub = String(localized: "Puffert …")
             case .connecting: sub = String(localized: "Verbinde …")
             case .reconnecting, .failed: sub = String(localized: "Keine Verbindung – neuer Versuch …")
+            case .unsupported: sub = String(localized: "Format nicht unterstützt")
             default: sub = isPlaying ? String(localized: "Verbinde …") : String(localized: "Angehalten")
             }
             return NowPlaying(title: station.name, subtitle: sub, artworkURL: nil, link: nil, isAd: false, recognized: false)
@@ -577,6 +590,7 @@ final class RadioController: ObservableObject {
         if isBlocked(song) {
             changeSkipList { $0.forget(song) }
         } else {
+            if favoriteSongs.contains(song) { removeFavorite(song) }
             allowedTimes.removeAll { time in
                 snapshot.titleEvents.last { $0.time <= time }.flatMap(songName).map { $0.isSameSong(as: song) } ?? false
             }
@@ -585,6 +599,50 @@ final class RadioController: ObservableObject {
     }
 
     func forgetDislike(_ song: SongName) { changeSkipList { $0.forget(song) } }
+
+    // MARK: Lieblingssongs
+
+    func isFavorite(_ event: TitleInfo) -> Bool { songName(event).map(favoriteSongs.contains) ?? false }
+    func isFavorite(_ item: HistoryItem) -> Bool { favoriteSongs.contains(songName(item)) }
+
+    func toggleFavorite(_ event: TitleInfo) {
+        if let song = songName(event) { toggleFavorite(song, track: recognized[event.time]) }
+    }
+
+    func toggleFavorite(_ item: HistoryItem) { toggleFavorite(songName(item), track: item.track) }
+
+    /// Gefällt mir: Ein Song, der nie wieder laufen sollte, darf dann wieder.
+    private func toggleFavorite(_ song: SongName, track: RecognizedTrack?) {
+        favoriteSongs.toggle(song, track: track, now: FavoritesSync.now())
+        if favoriteSongs.contains(song), isBlocked(song) { changeSkipList { $0.forget(song) } }
+        favoritesChanged()
+    }
+
+    func removeFavorite(_ song: SongName) {
+        favoriteSongs.remove(song, now: FavoritesSync.now())
+        favoritesChanged()
+    }
+
+    /// Für Siri: Der laufende Song gefällt (nimmt ihn nicht wieder heraus). Ergebnis: sein Titel.
+    func likeCurrentSong() -> String? {
+        guard let event = currentSong else { return nil }
+        if !isFavorite(event) { toggleFavorite(event) }
+        return nowPlaying.title
+    }
+
+    /// Für Siri: Der laufende Song soll nie wieder laufen; mit der Einstellung geht es gleich weiter.
+    func dislikeCurrentSong() -> String? {
+        guard let event = currentSong else { return nil }
+        let title = nowPlaying.title
+        if !isDisliked(event) { toggleDislike(event) }
+        if skipsDisliked { nextTrack() }
+        return title
+    }
+
+    private func favoritesChanged() {
+        save(favoriteSongs, to: Self.favoritesURL)
+        favoritesSync?.didChange(favoriteSongs)
+    }
 
     /// Der laufende Song, sofern er sich merken lässt.
     var currentSong: TitleInfo? { snapshot.currentTitle.flatMap { songName($0) == nil ? nil : $0 } }
@@ -1250,6 +1308,7 @@ final class RadioController: ObservableObject {
         }
         mergeRepeatedSong()
         saveHistory()
+        if favoriteSongs.learn(track) { favoritesChanged() }
         engine.note("Shazam: \(track.title) – \(track.artist ?? "?") (\(event.title))")
     }
 
@@ -1381,7 +1440,7 @@ final class RadioController: ObservableObject {
         let bufferer: StationBufferer
         let player: PlaybackOutput
         let sessionID: UUID
-        var connection: ICYStreamClient.State
+        var connection: StreamState
         var isStopped = false
         let recognized: [Double: RecognizedTrack]
         let attempts: [Double: Int]

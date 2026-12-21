@@ -41,12 +41,13 @@ struct StationQuery: EntityStringQuery {
 }
 
 enum SiriError: Error, CustomLocalizedStringResourceConvertible {
-    case noStation, notPlaying
+    case noStation, notPlaying, noSong
 
     var localizedStringResource: LocalizedStringResource {
         switch self {
         case .noStation: "Sender in der App hinzufügen"
         case .notPlaying: "Gerade läuft nichts."
+        case .noSong: "Gerade läuft kein Song, den die App kennt."
         }
     }
 }
@@ -97,6 +98,31 @@ struct CurrentSongIntent: AppIntent {
         let now = radio.nowPlaying
         let text = [now.title, now.subtitle].filter { !$0.isEmpty }.joined(separator: " – ")
         return .result(value: text, dialog: "\(text)")
+    }
+}
+
+struct LikeSongIntent: AppIntent {
+    static let title: LocalizedStringResource = "Gefällt mir"
+    static let description = IntentDescription("Merkt sich den laufenden Song unter den Lieblingssongs.")
+
+    @MainActor
+    func perform() async throws -> some IntentResult & ProvidesDialog {
+        guard let title = AppModel.shared.radio.likeCurrentSong() else { throw SiriError.noSong }
+        return .result(dialog: "„\(title)“ ist jetzt unter deinen Lieblingssongs.")
+    }
+}
+
+struct DislikeSongIntent: AppIntent {
+    static let title: LocalizedStringResource = "Nie wieder spielen"
+    static let description = IntentDescription("Der laufende Song wird künftig übersprungen, wenn das in den Einstellungen an ist.")
+
+    @MainActor
+    func perform() async throws -> some IntentResult & ProvidesDialog {
+        let radio = AppModel.shared.radio
+        guard let title = radio.dislikeCurrentSong() else { throw SiriError.noSong }
+        return radio.skipsDisliked
+            ? .result(dialog: "„\(title)“ läuft nicht wieder.")
+            : .result(dialog: "Gemerkt. Übersprungen wird „\(title)“ erst, wenn „Ungeliebte Songs überspringen“ an ist.")
     }
 }
 
@@ -152,6 +178,14 @@ struct SmartRadioShortcuts: AppShortcutsProvider {
             "Was läuft in \(.applicationName)",
             "Welcher Song läuft in \(.applicationName)",
         ], shortTitle: "Aktueller Song", systemImageName: "music.note")
+        AppShortcut(intent: LikeSongIntent(), phrases: [
+            "Dieser Song gefällt mir in \(.applicationName)",
+            "Gefällt mir in \(.applicationName)",
+        ], shortTitle: "Gefällt mir", systemImageName: "hand.thumbsup")
+        AppShortcut(intent: DislikeSongIntent(), phrases: [
+            "Diesen Song nie wieder in \(.applicationName)",
+            "Spiele diesen Song nie wieder in \(.applicationName)",
+        ], shortTitle: "Nie wieder spielen", systemImageName: "hand.thumbsdown")
         AppShortcut(intent: SleepTimerIntent(), phrases: [
             "Sleep-Timer in \(.applicationName)",
             "Stelle den Sleep-Timer in \(.applicationName)",

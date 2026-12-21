@@ -14,6 +14,8 @@ struct StationsView: View {
     @State private var showNewFolder = false
     @State private var folderToDelete: String?
     @State private var folderName = ""
+    @Environment(\.dynamicTypeSize) private var typeSize
+    private var large: Bool { typeSize.isAccessibilitySize }
     @AppStorage("libraryFilter") private var filter: StationFilter = .all
     /// Wechselt zum Reiter „Hinzufügen“.
     var onAdd: () -> Void = {}
@@ -41,14 +43,14 @@ struct StationsView: View {
                                 NavigationLink {
                                     FolderView(folder: folder) { AnyView(row($0)) }
                                 } label: {
-                                    Label {
-                                        HStack {
-                                            Text(folder)
-                                            Spacer()
-                                            if playsFrom(folder) && radio.isPlaying { PlayingMark() }
-                                            Text("\(radio.stations(in: folder).count)").foregroundStyle(.secondary)
-                                        }
-                                    } icon: { Image(systemName: "folder") }
+                                    let content = HStack {
+                                        Text(folder).lineLimit(large ? 3 : 1)
+                                        Spacer()
+                                        if playsFrom(folder) && radio.isPlaying { PlayingMark() }
+                                        Text("\(radio.stations(in: folder).count)").foregroundStyle(.secondary)
+                                    }
+                                    // Groß gibt das Ordnersymbol dem Namen den Platz.
+                                    if large { content } else { Label { content } icon: { Image(systemName: "folder") } }
                                 }
                                 .listRowBackground(CurrentRowBackground(current: playsFrom(folder)))
                                 .swipeActions {
@@ -123,7 +125,7 @@ struct StationsView: View {
                 Artwork(url: station.artworkURL, size: 44, placeholder: "radio", corner: 8, isLogo: true)
                 VStack(alignment: .leading, spacing: 2) {
                     HStack(spacing: 4) {
-                        Text(station.name).fontWeight(isCurrent ? .semibold : .regular).lineLimit(1)
+                        Text(station.name).fontWeight(isCurrent ? .semibold : .regular).lineLimit(large ? 3 : 1)
                         if station.isFavorite {
                             Image(systemName: "star.fill").font(.caption2).foregroundStyle(.yellow)
                         }
@@ -133,6 +135,10 @@ struct StationsView: View {
                 if isCurrent && radio.isPlaying { PlayingMark() } else if radio.parkedStationID == station.id { BufferingDot() }
             }
             .contentShape(Rectangle())
+            .accessibilityElement(children: .ignore)
+            .accessibilityLabel(Text(station.name))
+            .accessibilityValue(stationAccessibilityValue(favorite: station.isFavorite, playing: isCurrent && radio.isPlaying,
+                                                          buffering: radio.parkedStationID == station.id))
         }
         .buttonStyle(.plain)
         .accessibilityAddTraits(isCurrent ? .isSelected : [])

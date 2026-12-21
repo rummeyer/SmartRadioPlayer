@@ -7,6 +7,9 @@ struct PhoneHistoryView: View {
     @StateObject private var export = PlaylistExport()
     @AppStorage(SettingsKey.songLinkTarget) private var songLink: SongLinkTarget = .appleMusic
     @State private var showsStatistics = LaunchOption.value("screenshotStats") == "1"
+    @State private var showsFavorites = LaunchOption.value("screenshotFavorites") == "1"
+    @Environment(\.dynamicTypeSize) private var typeSize
+    private var large: Bool { typeSize.isAccessibilitySize }
 
     var body: some View {
         NavigationStack {
@@ -17,14 +20,14 @@ struct PhoneHistoryView: View {
                         ForEach(upcoming) { event in
                             let song = radio.song(at: event.time)
                             Button { radio.jump(to: event.time) } label: {
-                                HStack(spacing: 12) {
+                                AdaptiveRow(large: large) {
                                     Artwork(url: song?.artworkURL, size: 66, corner: 9)
                                     VStack(alignment: .leading, spacing: 2) {
                                         HStack(spacing: 6) {
                                             if event.time == radio.snapshot.titleEvents.last?.time { BufferingDot() }
-                                            Text(song?.title ?? event.title).lineLimit(1)
+                                            Text(song?.title ?? event.title).lineLimit(large ? 4 : 1)
                                         }
-                                        Text(song?.subtitle ?? "").font(.caption).foregroundStyle(.secondary).lineLimit(1)
+                                        Text(song?.subtitle ?? "").font(.caption).foregroundStyle(.secondary).lineLimit(large ? 3 : 1)
                                     }
                                     Spacer()
                                     Text(upcomingLabel(event, playTime: radio.snapshot.playTime ?? 0, skipped: radio.willSkip(event)))
@@ -35,7 +38,9 @@ struct PhoneHistoryView: View {
                             }
                             .buttonStyle(.plain)
                             .contextMenu {
-                                DislikeMenuItem(enabled: radio.skipsDisliked, disliked: radio.isDisliked(event)) { radio.toggleDislike(event) }
+                                SongRatingMenuItems(liked: radio.isFavorite(event), dislikeEnabled: radio.skipsDisliked,
+                                                    disliked: radio.isDisliked(event),
+                                                    like: { radio.toggleFavorite(event) }, dislike: { radio.toggleDislike(event) })
                             }
                         }
                     }
@@ -54,6 +59,7 @@ struct PhoneHistoryView: View {
             .playlistExport(export)
             // Nicht im Menü selbst: Mit ihm verschwände auch das Blatt.
             .sheet(isPresented: $showsStatistics) { StatisticsView() }
+            .sheet(isPresented: $showsFavorites) { NavigationStack { FavoriteSongsView(sheet: true) } }
             .toolbar {
                 ToolbarItem(placement: .topBarTrailing) {
                     Menu {
@@ -63,6 +69,7 @@ struct PhoneHistoryView: View {
                             }
                             .disabled(export.running || PlaylistExport.songs(radio.history).isEmpty)
                         }
+                        Button { showsFavorites = true } label: { Label("Lieblingssongs", systemImage: "hand.thumbsup") }
                         Button { showsStatistics = true } label: { Label("Statistik", systemImage: "chart.bar") }
                         Button("Verlauf leeren", role: .destructive) { radio.clearHistory() }
                     } label: { Image(systemName: "ellipsis.circle") }
@@ -75,17 +82,17 @@ struct PhoneHistoryView: View {
         let jumpable = radio.canJump(to: item)
         let current = radio.isCurrent(item)
         return Button { if jumpable { radio.jump(to: item.eventTime) } } label: {
-            HStack(spacing: 12) {
+            AdaptiveRow(large: large) {
                 Artwork(url: item.track?.artworkURL ?? (current ? radio.nowPlaying.artworkURL : nil), size: 66, corner: 9)
                 VStack(alignment: .leading, spacing: 2) {
                     HStack(spacing: 6) {
                         if current && item.eventTime == radio.snapshot.titleEvents.last?.time { BufferingDot() }
-                        Text(item.title).fontWeight(current ? .semibold : .regular).lineLimit(1)
+                        Text(item.title).fontWeight(current ? .semibold : .regular).lineLimit(large ? 4 : 1)
                     }
-                    Text(item.subtitle).font(.caption).foregroundStyle(.secondary).lineLimit(1)
+                    Text(item.subtitle).font(.caption).foregroundStyle(.secondary).lineLimit(large ? 3 : 1)
                 }
                 Spacer()
-                VStack(alignment: .trailing, spacing: 2) {
+                VStack(alignment: large ? .leading : .trailing, spacing: 2) {
                     Text(item.date.formatted(date: .omitted, time: .shortened))
                     if let d = item.duration { Text(formatDuration(d)).monospacedDigit() }
                 }
@@ -102,7 +109,8 @@ struct PhoneHistoryView: View {
             if let link = item.track.flatMap(songLink.link) {
                 Link(destination: link.url) { Label(link.label, systemImage: "music.note") }
             }
-            DislikeMenuItem(enabled: radio.skipsDisliked, disliked: radio.isDisliked(item)) { radio.toggleDislike(item) }
+            SongRatingMenuItems(liked: radio.isFavorite(item), dislikeEnabled: radio.skipsDisliked, disliked: radio.isDisliked(item),
+                                like: { radio.toggleFavorite(item) }, dislike: { radio.toggleDislike(item) })
         }
     }
 
@@ -111,12 +119,14 @@ struct PhoneHistoryView: View {
 /// Was die App gefunden und getan hat.
 struct NoMusicView: View {
     @EnvironmentObject private var radio: RadioController
+    @Environment(\.dynamicTypeSize) private var typeSize
+    private var large: Bool { typeSize.isAccessibilitySize }
 
     var body: some View {
         NavigationStack {
             List {
                 Section {
-                    HStack {
+                    AdaptiveRow(large: large, spacing: 8) {
                         stat("Hinter Live", radio.hasStation ? formatDuration(radio.displayedDelay) : "—")
                         stat("Gepuffert", formatDuration(radio.snapshot.bufferedDuration))
                         stat("Übersprungen", "\(radio.snapshot.skips.count)× · \(formatDuration(radio.snapshot.skipsDuration))")
@@ -125,10 +135,13 @@ struct NoMusicView: View {
                 Section("Übersprungen (\(radio.snapshot.skips.count))") {
                     if radio.snapshot.skips.isEmpty { Text("Noch nichts").foregroundStyle(.secondary) }
                     ForEach(radio.snapshot.skips.reversed(), id: \.lowerBound) { skip in
-                        HStack {
-                            Image(systemName: radio.snapshot.label(of: skip) == "Sprache" ? "waveform" : "megaphone")
-                                .foregroundStyle(.red)
-                            Text(skipLabel(skip, radio.snapshot)).lineLimit(1)
+                        AdaptiveRow(large: large, spacing: 8) {
+                            HStack {
+                                Image(systemName: radio.snapshot.label(of: skip) == "Sprache" ? "waveform" : "megaphone")
+                                    .foregroundStyle(.red)
+                                    .accessibilityHidden(true)
+                                Text(skipLabel(skip, radio.snapshot)).lineLimit(large ? 3 : 1)
+                            }
                             Spacer()
                             Text(formatDuration(skip.upperBound - skip.lowerBound))
                                 .monospacedDigit().foregroundStyle(.secondary)
@@ -155,10 +168,11 @@ struct NoMusicView: View {
 
     private func stat(_ label: LocalizedStringKey, _ value: String) -> some View {
         VStack(alignment: .leading, spacing: 2) {
-            Text(label).font(.caption).foregroundStyle(.secondary).lineLimit(1)
+            Text(label).font(.caption).foregroundStyle(.secondary).lineLimit(large ? 2 : 1)
             Text(value).font(.headline.monospacedDigit()).lineLimit(1).minimumScaleFactor(0.7)
         }
         .frame(maxWidth: .infinity, alignment: .leading)
+        .accessibilityElement(children: .combine)
     }
 }
 

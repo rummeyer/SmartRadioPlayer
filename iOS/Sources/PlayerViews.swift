@@ -6,8 +6,6 @@ struct MiniPlayerBar: View {
     @EnvironmentObject private var radio: RadioController
     /// Im Tab-Leisten-Zubehör (iOS 26.1) liefert das System Hintergrund und Form.
     var inAccessory = false
-    /// Neben der eingeklappten Tab-Leiste ist für die Laufzeit kein Platz; dort genügt der Ring um Play.
-    var showsTimes = true
     let open: () -> Void
 
     var body: some View {
@@ -16,23 +14,18 @@ struct MiniPlayerBar: View {
             Artwork(url: now.artworkURL ?? radio.station.artworkURL, size: inAccessory ? 32 : 44,
                     placeholder: now.isAd ? "megaphone" : "music.note", corner: 8,
                     isLogo: now.artworkURL == nil)
+                .accessibilityHidden(true)
             VStack(alignment: .leading, spacing: 2) {
                 Text(now.title).font(.subheadline.weight(.semibold)).lineLimit(1)
-                // Die Laufzeit nur, wenn der Interpret daneben ganz hinpasst.
-                ViewThatFits(in: .horizontal) {
-                    if showsTimes, let progress = radio.songProgress {
-                        let times = SongTimes(progress)
-                        HStack(spacing: 0) {
-                            Text(subtitle(now)).lineLimit(1)
-                            Spacer(minLength: 10)
-                            Text(verbatim: "\(times.elapsed) / \(times.remaining)").monospacedDigit()
-                        }
-                    }
-                    Text(subtitle(now)).lineLimit(1)
-                }
-                .font(.caption).foregroundStyle(.secondary)
+                // Wie weit der Song ist, zeigt der Ring um Play; die Zeiten stehen im großen Player.
+                Text(subtitle(now)).lineLimit(1).font(.caption).foregroundStyle(.secondary)
             }
             .frame(maxWidth: .infinity, alignment: .leading)
+            // Getippt wird die ganze Leiste; VoiceOver braucht dafür einen Knopf.
+            .accessibilityElement(children: .combine)
+            .accessibilityAddTraits(.isButton)
+            .accessibilityHint(Text("Öffnet den Player"))
+            .accessibilityAction { open() }
             Button { radio.togglePlay() } label: {
                 Image(systemName: radio.showsPause ? "pause.fill" : "play.fill")
                     .font(radio.songProgress == nil ? .title2 : .body)
@@ -78,12 +71,9 @@ struct MiniPlayerBar: View {
 /// Mini-Player als Zubehör der Tab-Leiste: breit darüber oder schmal neben der eingeklappten Leiste.
 @available(iOS 26.1, *)
 struct AccessoryMiniPlayer: View {
-    @Environment(\.tabViewBottomAccessoryPlacement) private var placement
     let open: () -> Void
 
-    var body: some View {
-        MiniPlayerBar(inAccessory: true, showsTimes: placement != .inline, open: open)
-    }
+    var body: some View { MiniPlayerBar(inAccessory: true, open: open) }
 }
 
 /// Eigene Kapsel mit Schatten für die Leiste vor iOS 26.1.
@@ -117,6 +107,7 @@ struct PlayerView: View {
                 Spacer(minLength: 12)
                 HStack(spacing: 8) {
                     Artwork(url: radio.station.artworkURL, size: 26, placeholder: "radio", corner: 6, isLogo: true)
+                        .accessibilityHidden(true)
                     Text(radio.station.name).font(.subheadline.weight(.semibold)).lineLimit(1)
                 }
                 Artwork(url: now.artworkURL ?? radio.station.artworkURL, size: Self.coverSize(in: geo.size),
@@ -125,19 +116,23 @@ struct PlayerView: View {
                     .shadow(color: .black.opacity(0.25), radius: 20, y: 10)
                     .scaleEffect(radio.isPlaying ? 1 : 0.88)
                     .animation(.spring(duration: 0.4), value: radio.isPlaying)
+                    .accessibilityHidden(true)
 
                 HStack(alignment: .center) {
                     VStack(alignment: .leading, spacing: 4) {
                         Text(now.title).font(.title3.weight(.semibold)).lineLimit(2)
                         Text(now.subtitle).font(.body).foregroundStyle(.secondary).lineLimit(1)
                     }
+                    .accessibilityElement(children: .combine)
                     Spacer()
-                    DislikeButton().font(.title2)
+                    SongRatingButtons().font(.title2)
                     Button { radio.toggleFavorite() } label: {
                         Image(systemName: radio.isCurrentFavorite ? "star.fill" : "star")
                             .font(.title2)
                             .foregroundStyle(radio.isCurrentFavorite ? Color.yellow : Color.secondary)
                     }
+                    .accessibilityLabel(Text("Sender ist Favorit"))
+                    .accessibilityValue(radio.isCurrentFavorite ? Text("Ein") : Text("Aus"))
                 }
 
                 SongProgressView(layout: .stacked, keepsSpace: true, barHeight: 5)
@@ -150,6 +145,7 @@ struct PlayerView: View {
                     ZStack {
                         HStack {
                             Text(formatDuration(radio.snapshot.bufferedDuration))
+                                .accessibilityHidden(true)      // steht schon beim Puffer
                             Spacer()
                             DelayBadge()
                         }
@@ -176,6 +172,7 @@ struct PlayerView: View {
                                 .foregroundStyle(now.recognized ? shazamBlue : Color.secondary)
                                 .symbolEffect(.pulse, isActive: radio.isRecognizing)
                         }
+                        .accessibilityLabel(Text("Mit Shazam erkennen"))
                         .frame(maxWidth: .infinity)
                     }
                     if let link = now.link {
@@ -209,7 +206,10 @@ struct PlayerView: View {
                 .blur(radius: 60)
                 .opacity(0.35)
                 .ignoresSafeArea()
+                .accessibilityHidden(true)
         }
+        // Alles muss auf einen Bildschirm passen: größer geht die Schrift hier nicht, sonst fielen die Knöpfe unten heraus.
+        .dynamicTypeSize(...DynamicTypeSize.xxxLarge)
         .sheet(isPresented: $showSettings) { SettingsView() }
     }
 
