@@ -143,14 +143,14 @@ struct LibraryView: View {
                 .buttonStyle(.plain)
                 .foregroundStyle(.secondary)
             }
-            SteadyView(key: [filter.rawValue, sort.rawValue, layout.rawValue]) {
-                LibraryFilterMenu(filter: $filter, sort: $sort, layout: $layout)
-            }
             PillGroup {
                 PillButton(title: "", icon: "square.grid.2x2", selected: layout == .grid) { layout = .grid }
                     .help("Kacheln")
                 PillButton(title: "", icon: "list.bullet", selected: layout == .list) { layout = .list }
                     .help("Liste")
+            }
+            SteadyView(key: [filter.rawValue, sort.rawValue, layout.rawValue]) {
+                LibraryFilterMenu(filter: $filter, sort: $sort, layout: $layout)
             }
         }
         .font(.system(size: pt(12)))
