@@ -64,7 +64,7 @@ The bar at the bottom is always there, whichever tab is open.
 | Control | What it does |
 |---|---|
 | ⏮ / ⏭ | **Previous / next track.** Back restarts the current song once it has played for more than 10 seconds; within its first 10 seconds it goes to the start of the previous song. Next only works when the next song is already in the buffer, otherwise it is greyed out. Sections without music are skipped either way. |
-| ↺30 / ↻30 | 30 seconds back or forward. |
+| ↺30 / ↻30 | 30 seconds back or forward, jumping over ads and talk. |
 | ▶︎ / ❚❚ | Play and pause. Pausing doesn't stop the buffering, so the head start grows while you are away. Greyed out only until the first 30 seconds of music are buffered. |
 | ⏺ | **Buffering on or off.** Blinks red while the station is being buffered; a click stops buffering and the download, and it turns black (white in dark mode). See [Stopping the buffering](#stopping-the-buffering). |
 | Cover | The song's cover from Shazam, or the station logo. A click opens the [mini player](#mini-player). |

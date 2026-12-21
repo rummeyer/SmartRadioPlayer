@@ -1,15 +1,15 @@
 # App Store release, step by step
 
-For **Smart Radio Player on iPhone and iPad**, version 1.2.52 (62), as a paid app, one-time purchase. Checked against Apple's help pages on December 18, 2026.
+For **Smart Radio Player on iPhone and iPad**, version 1.2.53 (63), as a paid app, one-time purchase. Checked against Apple's help pages on December 18, 2026.
 
-## Updating from 1.2.23 to 1.2.52
+## Updating from 1.2.23 to 1.2.53
 
-1. Try build **62 (1.2.52)** from TestFlight on a real iPhone first, also with the screen locked.
-2. In App Store Connect, click the **+** next to *iOS App* in the sidebar and enter `1.2.52`. Texts, pictures and review details are carried over from 1.2.23.
+1. Try build **63 (1.2.53)** from TestFlight on a real iPhone first, also with the screen locked.
+2. In App Store Connect, click the **+** next to *iOS App* in the sidebar and enter `1.2.53`. Texts, pictures and review details are carried over from 1.2.23.
 3. **What's New**: paste the texts below, one per language.
 4. **Screenshots**: replace the pictures in both languages and for both devices (step 9). All of them are new.
 5. **Description** in both languages: paste again from step 9. New are the lines about Spotify, the playlists, Favorite Songs and HLS stations.
-6. **Build**: add **62 (1.2.52)**.
+6. **Build**: add **63 (1.2.53)**.
 7. **App Review Information → Notes**: paste again from step 10. New is the paragraph about Apple Music, and the one about recording is more exact.
 8. **App Store Version Release**: *Automatically release this version* puts the update out as soon as it is approved. Then **Save → Add for Review → Draft Submissions → Submit for Review**.
 
@@ -42,7 +42,7 @@ BESSER
 • Rap wird seltener für Sprache gehalten
 • Verkehrsmeldungen mit Signalton werden genau von Ton zu Ton übersprungen
 • Was Shazam als Song erkennt, wird nicht mehr übersprungen
-• 30 Sekunden vor und zurück zählen nur noch Musik
+• 30 Sekunden vor und zurück springen über Werbung und Moderation hinweg
 ```
 
 **What's New, English**
@@ -72,7 +72,7 @@ BETTER
 • Rap is less often mistaken for talk
 • Traffic reports with a signal tone are skipped exactly from tone to tone
 • What Shazam recognizes as a song is no longer skipped
-• Skipping 30 seconds back or ahead counts only music
+• 30 seconds back and ahead jump over ads and talk
 ```
 
 Every grey box is one field: copy it as it is. Menu names are those of the English App Store Connect; small differences are possible.
@@ -200,7 +200,7 @@ Why this fits: you run no server and the app contains no analytics or advertisin
 Click the iOS version in the sidebar and set **Version** to
 
 ```text
-1.2.52
+1.2.53
 ```
 
 ### Screenshots
@@ -348,7 +348,7 @@ https://rummeyer.github.io/SmartRadioPlayer/
 
 ### Build
 
-**Build → Add Build → 62 (1.2.52)**. If Apple asks about encryption: the app only uses the standard encryption built into iOS (HTTPS). The build already declares this, so the question normally does not appear.
+**Build → Add Build → 63 (1.2.53)**. If Apple asks about encryption: the app only uses the standard encryption built into iOS (HTTPS). The build already declares this, so the question normally does not appear.
 
 ## Step 10: App Review Information
 

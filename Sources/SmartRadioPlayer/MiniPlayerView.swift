@@ -67,6 +67,8 @@ struct MiniPlayerView: View {
                             .contentTransition(.symbolEffect(.replace))
                     }
                     .help(radio.isCurrentFavorite ? Text("Aus Favoriten entfernen") : Text("Als Favorit markieren"))
+                    // Wie in der Player-Leiste: Daumen für den laufenden Song.
+                    SongRatingButtons()
                 }
             }
             if radio.songProgress == nil {
