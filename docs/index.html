@@ -91,8 +91,9 @@
   .show li { margin: 4px 0; }
   .show .pair { display: grid; grid-template-columns: 1.7fr 1fr; gap: 18px; align-items: end; }
 
-  .phones { display: grid; grid-template-columns: repeat(4, 1fr); gap: 18px; margin-top: 10px; }
-  @media (max-width: 760px) { .phones { grid-template-columns: repeat(2, 1fr); } }
+  .phones { display: grid; grid-template-columns: repeat(5, 1fr); gap: 18px; margin-top: 10px; }
+  @media (max-width: 900px) { .phones { grid-template-columns: repeat(3, 1fr); } }
+  @media (max-width: 560px) { .phones { grid-template-columns: repeat(2, 1fr); } }
   .phones figure { margin: 0; }
   .phones img { width: 100%; height: auto; border-radius: 26px; border: 1px solid var(--line); box-shadow: 0 10px 24px rgba(40,24,12,.14); }
   .phones figcaption { font: 12px var(--mono); letter-spacing: .1em; text-transform: uppercase; color: var(--soft); text-align: center; margin-top: 10px; }
@@ -254,12 +255,13 @@
     <section id="iphone">
       <h2>iPhone</h2>
       <h3 class="big"><span lang="de">Dasselbe Radio, in der Hosentasche.</span><span lang="en">The same radio, in your pocket.</span></h3>
-      <p class="intro"><span lang="de">Die iPhone-App teilt den Kern mit der Mac-App: Vorlauf, Überspringen, Klangerkennung, Shazam und die Sendersuche. Mit Sperrbildschirm, Kontrollzentrum, AirPods und Autoradio – und sie spielt im Hintergrund weiter. Pausiert hält sie den Stream dort nach wenigen Sekunden an.</span><span lang="en">The iPhone app shares its core with the Mac app: head start, skipping, sound analysis, Shazam and the station search. With the Lock Screen, Control Center, AirPods and car controls – and it keeps playing in the background. Paused there, it stops the stream after a few seconds.</span></p>
+      <p class="intro"><span lang="de">Die iPhone-App teilt den Kern mit der Mac-App: Vorlauf, Überspringen, Klangerkennung, Shazam und die Sendersuche. Mit Widgets, Sperrbildschirm, Kontrollzentrum, AirPods und Autoradio – und sie spielt im Hintergrund weiter. Pausiert hält sie den Stream dort nach wenigen Sekunden an.</span><span lang="en">The iPhone app shares its core with the Mac app: head start, skipping, sound analysis, Shazam and the station search. With widgets, the Lock Screen, Control Center, AirPods and car controls – and it keeps playing in the background. Paused there, it stops the stream after a few seconds.</span></p>
       <div class="phones">
         <figure><img src="screenshot-iphone-stations.png" width="552" height="1200" loading="lazy" alt="Sender mit Favoriten und Ordnern" data-en-alt="Stations with favorites and folders"><figcaption><span lang="de">Sender</span><span lang="en">Stations</span></figcaption></figure>
         <figure><img src="screenshot-iphone-player.png" width="552" height="1200" loading="lazy" alt="Player mit Cover, Laufzeit, Pufferleiste und Steuerung" data-en-alt="Player with cover, song time, buffer bar and controls"><figcaption>Player</figcaption></figure>
         <figure><img src="screenshot-iphone-history.png" width="552" height="1200" loading="lazy" alt="Verlauf auf dem iPhone" data-en-alt="History on the iPhone"><figcaption><span lang="de">Verlauf</span><span lang="en">History</span></figcaption></figure>
         <figure><img src="screenshot-iphone-no-music.png" width="552" height="1200" loading="lazy" alt="Keine Musik auf dem iPhone" data-en-alt="No Music on the iPhone"><figcaption><span lang="de">Keine Musik</span><span lang="en">No Music</span></figcaption></figure>
+        <figure><img src="screenshot-iphone-widgets.png" width="552" height="1200" loading="lazy" alt="Widgets auf dem Home-Bildschirm: Radio mit Cover, Gefällt mir, Pause und Weiter, darunter die Sender" data-en-alt="Widgets on the Home Screen: Radio with cover, thumbs up, pause and next, the stations below"><figcaption>Widgets</figcaption></figure>
       </div>
     </section>
 
@@ -348,7 +350,7 @@
           <h4><span lang="de">iPhone &amp; iPad</span><span lang="en">iPhone &amp; iPad</span></h4>
           <ul>
             <li><span lang="de">Sperrbildschirm, Kontrollzentrum, AirPods und Auto</span><span lang="en">Lock Screen, Control Center, AirPods and car</span></li>
-            <li><span lang="de">Widgets für Home- und Sperrbildschirm</span><span lang="en">Widgets for the Home and Lock Screen</span></li>
+            <li><span lang="de">Widgets für Home- und Sperrbildschirm, Knöpfe fürs Kontrollzentrum</span><span lang="en">Widgets for the Home and Lock Screen, buttons for Control Center</span></li>
             <li><span lang="de">Siri und Kurzbefehle: Sender spielen, was läuft, Gefällt mir, nie wieder spielen, Sleep-Timer</span><span lang="en">Siri and Shortcuts: play a station, what's playing, like, never play again, sleep timer</span></li>
             <li><span lang="de">Spielt und puffert im Hintergrund</span><span lang="en">Plays and buffers in the background</span></li>
             <li><span lang="de">Große Oberfläche auf dem iPad, im Vollbild oder im Fenster</span><span lang="en">A large layout on iPad, full screen or in a window</span></li>

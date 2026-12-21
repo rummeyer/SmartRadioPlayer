@@ -26,6 +26,7 @@ struct PhoneHistoryView: View {
                                         HStack(spacing: 6) {
                                             if event.time == radio.snapshot.titleEvents.last?.time { BufferingDot() }
                                             Text(song?.title ?? event.title).lineLimit(large ? 4 : 1)
+                                            if !event.isAd { SongRatingMark(rating: radio.rating(event)).font(.caption) }
                                         }
                                         Text(song?.subtitle ?? "").font(.caption).foregroundStyle(.secondary).lineLimit(large ? 3 : 1)
                                     }
@@ -88,6 +89,7 @@ struct PhoneHistoryView: View {
                     HStack(spacing: 6) {
                         if current && item.eventTime == radio.snapshot.titleEvents.last?.time { BufferingDot() }
                         Text(item.title).fontWeight(current ? .semibold : .regular).lineLimit(large ? 4 : 1)
+                        SongRatingMark(rating: radio.rating(item)).font(.caption)
                     }
                     Text(item.subtitle).font(.caption).foregroundStyle(.secondary).lineLimit(large ? 3 : 1)
                 }

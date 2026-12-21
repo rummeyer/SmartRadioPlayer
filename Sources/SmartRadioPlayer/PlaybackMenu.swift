@@ -30,7 +30,7 @@ struct PlaybackMenu: View {
         .keyboardShortcut("d", modifiers: .command)
         if let song = radio.currentSong {
             SongRatingMenuItems(liked: radio.isFavorite(song), dislikeEnabled: radio.skipsDisliked, disliked: radio.isDisliked(song),
-                                like: { radio.toggleFavorite(song) }, dislike: { radio.toggleDislike(song) })
+                                like: { radio.toggleFavorite(song) }, dislike: { radio.toggleDislike(song) }, shortcut: true)
         }
         SleepTimerMenu(radio: radio)
         Divider()

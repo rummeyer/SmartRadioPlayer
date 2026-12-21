@@ -159,6 +159,7 @@ Closing the window only hides it: buffering goes on. The radio icon in the menu 
 | ⌥⌘← / ⌥⌘→ | Previous / next track |
 | ⌘L | Jump to live |
 | ⌘D | Favorite |
+| ⌥⌘L | Like the song playing |
 | ⌘I | Recognize with Shazam |
 | ⌥⌘M | Mini player |
 | ⌘0 | Main window |
@@ -194,6 +195,7 @@ The same radio also runs on the iPhone and iPad (iOS or iPadOS 17 or later), bui
   <img src="docs/screenshot-iphone-player.png" alt="iPhone, full player: the station, the song cover, title and artist, favorite star, song time, buffer bar, the red buffering button, the badge with the distance to live, previous, 30 seconds back, pause, 30 seconds forward, next; below AirPlay and quick settings" width="200">
   <img src="docs/screenshot-iphone-history.png" alt="iPhone, History: the songs played with cover, title, artist, time and length, and above them the songs buffered ahead" width="200">
   <img src="docs/screenshot-iphone-no-music.png" alt="iPhone, No Music: behind live, buffered and skipped, the sections without music found, and the event log with titles and skips" width="200">
+  <img src="docs/screenshot-iphone-widgets.png" alt="iPhone Home Screen with the widgets: Radio in medium size with cover, thumbs up, pause and next and the stations below, Stations in medium and small size, and Radio in small size" width="200">
 </p>
 
 ### Tabs
@@ -232,7 +234,7 @@ The iPad has the window of the Mac app, sized for fingers: the same [tabs, tiles
 ### On the phone
 
 - **Lock screen and Control Center:** title, cover, length and position of songs Shazam knows, play and pause, previous and next track, and dragging within the song, so AirPods and car controls work too.
-- **Widgets:** *Radio* shows the cover, song and station with play and pause; the medium size adds the next track and your stations, and there is one for the lock screen. *Stations* plays a station with one tap, favorites first. The buttons work without opening the app, also after you closed it.
+- **Widgets:** *Radio* shows the cover, song and station with play and pause; the medium size adds a thumbs up for the song, the next track and your stations, and there is one for the lock screen. *Stations* plays a station with one tap, favorites first. On iOS 18 and later, Control Center gets two buttons: *Play Radio* and *Like*. The buttons work without opening the app, also after you closed it.
 - **Siri and Shortcuts:** say *“Play SWR3 in Smart Radio”*, *“What is playing in Smart Radio”*, *“Like this song in Smart Radio”*, *“Never play this song again in Smart Radio”* or *“Sleep timer in Smart Radio”*. The Shortcuts app has the actions *Play Station*, *Play Radio*, *Pause Radio*, *Next Track*, *Current Song*, *Like*, *Never Play Again* and *Sleep Timer*, for example to start a station every morning or when you get into the car. They work without opening the app. Also on the iPad.
 - **Background:** while you listen, the app plays and buffers for as long as you like. Paused in the background, it stops buffering after about 30 seconds, so it no longer uses data or battery. Play on the lock screen, or opening the app, starts it again, unless you had stopped buffering yourself. Unplugging headphones or disconnecting AirPods pauses. After a call or Siri it only continues if it was playing before. If the player fails, it restarts by itself where you were.
 - **Buffer:** up to one hour behind the play position (two hours in all), like on the Mac. *Maximum Buffer* in Settings makes it smaller.

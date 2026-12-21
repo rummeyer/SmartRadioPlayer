@@ -602,6 +602,14 @@ final class RadioController: ObservableObject {
 
     // MARK: Lieblingssongs
 
+    /// Für den Daumen in den Listen; „nie wieder spielen“ nur, solange das auch gilt (Einstellung an).
+    func rating(_ event: TitleInfo) -> SongRating {
+        isFavorite(event) ? .liked : skipsDisliked && isDisliked(event) ? .disliked : .none
+    }
+    func rating(_ item: HistoryItem) -> SongRating {
+        isFavorite(item) ? .liked : skipsDisliked && isDisliked(item) ? .disliked : .none
+    }
+
     func isFavorite(_ event: TitleInfo) -> Bool { songName(event).map(favoriteSongs.contains) ?? false }
     func isFavorite(_ item: HistoryItem) -> Bool { favoriteSongs.contains(songName(item)) }
 

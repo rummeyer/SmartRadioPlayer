@@ -33,7 +33,7 @@ struct HistoryView: View {
                                         duration: radio.titleDuration(at: event.time)
                                             ?? (radio.snapshot.liveTime - event.time),
                                         buffering: event.time == radio.snapshot.titleEvents.last?.time,
-                                        skipped: radio.willSkip(event))
+                                        skipped: radio.willSkip(event), rating: event.isAd ? .none : radio.rating(event))
                                 .contentShape(Rectangle())
                                 .onTapGesture { radio.jump(to: event.time) }
                                 .help("Hierhin springen")
@@ -105,7 +105,8 @@ struct HistoryView: View {
                     ForEach(radio.history) { item in
                         HistoryRow(item: item, jumpable: radio.canJump(to: item), current: radio.isCurrent(item),
                                    buffering: radio.isCurrent(item)
-                                       && item.eventTime == radio.snapshot.titleEvents.last?.time)
+                                       && item.eventTime == radio.snapshot.titleEvents.last?.time,
+                                   rating: radio.rating(item))
                             .contentShape(Rectangle())
                             .onTapGesture { if radio.canJump(to: item) { radio.jump(to: item.eventTime) } }
                             .help(radio.canJump(to: item) ? Text("Hierhin springen") : Text("Nicht mehr im Puffer"))
@@ -146,6 +147,7 @@ private struct UpcomingRow: View {
     var buffering = false
     /// Auf „Nie wieder spielen“.
     var skipped = false
+    var rating: SongRating = .none
 
     var body: some View {
         HStack(spacing: 12) {
@@ -161,6 +163,7 @@ private struct UpcomingRow: View {
                 HStack(spacing: 6) {
                     if buffering { BufferingDot() }
                     Text(song?.title ?? String(localized: "Keine Musik")).font(.system(size: pt(13), weight: .medium)).lineLimit(1)
+                    SongRatingMark(rating: rating).font(.system(size: pt(10)))
                 }
                 Text(song?.subtitle ?? event.title).font(.system(size: pt(11))).foregroundStyle(.secondary).lineLimit(1)
             }
@@ -210,6 +213,7 @@ private struct HistoryRow: View {
     let current: Bool
     /// Läuft gerade und wird zugleich noch gepuffert (Wiedergabe nahe Live).
     var buffering = false
+    var rating: SongRating = .none
     @AppStorage(SettingsKey.songLinkTarget) private var songLink: SongLinkTarget = .appleMusic
 
     var body: some View {
@@ -228,6 +232,7 @@ private struct HistoryRow: View {
                 HStack(spacing: 6) {
                     if buffering { BufferingDot() }
                     Text(item.title).font(.system(size: pt(13), weight: current ? .semibold : .medium)).lineLimit(1)
+                    SongRatingMark(rating: rating).font(.system(size: pt(10)))
                 }
                 Text(item.subtitle).font(.system(size: pt(11))).foregroundStyle(.secondary).lineLimit(1)
             }

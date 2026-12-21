@@ -29,6 +29,10 @@ struct MenuBarView: View {
         Button(radio.isCurrentFavorite ? LocalizedStringKey("Aus Favoriten entfernen") : LocalizedStringKey("Als Favorit markieren")) {
             radio.toggleFavorite()
         }
+        if let song = radio.currentSong {
+            SongRatingMenuItems(liked: radio.isFavorite(song), dislikeEnabled: radio.skipsDisliked, disliked: radio.isDisliked(song),
+                                like: { radio.toggleFavorite(song) }, dislike: { radio.toggleDislike(song) })
+        }
         SleepTimerMenu(radio: radio)
         Menu("Sender") {
             ForEach(radio.stations) { station in

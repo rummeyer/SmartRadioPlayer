@@ -4,6 +4,21 @@ import XCTest
 final class StreamFormatTests: XCTestCase {
     let base = URL(string: "https://example.com/radio/list.m3u")!
 
+    func testSearchResultsNameHLS() throws {
+        func station(_ codec: String, hls: Int?) throws -> RadioBrowserStation {
+            let hlsField = hls.map { ",\"hls\":\($0)" } ?? ""
+            let json = """
+            {"stationuuid":"x","name":"X","url_resolved":"https://example.com/live","codec":"\(codec)","bitrate":128,\
+            "favicon":"","country":"Germany","votes":0\(hlsField)}
+            """
+            return try JSONDecoder().decode(RadioBrowserStation.self, from: Data(json.utf8))
+        }
+        XCTAssertEqual(try station("AAC", hls: 1).details, "AAC HLS · 128 kbit/s · Germany")
+        XCTAssertEqual(try station("UNKNOWN", hls: 1).details, "HLS · 128 kbit/s · Germany")
+        XCTAssertEqual(try station("MP3", hls: 0).details, "MP3 · 128 kbit/s · Germany")
+        XCTAssertEqual(try station("", hls: nil).details, "? · 128 kbit/s · Germany")
+    }
+
     func testPlaylistsLeadToTheStream() {
         let m3u = Data("#EXTM3U\n#EXTINF:-1,Bayern 1\nhttps://dispatcher.example.com/br1/mp3\n".utf8)
         XCTAssertEqual(StreamPlaylist.read(m3u, base: base, complete: true), .stream(URL(string: "https://dispatcher.example.com/br1/mp3")!))

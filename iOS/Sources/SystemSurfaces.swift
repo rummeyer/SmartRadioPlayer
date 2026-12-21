@@ -27,6 +27,8 @@ final class AppModel {
                 guard let station = radio.stations.first(where: { $0.id == id }) else { break }
                 if station.id != radio.station.id { radio.select(station) }
                 if !radio.isPlaying { audio.play() }
+            case .like(let like):
+                if let song = radio.currentSong, radio.isFavorite(song) != like { radio.toggleFavorite(song) }
             }
             await surfaces.commandRan()
         }
@@ -86,6 +88,7 @@ final class SystemSurfaces {
         if state.isWaiting { state.subtitle = String(localized: "Puffert …") }
         if !state.isPlaying, radio.isPreloading { state.subtitle = String(localized: "Angehalten") }
         state.canSkip = radio.nextTrackStart != nil
+        state.liked = radio.currentSong.map(radio.isFavorite)
         state.logo = image(radio.station.artworkURL)
         state.cover = image(now.artworkURL) ?? state.logo
         return state
@@ -140,6 +143,7 @@ final class SystemSurfaces {
         content = new
         new.save()
         WidgetCenter.shared.reloadAllTimelines()
+        if #available(iOS 18.0, *) { ControlCenter.shared.reloadAllControls() }
         removeOldImages(keeping: Set(new.stations.compactMap(\.logo) + [new.state?.cover, new.state?.logo].compactMap { $0 }))
     }
 
@@ -162,6 +166,7 @@ final class SystemSurfaces {
             last.state?.canSkip = false
             last.save()
             WidgetCenter.shared.reloadAllTimelines()
+            if #available(iOS 18.0, *) { ControlCenter.shared.reloadAllControls() }
         }
     }
 }

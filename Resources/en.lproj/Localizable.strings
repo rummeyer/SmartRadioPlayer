@@ -362,3 +362,6 @@
 "Gerade läuft kein Song, den die App kennt." = "No song the app knows is playing right now.";
 "Format nicht unterstützt" = "Format not supported";
 "Format nicht unterstützt: %@" = "Format not supported: %@";
+"Spielt" = "Playing";
+"Spielt den Sender oder hält ihn an." = "Plays or pauses the station.";
+"Gefällt mir nicht" = "Not liked";

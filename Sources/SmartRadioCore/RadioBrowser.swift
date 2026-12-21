@@ -25,7 +25,10 @@ public struct RadioBrowserStation: Decodable, Identifiable, Hashable, Sendable {
     }
 
     public var details: String {
-        var parts = [codec.isEmpty ? "?" : codec]
+        let format = codec.isEmpty || codec.uppercased() == "UNKNOWN" ? "?" : codec
+        // HLS steht dabei, auch wenn das Format unbekannt ist.
+        let kind = hls != 1 ? format : format == "?" ? "HLS" : "\(format) HLS"
+        var parts = [kind]
         if bitrate > 0 { parts.append("\(bitrate) kbit/s") }
         if !country.isEmpty { parts.append(country) }
         return parts.joined(separator: " · ")

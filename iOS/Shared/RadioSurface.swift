@@ -15,6 +15,8 @@ struct RadioState: Codable, Hashable {
     var cover: String?
     var logo: String?
     var canSkip = false
+    /// Daumen hoch für den laufenden Song; `nil`, solange kein Song läuft. Optional, damit ältere Dateien lesbar bleiben.
+    var liked: Bool?
 }
 
 struct WidgetStation: Codable, Hashable, Identifiable {
@@ -61,23 +63,24 @@ enum SharedImage {
 
 /// Was ein Knopf außerhalb der App auslöst. iOS führt die Intents in der App aus und startet sie dafür im Hintergrund.
 enum RadioCommand {
-    case play, pause, next, station(String)
+    case play, pause, next, station(String), like(Bool)
 
     @MainActor static var handler: ((RadioCommand) async -> Void)?
 }
 
-struct PlaybackIntent: AudioPlaybackIntent {
+/// `SetValueIntent` auch für den Schalter im Kontrollzentrum: `value` ist der neue Zustand.
+struct PlaybackIntent: AudioPlaybackIntent, SetValueIntent {
     static let title: LocalizedStringResource = "Wiedergabe"
     static let isDiscoverable = false
 
     /// Was der Knopf zeigt, gilt: Ein Umschalten träfe daneben, wenn die App inzwischen beendet wurde.
-    @Parameter(title: "Abspielen") var play: Bool
+    @Parameter(title: "Abspielen") var value: Bool
 
     init() {}
-    init(play: Bool) { self.play = play }
+    init(play: Bool) { value = play }
 
     func perform() async throws -> some IntentResult {
-        await RadioCommand.handler?(play ? .play : .pause)
+        await RadioCommand.handler?(value ? .play : .pause)
         return .result()
     }
 }
@@ -87,6 +90,23 @@ struct NextSongIntent: AudioPlaybackIntent {
 
     func perform() async throws -> some IntentResult {
         await RadioCommand.handler?(.next)
+        return .result()
+    }
+}
+
+/// Daumen hoch im Widget. Wie die Wiedergabe-Knöpfe läuft es in der App, denn dort liegen die Lieblingssongs.
+struct LikeIntent: AudioPlaybackIntent, SetValueIntent {
+    static let title: LocalizedStringResource = "Gefällt mir"
+    static let isDiscoverable = false
+
+    /// Was der Knopf zeigt, gilt – wie bei `PlaybackIntent`.
+    @Parameter(title: "Gefällt mir") var value: Bool
+
+    init() {}
+    init(like: Bool) { value = like }
+
+    func perform() async throws -> some IntentResult {
+        await RadioCommand.handler?(.like(value))
         return .result()
     }
 }

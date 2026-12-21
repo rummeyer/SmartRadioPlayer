@@ -7,6 +7,10 @@ struct SmartRadioWidgets: WidgetBundle {
     var body: some Widget {
         RadioWidget()
         StationsWidget()
+        if #available(iOS 18.0, *) {
+            PlaybackControl()
+            LikeControl()
+        }
     }
 }
 
@@ -86,8 +90,12 @@ struct RadioWidgetView: View {
                 Cover(name: state.cover, size: 62)
                 SongText(state: state)
                 Spacer(minLength: 0)
-                PlayButton(state: state, size: 38)
-                NextButton(state: state, size: 38)
+                // Drei Knöpfe: etwas kleiner und enger, damit der Titel Platz behält.
+                HStack(spacing: 6) {
+                    LikeButton(state: state, size: 34)
+                    PlayButton(state: state, size: 34)
+                    NextButton(state: state, size: 34)
+                }
             }
             Spacer(minLength: 0)
             HStack(spacing: 0) {
@@ -115,6 +123,46 @@ struct RadioWidgetView: View {
             .buttonStyle(.plain)
             .accessibilityLabel(state.isPlaying ? Text("Pause") : Text("Abspielen"))
         }
+    }
+}
+
+// MARK: - Kontrollzentrum (ab iOS 18)
+
+/// Stand für die Schalter: dieselbe Datei wie für die Widgets.
+@available(iOS 18.0, *)
+struct RadioStateValue: ControlValueProvider {
+    let liked: Bool
+    var previewValue: Bool { false }
+
+    func currentValue() async throws -> Bool {
+        let state = WidgetContent.load().state
+        return liked ? state?.liked == true : state?.isPlaying == true
+    }
+}
+
+@available(iOS 18.0, *)
+struct PlaybackControl: ControlWidget {
+    var body: some ControlWidgetConfiguration {
+        StaticControlConfiguration(kind: "Playback", provider: RadioStateValue(liked: false)) { playing in
+            ControlWidgetToggle("Smart Radio", isOn: playing, action: PlaybackIntent()) { on in
+                Label(on ? "Spielt" : "Angehalten", systemImage: on ? "pause.fill" : "play.fill")
+            }
+        }
+        .displayName("Radio abspielen")
+        .description("Spielt den Sender oder hält ihn an.")
+    }
+}
+
+@available(iOS 18.0, *)
+struct LikeControl: ControlWidget {
+    var body: some ControlWidgetConfiguration {
+        StaticControlConfiguration(kind: "Like", provider: RadioStateValue(liked: true)) { liked in
+            ControlWidgetToggle("Gefällt mir", isOn: liked, action: LikeIntent()) { on in
+                Label(on ? "Gefällt mir" : "Gefällt mir nicht", systemImage: on ? "hand.thumbsup.fill" : "hand.thumbsup")
+            }
+        }
+        .displayName("Gefällt mir")
+        .description("Merkt sich den laufenden Song unter den Lieblingssongs.")
     }
 }
 
@@ -228,6 +276,24 @@ struct PlayButton: View {
         }
         .buttonStyle(.plain)
         .accessibilityLabel(state.isPlaying ? Text("Pause") : Text("Abspielen"))
+    }
+}
+
+/// Ohne laufenden Song ausgegraut.
+struct LikeButton: View {
+    let state: RadioState
+    let size: CGFloat
+
+    var body: some View {
+        let liked = state.liked == true
+        Button(intent: LikeIntent(like: !liked)) {
+            RoundSymbol(name: liked ? "hand.thumbsup.fill" : "hand.thumbsup", size: size)
+        }
+        .buttonStyle(.plain)
+        .disabled(state.liked == nil)
+        .opacity(state.liked == nil ? 0.35 : 1)
+        .accessibilityLabel(Text("Gefällt mir"))
+        .accessibilityValue(liked ? Text("Ein") : Text("Aus"))
     }
 }
 

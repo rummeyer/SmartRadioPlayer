@@ -112,17 +112,40 @@ struct SongRatingButtons: View {
 }
 
 /// Einträge im Kontextmenü eines Songs.
+/// Wie du einen Song bewertet hast.
+enum SongRating { case none, liked, disliked }
+
+/// Kleiner Daumen neben dem Titel in den Listen; ohne Bewertung nichts. Schriftgröße von außen.
+struct SongRatingMark: View {
+    let rating: SongRating
+
+    var body: some View {
+        switch rating {
+        case .none: EmptyView()
+        case .liked:
+            Image(systemName: "hand.thumbsup.fill").foregroundStyle(.secondary)
+                .accessibilityLabel(Text("Gefällt mir"))
+        case .disliked:
+            Image(systemName: "hand.thumbsdown.fill").foregroundStyle(.secondary)
+                .accessibilityLabel(Text("Nie wieder spielen"))
+        }
+    }
+}
+
 struct SongRatingMenuItems: View {
     let liked: Bool
     let dislikeEnabled: Bool
     let disliked: Bool
     let like: () -> Void
     let dislike: () -> Void
+    /// Im Menü „Wiedergabe“: Daumen hoch mit ⌥⌘L.
+    var shortcut = false
 
     var body: some View {
         Button(action: like) {
             Label(liked ? "Gefällt mir nicht mehr" : "Gefällt mir", systemImage: liked ? "hand.thumbsup.slash" : "hand.thumbsup")
         }
+        .keyboardShortcut(shortcut ? KeyboardShortcut("l", modifiers: [.command, .option]) : nil)
         if dislikeEnabled {
             Button(action: dislike) {
                 Label(disliked ? "Wieder spielen" : "Nie wieder spielen", systemImage: disliked ? "arrow.uturn.backward" : "hand.thumbsdown")
