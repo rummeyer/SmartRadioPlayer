@@ -122,7 +122,7 @@ struct DislikeSongIntent: AppIntent {
         guard let title = radio.dislikeCurrentSong() else { throw SiriError.noSong }
         return radio.skipsDisliked
             ? .result(dialog: "„\(title)“ läuft nicht wieder.")
-            : .result(dialog: "Gemerkt. Übersprungen wird „\(title)“ erst, wenn „Ungeliebte Songs überspringen“ an ist.")
+            : .result(dialog: "Gemerkt. Übersprungen wird „\(title)“ erst, wenn „Unbeliebte Songs überspringen“ an ist.")
     }
 }
 

@@ -1,15 +1,15 @@
 # App Store release, step by step
 
-For **Smart Radio Player on iPhone and iPad**, version 1.2.55 (65), as a paid app, one-time purchase. Checked against Apple's help pages on December 18, 2026.
+For **Smart Radio Player on iPhone and iPad**, version 1.2.56 (66), as a paid app, one-time purchase. Checked against Apple's help pages on December 18, 2026.
 
-## Updating from 1.2.23 to 1.2.55
+## Updating from 1.2.23 to 1.2.56
 
-1. Try build **65 (1.2.55)** from TestFlight on a real iPhone first, also with the screen locked.
-2. In App Store Connect, click the **+** next to *iOS App* in the sidebar and enter `1.2.55`. Texts, pictures and review details are carried over from 1.2.23.
+1. Try build **66 (1.2.56)** from TestFlight on a real iPhone first, also with the screen locked.
+2. In App Store Connect, click the **+** next to *iOS App* in the sidebar and enter `1.2.56`. Texts, pictures and review details are carried over from 1.2.23.
 3. **What's New**: paste the texts below, one per language.
 4. **Screenshots**: replace the pictures in both languages and for both devices (step 9). All of them are new.
 5. **Description** in both languages: paste again from step 9. New are the lines about Spotify, the playlists, Favorite Songs and HLS stations.
-6. **Build**: add **65 (1.2.55)**.
+6. **Build**: add **66 (1.2.56)**.
 7. **App Review Information → Notes**: paste again from step 10. New is the paragraph about Apple Music, and the one about recording is more exact.
 8. **App Store Version Release**: *Automatically release this version* puts the update out as soon as it is approved. Then **Save → Add for Review → Draft Submissions → Submit for Review**.
 
@@ -25,7 +25,7 @@ NEU
 • Widgets für Home- und Sperrbildschirm: aktueller Song mit Daumen hoch und deine Sender; Knöpfe fürs Kontrollzentrum (ab iOS 18)
 • Siri und Kurzbefehle: „Spiele SWR3 in Smart Radio“, „Gefällt mir in Smart Radio“, auch für Automationen
 • Sleep-Timer: nach 15, 30 oder 60 Minuten oder am Ende des Songs
-• Ungeliebte Songs überspringen (Einstellungen)
+• Unbeliebte Songs überspringen (Einstellungen)
 • Vorherigen Sender weiter puffern und ohne Wartezeit zurückwechseln (Einstellungen)
 • Alle Songs gleich laut (Einstellungen)
 • Statistik: wie lange du hörst und welche Sender am meisten
@@ -200,7 +200,7 @@ Why this fits: you run no server and the app contains no analytics or advertisin
 Click the iOS version in the sidebar and set **Version** to
 
 ```text
-1.2.55
+1.2.56
 ```
 
 ### Screenshots
@@ -348,7 +348,7 @@ https://rummeyer.github.io/SmartRadioPlayer/
 
 ### Build
 
-**Build → Add Build → 65 (1.2.55)**. If Apple asks about encryption: the app only uses the standard encryption built into iOS (HTTPS). The build already declares this, so the question normally does not appear.
+**Build → Add Build → 66 (1.2.56)**. If Apple asks about encryption: the app only uses the standard encryption built into iOS (HTTPS). The build already declares this, so the question normally does not appear.
 
 ## Step 10: App Review Information
 

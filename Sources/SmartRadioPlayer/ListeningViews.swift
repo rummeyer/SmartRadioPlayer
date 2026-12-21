@@ -202,7 +202,7 @@ struct DislikedSongsView: View {
                 }
             }
         }
-        .navigationTitle("Nie wieder spielen")
+        .navigationTitle("Unbeliebte Songs")
     }
 }
 

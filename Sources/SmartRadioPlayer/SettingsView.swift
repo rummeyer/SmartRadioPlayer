@@ -101,7 +101,7 @@ private struct GeneralSettings: View {
                         VStack(alignment: .leading, spacing: 2) {
                             Text("Automatisch nach Updates suchen")
                             if !RadioController.isDemo {      // Screenshots ohne fremde Marken
-                                Text("Einmal am Tag beim Start auf GitHub. Von Hand: Smart Radio Player → Nach Updates suchen …")
+                                Text("Bei jedem Start auf GitHub. Von Hand: Smart Radio Player → Nach Updates suchen …")
                                     .font(.caption).foregroundStyle(.secondary)
                             }
                         }
@@ -165,11 +165,18 @@ private struct GeneralSettings: View {
                     Label("Gleichmäßige Lautstärke", systemImage: "speaker.wave.2")
                 }
                 Toggle(isOn: $radio.skipsDisliked) {
-                    Label("Ungeliebte Songs überspringen", systemImage: "hand.thumbsdown")
+                    Label("Unbeliebte Songs überspringen", systemImage: "hand.thumbsdown")
                 }
                 if radio.skipsDisliked {
-                    LabeledContent("Nie wieder spielen") {
-                        Button("\(radio.skipList.blocked.count) Songs …") { showsDisliked = true }
+                    LabeledContent("Unbeliebte Songs") {
+                        Button { showsDisliked = true } label: {
+                            HStack(spacing: 4) {
+                                Text(radio.skipList.blocked.count.formatted())
+                                Image(systemName: "chevron.right").font(.caption.weight(.semibold))
+                            }
+                        }
+                        .buttonStyle(.borderless)
+                        .foregroundStyle(.secondary)
                     }
                 }
                 Picker(selection: $songLinkTarget) {

@@ -241,7 +241,7 @@
 /* Updates */
 "Nach Updates suchen …" = "Check for Updates…";
 "Automatisch nach Updates suchen" = "Check for Updates Automatically";
-"Einmal am Tag beim Start auf GitHub. Von Hand: Smart Radio Player → Nach Updates suchen …" = "Once a day at launch, on GitHub. By hand: Smart Radio Player → Check for Updates…";
+"Bei jedem Start auf GitHub. Von Hand: Smart Radio Player → Nach Updates suchen …" = "At every launch, on GitHub. By hand: Smart Radio Player → Check for Updates…";
 "Smart Radio Player ist aktuell." = "Smart Radio Player is up to date.";
 "Version %@ ist die neueste." = "Version %@ is the newest.";
 "Smart Radio Player %@ ist verfügbar." = "Smart Radio Player %@ is available.";
@@ -294,8 +294,8 @@
 "Wieder spielen" = "Play Again";
 "wird übersprungen" = "will be skipped";
 "Keine Songs" = "No Songs";
-"%lld Songs …" = "%lld Songs …";
-"Ungeliebte Songs überspringen" = "Skip disliked songs";
+"Unbeliebte Songs" = "Disliked Songs";
+"Unbeliebte Songs überspringen" = "Skip disliked songs";
 "Gleichmäßige Lautstärke" = "Even volume";
 "Vorherigen Sender weiter puffern" = "Keep buffering the previous station";
 "Statistik" = "Statistics";
@@ -357,7 +357,7 @@
 "Der laufende Song wird künftig übersprungen, wenn das in den Einstellungen an ist." = "The current song will be skipped from now on, if that is turned on in the settings.";
 "„%@“ ist jetzt unter deinen Lieblingssongs." = "“%@” is now in your favorite songs.";
 "„%@“ läuft nicht wieder." = "“%@” won't play again.";
-"Gemerkt. Übersprungen wird „%@“ erst, wenn „Ungeliebte Songs überspringen“ an ist." = "Saved. “%@” will only be skipped once “Skip disliked songs” is on.";
+"Gemerkt. Übersprungen wird „%@“ erst, wenn „Unbeliebte Songs überspringen“ an ist." = "Saved. “%@” will only be skipped once “Skip disliked songs” is on.";
 "Gerade läuft kein Song, den die App kennt." = "No song the app knows is playing right now.";
 "Format nicht unterstützt" = "Format not supported";
 "Format nicht unterstützt: %@" = "Format not supported: %@";

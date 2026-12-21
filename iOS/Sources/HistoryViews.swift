@@ -211,10 +211,10 @@ struct SettingsView: View {
                 Section("Musik") {
                     Toggle("Shazam-Erkennung", isOn: $radio.shazamEnabled)
                     Toggle("Gleichmäßige Lautstärke", isOn: $radio.evenVolume)
-                    Toggle("Ungeliebte Songs überspringen", isOn: $radio.skipsDisliked)
+                    Toggle("Unbeliebte Songs überspringen", isOn: $radio.skipsDisliked)
                     if radio.skipsDisliked {
                         NavigationLink { DislikedSongsView() } label: {
-                            LabeledContent("Nie wieder spielen", value: radio.skipList.blocked.count.formatted())
+                            LabeledContent("Unbeliebte Songs", value: radio.skipList.blocked.count.formatted())
                         }
                     }
                     Picker("Songs öffnen in", selection: $songLink) {

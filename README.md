@@ -51,7 +51,7 @@ A radio has no fast-forward. A stream does, once something keeps buffering it. S
 
 **Mac:** The latest [release](https://github.com/rummeyer/SmartRadioPlayer/releases/latest) has a ready-built app, signed with Developer ID and notarized by Apple. Unzip it and move *SmartRadioPlayer.app* to *Applications*. Requires macOS 14 or later on Apple silicon.
 
-The app looks for a new version once a day when it starts; *Smart Radio Player → Check for Updates…* does it at any time. Looking by itself can be turned off in the [Settings](#settings).
+The app looks for a new version every time it starts; *Smart Radio Player → Check for Updates…* does it at any time. Looking by itself can be turned off in the [Settings](#settings).
 
 **iPhone and iPad:** Smart Radio Player is on the [App Store](https://apps.apple.com/app/id6847278901), as a one-time purchase without a subscription. Requires iOS or iPadOS 17 or later.
 
@@ -181,7 +181,7 @@ Closing the window only hides it: buffering goes on. The radio icon in the menu 
 - **Audio Output**: *AirPlay-capable* (default) or *Direct*, which reacts faster to skips but has no AirPlay.
 - **Music**: Shazam on or off, and whether songs open in Apple Music, Spotify or Shazam.
   - *Even volume* plays all songs equally loud. Each song gets one fixed level, so quiet and loud passages within it stay as they are. With the direct audio output it works for MP3 stations only.
-  - *Skip disliked songs* jumps over songs you marked *Never Play Again* (thumb down, or the context menu in the history) and songs you skipped three times with *Next Track*. The app counts skips even while this is off; a skip in the last 20 seconds of a song doesn't count. A song is skipped once its end is buffered. The list next to the switch brings songs back, and clicking a skipped song plays it anyway.
+  - *Skip disliked songs* jumps over songs you marked *Never Play Again* (thumb down, or the context menu in the history) and songs you skipped three times with *Next Track*. The app counts skips even while this is off; a skip in the last 20 seconds of a song doesn't count. A song is skipped once its end is buffered. The *Disliked Songs* list below the switch brings songs back, and clicking a skipped song plays it anyway.
 - **Data**: start with an empty history on every launch (off by default), clear the history now (the song playing stays), export the station list with its folders to a JSON file or import one (only stations you don't have yet are added, nothing is replaced), open the folder with the logs.
 
 You can skip at most as much as you are behind live. With about ten minutes of non-music an hour, half an hour of head start lasts some three hours. When ads have used up part of it, *Restart with Head Start* goes back to the time you set, as soon as that much is in the buffer: set to 15 minutes and 10 minutes behind live, it jumps to 15 and plays the 5 minutes in between again.
