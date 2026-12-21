@@ -78,6 +78,9 @@ struct MiniPlayerView: View {
             } else if hovering {
                 SongProgressView(layout: .stacked) { DelayBadge() }
                     .font(.system(size: 10, weight: .medium))
+                // Wie in der Player-Leiste: unter dem Song auch der ganze Puffer.
+                BufferTimeline(snapshot: radio.snapshot) { radio.seek(to: $0) }
+                    .frame(height: 4)
             } else {
                 SongProgressView()
                     .font(.system(size: 10, weight: .medium))
