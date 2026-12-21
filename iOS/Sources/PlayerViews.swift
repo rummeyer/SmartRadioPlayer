@@ -109,6 +109,18 @@ struct PlayerView: View {
                     Artwork(url: radio.station.artworkURL, size: 26, placeholder: "radio", corner: 6, isLogo: true)
                         .accessibilityHidden(true)
                     Text(radio.station.name).font(.subheadline.weight(.semibold)).lineLimit(1)
+                    // Der Stern gilt dem Sender, deshalb steht er bei dessen Namen.
+                    Button { radio.toggleFavorite() } label: {
+                        Image(systemName: radio.isCurrentFavorite ? "star.fill" : "star")
+                            .font(.subheadline)
+                            .foregroundStyle(radio.isCurrentFavorite ? Color.yellow : Color.secondary)
+                            .frame(minWidth: 44, minHeight: 44)
+                            .contentShape(Rectangle())
+                    }
+                    .buttonStyle(.plain)
+                    .padding(.horizontal, -12)
+                    .accessibilityLabel(Text("Sender ist Favorit"))
+                    .accessibilityValue(radio.isCurrentFavorite ? Text("Ein") : Text("Aus"))
                 }
                 Artwork(url: now.artworkURL ?? radio.station.artworkURL, size: Self.coverSize(in: geo.size),
                         placeholder: now.isAd ? "megaphone" : "music.note", corner: 14,
@@ -125,14 +137,6 @@ struct PlayerView: View {
                     }
                     .accessibilityElement(children: .combine)
                     Spacer()
-                    // Wie auf dem Mac: erst der Stern für den Sender, dann die Daumen für den Song.
-                    Button { radio.toggleFavorite() } label: {
-                        Image(systemName: radio.isCurrentFavorite ? "star.fill" : "star")
-                            .font(.title2)
-                            .foregroundStyle(radio.isCurrentFavorite ? Color.yellow : Color.secondary)
-                    }
-                    .accessibilityLabel(Text("Sender ist Favorit"))
-                    .accessibilityValue(radio.isCurrentFavorite ? Text("Ein") : Text("Aus"))
                     SongRatingButtons().font(.title2)
                 }
 

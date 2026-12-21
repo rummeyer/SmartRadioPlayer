@@ -7,9 +7,16 @@ struct HistoryView: View {
     @StateObject private var export = PlaylistExport()
     @AppStorage(SettingsKey.songLinkTarget) private var songLink: SongLinkTarget = .appleMusic
     @AppStorage("historyFilter") private var filter: HistoryFilter = .all
+    @AppStorage("historySort") private var sort: HistorySort = .time
 
-    /// Gespielte Songs mit dem gewählten Filter.
-    private var shown: [HistoryItem] { radio.history(filter) }
+    /// Gespielte Songs mit dem gewählten Filter, in zeitlicher Folge (so kommen sie auch in die Playlist).
+    private var filtered: [HistoryItem] { radio.history(filter) }
+
+    /// Wie die Liste sie zeigt.
+    private var shown: [HistoryItem] {
+        sort == .time ? filtered
+            : filtered.sorted { $0.title.localizedStandardCompare($1.title) == .orderedAscending }
+    }
 
     /// Titel im Vorlauf; läuft am Live-Ende gerade keine Musik, trotzdem zeigen, wo gepuffert wird.
     private var upcomingWithBuffering: [TitleInfo] {
@@ -62,12 +69,12 @@ struct HistoryView: View {
                         playedRows
                     } header: {
                         HStack {
-                            Text("Gespielt")
+                            Text(filter == .liked ? "Lieblingssongs" : "Gespielt")
                             Spacer()
-                            HistoryFilterPicker(filter: $filter).labelsHidden().fixedSize().controlSize(.small)
-                                .padding(.trailing, 12)
                             if songLink == .appleMusic { playlistButton }
                             StatisticsButton().font(.system(size: pt(11))).buttonStyle(.borderless).padding(.leading, 12)
+                            SteadyView(key: [filter.rawValue, sort.rawValue]) { filterMenu }
+                                .padding(.leading, 12)
                         }
                     }
                 }
@@ -90,12 +97,35 @@ struct HistoryView: View {
         if export.running {
             ProgressView().controlSize(.small)
         } else {
-            Button { export.add(shown) } label: {
+            Button { export.add(filtered) } label: {
                 Label("Songs zur Playlist hinzufügen", systemImage: "text.badge.plus").font(.system(size: pt(11)))
             }
             .buttonStyle(.borderless)
-            .disabled(PlaylistExport.songs(shown).isEmpty)
+            .disabled(PlaylistExport.songs(filtered).isEmpty)
             .help("Neue Songs zu „Meine Radio-Titel“ hinzufügen")
+        }
+    }
+
+    /// Wie bei den Sendern, nur ohne Darstellung.
+    private var filterMenu: some View {
+        FilterMenuButton(active: filter != .all) {
+            Picker(selection: $filter) {
+                Text("Alle Songs").tag(HistoryFilter.all)
+                Text("Nur Lieblingssongs").tag(HistoryFilter.liked)
+            } label: { EmptyView() }
+            .pickerStyle(.inline)
+            .labelsHidden()
+
+            Divider()
+
+            Menu("Sortieroptionen") {
+                Picker(selection: $sort) {
+                    Text("Zuletzt gespielt").tag(HistorySort.time)
+                    Text("Titel").tag(HistorySort.title)
+                } label: { EmptyView() }
+                .pickerStyle(.inline)
+                .labelsHidden()
+            }
         }
     }
 
@@ -103,8 +133,8 @@ struct HistoryView: View {
     @ViewBuilder
     private var exportMenuItem: some View {
         if songLink == .appleMusic {
-            Button("Songs zur Playlist hinzufügen") { export.add(shown) }
-                .disabled(export.running || PlaylistExport.songs(shown).isEmpty)
+            Button("Songs zur Playlist hinzufügen") { export.add(filtered) }
+                .disabled(export.running || PlaylistExport.songs(filtered).isEmpty)
         }
     }
 

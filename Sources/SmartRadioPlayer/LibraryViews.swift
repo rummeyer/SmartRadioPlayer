@@ -778,7 +778,7 @@ struct AddStationView: View {
 
 /// Zeichnet den Inhalt nur neu, wenn sich `key` ändert, nicht mit jedem Takt des Players: Der stört auf dem iPad
 /// das Antippen von Menüs.
-private struct SteadyView<Content: View>: View {
+struct SteadyView<Content: View>: View {
     let key: [String?]
     @ViewBuilder let content: () -> Content
 
@@ -921,17 +921,14 @@ struct FavoriteBadge: View {
     }
 }
 
-/// Filter-Knopf wie in Apple Music: rund, gefüllt, sobald ein Filter aktiv ist.
+/// Filter-Knopf der Sender.
 struct LibraryFilterMenu: View {
-    @Environment(\.colorScheme) private var colorScheme
     @Binding var filter: LibraryFilter
     @Binding var sort: LibrarySort
     @Binding var layout: LibraryLayout
 
-    private var isActive: Bool { filter != .all }
-
     var body: some View {
-        Menu {
+        FilterMenuButton(active: filter != .all) {
             Picker(selection: $filter) {
                 Text("Alle Sender").tag(LibraryFilter.all)
                 Text("Nur Favoriten").tag(LibraryFilter.favorites)
@@ -958,6 +955,19 @@ struct LibraryFilterMenu: View {
                 .pickerStyle(.inline)
                 .labelsHidden()
             }
+        }
+    }
+}
+
+/// Filter-Knopf wie in Apple Music: rund, gefüllt, sobald ein Filter aktiv ist. Für Sender und Verlauf.
+struct FilterMenuButton<Items: View>: View {
+    @Environment(\.colorScheme) private var colorScheme
+    let active: Bool
+    @ViewBuilder let items: () -> Items
+
+    var body: some View {
+        Menu {
+            items()
         } label: {
             Image(systemName: "line.3.horizontal.decrease")
         }
@@ -966,11 +976,11 @@ struct LibraryFilterMenu: View {
         #endif
         .menuIndicator(.hidden)
         .fixedSize()
-        .tint(isActive ? .white : .primary)
-        .colorScheme(isActive ? .dark : colorScheme)   // weißes Symbol auf dunklem Kreis, wenn aktiv
+        .tint(active ? .white : .primary)
+        .colorScheme(active ? .dark : colorScheme)   // weißes Symbol auf dunklem Kreis, wenn aktiv
         .frame(width: pt(30), height: pt(30))
-        .background(Circle().fill(isActive ? Color.black.opacity(0.85) : Color.barSurface))
-        .overlay(Circle().strokeBorder(Color.primary.opacity(isActive ? 0 : 0.1)).allowsHitTesting(false))
+        .background(Circle().fill(active ? Color.black.opacity(0.85) : Color.barSurface))
+        .overlay(Circle().strokeBorder(Color.primary.opacity(active ? 0 : 0.1)).allowsHitTesting(false))
         .contentShape(Circle())
         .help("Filter und Sortierung")
     }

@@ -157,6 +157,9 @@ struct SongRatingMenuItems: View {
 /// Verlauf: alle gespielten Songs oder nur die mit Daumen hoch – wie „Alle“ und „Favoriten“ bei den Sendern.
 enum HistoryFilter: String { case all, liked }
 
+/// Reihenfolge im Verlauf: zuletzt gespielt zuerst oder nach Titel.
+enum HistorySort: String { case time, title }
+
 struct HistoryFilterPicker: View {
     @Binding var filter: HistoryFilter
 
