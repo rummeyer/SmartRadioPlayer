@@ -8,8 +8,8 @@ For **Smart Radio Player on iPhone and iPad**, version 1.2.51 (61), as a paid ap
 2. In App Store Connect, click the **+** next to *iOS App* in the sidebar and enter `1.2.51`. Texts, pictures and review details are carried over from 1.2.23.
 3. **What's New**: paste the texts below, one per language.
 4. **Screenshots**: replace the pictures in both languages and for both devices (step 9). All of them are new.
-5. **Description** in both languages: paste again from step 9. New are the lines about Spotify and the playlist.
-6. **Build**: add **60 (1.2.51)**.
+5. **Description** in both languages: paste again from step 9. New are the lines about Spotify, the playlists, Favorite Songs and HLS stations.
+6. **Build**: add **61 (1.2.51)**.
 7. **App Review Information → Notes**: paste again from step 10. New is the paragraph about Apple Music, and the one about recording is more exact.
 8. **App Store Version Release**: *Automatically release this version* puts the update out as soon as it is approved. Then **Save → Add for Review → Draft Submissions → Submit for Review**.
 
@@ -19,8 +19,11 @@ For **Smart Radio Player on iPhone and iPad**, version 1.2.51 (61), as a paid ap
 
 ```text whatsnew
 NEU
+• Daumen hoch: Lieblingssongs sammeln, über iCloud abgeglichen und auf Wunsch als eigene Playlist in Apple Music
+• Mehr Sender: auch HLS-Streams, wie sie viele öffentlich-rechtliche Sender nutzen (WDR, hr, MDR, SWR, BR …)
+• VoiceOver und große Schrift überall
 • Widgets für Home- und Sperrbildschirm: aktueller Song und deine Sender
-• Siri und Kurzbefehle: „Spiele SWR3 in Smart Radio“, auch für Automationen
+• Siri und Kurzbefehle: „Spiele SWR3 in Smart Radio“, „Gefällt mir in Smart Radio“, auch für Automationen
 • Sleep-Timer: nach 15, 30 oder 60 Minuten oder am Ende des Songs
 • Ungeliebte Songs überspringen (Einstellungen)
 • Vorherigen Sender weiter puffern und ohne Wartezeit zurückwechseln (Einstellungen)
@@ -46,8 +49,11 @@ BESSER
 
 ```text whatsnew
 NEW
+• Thumbs up: collect your favorite songs, synced through iCloud and, if you like, as a playlist of their own in Apple Music
+• More stations: HLS streams too, as many public broadcasters use them (BBC, FIP, WDR …)
+• VoiceOver and large text everywhere
 • Widgets for the Home and Lock Screen: the current song and your stations
-• Siri and Shortcuts: “Play SWR3 in Smart Radio”, also for automations
+• Siri and Shortcuts: “Play SWR3 in Smart Radio”, “Like this song in Smart Radio”, also for automations
 • Sleep timer: after 15, 30 or 60 minutes, or when the song ends
 • Skip disliked songs (Settings)
 • Keep the previous station buffering and switch back without waiting (Settings)
@@ -237,10 +243,11 @@ JEDER SONG MIT COVER
 • Verlauf mit allem, was du gehört hast, und den Songs, die schon gepuffert sind
 • Songs in Apple Music, Spotify oder Shazam öffnen
 • Gehörte Songs einer Playlist in Apple Music hinzufügen (mit Apple-Music-Abo)
+• Daumen hoch für Lieblingssongs, Daumen runter für Songs, die nie wieder laufen sollen
 
 DEINE SENDER
 • Suche im freien Verzeichnis radio-browser.info
-• Eigene Stream-Adressen (MP3 und AAC)
+• Eigene Stream-Adressen (MP3 und AAC, auch per HLS)
 • Ordner und Favoriten, über iCloud auf iPhone, iPad und Mac abgeglichen
 
 ÜBERALL DABEI
@@ -292,10 +299,11 @@ EVERY SONG WITH ITS COVER
 • A history of everything you heard, and the songs already buffered ahead
 • Open songs in Apple Music, Spotify or Shazam
 • Add songs you heard to a playlist in Apple Music (with an Apple Music subscription)
+• Thumbs up for favorite songs, thumbs down for songs that should never play again
 
 YOUR STATIONS
 • Search the open directory radio-browser.info
-• Add your own stream addresses (MP3 and AAC)
+• Add your own stream addresses (MP3 and AAC, HLS too)
 • Folders and favorites, synced through iCloud on iPhone, iPad and Mac
 
 WHEREVER YOU LISTEN

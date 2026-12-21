@@ -31,9 +31,10 @@
   .brand { font: 600 14px var(--mono); letter-spacing: .12em; text-transform: uppercase; text-decoration: none; display: inline-flex; align-items: center; gap: 10px; white-space: nowrap; }
   .brand img { width: 28px; height: 28px; flex: none; }
   nav.links { display: flex; gap: 22px; margin-left: auto; }
-  nav.links a { font: 12px var(--mono); letter-spacing: .14em; text-transform: uppercase; text-decoration: none; color: var(--soft); }
+  nav.links a { font: 12px var(--mono); letter-spacing: .14em; text-transform: uppercase; text-decoration: none; color: var(--soft); white-space: nowrap; }
   nav.links a:hover { color: var(--ink); }
-  @media (max-width: 760px) { nav.links { display: none; } .langs { margin-left: auto; } }
+  @media (max-width: 1000px) { nav.links { display: none; } .langs { margin-left: auto; } }
+  @media (max-width: 1180px) { nav.links { gap: 12px; } nav.links a { letter-spacing: .04em; font-size: 11px; } }
   .langs { font: 12px var(--mono); letter-spacing: .12em; color: var(--soft); white-space: nowrap; }
   .langs button { background: none; border: 0; font: inherit; letter-spacing: inherit; color: inherit; cursor: pointer; padding: 4px; }
   .langs button[aria-pressed="true"] { color: var(--ink); font-weight: 700; }
@@ -109,6 +110,12 @@
   footer { padding: 34px 0 48px; font: 12px/1.8 var(--mono); color: var(--soft); letter-spacing: .04em; }
   footer .wrap { display: flex; justify-content: space-between; gap: 24px; flex-wrap: wrap; }
   footer a { color: var(--soft); }
+  /* Funktionsumfang */
+  .specs { display: grid; grid-template-columns: repeat(auto-fit, minmax(300px, 1fr)); gap: 8px 36px; }
+  .specs h4 { margin: 18px 0 4px; font: 600 12px var(--mono); letter-spacing: .14em; text-transform: uppercase; color: var(--soft); }
+  .specs ul { list-style: none; padding: 0; margin: 0; }
+  .specs li { padding: 6px 0 6px 26px; font-size: 15.5px; border-bottom: 1px dotted var(--line); position: relative; }
+  .specs li::before { content: "✓"; position: absolute; left: 4px; color: var(--wood); font-weight: 700; }
 </style>
 </head>
 <body>
@@ -122,6 +129,7 @@
       <a href="#tour"><span lang="de">Rundgang</span><span lang="en">Tour</span></a>
       <a href="#iphone">iPhone</a>
       <a href="#ipad">iPad</a>
+      <a href="#specs"><span lang="de">Funktionsumfang</span><span lang="en">Feature list</span></a>
       <a href="#download">Download</a>
       <a href="https://github.com/rummeyer/SmartRadioPlayer">GitHub</a>
     </nav>
@@ -169,7 +177,7 @@
           <p><span lang="de">Ist das Ende eines solchen Abschnitts schon im Puffer, springt die App dorthin. Sonst bleibt sie still, bis die Musik zurück ist.</span><span lang="en">If the end of such a section is already buffered, the app jumps there. If not, it stays quiet until the music is back.</span></p>
         </div>
       </div>
-      <p class="note"><span lang="de">Funktioniert mit MP3- und AAC-Streams. Mit einer halben Stunde Vorlauf kommst du bei etwa zehn Minuten ohne Musik pro Stunde rund drei Stunden ohne Unterbrechung aus.</span><span lang="en">Works with MP3 and AAC streams. With half an hour of head start and about ten minutes of non-music an hour, you get some three hours without interruption.</span></p>
+      <p class="note"><span lang="de">Funktioniert mit MP3- und AAC-Streams, auch per HLS. Mit einer halben Stunde Vorlauf kommst du bei etwa zehn Minuten ohne Musik pro Stunde rund drei Stunden ohne Unterbrechung aus.</span><span lang="en">Works with MP3 and AAC streams, HLS included. With half an hour of head start and about ten minutes of non-music an hour, you get some three hours without interruption.</span></p>
     </section>
 
     <section id="features">
@@ -184,7 +192,7 @@
         <div class="feature">
           <span class="tag">Shazam</span>
           <h4><span lang="de">Jeder Song mit Cover</span><span lang="en">Every song with its cover</span></h4>
-          <p><span lang="de">Shazam erkennt die Titel aus dem Puffer, nicht übers Mikrofon – oft schon, bevor sie laufen. Ein Klick öffnet sie in Apple Music, Spotify oder Shazam, und auf Wunsch wächst aus dem Verlauf eine Playlist in Apple Music.</span><span lang="en">Shazam recognizes the songs from the buffer, not through the microphone – often before they play. One click opens them in Apple Music, Spotify or Shazam, and if you like, your history grows into a playlist in Apple Music.</span></p>
+          <p><span lang="de">Shazam erkennt die Titel aus dem Puffer, nicht übers Mikrofon – oft schon, bevor sie laufen. Ein Klick öffnet sie in Apple Music, Spotify oder Shazam. Mit Daumen hoch sammelst du deine Lieblingssongs, auf Wunsch auch als Playlist in Apple Music.</span><span lang="en">Shazam recognizes the songs from the buffer, not through the microphone – often before they play. One click opens them in Apple Music, Spotify or Shazam. A thumbs up collects your favorite songs, as a playlist in Apple Music too if you like.</span></p>
         </div>
         <div class="feature">
           <span class="tag"><span lang="de">Verlauf</span><span lang="en">History</span></span>
@@ -278,6 +286,83 @@
           <p><span lang="de">Ein Tipp auf das Cover öffnet den großen Player. Im Vollbild, im Fenster, hoch oder quer – und mit Tastatur gelten die Kürzel vom Mac.</span><span lang="en">A tap on the cover opens the large player. Full screen, in a window, upright or sideways – and with a keyboard, the Mac shortcuts work too.</span></p>
         </div>
         <img src="screenshot-ipad-player.png" width="1600" height="1103" loading="lazy" alt="iPad: großer Player mit Sender, Cover und Steuerung" data-en-alt="iPad: large player with station, cover and controls">
+      </div>
+    </section>
+
+    <section id="specs">
+      <h2><span lang="de">Funktionsumfang</span><span lang="en">Feature list</span></h2>
+      <h3 class="big"><span lang="de">Alles auf einen Blick.</span><span lang="en">Everything at a glance.</span></h3>
+      <div class="specs">
+        <div>
+          <h4><span lang="de">Puffern &amp; Überspringen</span><span lang="en">Buffer &amp; skip</span></h4>
+          <ul>
+            <li><span lang="de">Puffert ab dem Start, auch in Pause – bis zu zwei Stunden</span><span lang="en">Buffers from the start, also while paused – up to two hours</span></li>
+            <li><span lang="de">Sprache, Werbung und Nachrichten am Klang erkannt, bei jedem Sender gleich</span><span lang="en">Talk, ads and news recognized by their sound, on every station alike</span></li>
+            <li><span lang="de">Aus, Stumm oder Überspringen, mit Sicherheitsabstand am Anfang und Ende eines Songs</span><span lang="en">Off, Mute or Skip, with safety margins at the start and end of a song</span></li>
+            <li><span lang="de">Verkehrsmeldungen mit Signalton von Ton zu Ton übersprungen</span><span lang="en">Traffic reports with a signal tone skipped from tone to tone</span></li>
+            <li><span lang="de">30 Sekunden vor und zurück zählen nur Musik</span><span lang="en">30 seconds back and ahead count only music</span></li>
+            <li><span lang="de">Vorlauf beim Start einstellbar, voriger Sender puffert auf Wunsch weiter</span><span lang="en">Head start on launch of your choice, the previous station keeps buffering if you like</span></li>
+          </ul>
+        </div>
+        <div>
+          <h4><span lang="de">Songs</span><span lang="en">Songs</span></h4>
+          <ul>
+            <li><span lang="de">Shazam erkennt die Songs aus dem Puffer, nicht übers Mikrofon</span><span lang="en">Shazam recognizes songs from the buffer, not through the microphone</span></li>
+            <li><span lang="de">Cover und Laufzeit, ziehen springt im Song</span><span lang="en">Cover and song time, drag to move within the song</span></li>
+            <li><span lang="de">Öffnen in Apple Music, Spotify oder Shazam</span><span lang="en">Open in Apple Music, Spotify or Shazam</span></li>
+            <li><span lang="de">Daumen hoch: Lieblingssongs, über iCloud abgeglichen</span><span lang="en">Thumbs up: favorite songs, synced through iCloud</span></li>
+            <li><span lang="de">Daumen runter: nie wieder spielen</span><span lang="en">Thumbs down: never play again</span></li>
+            <li><span lang="de">Gehörte Songs und Lieblingssongs als Playlists in Apple Music</span><span lang="en">Songs you heard and favorite songs as playlists in Apple Music</span></li>
+            <li><span lang="de">Alle Songs gleich laut</span><span lang="en">Even volume for all songs</span></li>
+          </ul>
+        </div>
+        <div>
+          <h4><span lang="de">Verlauf &amp; Statistik</span><span lang="en">History &amp; statistics</span></h4>
+          <ul>
+            <li><span lang="de">Gehörte Songs und die schon gepufferten, mit der Zeit, bis sie kommen</span><span lang="en">Songs you heard and those already buffered, with how soon they come</span></li>
+            <li><span lang="de">Ein Klick spielt einen Song im Puffer von vorn</span><span lang="en">One click plays a song in the buffer from its start</span></li>
+            <li><span lang="de">Alles Übersprungene und ein Protokoll, was der Sender schickt</span><span lang="en">Everything skipped, and a log of what the station sends</span></li>
+            <li><span lang="de">Statistik: Hördauer, deine Sender, Übersprungenes</span><span lang="en">Statistics: listening time, your stations, what was skipped</span></li>
+          </ul>
+        </div>
+        <div>
+          <h4><span lang="de">Sender</span><span lang="en">Stations</span></h4>
+          <ul>
+            <li><span lang="de">Suche im freien Verzeichnis radio-browser.info oder eigene Stream-Adresse</span><span lang="en">Search the open radio-browser.info directory, or add a stream address</span></li>
+            <li><span lang="de">MP3 und AAC, auch HE-AAC und HLS; Links auf .m3u und .pls</span><span lang="en">MP3 and AAC, HE-AAC and HLS too; links to .m3u and .pls</span></li>
+            <li><span lang="de">Ordner und Favoriten wie auf dem iPhone-Homescreen</span><span lang="en">Folders and favorites as on the iPhone Home Screen</span></li>
+            <li><span lang="de">Über iCloud auf Mac, iPhone und iPad abgeglichen</span><span lang="en">Synced through iCloud on Mac, iPhone and iPad</span></li>
+          </ul>
+        </div>
+        <div>
+          <h4><span lang="de">Mac</span><span lang="en">Mac</span></h4>
+          <ul>
+            <li><span lang="de">Mini-Player, kompaktes Fenster und Menüleiste</span><span lang="en">Mini player, compact window and menu bar</span></li>
+            <li><span lang="de">Tastenkürzel, Medientasten und Kontrollzentrum</span><span lang="en">Shortcuts, media keys and Control Center</span></li>
+            <li><span lang="de">AirPlay, zum Beispiel auf den HomePod</span><span lang="en">AirPlay, to a HomePod for example</span></li>
+            <li><span lang="de">Sleep-Timer</span><span lang="en">Sleep timer</span></li>
+            <li><span lang="de">Aktualisiert sich selbst</span><span lang="en">Updates itself</span></li>
+          </ul>
+        </div>
+        <div>
+          <h4><span lang="de">iPhone &amp; iPad</span><span lang="en">iPhone &amp; iPad</span></h4>
+          <ul>
+            <li><span lang="de">Sperrbildschirm, Kontrollzentrum, AirPods und Auto</span><span lang="en">Lock Screen, Control Center, AirPods and car</span></li>
+            <li><span lang="de">Widgets für Home- und Sperrbildschirm</span><span lang="en">Widgets for the Home and Lock Screen</span></li>
+            <li><span lang="de">Siri und Kurzbefehle: Sender spielen, was läuft, Gefällt mir, nie wieder spielen, Sleep-Timer</span><span lang="en">Siri and Shortcuts: play a station, what's playing, like, never play again, sleep timer</span></li>
+            <li><span lang="de">Spielt und puffert im Hintergrund</span><span lang="en">Plays and buffers in the background</span></li>
+            <li><span lang="de">Große Oberfläche auf dem iPad, im Vollbild oder im Fenster</span><span lang="en">A large layout on iPad, full screen or in a window</span></li>
+          </ul>
+        </div>
+        <div>
+          <h4><span lang="de">Privat &amp; für alle</span><span lang="en">Private &amp; for everyone</span></h4>
+          <ul>
+            <li><span lang="de">Kein Konto, keine eigene Werbung, kein Tracking</span><span lang="en">No account, no ads of our own, no tracking</span></li>
+            <li><span lang="de">Der Puffer liegt im Arbeitsspeicher, nichts wird gespeichert</span><span lang="en">The buffer lives in memory, nothing is saved</span></li>
+            <li><span lang="de">VoiceOver und große Schrift</span><span lang="en">VoiceOver and large text</span></li>
+            <li><span lang="de">Deutsch und Englisch, hell und dunkel</span><span lang="en">German and English, light and dark</span></li>
+          </ul>
+        </div>
       </div>
     </section>
 

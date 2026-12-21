@@ -199,7 +199,7 @@ The same radio also runs on the iPhone and iPad (iOS or iPadOS 17 or later), bui
 ### Tabs
 
 - **Stations.** A switch at the top shows **All** (folders first, then the stations on Home) or only **Favorites**, and the app remembers the choice. A tap plays a station, or pauses the one already playing. The selected station has a light red background, as on the Mac, also while it is paused or buffering; so does the folder it is in. *Edit* shows handles for changing the order of stations and folders. Swipe right to star a station, left to delete it. Its context menu has *Move to*, with *New Folder*. Swipe a folder to the left to delete it with all the stations in it; the app asks first. The gear opens Settings.
-- **Add.** Searches [radio-browser.info](https://www.radio-browser.info), the open station directory. ⊕ adds a station; other formats than MP3 and AAC are marked *not supported*. The + at the top adds a station by hand: name, stream URL and an optional cover URL. The first station you add is selected right away and starts buffering.
+- **Add.** Searches [radio-browser.info](https://www.radio-browser.info), the open station directory. ⊕ adds a station; formats the app cannot play (Ogg, FLAC, video) are marked *not supported*. The + at the top adds a station by hand: name, stream URL and an optional cover URL. The first station you add is selected right away and starts buffering.
 - **History.** *In the buffer* lists the songs already buffered ahead, with how soon they come. *Played* lists what you heard, with cover and Shazam details. The context menu jumps to a song while it is still in the buffer or opens it in the music app you chose. The chart button opens the [statistics](#history). The menu at the top right adds the songs to your [Apple Music playlist](#history); *Clear History* is there too and keeps the song playing now.
 - **No Music.** The sections without music found in the buffer, and the event log: titles, ads, talk found by the sound analysis, Shazam matches.
 
@@ -324,7 +324,7 @@ The stations are kept in `~/Library/Application Support/SmartRadioPlayer/station
 
 | Field | What it does |
 |---|---|
-| `streamURL` | The MP3 or AAC stream. |
+| `streamURL` | The MP3 or AAC stream, an HLS playlist, or an .m3u or .pls link to one of them. |
 | `folder` | The folder it is in, or none for Home. |
 | `titleDelays` | Learned by the app: how many seconds after a song's start the station announces it (the last 25 measurements). Delete it to start over. |
 | `bufferCapacity` | How many seconds the buffer keeps behind the play position, and the most it buffers ahead. At most half of *Maximum Buffer*. |
@@ -344,7 +344,7 @@ stream ─► ICY parser ─► audio frames ─► time-shift buffer ◄─ cur
 
 All in Swift, with no dependencies.
 
-- **`SmartRadioCore`** holds the stream client, the MP3/AAC frame parser, the buffer, the detection and the outputs. **`SmartRadioPlayer`** is the SwiftUI app.
+- **`SmartRadioCore`** holds the stream clients (a continuous stream or HLS, behind one `RadioStream` interface), the MP3/AAC frame parser, the buffer, the detection and the outputs. **`SmartRadioPlayer`** is the SwiftUI app.
 - **Playback.** The cleaned-up MP3 or AAC frames go either to an `AVPlayer` through a small HTTP server on `127.0.0.1` (the default, so AirPlay works) or straight to macOS's decoder through an `AudioQueue`.
 - **Skipping and muting.** Skipping moves the cursor in the buffer. Muting swaps frames for silent ones of the same length, so playback never stops.
 - **Volume over AirPlay.** macOS ignores an app's player volume there, so the app lowers the gain stored in each MP3 frame instead, without decoding it. AAC has no such simple spot, so it is decoded, scaled and encoded again.
