@@ -773,7 +773,10 @@ final class RadioController: ObservableObject {
                 // Ein einzelner Treffer, der nicht zum Sendertitel passt, kann falsch sein: `followMusic` klärt es.
                 // Wird darüber geredet, ist er nur das Musikbett.
                 var fits = found.map { Self.track($0.track, matches: event.title) } ?? false
-                if let found, !fits, found.confirmed, found.isExact {
+                // Passt der Treffer nicht zum Sendertitel, gilt er nur, wenn der Song auch dort beginnt, wo der Titel steht.
+                // Beginnt er viel später, ist es schon der nächste Song, dessen Titel der Sender noch nicht geschickt hat.
+                if let found, !fits, found.confirmed, found.isExact,
+                   let start = found.start, start <= event.time + 2 * ShazamRecognizer.pieceLength {
                     fits = await !isTalk(engine.audio(from: c.start, to: c.start + ShazamRecognizer.pieceLength))
                 }
                 if let found, fits, self.engine === engine, previousTrack.map({ !$0.isSameSong(as: found.track) }) ?? true {
@@ -872,6 +875,11 @@ final class RadioController: ObservableObject {
     /// `known` war ab `start` noch zu hören, obwohl dort schon `event` gilt: Ende suchen und den Titel dorthin
     /// verlegen. Läuft `known` bis zum nächsten Titel oder ist `event` derselbe Song, entfällt der Titel.
     private func previousSongContinues(_ known: RecognizedTrack, into event: TitleInfo, heardFrom start: Double) async throws {
+        // Nennt der Sender genau diesen Song: Dann läuft nicht der vorige weiter, sondern der vorige Eintrag trägt den falschen Namen.
+        guard !Self.track(known, matches: event.title) else {
+            if recognized[event.time] == nil { store(known, for: event) }
+            return
+        }
         let engine = engine
         let events = snapshot.titleEvents
         guard let i = events.firstIndex(where: { $0.time == event.time }), i > 0 else { return }
