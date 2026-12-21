@@ -9,7 +9,9 @@ let package = Package(
         .library(name: "SmartRadioCore", targets: ["SmartRadioCore"]),
     ],
     targets: [
-        .target(name: "SmartRadioCore"),
+        // stb_vorbis (Public Domain/MIT): Vorbis-Decoder, den iOS nicht mitbringt. stb_vorbis.c wird über StbVorbis.c übersetzt.
+        .target(name: "CStbVorbis", exclude: ["stb_vorbis.c"]),
+        .target(name: "SmartRadioCore", dependencies: ["CStbVorbis"]),
         .executableTarget(name: "SmartRadioPlayer", dependencies: ["SmartRadioCore"]),
         .testTarget(name: "SmartRadioCoreTests", dependencies: ["SmartRadioCore"]),
     ]

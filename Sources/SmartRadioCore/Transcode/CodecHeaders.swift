@@ -19,6 +19,9 @@ struct CodecSetup: Equatable {
 enum OggCodec: Equatable {
     case opus, vorbis, flac(headers: Int)
 
+    /// „vorb“: erst in neueren SDKs benannt.
+    static let vorbisFormat = AudioFormatID(0x766F_7262)
+
     var name: String {
         switch self {
         case .opus: "Opus"
@@ -70,7 +73,7 @@ enum OggCodec: Equatable {
         case .vorbis:
             guard headers.count >= 3, b.count >= 16 else { return nil }
             var f = AudioStreamBasicDescription()
-            f.mFormatID = AudioFormatID(0x766F_7262)   // „vorb“: erst in neueren SDKs benannt
+            f.mFormatID = Self.vorbisFormat
             f.mChannelsPerFrame = UInt32(b[11])
             f.mSampleRate = Double(UInt32(b[12]) | UInt32(b[13]) << 8 | UInt32(b[14]) << 16 | UInt32(b[15]) << 24)
             // Xiph-Schnürung: Anzahl − 1, die Längen der ersten beiden, dann alle drei Köpfe.

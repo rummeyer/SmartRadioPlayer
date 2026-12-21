@@ -351,7 +351,7 @@ stream ─► ICY parser ─► audio frames ─► time-shift buffer ◄─ cur
 
 All in Swift, with no dependencies.
 
-- **`SmartRadioCore`** holds the stream clients (a continuous stream or HLS, behind one `RadioStream` interface), the MP3/AAC frame parser, the converter for Ogg and FLAC, the buffer, the detection and the outputs. **`SmartRadioPlayer`** is the SwiftUI app.
+- **`SmartRadioCore`** holds the stream clients (a continuous stream or HLS, behind one `RadioStream` interface), the MP3/AAC frame parser, the converter for Ogg and FLAC (with stb_vorbis for Vorbis, in `CStbVorbis`), the buffer, the detection and the outputs. **`SmartRadioPlayer`** is the SwiftUI app.
 - **Playback.** The cleaned-up MP3 or AAC frames go either to an `AVPlayer` through a small HTTP server on `127.0.0.1` (the default, so AirPlay works) or straight to macOS's decoder through an `AudioQueue`.
 - **Skipping and muting.** Skipping moves the cursor in the buffer. Muting swaps frames for silent ones of the same length, so playback never stops.
 - **Volume over AirPlay.** macOS ignores an app's player volume there, so the app lowers the gain stored in each MP3 frame instead, without decoding it. AAC has no such simple spot, so it is decoded, scaled and encoded again.
@@ -360,12 +360,12 @@ All in Swift, with no dependencies.
 ## Limits
 
 - **Unencrypted streams.** For a station with an `http://` address the app tries `https://` first and falls back to the plain connection, as some stations offer nothing else.
-- **MP3 and AAC**, HE-AAC (AAC+) included, as a continuous stream or via HLS (as many public broadcasters use it). Links to .m3u and .pls lists are followed. Encrypted or fMP4 HLS is not supported.
-- **Ogg and FLAC:** Opus, FLAC and Ogg FLAC everywhere, Ogg Vorbis on the Mac (iOS has no Vorbis decoder). The app decodes them with the system's decoders and encodes them again as AAC at 256 kbit/s as they arrive, so buffering, detection, Shazam and AirPlay work exactly as for AAC stations. Song titles come from the comments the station sends with each song. HLS streams often carry no song titles; Shazam fills in.
+- **MP3 and AAC**, HE-AAC (AAC+) included, as a continuous stream or via HLS (as many public broadcasters use it). Links to .m3u and .pls lists are followed. Encrypted or fMP4 HLS is not supported. HLS streams often carry no song titles; Shazam fills in.
+- **Ogg and FLAC:** Ogg Vorbis, Opus, FLAC and Ogg FLAC. The app decodes them as they arrive and encodes them again as AAC at 256 kbit/s, so buffering, detection, Shazam and AirPlay work exactly as for AAC stations. Song titles come from the comments the station sends with each song. Opus and FLAC use the system's decoders; Vorbis uses the public-domain [stb_vorbis](https://github.com/nothings/stb) by Sean Barrett (in `Sources/CStbVorbis`), because iOS has no Vorbis decoder.
 - **The buffer lives in memory.** Two hours at 192 kbit/s take about 170 MB, and *Maximum Buffer* in Settings halves that if you like. Switching stations or quitting starts a new buffer, unless *Buffer Multiple Stations* keeps the previous one going (see [Settings](#settings)).
 - **Detection isn't perfect.** An ad without any voice passes for music, a spoken passage inside a song may be taken for talk, and a station call of 3 seconds is usually heard.
 - **For your own listening.** Saving or passing on a station's program may be restricted by copyright and by the station's terms.
 
 ## License
 
-[PolyForm Strict 1.0.0](LICENSE): you may read the code and use the software for noncommercial purposes, but not change it, pass it on or sell it. Station names, logos and streams belong to their owners. This app is not made by, or affiliated with, any radio station, Shazam or Apple.
+[PolyForm Strict 1.0.0](LICENSE): you may read the code and use the software for noncommercial purposes, but not change it, pass it on or sell it. Station names, logos and streams belong to their owners. `Sources/CStbVorbis/stb_vorbis.c` is by Sean Barrett and in the public domain (or MIT, as you prefer). This app is not made by, or affiliated with, any radio station, Shazam or Apple.

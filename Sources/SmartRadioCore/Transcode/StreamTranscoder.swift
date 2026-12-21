@@ -18,7 +18,7 @@ final class StreamTranscoder {
     }
 
     private var container: Container
-    private var decoder: PacketDecoder?
+    private var decoder: AudioPacketDecoder?
     private var encoder: AACEncoder?
     /// Der Audiostrom im Ogg, dem gerade gefolgt wird, mit seinen Köpfen, solange sie noch nicht vollständig sind.
     private var serial: UInt32?
@@ -106,7 +106,7 @@ final class StreamTranscoder {
     /// Decoder und Encoder für dieses Format; bleibt es gleich, laufen die alten weiter (Songwechsel ohne Knacken).
     private func use(_ setup: CodecSetup) -> Bool {
         if decoder?.setup != setup {
-            guard let fresh = PacketDecoder(setup) else { return false }
+            guard let fresh = Self.decoder(for: setup) else { return false }
             decoder = fresh
         }
         if encoder?.inputRate != setup.sampleRate || encoder?.channels != setup.channels {
@@ -114,6 +114,11 @@ final class StreamTranscoder {
             encoder = fresh
         }
         return true
+    }
+
+    /// Vorbis immer mit stb_vorbis (iOS kann es nicht selbst), alles andere mit dem System.
+    private static func decoder(for setup: CodecSetup) -> AudioPacketDecoder? {
+        setup.format.mFormatID == OggCodec.vorbisFormat ? VorbisDecoder(setup) : PacketDecoder(setup)
     }
 
     private func decode(_ packet: Data) -> [Output] {

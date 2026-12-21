@@ -103,6 +103,34 @@ struct OggReader {
         return r
     }
 
+    /// Ein Paket als Ogg-Seiten (eine, außer es ist länger als 255 × 255 Bytes), für Decoder, die Seiten lesen.
+    static func pages(for packet: Data, serial: UInt32 = 1, sequence: inout UInt32, first: Bool) -> Data {
+        let bytes = [UInt8](packet)
+        let perPage = 255 * 255
+        var out = Data()
+        var start = 0
+        repeat {
+            let end = min(bytes.count, start + perPage)
+            let part = bytes[start ..< end]
+            var lacing = [UInt8](repeating: 255, count: part.count / 255)
+            // Ein Rest unter 255 schließt das Paket; geht es auf der nächsten Seite weiter, fehlt er hier.
+            if end == bytes.count { lacing.append(UInt8(part.count % 255)) }
+            var flags: UInt8 = 0
+            if start > 0 { flags |= 1 }
+            if first, start == 0 { flags |= 2 }
+            var page: [UInt8] = Array("OggS".utf8) + [0, flags] + [UInt8](repeating: 0, count: 8)
+            for shift in stride(from: 0, to: 32, by: 8) { page.append(UInt8(truncatingIfNeeded: serial >> UInt32(shift))) }
+            for shift in stride(from: 0, to: 32, by: 8) { page.append(UInt8(truncatingIfNeeded: sequence >> UInt32(shift))) }
+            page += [0, 0, 0, 0, UInt8(lacing.count)] + lacing + part
+            let crc = checksum(page)
+            for k in 0 ..< 4 { page[22 + k] = UInt8(truncatingIfNeeded: crc >> UInt32(8 * k)) }
+            out.append(contentsOf: page)
+            sequence &+= 1
+            start = end
+        } while start < bytes.count
+        return out
+    }
+
     static func checksumMatches(_ page: Data) -> Bool {
         var bytes = [UInt8](page)
         let stored = UInt32(bytes[22]) | UInt32(bytes[23]) << 8 | UInt32(bytes[24]) << 16 | UInt32(bytes[25]) << 24

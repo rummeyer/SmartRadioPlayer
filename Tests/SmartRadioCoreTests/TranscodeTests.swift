@@ -123,6 +123,33 @@ final class TranscodeTests: XCTestCase {
         XCTAssertEqual(transcoder.feed(video.data), [.unsupported("Ogg Theora (Video)")])
     }
 
+    func testPagesForADecoderReadBackAsThePacket() {
+        var sequence: UInt32 = 0
+        let small = Data((0 ..< 30).map { UInt8($0) })
+        let large = Data((0 ..< 70000).map { UInt8(truncatingIfNeeded: $0 * 7) })
+        let pages = OggReader.pages(for: small, sequence: &sequence, first: true)
+            + OggReader.pages(for: large, sequence: &sequence, first: false)
+        XCTAssertEqual(sequence, 3)   // das große Paket braucht zwei Seiten
+        var reader = OggReader()
+        let packets = reader.feed(pages)
+        XCTAssertEqual(packets?.map(\.data), [small, large])
+        XCTAssertEqual(packets?.map(\.isFirst), [true, false])
+    }
+
+    func testVorbisHeadersComeBackFromTheCookie() {
+        let headers = [Data(repeating: 1, count: 30), Data(repeating: 3, count: 300), Data(repeating: 5, count: 40)]
+        var cookie = Data([2, 30, 255, 45])
+        for header in headers { cookie += header }
+        XCTAssertEqual(VorbisDecoder.headers(in: cookie), headers)
+        XCTAssertNil(VorbisDecoder.headers(in: Data([2, 30])))
+        // Keine gültigen Vorbis-Köpfe: kein Decoder statt eines Absturzes.
+        var f = AudioStreamBasicDescription()
+        f.mFormatID = OggCodec.vorbisFormat
+        f.mSampleRate = 44100
+        f.mChannelsPerFrame = 2
+        XCTAssertNil(VorbisDecoder(CodecSetup(format: f, cookie: cookie)))
+    }
+
     func testSearchOffersOggAndFLAC() throws {
         func station(_ codec: String) throws -> RadioBrowserStation {
             try JSONDecoder().decode(RadioBrowserStation.self, from: Data("""

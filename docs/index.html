@@ -42,6 +42,7 @@
   .hero { text-align: center; padding: 56px 0 64px; }
   .hero .logo { width: 120px; height: 120px; filter: drop-shadow(0 8px 18px rgba(94,38,17,.25)); }
   .kicker { font: 12px var(--mono); letter-spacing: .32em; text-transform: uppercase; color: var(--soft); margin: 18px 0 8px; }
+  p, li, figcaption { text-wrap: pretty; }   /* kein einzelnes Wort allein in der letzten Zeile */
   h1 { text-wrap: balance; font-size: clamp(34px, 5.2vw, 56px); line-height: 1.08; letter-spacing: -.02em; margin: 6px auto 18px; max-width: 18ch; }
   .lead { font-size: clamp(17px, 2vw, 20px); color: #3d3631; max-width: 46rem; margin: 0 auto 30px; }
   .cta { display: flex; align-items: center; gap: 14px; justify-content: center; flex-wrap: wrap; }
@@ -331,7 +332,7 @@
           <h4><span lang="de">Sender</span><span lang="en">Stations</span></h4>
           <ul>
             <li><span lang="de">Suche im freien Verzeichnis radio-browser.info oder eigene Stream-Adresse</span><span lang="en">Search the open radio-browser.info directory, or add a stream address</span></li>
-            <li><span lang="de">MP3 und AAC, auch HE-AAC und HLS; Opus und FLAC, auf dem Mac auch Ogg Vorbis; Links auf .m3u und .pls</span><span lang="en">MP3 and AAC, HE-AAC and HLS too; Opus and FLAC, on the Mac Ogg Vorbis too; links to .m3u and .pls</span></li>
+            <li><span lang="de">MP3 und AAC, auch HE-AAC und HLS; Ogg (Vorbis, Opus) und FLAC; Links auf .m3u und .pls</span><span lang="en">MP3 and AAC, HE-AAC and HLS too; Ogg (Vorbis, Opus) and FLAC; links to .m3u and .pls</span></li>
             <li><span lang="de">Ordner und Favoriten wie auf dem iPhone-Homescreen</span><span lang="en">Folders and favorites as on the iPhone Home Screen</span></li>
             <li><span lang="de">Über iCloud auf Mac, iPhone und iPad abgeglichen</span><span lang="en">Synced through iCloud on Mac, iPhone and iPad</span></li>
           </ul>

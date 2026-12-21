@@ -13,7 +13,7 @@ private func floatFormat(rate: Double, channels: Int) -> AudioStreamBasicDescrip
                                 mBitsPerChannel: 32, mReserved: 0)
 }
 
-/// Macht aus Paketen von Opus, Vorbis oder FLAC PCM (Float, verschachtelt) – mit dem Decoder des Systems.
+/// Macht aus Paketen von Opus oder FLAC PCM (Float, verschachtelt) – mit dem Decoder des Systems.
 final class PacketDecoder {
     let setup: CodecSetup
     private let converter: AudioConverterRef
