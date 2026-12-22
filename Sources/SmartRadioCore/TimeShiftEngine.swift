@@ -77,9 +77,12 @@ public enum ShortPiece {
 
     /// Der erste solche Titel mit dem Ende seines Bereichs. Der erste Titel im Puffer bleibt immer
     /// (davor fehlt der Anfang), ebenso der jüngste (er läuft noch) und Werbetitel.
-    public static func first(in events: [TitleInfo]) -> (event: TitleInfo, end: Double)? {
+    /// Zeigt der Sender danach seinen Namen, kann der Titel gleich wiederkommen (`TimeShiftBuffer.resumeTitle`):
+    /// Bis `liveTime` so weit ist, bleibt er stehen.
+    public static func first(in events: [TitleInfo], liveTime: Double = .infinity) -> (event: TitleInfo, end: Double)? {
         for (i, event) in events.enumerated() where i > 0 && i + 1 < events.count && !event.isAd {
             let end = events[i + 1].time
+            if events[i + 1].isAd, liveTime - end <= TimeShiftEngine.interludeLimit { continue }
             if end - event.time < minimum { return (event, end) }
         }
         return nil

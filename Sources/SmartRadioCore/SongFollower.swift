@@ -49,8 +49,18 @@ public struct SongFollower: Sendable {
     private var misses = 0
     /// Der Song vor `current`.
     private var previous: Song?
+    /// Der Song vor der jüngsten Unterbrechung, nur für `gap(before:)`.
+    private var interruptedSong: Song?
 
     public init() {}
+
+    /// Der Sender meldet etwas anderes als einen Song: Danach zählt auch derselbe Song neu. Wo der letzte endete,
+    /// bleibt bekannt, sonst fiele die Lücke bis zum nächsten nicht auf.
+    public mutating func interrupted() {
+        let song = current ?? interruptedSong
+        self = SongFollower()
+        interruptedSong = song
+    }
 
     /// Ergebnis der Prüfung ab `window` (`nil`: nichts erkannt). Liefert den Song, wenn damit ein neuer feststeht.
     /// `trusted`: Der Treffer passt zum Sendertitel und braucht keine zweite Prüfung.
@@ -154,7 +164,7 @@ public struct SongFollower: Sendable {
     /// Der nächste Song beginnt nachweislich erst bei `start`, der vorige war aber schon vorher zu Ende:
     /// der Bereich dazwischen (Moderation, Werbung, Jingles). `nil`, wenn sie aneinander anschließen.
     public func gap(before start: Double, windowLength: Double) -> ClosedRange<Double>? {
-        guard let song = [current, previous].compactMap({ $0 }).first(where: { $0.start < start - 20 && $0.lastHeard < start }),
+        guard let song = [current, previous, interruptedSong].compactMap({ $0 }).first(where: { $0.start < start - 20 && $0.lastHeard < start }),
               song.hits >= 2, let end = song.computedEnd(windowLength: windowLength),
               Self.gapLength.contains(start - end) else { return nil }
         return end...start

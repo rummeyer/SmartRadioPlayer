@@ -1115,7 +1115,7 @@ final class RadioController: ObservableObject {
 
     /// Ein Songteil unter 5 s ist kein Song: Titel und Verlaufseintrag entfallen, der Bereich wird übersprungen.
     private func dropShortPieces() {
-        guard !isRecognizing, let (event, end) = ShortPiece.first(in: snapshot.titleEvents) else { return }
+        guard !isRecognizing, let (event, end) = ShortPiece.first(in: snapshot.titleEvents, liveTime: snapshot.liveTime) else { return }
         let name = recognized[event.time].map { "\($0.title) – \($0.artist ?? "?")" } ?? event.title
         guard engine.removeTitle(at: event.time) else { return }
         forget(event, track: nil)
@@ -1182,7 +1182,7 @@ final class RadioController: ObservableObject {
         nextProbe = started.addingTimeInterval(waiting ? 4 : SongFollower.shortInterval)
         let boundary = s.titleEvents.last { $0.isAd && $0.time <= window }?.time ?? 0
         // Nach einem Abschnitt ohne Musik zählt auch derselbe Song neu.
-        if let heard = follower.current?.lastHeard, heard < boundary { follower = SongFollower() }
+        if let heard = follower.current?.lastHeard, heard < boundary { follower.interrupted() }
         let earliest = max(s.oldestTime, boundary, follower.current?.lastHeard ?? 0)
         let engine = engine
         isRecognizing = true

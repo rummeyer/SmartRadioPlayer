@@ -479,6 +479,50 @@ final class DetectionTests: XCTestCase {
 }
 
 final class EngineTests: XCTestCase {
+    /// Die Lücke endet am nachgewiesenen Songanfang, auch wenn kurz danach noch ein Titelwechsel kommt.
+    func testGapEndsWhereTheSongStarts() {
+        let engine = TimeShiftEngine(profile: klassikRadio, mode: .skip)
+        let second = Int(1 / loudFrame().duration)
+        engine.addExactAdTitle("Klassik Radio Movie")
+        for (title, seconds) in [("A - Eins", 60), ("Klassik Radio Movie", 12), ("B - Zwei", 3), ("Klassik Radio Movie", 12)] {
+            engine.ingest(title: title)
+            engine.ingest(frames: Array(repeating: loudFrame(), count: seconds * second))
+        }
+        engine.addSpeechSegment(start: 54, end: 66)
+        engine.musicHeard(from: 66, to: 80)
+        XCTAssertEqual(engine.snapshot().segments.map { [$0.start, $0.end ?? -1] }, [[54, 66]])
+    }
+
+    /// Der Sender zeigt den neuen Titel 3 s lang, dann noch einmal seinen Namen, dann wieder den Titel:
+    /// Das kurze Stück ist der Anfang des Songs und kein Rest, der übersprungen gehört.
+    func testShortTitleBeforeTheStationsNameWaitsForItsReturn() {
+        let engine = TimeShiftEngine(profile: klassikRadio, mode: .skip)
+        let second = Int(1 / loudFrame().duration)
+        func play(_ title: String, _ seconds: Int) {
+            engine.ingest(title: title)
+            engine.ingest(frames: Array(repeating: loudFrame(), count: seconds * second))
+        }
+        func shortPiece() -> String? {
+            let s = engine.snapshot()
+            return ShortPiece.first(in: s.titleEvents, liveTime: s.liveTime)?.event.title
+        }
+        engine.addExactAdTitle("Klassik Radio Movie")
+        play("Rachel Portman - Passage of Time", 60)
+        play("Klassik Radio Movie - Filmzitat Zorro", 12)
+        play("Alexandre Desplat - Dino Lovers", 3)
+        play("Klassik Radio Movie - Filmzitat Zorro", 12)
+        XCTAssertNil(shortPiece())
+        play("Alexandre Desplat - Dino Lovers", 60)
+        XCTAssertNil(shortPiece())
+        XCTAssertEqual(engine.snapshot().titleEvents.filter { !$0.isAd }.count, 2)
+
+        // Kommt der Titel nicht wieder, war es wirklich nur ein Rest.
+        play("Klassik Radio Movie - Nachrichten", 10)
+        play("John Barry - Zulu", 3)
+        play("Klassik Radio Movie - Nachrichten", 40)
+        XCTAssertEqual(shortPiece(), "John Barry - Zulu")
+    }
+
     /// Der Sender blendet mitten im Song kurz seinen Namen ein und dann wieder denselben Titel: Das ist kein neuer Song.
     func testStationNameFlashedDuringASongDoesNotRepeatIt() {
         let engine = TimeShiftEngine(profile: klassikRadio, mode: .skip)
@@ -732,6 +776,24 @@ final class EngineTests: XCTestCase {
         // Schließt der Song an, gibt es keine Lücke; ohne verlässliche Verspätung gilt das Songende.
         XCTAssertNil(f.gap(before: 924, windowLength: 10))
         XCTAssertEqual(try XCTUnwrap(f.startOfUnknownSong(announced: 981.7, after: known, delay: nil, windowLength: 10)), 921, accuracy: 0.1)
+    }
+
+    /// Zwischen zwei Songs zeigt der Sender seinen Namen: Der neue wird für sich geprüft, das Ende des vorigen
+    /// bleibt aber bekannt. Zeiten aus einem Protokoll: 10 s Filmzitat zwischen „Passage of Time“ und „Dino Lovers“.
+    func testGapIsFoundAcrossTheStationsName() throws {
+        var f = SongFollower()
+        for w in stride(from: 2145.0, through: 2265, by: 30) {
+            _ = f.add(match("Passage of Time", w - 2135.1, duration: 152.1), window: w)
+        }
+        f.interrupted()
+        XCTAssertNil(f.current)
+        _ = f.add(nil, window: 2292)
+        XCTAssertNotNil(f.add(match("Dino Lovers", 3, duration: 179.3), window: 2300, trusted: true))
+        let gap = try XCTUnwrap(f.gap(before: 2297.1, windowLength: 10))
+        XCTAssertEqual(gap.lowerBound, 2285.2, accuracy: 0.1)
+        XCTAssertEqual(gap.upperBound, 2297.1)
+        XCTAssertNil(f.startAfterPrevious(windowLength: 10))                    // dort lief ja keine Musik
+        f.interrupted()
     }
 
     func testUnknownSongStartsWhereThePreviousOneEnded() {
