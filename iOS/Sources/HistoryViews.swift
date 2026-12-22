@@ -251,7 +251,7 @@ struct SettingsView: View {
                     }
                     SettingPicker("Sicherheitsabstand am Songanfang", "scissors", selection: $radio.cutMargin.songStart) { CutMarginOptions() }
                     SettingPicker("Sicherheitsabstand am Songende", "scissors", selection: $radio.cutMargin.songEnd) { CutMarginOptions() }
-                    Text("Schneidet um Werbung und Moderation etwas mehr weg. Läuft über dem Anfang der Songs noch ein Jingle, hilft dort ein größerer Wert.")
+                    Text("Schneidet um Werbung und Moderation etwas mehr weg.")
                         .font(.caption).foregroundStyle(.secondary)
                     Button { radio.restartWithDelay(); dismiss() } label: { SettingLabel("Neu mit Vorlauf starten", "gobackward") }
                         .disabled(!radio.canRestartWithDelay)
@@ -279,7 +279,7 @@ struct SettingsView: View {
                     Toggle(isOn: $clearHistoryOnLaunch) { SettingLabel("Verlauf beim Start leeren", "clock.badge.xmark") }
                 }
                 Section {
-                    Text("Pausiert hört die App im Hintergrund nach wenigen Sekunden auf zu puffern. Auf dem iPhone reicht der Puffer bis zu einer Stunde zurück.")
+                    Text("Pausiert puffert die App im Hintergrund nicht weiter.")
                         .font(.caption).foregroundStyle(.secondary)
                 }
                 Section {

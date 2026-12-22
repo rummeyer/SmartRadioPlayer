@@ -89,8 +89,8 @@
 "1 Stunde" = "1 hour";
 "1,5 Stunden" = "1.5 hours";
 "2 Stunden" = "2 hours";
-"Der Puffer liegt im Arbeitsspeicher: 2 Stunden brauchen bei 192 kbit/s rund 170 MB. Die Hälfte reicht zurück, die Hälfte voraus." = "The buffer lives in memory: 2 hours take about 170 MB at 192 kbit/s. Half reaches back, half ahead.";
-"So lange puffert die App, bevor ein Sender losspielt: beim Start und nach einem Senderwechsel. Mehr Puffer heißt mehr Werbung überspringen. Von Hand kannst du schon nach 30 s starten." = "How long the app buffers before a station starts playing: on launch and after switching stations. More buffer means more ads skipped. You can start by hand after 30 s.";
+"2 Stunden brauchen rund 170 MB Speicher." = "2 hours take about 170 MB of memory.";
+"Mehr Puffer überspringt mehr Werbung. Abspielen geht schon nach 30 s." = "More buffer skips more ads. You can press play after 30 s.";
 "%lld min" = "%lld min";
 "Neu mit Vorlauf starten" = "Restart with Head Start";
 "Shazam-Erkennung" = "Shazam Recognition";
@@ -217,7 +217,7 @@
 "Stream-URL" = "Stream URL";
 "Songs öffnen in" = "Open Songs in";
 "Letzten Sender beim Start abspielen" = "Play last station on launch";
-"Pausiert hört die App im Hintergrund nach wenigen Sekunden auf zu puffern. Auf dem iPhone reicht der Puffer bis zu einer Stunde zurück." = "When paused in the background, the app stops buffering after a few seconds. On iPhone the buffer reaches back up to one hour.";
+"Pausiert puffert die App im Hintergrund nicht weiter." = "While paused, the app stops buffering in the background.";
 "Fertig" = "Done";
 "Laufzeit des Songs" = "Song Time";
 "Puffern anhalten" = "Stop Buffering";
@@ -226,7 +226,7 @@
 "Puffert … %@ von %@" = "Buffering… %@ of %@";
 "Sicherheitsabstand am Songanfang" = "Safety Margin at Song Start";
 "Sicherheitsabstand am Songende" = "Safety Margin at Song End";
-"Schneidet um Werbung und Moderation etwas mehr weg. Läuft über dem Anfang der Songs noch ein Jingle, hilft dort ein größerer Wert." = "Cuts a little more around ads and talk. If a jingle still plays over the start of songs, a larger value there helps.";
+"Schneidet um Werbung und Moderation etwas mehr weg." = "Cuts a little more around ads and talk.";
 "Noch keine Sender" = "No Stations Yet";
 "Suche Sender im freien Verzeichnis radio-browser.info oder füge eine Stream-URL von Hand hinzu." = "Search the open directory radio-browser.info or add a stream URL by hand.";
 "Alle" = "All";

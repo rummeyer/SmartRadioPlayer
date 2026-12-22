@@ -123,14 +123,14 @@ struct MaxBufferOptions: View {
 
 struct MaxBufferHint: View {
     var body: some View {
-        Text("Der Puffer liegt im Arbeitsspeicher: 2 Stunden brauchen bei 192 kbit/s rund 170 MB. Die Hälfte reicht zurück, die Hälfte voraus.")
+        Text("2 Stunden brauchen rund 170 MB Speicher.")
             .font(.caption).foregroundStyle(.secondary)
     }
 }
 
 struct InitialBufferHint: View {
     var body: some View {
-        Text("So lange puffert die App, bevor ein Sender losspielt: beim Start und nach einem Senderwechsel. Mehr Puffer heißt mehr Werbung überspringen. Von Hand kannst du schon nach 30 s starten.")
+        Text("Mehr Puffer überspringt mehr Werbung. Abspielen geht schon nach 30 s.")
             .font(.caption).foregroundStyle(.secondary)
     }
 }

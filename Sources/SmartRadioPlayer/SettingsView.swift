@@ -183,7 +183,7 @@ private struct SkipSettings: View {
                 } label: {
                     Label("Sicherheitsabstand am Songende", systemImage: "scissors")
                 }
-                Text("Schneidet um Werbung und Moderation etwas mehr weg. Läuft über dem Anfang der Songs noch ein Jingle, hilft dort ein größerer Wert.")
+                Text("Schneidet um Werbung und Moderation etwas mehr weg.")
                     .font(.caption).foregroundStyle(.secondary)
             }
 

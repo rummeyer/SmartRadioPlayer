@@ -278,6 +278,13 @@ private struct HistoryRow: View {
                 Text(item.subtitle).font(.system(size: pt(11))).foregroundStyle(.secondary).lineLimit(1)
             }
             Spacer()
+            VStack(alignment: .trailing, spacing: 2) {
+                Text(item.date.formatted(date: .omitted, time: .shortened))
+                Text(item.stationName)
+            }
+            .font(.system(size: pt(10)))
+            .foregroundStyle(.secondary)
+            // Ab hier feste Breiten, damit Shazam-Zeichen, Länge und Link in allen Zeilen bündig stehen.
             Group {
                 if item.track != nil && !RadioController.isDemo {
                     Image(systemName: "shazam.logo.fill")
@@ -286,14 +293,7 @@ private struct HistoryRow: View {
                 }
             }
             .frame(width: pt(18))
-            VStack(alignment: .trailing, spacing: 2) {
-                Text(item.date.formatted(date: .omitted, time: .shortened))
-                Text(item.stationName)
-            }
-            .font(.system(size: pt(10)))
-            .foregroundStyle(.secondary)
             DurationLabel(seconds: item.duration, running: item.duration == nil && current)
-            // Feste Breite, damit Uhrzeit und Länge in allen Zeilen bündig stehen.
             Group {
                 if let link = item.track.flatMap(songLink.link) {
                     Link(destination: link.url) { Image(systemName: "arrow.up.right.square") }
