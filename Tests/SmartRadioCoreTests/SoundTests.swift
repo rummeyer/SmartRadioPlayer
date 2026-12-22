@@ -61,6 +61,16 @@ final class SoundTests: XCTestCase {
                 XCTAssertEqual(section.range.lowerBound, 100, accuracy: 0.1)
                 XCTAssertTrue(section.isCertain, voice)
             }
+            let shifted = SpeechDetector().shifted(frames: frames, startTime: 100)
+            XCTAssertEqual(shifted.count, 3)
+            for (i, track) in shifted.enumerated() {
+                XCTAssertGreaterThanOrEqual(track.count, 2, voice)
+                for (j, window) in track.enumerated() {
+                    XCTAssertEqual(window.start, 100 + 0.75 * Double(i + 1) + 3 * Double(j), accuracy: 0.1)
+                }
+                XCTAssertTrue(SpeechDetector.isTalk(track), voice)
+            }
+            XCTAssertEqual(SpeechDetector(appleIsBlocked: true).shifted(frames: frames, startTime: 100), [])
         }
     }
 

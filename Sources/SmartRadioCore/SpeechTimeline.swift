@@ -12,6 +12,10 @@ public struct SpeechTimeline: Sendable {
     /// Bis hierhin ist der Puffer analysiert.
     public private(set) var analyzedUntil = 0.0
     public private(set) var windows: [SpeechDetector.Window] = []
+    /// Die Fenster der versetzten Raster, siehe `SpeechDetector.shifted`.
+    private var shifted: [[SpeechDetector.Window]] = [[], [], []]
+    /// Kurze Ansagen, die nur dort auffielen und schon gemeldet sind.
+    private var extras: [ClosedRange<Double>] = []
     private var signals: [TrafficSignal] = []
     private var committedUntil = 0.0
     /// Als noch laufend gemeldete Sprache.
@@ -23,7 +27,8 @@ public struct SpeechTimeline: Sendable {
     public init() {}
 
     /// Nimmt die Fenster und Signale eines neuen Stücks auf, das bis `end` reicht.
-    public mutating func add(_ new: [SpeechDetector.Window], signals found: [TrafficSignal], until end: Double) -> [Section] {
+    public mutating func add(_ new: [SpeechDetector.Window], shifted more: [[SpeechDetector.Window]] = [], signals found: [TrafficSignal],
+                             until end: Double) -> [Section] {
         // Der Rest hinter dem letzten ganzen Fenster kommt mit dem nächsten Stück noch einmal.
         let until = new.last.map { min($0.end, end) } ?? end
         analyzedUntil = until
@@ -50,10 +55,33 @@ public struct SpeechTimeline: Sendable {
         if let pending { sections.append(section(pending, isOngoing: true)) }
         ongoing = pending
 
+        for (i, track) in more.enumerated() {
+            // Die Stücke überlappen sich.
+            let last = shifted[i].last?.end ?? -.infinity
+            shifted[i] += track.filter { $0.start >= last - 0.1 }
+        }
+        sections += additional(besides: runs, openSince: openSince)
+
         let keepFrom = min(openSince ?? until, until - Self.memory)
         windows.removeAll { $0.end < keepFrom }
+        for i in shifted.indices { shifted[i].removeAll { $0.end < keepFrom } }
+        extras.removeAll { $0.upperBound < keepFrom }
         signals.removeAll { $0.range.upperBound < keepFrom }
         return sections
+    }
+
+    /// Sprache, die nur in einem versetzten Raster auffällt. Wo das normale schon welche hat, gilt dessen Grenze;
+    /// wo sie dort noch läuft (`openSince`), entscheidet sich das erst später. Ältere Stellen bleiben außen vor: Von ihnen
+    /// ist vielleicht nur noch das Ende da, und das Ende einer gerappten Stelle kann allein nach Sprache klingen.
+    private mutating func additional(besides runs: [ClosedRange<Double>], openSince: Double?) -> [Section] {
+        shifted.flatMap { track in
+            SpeechDetector.speechRuns(track).runs.compactMap { run -> Section? in
+                guard run.upperBound > analyzedUntil - Self.memory * 2 / 3, run.upperBound <= openSince ?? .infinity,
+                      !(runs + extras).contains(where: { $0.overlaps(run) }) else { return nil }
+                extras.append(run)
+                return Section(range: run, isCertain: SpeechDetector.isCertain(track, in: run))
+            }
+        }
     }
 
     /// Was davon noch nicht gemeldet ist: Ein spät gefundenes Signal kann fertige Sprache mit neuer verbinden.

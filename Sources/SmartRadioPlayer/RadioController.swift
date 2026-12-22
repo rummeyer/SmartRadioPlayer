@@ -1897,20 +1897,21 @@ final class RadioController: ObservableObject {
         let to = min(s.liveTime, from + 60)
         let frames = engine.audio(from: from, to: to)
         guard !frames.isEmpty else { return }
-        let signalsFrom = max(s.oldestTime, from - TrafficSignal.overlap)
-        let signalFrames = engine.audio(from: signalsFrom, to: to)
+        let earlier = max(s.oldestTime, from - max(TrafficSignal.overlap, SpeechDetector.windowDuration))
+        let overlapping = engine.audio(from: earlier, to: to)
         speechBusy = true
         let detector = speechDetector
         let engine = engine
         let run = analysisRun
         Task.detached(priority: .utility) { [weak self] in
             let analysis = try? detector.analyze(frames: frames, startTime: from)
-            let signals = (try? TrafficSignal.find(in: signalFrames, startTime: signalsFrom)) ?? []
+            let shifted = detector.shifted(frames: overlapping, startTime: earlier)
+            let signals = (try? TrafficSignal.find(in: overlapping, startTime: earlier)) ?? []
             await MainActor.run {
                 guard let self, self.analysisRun == run else { return }
                 self.speechBusy = false
                 if let analysis { self.logSpeech(analysis, at: from) }
-                for section in self.speech.add(analysis?.windows ?? [], signals: signals, until: to) {
+                for section in self.speech.add(analysis?.windows ?? [], shifted: shifted, signals: signals, until: to) {
                     engine.addSpeechSegment(start: section.range.lowerBound, end: section.range.upperBound,
                                             ongoing: section.isOngoing, certain: section.isCertain)
                 }

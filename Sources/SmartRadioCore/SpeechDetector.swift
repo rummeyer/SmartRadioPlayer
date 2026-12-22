@@ -90,6 +90,20 @@ public final class SpeechDetector: @unchecked Sendable {
         return Analysis(windows: windows, usedOwnNet: false, disagreements: Self.disagreements(apple: windows, own: own))
     }
 
+    /// Um so viel versetzt wird noch einmal geprüft, siehe `shifted`.
+    static let shift = windowDuration / 4
+
+    /// Dasselbe Audio in drei versetzten Rastern: Verteilt sich eine kurze Ansage ungünstig auf zwei Fenster, klingt
+    /// keines davon klar nach Sprache (gemessen: im festen Raster fehlte ein Drittel der Ansagen, die sonst zählen).
+    /// Damit an den Grenzen nichts fehlt, beginnen die Frames ein Fenster vor dem neuen Stück.
+    /// Nur mit Apples Erkennung: Das eigene Netz hielt dabei auch einmal Gesang für eine Ansage.
+    public func shifted(frames: [AudioFrame], startTime: Double) -> [[Window]] {
+        guard !frames.isEmpty, !appleIsBlocked,
+              let windows = try? classifyWithApple(frames: frames, startTime: startTime, step: Self.shift) else { return [] }
+        // Jedes vierte Fenster liegt im normalen Raster.
+        return (1..<4).map { track in windows.enumerated().filter { $0.offset % 4 == track }.map(\.element) }
+    }
+
     /// Einzelne Fenster sind oft Grenzfälle, erst zwei hintereinander sind einen Eintrag wert.
     static func disagreements(apple: [Window], own: [Window]) -> [String] {
         var groups: [[(apple: Window, own: Window)]] = [], previous = false
@@ -129,12 +143,12 @@ public final class SpeechDetector: @unchecked Sendable {
         }
     }
 
-    private func classifyWithApple(frames: [AudioFrame], startTime: Double) throws -> [Window] {
+    private func classifyWithApple(frames: [AudioFrame], startTime: Double, step: Double = windowDuration) throws -> [Window] {
         try frames.withTemporaryFile { url in
             let analyzer = try SNAudioFileAnalyzer(url: url)
             let request = try SNClassifySoundRequest(classifierIdentifier: .version1)
             request.windowDuration = CMTime(seconds: Self.windowDuration, preferredTimescale: 1000)
-            request.overlapFactor = 0
+            request.overlapFactor = 1 - step / Self.windowDuration
             let collector = Collector(offset: startTime)
             try analyzer.add(request, withObserver: collector)
             analyzer.analyze()

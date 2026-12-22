@@ -368,6 +368,66 @@ final class DetectionTests: XCTestCase {
         XCTAssertEqual(timeline.analyzedUntil, 20)
     }
 
+    /// Fenster in den drei versetzten Rastern, je Raster mit eigenen Werten für Sprache.
+    private func shifted(_ speech: [[Double]], from start: Double = 0, vocals: Double = 0) -> [[SpeechDetector.Window]] {
+        speech.enumerated().map { track, values in
+            values.enumerated().map {
+                SpeechDetector.Window(start: start + Double(track + 1) * 0.75 + Double($0.offset) * 3, duration: 3,
+                                      speech: $0.element, music: 0.7, vocals: vocals)
+            }
+        }
+    }
+
+    /// Eine kurze Ansage liegt so, dass sie im normalen Raster kein Fenster füllt: Sie zählt trotzdem, aber nur einmal.
+    func testShortTalkIsFoundInAShiftedGrid() {
+        var timeline = SpeechTimeline()
+        let quiet = [0.1, 0.1, 0.1, 0.1, 0.1, 0.1]
+        let more = shifted([quiet, [0.1, 0.8, 0.85, 0.1, 0.1, 0.1], [0.1, 0.8, 0.8, 0.1, 0.1, 0.1]])
+        XCTAssertEqual(timeline.add(pieces([0.1, 0.4, 0.8, 0.3, 0.1, 0.1]), shifted: more, signals: [], until: 18),
+                       [.init(range: 4.5...10.5, isCertain: true)])
+        // Das nächste Stück bringt das letzte Fenster noch einmal mit.
+        for start in stride(from: 18.0, to: 400, by: 18) {
+            XCTAssertEqual(timeline.add(pieces(quiet, from: start), shifted: shifted([quiet, quiet, quiet].map { $0 + [0.1] }, from: start - 3),
+                                        signals: [], until: start + 18), [])
+        }
+    }
+
+    /// Eine Ansage über die Grenze zweier Stücke hinweg.
+    func testShortTalkInAShiftedGridCrossesPieces() {
+        var timeline = SpeechTimeline()
+        XCTAssertEqual(timeline.add(pieces([0.1, 0.1, 0.4]), shifted: shifted([[0.1, 0.1], [0.1, 0.1], [0.1, 0.8]]), signals: [], until: 9), [])
+        XCTAssertEqual(timeline.add(pieces([0.4, 0.1, 0.1], from: 9), shifted: shifted([[0.1, 0.1, 0.1], [0.1, 0.1, 0.1], [0.8, 0.1, 0.1]], from: 6),
+                                    signals: [], until: 18), [.init(range: 5.25...11.25, isCertain: true)])
+        XCTAssertEqual(timeline.add(pieces([0.1, 0.1, 0.1], from: 18), shifted: shifted([[0.1, 0.1, 0.1], [0.1, 0.1, 0.1], [0.1, 0.1, 0.1]], from: 15),
+                                    signals: [], until: 27), [])
+    }
+
+    /// Wo das normale Raster Sprache kennt oder sie dort noch läuft, melden die versetzten nichts dazu.
+    func testShiftedGridsLeaveKnownTalkAlone() {
+        var timeline = SpeechTimeline()
+        let talk = [0.1, 0.9, 0.9, 0.9, 0.9, 0.1, 0.1]
+        XCTAssertEqual(timeline.add(pieces(talk), shifted: shifted([talk, talk, talk]), signals: [], until: 21), [.init(range: 3...15, isCertain: true)])
+        // Im normalen Raster noch offen, im versetzten schon zu Ende.
+        timeline = SpeechTimeline()
+        let ended = [0.9, 0.9, 0.1, 0.1]
+        XCTAssertEqual(timeline.add(pieces([0.1, 0.9, 0.9, 0.1, 0.9]), shifted: shifted([ended, ended, ended]), signals: [], until: 15)
+            .map(\.range), [3...15])
+    }
+
+    /// Rap bleibt Musik, auch wenn von einer langen Stelle nur noch das Ende da ist.
+    func testShiftedGridsKeepRap() {
+        var timeline = SpeechTimeline()
+        let rap = [Double](repeating: 0.7, count: 20), quiet = [Double](repeating: 0.1, count: 20)
+        let more = shifted([rap, rap, rap], vocals: 0.65).map { track in
+            Array(track.dropLast(3)) + track.suffix(3).map { SpeechDetector.Window(start: $0.start, duration: 3, speech: 0.8, music: 0.7) }
+        }
+        XCTAssertEqual(timeline.add(pieces(quiet), shifted: more, signals: [], until: 60), [])
+        for start in stride(from: 60.0, to: 600, by: 9) {
+            XCTAssertEqual(timeline.add(pieces([0.1, 0.1, 0.1], from: start), shifted: shifted([[0.1, 0.1, 0.1], [0.1, 0.1, 0.1], [0.1, 0.1, 0.1]], from: start),
+                                        signals: [], until: start + 9), [])
+        }
+    }
+
     /// Als laufend gemeldet, dann doch Rap: wird abgeschlossen, bleibt also nicht stumm.
     func testRunningTalkThatTurnsOutToBeRapIsClosed() {
         var timeline = SpeechTimeline()
