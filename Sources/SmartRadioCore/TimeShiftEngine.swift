@@ -166,19 +166,18 @@ public final class TimeShiftEngine: @unchecked Sendable {
     private var jumps = 0
     private var pendingEvents: [LoggedEvent] = []
 
-    /// `maxBuffer`: So viele Sekunden hält der Puffer insgesamt höchstens, die Hälfte davon hinter der Wiedergabe.
+    /// `maxBuffer`: So viele Sekunden hält der Puffer höchstens.
     public init(profile: StationProfile, mode: SkipMode = .skip, maxBuffer: TimeInterval = .infinity) {
         self.profile = profile
         self.modeValue = mode
-        buffer = TimeShiftBuffer(capacity: min(profile.bufferCapacity, maxBuffer / 2))
+        buffer = TimeShiftBuffer(capacity: min(profile.bufferCapacity, maxBuffer))
         tracker = AdSegmentTracker(profile: profile)
     }
 
     /// Wirkt sofort. Liegt die Wiedergabe weiter zurück, als der kleinere Puffer reicht, rückt sie an dessen Anfang.
     public func setMaxBuffer(_ seconds: TimeInterval) {
         lock.withLock {
-            buffer.anchor = cursor.flatMap { buffer.time(at: $0) }
-            buffer.setCapacity(min(profile.bufferCapacity, seconds / 2))
+            buffer.setCapacity(min(profile.bufferCapacity, seconds))
             tracker.prune(before: buffer.oldestTime)
             if let c = cursor, c < buffer.baseIndex { cursor = buffer.baseIndex }
         }
@@ -217,8 +216,6 @@ public final class TimeShiftEngine: @unchecked Sendable {
     public func ingest(frames: [AudioFrame]) {
         guard !frames.isEmpty else { return }
         lock.withLock {
-            // Zurück bleibt so viel erhalten wie nach vorn möglich: Bezugspunkt ist die Wiedergabeposition.
-            buffer.anchor = cursor.flatMap { buffer.time(at: $0) }
             for frame in frames { buffer.append(frame) }
             tracker.prune(before: buffer.oldestTime)
             if let c = cursor, c < buffer.baseIndex { cursor = buffer.baseIndex }
@@ -496,7 +493,7 @@ public final class TimeShiftEngine: @unchecked Sendable {
             var s = EngineSnapshot()
             s.liveTime = buffer.liveTime
             s.oldestTime = buffer.oldestTime
-            s.capacity = buffer.maxSpan
+            s.capacity = buffer.capacity
             if let c = cursor {
                 let t = buffer.time(at: c) ?? buffer.liveTime
                 s.playTime = t

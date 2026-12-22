@@ -796,6 +796,24 @@ final class EngineTests: XCTestCase {
         f.interrupted()
     }
 
+    /// Aus einem Protokoll: Filmzitat vor einer Suite. Deren Anfang kennt Shazam nicht, der Sender meldet sie bei 6531,8
+    /// und liegt stets 5,9 s zu spät.
+    func testGapEndsAtTheAnnouncedSongWhenItsStartIsUnknown() throws {
+        var f = SongFollower()
+        for w in stride(from: 6385.0, through: 6505, by: 30) {
+            _ = f.add(match("Meeting Ruth", w - 6374.6, duration: 142.2), window: w)
+        }
+        f.interrupted()
+        XCTAssertNil(f.gap(announced: 6531.8, delay: 5.9, windowLength: 10))    // noch kein neuer Song
+        _ = f.add(nil, window: 6533)
+        XCTAssertNotNil(f.add(match("I'm Not a Hero", 95, duration: 394), window: 6546, trusted: true))
+        let gap = try XCTUnwrap(f.gap(announced: 6531.8, delay: 5.9, windowLength: 10))
+        XCTAssertEqual(gap.lowerBound, 6514.8, accuracy: 0.1)
+        XCTAssertEqual(gap.upperBound, 6525.9, accuracy: 0.1)
+        // Schließt der gemeldete Song an, ist da keine Lücke.
+        XCTAssertNil(f.gap(announced: 6522, delay: 5.9, windowLength: 10))
+    }
+
     func testUnknownSongStartsWhereThePreviousOneEnded() {
         var f = SongFollower()
         for w in stride(from: 60.0, through: 100, by: 10) { _ = f.add(match("A", w + 91), window: w) }
@@ -1123,21 +1141,23 @@ final class EngineTests: XCTestCase {
         XCTAssertEqual(frames.filter { $0.data[10] == 0 }.count, 400)
     }
 
-    /// Hinter der Wiedergabeposition bleibt so viel erhalten wie die Kapazität (= möglicher Vorlauf).
-    func testBufferKeepsHistoryBehindPlayhead() {
+    /// Es bleibt immer die ganze Länge erhalten, egal wo gehört wird; nur das Älteste fällt weg.
+    func testBufferKeepsItsFullLengthWhereverYouListen() {
         var p = klassikRadio
-        p.bufferCapacity = 20                               // 20 s zurück, höchstens 40 s insgesamt
+        p.bufferCapacity = 40
         let engine = TimeShiftEngine(profile: p, mode: .off)
         let d = 1152.0 / 44100
         let second = Int((1 / d).rounded(.up))
         engine.ingest(frames: Array(repeating: loudFrame(), count: 15 * second))
-        engine.startPlayback(delay: 10)                     // Position ≈ 5 s
+        engine.startPlayback(delay: 10)
         engine.ingest(frames: Array(repeating: loudFrame(), count: 20 * second))
+        engine.goLive()                                     // bis Live vorgesprungen: Das Alte bleibt trotzdem
+        engine.ingest(frames: Array(repeating: loudFrame(), count: second))
         var s = engine.snapshot()
-        XCTAssertLessThan(s.oldestTime, 1)                  // früher wäre bis Live − 20 s gekürzt worden
+        XCTAssertEqual(s.oldestTime, 0)
         engine.ingest(frames: Array(repeating: loudFrame(), count: 20 * second))
         s = engine.snapshot()
-        XCTAssertEqual(s.liveTime - s.oldestTime, 40, accuracy: 8)   // Obergrenze: doppelte Kapazität
+        XCTAssertEqual(s.liveTime - s.oldestTime, 40, accuracy: 8)
         XCTAssertEqual(s.capacity, 40)
     }
 
@@ -1174,13 +1194,14 @@ final class EngineTests: XCTestCase {
     func testStationProfileDecodesWithMissingFields() throws {
         let json = #"[{"id":"x","name":"X","streamURL":"https://example.com/s"}]"#
         let p = try JSONDecoder().decode([StationProfile].self, from: Data(json.utf8))
-        XCTAssertEqual(p[0].bufferCapacity, 3600)
-        // Der frühere Standard wird ersetzt, eine selbst gesetzte Größe bleibt.
+        XCTAssertEqual(p[0].bufferCapacity, 7200)
+        // Frühere Standards werden ersetzt, eine selbst gesetzte Größe bleibt.
         func capacity(_ value: Int) throws -> Double {
             let json = #"{"id":"x","name":"X","streamURL":"https://example.com/s","bufferCapacity":\#(value)}"#
             return try JSONDecoder().decode(StationProfile.self, from: Data(json.utf8)).bufferCapacity
         }
-        XCTAssertEqual(try capacity(7500), 3600)
+        XCTAssertEqual(try capacity(7500), 7200)
+        XCTAssertEqual(try capacity(3600), 7200)
         XCTAssertEqual(try capacity(5400), 5400)
     }
 

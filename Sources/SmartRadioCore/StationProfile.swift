@@ -12,12 +12,12 @@ public struct StationProfile: Codable, Equatable, Identifiable, Sendable {
     public var folder: String?
     /// Als Favorit markiert (Stern).
     public var isFavorite: Bool
-    /// Puffergröße in Sekunden (Standard 1 h, zusammen mit dem Vorlauf höchstens 2 h: ≈ 170 MB RAM bei 192 kbit/s).
+    /// Puffergröße in Sekunden (Standard 2 h: ≈ 170 MB RAM bei 192 kbit/s).
     public var bufferCapacity: Double
     /// Gelernt: wie viele Sekunden nach dem Songanfang der Sender seine Titel meldet (jüngste Messungen zuletzt).
     public var titleDelays: [Double]?
 
-    public static let standardCapacity = 3600.0
+    public static let standardCapacity = 7200.0
 
     enum CodingKeys: String, CodingKey {
         case id, name, streamURL, artworkURL, folder, isFavorite, bufferCapacity, titleDelays
@@ -43,9 +43,9 @@ public struct StationProfile: Codable, Equatable, Identifiable, Sendable {
         artworkURL = try c.decodeIfPresent(URL.self, forKey: .artworkURL)
         folder = try c.decodeIfPresent(String.self, forKey: .folder)
         isFavorite = try c.decodeIfPresent(Bool.self, forKey: .isFavorite) ?? false
-        // 7500 war bis 1.2.13 der Standard und steht in jedem gespeicherten Sender.
+        // 7500 war bis 1.2.13 der Standard, 3600 (je Richtung) bis 1.2.71; beide stehen in gespeicherten Sendern.
         let capacity = try c.decodeIfPresent(Double.self, forKey: .bufferCapacity)
-        bufferCapacity = capacity == 7500 ? Self.standardCapacity : capacity ?? Self.standardCapacity
+        bufferCapacity = capacity.flatMap { [7500, 3600].contains($0) ? nil : $0 } ?? Self.standardCapacity
         titleDelays = try c.decodeIfPresent([Double].self, forKey: .titleDelays)
     }
 }

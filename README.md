@@ -45,7 +45,7 @@
 
 ## Why
 
-A radio has no fast-forward. A stream does, once something keeps buffering it. Smart Radio Player buffers the station from the moment it starts and plays it back from that buffer. It knows where the ads, jingles, station slogans, news and talk are. If the end of such a section has already been buffered, it jumps there; if not, it stays quiet until the music is back. It works with MP3 and AAC streams.
+A radio has no fast-forward. A stream does, once something keeps buffering it. Smart Radio Player buffers the station from the moment it starts and plays it back from that buffer. It knows where the ads, jingles, station slogans, news and talk are. If the end of such a section has already been buffered, it jumps there; if not, it stays quiet until the music is back. It works with MP3, AAC, Ogg and FLAC streams, HLS included.
 
 ## Download
 
@@ -172,7 +172,7 @@ Closing the window only hides it: buffering goes on. The radio icon in the menu 
 </p>
 
 - **Appearance**: light, dark or automatic; English or German, as the Mac is set or for this app alone.
-- **Behavior**: hide the Dock icon; play the last station on launch. If something was playing when you quit, it plays again on the next launch anyway. **Buffer on Launch** (30 seconds to 30 minutes, normally 30 seconds) is how long the app buffers before a station starts: the last station on launch, also when you click it yourself, and every station you switch to. The player shows *Buffering… 3:20 of 15:00* meanwhile, and you can press the play button after 30 seconds to start sooner. On the iPhone and iPad the screen stays on until then. If you leave the app before, the station starts as soon as 30 seconds are buffered, because iOS only lets an app that is playing go on buffering; on launch only if *play the last station on launch* is on. It is also the distance to live that playback starts with, as far as that much is buffered. **Maximum Buffer** (1, 1.5 or 2 hours, normally 2) limits the memory the buffer takes; a change works at once, without interrupting playback. Also here: looking for updates automatically. **Buffer Multiple Stations** keeps two stations buffering at once: the one playing and the one you just left.
+- **Behavior**: hide the Dock icon; play the last station on launch. If something was playing when you quit, it plays again on the next launch anyway. **Buffer on Launch** (30 seconds to 30 minutes, normally 30 seconds) is how long the app buffers before a station starts: the last station on launch, also when you click it yourself, and every station you switch to. The player shows *Buffering… 3:20 of 15:00* meanwhile, and you can press the play button after 30 seconds to start sooner. On the iPhone and iPad the screen stays on until then. If you leave the app before, the station starts as soon as 30 seconds are buffered, because iOS only lets an app that is playing go on buffering; on launch only if *play the last station on launch* is on. It is also the distance to live that playback starts with, as far as that much is buffered. **Maximum Buffer** (1, 1.5 or 2 hours, normally 2) is how far you can go back. When it is full, the oldest audio drops out as new audio comes in. The buffer bar always spans this time, so with a shorter buffer the same minutes look wider. A change works at once; if you are listening further back than the new length, playback moves up to its start. Also here: looking for updates automatically. **Buffer Multiple Stations** keeps two stations buffering at once: the one playing and the one you just left.
 
   - **Why:** normally a station switch throws the buffer away, and the new station starts from scratch with its wait. With this on, the station you left goes on buffering in the background, marked with a red dot in the list. Switch back and it plays on at once from where you left off, with its full buffer to skip ads.
   - **How many:** two, the playing station and the one before it. Switch to a third and the oldest one stops buffering.
@@ -242,7 +242,7 @@ The iPad has the window of the Mac app, sized for fingers: the same [tabs, tiles
 - **Widgets:** *Radio* shows the cover, song and station with play and pause; the medium size adds a thumbs up for the song, the next track and your stations, and there is one for the lock screen. *Stations* plays a station with one tap, favorites first. On iOS 18 and later, Control Center gets two buttons: *Play Radio* and *Like*. The buttons work without opening the app, also after you closed it.
 - **Siri and Shortcuts:** say *“Play SWR3 in Smart Radio”*, *“What is playing in Smart Radio”*, *“Like this song in Smart Radio”*, *“Dislike this song in Smart Radio”* or *“Sleep timer in Smart Radio”*. The Shortcuts app has the actions *Play Station*, *Play Radio*, *Pause Radio*, *Next Track*, *Current Song*, *Like*, *Dislike* and *Sleep Timer*, for example to start a station every morning or when you get into the car. They work without opening the app. Also on the iPad.
 - **Background:** while you listen, the app plays and buffers for as long as you like. Paused in the background, it stops buffering after about 30 seconds, so it no longer uses data or battery. Play on the lock screen, or opening the app, starts it again, unless you had stopped buffering yourself. Unplugging headphones or disconnecting AirPods pauses. After a call or Siri it only continues if it was playing before. If the player fails, it restarts by itself where you were.
-- **Buffer:** up to one hour behind the play position (two hours in all), like on the Mac. *Maximum Buffer* in Settings makes it smaller.
+- **Buffer:** the last two hours, like on the Mac. *Maximum Buffer* in Settings makes it smaller.
 - **Interruptions:** a call or another app pauses playback; when iOS allows it, playback resumes afterwards.
 
 ### Installing
@@ -334,7 +334,7 @@ The stations are kept in `~/Library/Application Support/SmartRadioPlayer/station
 | `streamURL` | The MP3, AAC, Ogg or FLAC stream, an HLS playlist, or an .m3u or .pls link to one of them. |
 | `folder` | The folder it is in, or none for Home. |
 | `titleDelays` | Learned by the app: how many seconds after a song's start the station announces it (the last 25 measurements). Delete it to start over. |
-| `bufferCapacity` | How many seconds the buffer keeps behind the play position, and the most it buffers ahead. At most half of *Maximum Buffer*. |
+| `bufferCapacity` | How many seconds the buffer keeps, 7200 by default. At most *Maximum Buffer*. |
 
 Every title, section and skip is written to `~/Library/Logs/SmartRadioPlayer/` as a tab-separated file. `research/icy_logger.py` logs a stream's titles without the app. While Apple's classifier works, the app's own network listens along, and the file also notes where the two disagree. `research/speech-model` trains that network. The files stay on the device.
 
@@ -355,14 +355,14 @@ All in Swift, with no dependencies.
 - **Playback.** The cleaned-up MP3 or AAC frames go either to an `AVPlayer` through a small HTTP server on `127.0.0.1` (the default, so AirPlay works) or straight to macOS's decoder through an `AudioQueue`.
 - **Skipping and muting.** Skipping moves the cursor in the buffer. Muting swaps frames for silent ones of the same length, so playback never stops.
 - **Volume over AirPlay.** macOS ignores an app's player volume there, so the app lowers the gain stored in each MP3 frame instead, without decoding it. AAC has no such simple spot, so it is decoded, scaled and encoded again.
-- **Buffer size.** Behind the play position the buffer keeps as much as it can hold ahead, so you can go back as far as forward. At most that is one hour back and two hours in all, or less with *Maximum Buffer*, which is also what the buffer bar shows.
+- **Buffer size.** The buffer keeps the last two hours, or less with *Maximum Buffer*, wherever you are listening. When new audio comes in, the oldest drops out. The buffer bar shows the same span.
 
 ## Limits
 
 - **Unencrypted streams.** For a station with an `http://` address the app tries `https://` first and falls back to the plain connection, as some stations offer nothing else.
 - **MP3 and AAC**, HE-AAC (AAC+) included, as a continuous stream or via HLS (as many public broadcasters use it). Links to .m3u and .pls lists are followed. Encrypted or fMP4 HLS is not supported. HLS streams often carry no song titles; Shazam fills in.
 - **Ogg and FLAC:** Ogg Vorbis, Opus, FLAC and Ogg FLAC. The app decodes them as they arrive and encodes them again as AAC at 256 kbit/s, so buffering, detection, Shazam and AirPlay work exactly as for AAC stations. Song titles come from the comments the station sends with each song. Opus and FLAC use the system's decoders; Vorbis uses the public-domain [stb_vorbis](https://github.com/nothings/stb) by Sean Barrett (in `Sources/CStbVorbis`), because iOS has no Vorbis decoder.
-- **The buffer lives in memory.** Two hours at 192 kbit/s take about 170 MB, and *Maximum Buffer* in Settings halves that if you like. Switching stations or quitting starts a new buffer, unless *Buffer Multiple Stations* keeps the previous one going (see [Settings](#settings)).
+- **The buffer lives in memory.** Two hours at 192 kbit/s take about 170 MB, and a *Maximum Buffer* of one hour halves that. With *Buffer Multiple Stations* each of the two stations has its own buffer. Switching stations or quitting starts a new buffer, unless *Buffer Multiple Stations* keeps the previous one going (see [Settings](#settings)).
 - **Detection isn't perfect.** An ad without any voice passes for music, a spoken passage inside a song may be taken for talk, and a station call of 3 seconds is usually heard.
 - **For your own listening.** Saving or passing on a station's program may be restricted by copyright and by the station's terms.
 

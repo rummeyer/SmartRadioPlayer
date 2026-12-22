@@ -170,6 +170,13 @@ public struct SongFollower: Sendable {
         return end...start
     }
 
+    /// Wie `gap(before:)`, wenn sich der Anfang von `current` nicht bestimmen ließ (Suite, andere Fassung): Meldet der
+    /// Sender verlässlich gleich spät, verrät die Meldung ihn. Spätestens beginnt er, wo er zu hören war.
+    public func gap(announced: Double, delay: Double, windowLength: Double) -> ClosedRange<Double>? {
+        guard let current else { return nil }
+        return gap(before: min(announced - delay, current.firstHeard), windowLength: windowLength)
+    }
+
     /// Wo ein Song beginnt, den Shazam nicht kennt: wo der vorige endet, sonst frühestens dort,
     /// wo der vorige zuletzt zu hören war.
     /// `delay`: übliche Verspätung des Senders. `nil`, solange sich nichts Besseres als die Meldung sagen lässt.

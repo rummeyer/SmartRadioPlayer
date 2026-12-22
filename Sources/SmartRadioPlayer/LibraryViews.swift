@@ -583,7 +583,7 @@ struct StationEditor: View {
             Form {
                 Section {
                     TextField("Name", text: $draft.name)
-                    TextField("Stream-URL (MP3 oder AAC)", text: $urlText).urlInput()
+                    TextField("Stream-URL (MP3, AAC, Ogg, FLAC)", text: $urlText).urlInput()
                     TextField("Cover-URL", text: $artworkText).urlInput()
                     Picker("Ordner", selection: $draft.folder) {
                         Text("Startseite").tag(String?.none)
@@ -609,7 +609,7 @@ struct StationEditor: View {
                 ArtworkView(url: URL(string: artworkText), size: 80, placeholder: "radio")
                 Form {
                     TextField("Name", text: $draft.name)
-                    TextField("Stream-URL (MP3 oder AAC)", text: $urlText)
+                    TextField("Stream-URL (MP3, AAC, Ogg, FLAC)", text: $urlText)
                     TextField("Cover-URL", text: $artworkText)
                     Picker("Ordner", selection: $draft.folder) {
                         Text("Startseite").tag(String?.none)
@@ -858,7 +858,7 @@ struct ManualAddForm: View {
         VStack(spacing: 14) {
             ArtworkView(url: URL(string: artworkText), size: pt(72), placeholder: "radio")
             field("Name des Senders", text: $name, icon: "radio")
-            field("Stream-URL (MP3 oder AAC)", text: $urlText, icon: "link").urlInput()
+            field("Stream-URL (MP3, AAC, Ogg, FLAC)", text: $urlText, icon: "link").urlInput()
             field("Cover-URL (optional)", text: $artworkText, icon: "photo").urlInput()
             Button {
                 guard let url = streamURL else { return }

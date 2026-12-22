@@ -1107,8 +1107,21 @@ final class RadioController: ObservableObject {
     private func skipGap(before start: Double) {
         // Innerhalb einer Suite ist der Übergang zwischen zwei Teilen keine Lücke.
         if let suite = runningSuite, start > suite.time + 1 { return }
-        guard let gap = follower.gap(before: start, windowLength: Self.probeLength),
-              !snapshot.titleEvents.contains(where: { !$0.isAd && $0.time > gap.lowerBound + 1 && $0.time < start - 1 }) else { return }
+        skip(follower.gap(before: start, windowLength: Self.probeLength))
+    }
+
+    /// Der Anfang des Songs ließ sich nicht bestimmen, oder es ist ein Teil einer Suite: Die Lücke davor endet dort,
+    /// wo der gemeldete Titel nach der üblichen Verspätung des Senders begann.
+    private func skipGapBeforeAnnouncedSong() {
+        guard let delay = titleDelay.estimate, let latest = engine.snapshot().titleEvents.last, !latest.isAd, !latest.recognized
+        else { return }
+        skip(follower.gap(announced: latest.announced, delay: delay, windowLength: Self.probeLength))
+    }
+
+    private func skip(_ gap: ClosedRange<Double>?) {
+        let s = engine.snapshot()
+        guard let gap, !s.titleEvents.contains(where: { !$0.isAd && $0.time > gap.lowerBound + 1 && $0.time < gap.upperBound - 1 }),
+              !s.segments.contains(where: { $0.start <= gap.lowerBound && ($0.end ?? .infinity) >= gap.upperBound }) else { return }
         engine.addSpeechSegment(start: gap.lowerBound, end: gap.upperBound)
         engine.note(String(localized: "Lücke zwischen zwei Songs: \(Int(gap.upperBound - gap.lowerBound)) s"))
     }
@@ -1261,6 +1274,7 @@ final class RadioController: ObservableObject {
                             skipGap(before: start)
                             if found?.isExact == true { engine.musicHeard(from: start, to: window + Self.probeLength / 2) }
                         }
+                        if start == nil || runningSuite != nil { skipGapBeforeAnnouncedSong() }
                         follower.begins(at: start ?? fallback)
                         songHeard(song.track, at: start ?? fallback, located: start != nil, exact: exact)
                     }

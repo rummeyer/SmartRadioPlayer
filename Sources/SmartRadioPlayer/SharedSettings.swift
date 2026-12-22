@@ -123,7 +123,7 @@ struct MaxBufferOptions: View {
 
 struct MaxBufferHint: View {
     var body: some View {
-        Text("2 Stunden brauchen rund 170 MB Speicher.")
+        Text("So weit kannst du zurück. 2 Stunden brauchen rund 170 MB Speicher.")
             .font(.caption).foregroundStyle(.secondary)
     }
 }
