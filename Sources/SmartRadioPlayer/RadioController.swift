@@ -330,7 +330,7 @@ final class RadioController: ObservableObject {
 
     var nowPlaying: NowPlaying {
         var now = currentNowPlaying
-        if playWhenReady || isPreloading, engine.format != nil { now.subtitle = bufferingText }
+        if playWhenReady || isPreloading || isFilling, engine.format != nil { now.subtitle = bufferingText }
         return now
     }
 
@@ -450,11 +450,16 @@ final class RadioController: ObservableObject {
         hasStation && !isPlaying && !isStreamingPaused && !engine.isPlaybackActive && !hasMinimumBuffer
     }
 
+    /// Niemand hat „Abspielen“ gedrückt, und die eingestellte Zeit ist noch nicht gepuffert.
+    var isFilling: Bool {
+        hasStation && !isPlayingOrWaiting && !isStreamingPaused && !engine.isPlaybackActive && !hasInitialBuffer
+    }
+
     /// Wartet der automatische Start noch, zeigt der Knopf „Abspielen“: Ein Klick beginnt sofort.
     var showsPause: Bool { isPlayingOrWaiting && !isPreloading && !isLaunchWaiting }
 
     private var bufferingText: String {
-        if isLaunchWaiting, startDelay > Self.minimumBuffer {
+        if isLaunchWaiting || !playWhenReady, startDelay > Self.minimumBuffer {
             let have = min(snapshot.bufferedDuration.rounded(.down), startDelay)
             return String(localized: "Puffert … \(formatDuration(have)) von \(formatDuration(startDelay))")
         }
@@ -1545,7 +1550,8 @@ final class RadioController: ObservableObject {
 
     func select(_ newStation: StationProfile) {
         guard newStation != station else {
-            togglePlay()
+            // Der zuletzt gehörte Sender nach dem Start der App: Auch er wartet die eingestellte Zeit ab.
+            if isPlaying || engine.isPlaybackActive { togglePlay() } else { waitForInitialBuffer() }
             return
         }
         // Auch ein neuer Sender beginnt erst mit der eingestellten Pufferzeit; „Abspielen“ kürzt sie ab.
@@ -1555,10 +1561,17 @@ final class RadioController: ObservableObject {
         UserDefaults.standard.set(newStation.id, forKey: "lastStationID")
         if let waiting { resume(waiting) } else { replacePipeline() }
         parked = leaving
+        waitForInitialBuffer()
+    }
+
+    /// Ein Sender wurde gewählt: Er beginnt, sobald die eingestellte Zeit gepuffert ist.
+    private func waitForInitialBuffer() {
+        guard hasStation else { return }
         isAutostarting = true
         waitsAfterSelect = true
         autostartsWhenOpened = false
         playWhenReady = true
+        resumeStreaming()      // ohne Puffern füllt sich der Puffer nicht
     }
 
     // MARK: Voriger Sender puffert weiter
