@@ -17,16 +17,16 @@ public struct SpeechNet: Sendable {
     }
 
     public static let convolutions = [
-        Convolution(kernel: 5, stride: 2, inputs: bands, outputs: 64),
-        Convolution(kernel: 5, stride: 2, inputs: 64, outputs: 64),
-        Convolution(kernel: 3, stride: 1, inputs: 64, outputs: 96),
-        Convolution(kernel: 3, stride: 1, inputs: 96, outputs: 96),
+        Convolution(kernel: 5, stride: 2, inputs: bands, outputs: 96),
+        Convolution(kernel: 5, stride: 2, inputs: 96, outputs: 96),
+        Convolution(kernel: 3, stride: 1, inputs: 96, outputs: 144),
+        Convolution(kernel: 3, stride: 1, inputs: 144, outputs: 144),
     ]
-    public static let hidden = 64, classes = 3
+    public static let hidden = 96, classes = 3
 
     /// Größen der Gewichte in der Reihenfolge, in der sie gespeichert sind: je Schicht Gewichte, dann Schwellen.
     public static let sizes: [Int] = convolutions.flatMap { [$0.kernel * $0.inputs * $0.outputs, $0.outputs] }
-        + [2 * 96 * hidden, hidden, hidden * classes, classes]
+        + [2 * convolutions.last!.outputs * hidden, hidden, hidden * classes, classes]
 
     private let weights: [[Float]]
 

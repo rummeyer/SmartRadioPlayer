@@ -279,10 +279,10 @@ All of it runs ahead of what you hear, so the decision is made long before playb
 
 A radio mostly plays with the iPhone in a pocket, and that is exactly when iOS blocks Apple's sound classifier: as soon as the app is in the background or the screen is locked, it returns only an error. Until version 1.2.45 the app therefore missed talk there, unless Shazam noticed the gap.
 
-So the app now brings its own: a small neural network, about 100 KB, that tells speech, music and vocals apart in the same 3-second windows. It runs on the CPU, which iOS allows in the background, and takes about a twentieth of a second for a minute of sound on a Mac. Nothing leaves the device.
+So the app now brings its own: a small neural network, about 200 KB, that tells speech, music and vocals apart in the same 3-second windows. It runs on the CPU, which iOS allows in the background, and takes about a twentieth of a second for a minute of sound on a Mac. Nothing leaves the device.
 
-- **Trained on radio.** It learned from Apple's classifier on recordings of 20 stations in German and English. It knows no station in particular, and no words: it goes by how speech sounds.
-- **How good it is.** On parts of the recordings it had not heard, it found 96% of the seconds Apple's classifier marks as talk, and 98% of the seconds it marked matched. It can be wrong where Apple's is right, for example with half-spoken singing in musicals.
+- **Trained on radio.** It learned from Apple's classifier on recordings of 28 stations, mostly in German and English. It knows no station in particular, and no words: it goes by how speech sounds.
+- **How good it is.** On seven other stations, which it had never heard, it found 95% of the seconds Apple's classifier marks as talk, and 95% of the seconds it marked matched. It can be wrong where Apple's is right, for example with half-spoken singing in musicals.
 - **Apple's still comes first.** Wherever Apple's classifier works, such as on the Mac or with the app open, it decides. The app's own runs alongside, and the log notes where the two disagree.
 - **It doesn't learn on your device.** Training takes place on a Mac; the tools are in [research/speech-model](research/speech-model).
 

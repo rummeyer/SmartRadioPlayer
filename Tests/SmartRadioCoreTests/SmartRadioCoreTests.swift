@@ -392,6 +392,20 @@ final class DetectionTests: XCTestCase {
         }
     }
 
+    /// Vom eigenen Netz zählt eine Ansage nur, wenn zwei Raster sie finden.
+    func testOwnNetNeedsTwoShiftedGrids() {
+        func own(_ speech: [[Double]]) -> [[SpeechDetector.Window]] {
+            speech.enumerated().map { track, values in
+                SpeechDetector.windows(values.map { [Float($0), 0.7, 0] }, startTime: Double(track + 1) * 0.75)
+            }
+        }
+        let quiet = [0.1, 0.1, 0.1, 0.1, 0.1, 0.1], talk = [0.1, 0.8, 0.85, 0.1, 0.1, 0.1]
+        var timeline = SpeechTimeline()
+        XCTAssertEqual(timeline.add(pieces(quiet), shifted: own([quiet, talk, quiet]), signals: [], until: 18), [])
+        timeline = SpeechTimeline()
+        XCTAssertEqual(timeline.add(pieces(quiet), shifted: own([quiet, talk, talk]), signals: [], until: 18).map(\.range), [4.5...10.5])
+    }
+
     /// Eine Ansage über die Grenze zweier Stücke hinweg.
     func testShortTalkInAShiftedGridCrossesPieces() {
         var timeline = SpeechTimeline()

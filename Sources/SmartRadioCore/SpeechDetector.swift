@@ -15,6 +15,8 @@ public final class SpeechDetector: @unchecked Sendable {
         public let vocals: Double
         /// Vom Sender als Durchsage gekennzeichnet (`TrafficSignal`).
         var isAnnouncement = false
+        /// Vom eigenen Netz bewertet statt von Apples Erkennung.
+        var isFromOwnNet = false
 
         public init(start: Double, duration: Double, speech: Double, music: Double, vocals: Double = 0) {
             self.start = start
@@ -96,12 +98,18 @@ public final class SpeechDetector: @unchecked Sendable {
     /// Dasselbe Audio in drei versetzten Rastern: Verteilt sich eine kurze Ansage ungünstig auf zwei Fenster, klingt
     /// keines davon klar nach Sprache (gemessen: im festen Raster fehlte ein Drittel der Ansagen, die sonst zählen).
     /// Damit an den Grenzen nichts fehlt, beginnen die Frames ein Fenster vor dem neuen Stück.
-    /// Nur mit Apples Erkennung: Das eigene Netz hielt dabei auch einmal Gesang für eine Ansage.
+    /// Wo Apples Erkennung gesperrt ist, prüft wie in `analyze` das eigene Netz.
     public func shifted(frames: [AudioFrame], startTime: Double) -> [[Window]] {
-        guard !frames.isEmpty, !appleIsBlocked,
-              let windows = try? classifyWithApple(frames: frames, startTime: startTime, step: Self.shift) else { return [] }
-        // Jedes vierte Fenster liegt im normalen Raster.
-        return (1..<4).map { track in windows.enumerated().filter { $0.offset % 4 == track }.map(\.element) }
+        guard !frames.isEmpty else { return [] }
+        if !appleIsBlocked, let windows = try? classifyWithApple(frames: frames, startTime: startTime, step: Self.shift) {
+            // Jedes vierte Fenster liegt im normalen Raster.
+            return (1..<4).map { track in windows.enumerated().filter { $0.offset % 4 == track }.map(\.element) }
+        }
+        guard let (samples, sampleRate) = try? frames.decoded() else { return [] }
+        return (1..<4).map { track in
+            let offset = Self.shift * Double(track)
+            return Self.classifyOnCPU(Array(samples.dropFirst(Int(offset * sampleRate))), sampleRate: sampleRate, startTime: startTime + offset)
+        }
     }
 
     /// Einzelne Fenster sind oft Grenzfälle, erst zwei hintereinander sind einen Eintrag wert.
@@ -131,15 +139,20 @@ public final class SpeechDetector: @unchecked Sendable {
 
     func classifyOnCPU(frames: [AudioFrame], startTime: Double) throws -> [Window] {
         let (samples, sampleRate) = try frames.decoded()
-        return Self.windows(SpeechNet.features(samples, sampleRate: sampleRate).map { SpeechNet.standard.classify($0[...]) },
-                            startTime: startTime)
+        return Self.classifyOnCPU(samples, sampleRate: sampleRate, startTime: startTime)
+    }
+
+    private static func classifyOnCPU(_ samples: [Float], sampleRate: Double, startTime: Double) -> [Window] {
+        windows(SpeechNet.features(samples, sampleRate: sampleRate).map { SpeechNet.standard.classify($0[...]) }, startTime: startTime)
     }
 
     /// Je Fenster Sprache, Musik und Gesang, wie `SpeechNet` sie liefert.
     public static func windows(_ scores: [[Float]], startTime: Double) -> [Window] {
         scores.enumerated().map { i, score in
-            Window(start: startTime + Double(i) * windowDuration, duration: windowDuration,
-                   speech: Double(score[0]), music: Double(score[1]), vocals: Double(score[2]))
+            var window = Window(start: startTime + Double(i) * windowDuration, duration: windowDuration,
+                                speech: Double(score[0]), music: Double(score[1]), vocals: Double(score[2]))
+            window.isFromOwnNet = true
+            return window
         }
     }
 

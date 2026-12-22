@@ -44,7 +44,7 @@ struct SongLink: Equatable {
     }
 }
 
-/// Auswahl für den Sicherheitsabstand: „Aus“, 250 ms … 3 s.
+/// Auswahl für den Sicherheitsabstand: „Aus“, 250 ms … 10 s.
 struct CutMarginOptions: View {
     var body: some View {
         ForEach([0.0, 0.25, 0.5, 1, 2, 3, 5, 10], id: \.self) { s in

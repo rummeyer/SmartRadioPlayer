@@ -73,10 +73,15 @@ public struct SpeechTimeline: Sendable {
     /// Sprache, die nur in einem versetzten Raster auffällt. Wo das normale schon welche hat, gilt dessen Grenze;
     /// wo sie dort noch läuft (`openSince`), entscheidet sich das erst später. Ältere Stellen bleiben außen vor: Von ihnen
     /// ist vielleicht nur noch das Ende da, und das Ende einer gerappten Stelle kann allein nach Sprache klingen.
+    /// Das eigene Netz hält gerappte Stellen eher für Ansagen: Bei ihm müssen zwei Raster dasselbe finden (gemessen in 14 h
+    /// Radio: so kein Song angeschnitten, sonst zwei).
     private mutating func additional(besides runs: [ClosedRange<Double>], openSince: Double?) -> [Section] {
-        shifted.flatMap { track in
-            SpeechDetector.speechRuns(track).runs.compactMap { run -> Section? in
-                guard run.upperBound > analyzedUntil - Self.memory * 2 / 3, run.upperBound <= openSince ?? .infinity,
+        let found = shifted.map { SpeechDetector.speechRuns($0).runs }
+        return zip(shifted, found).flatMap { track, own in
+            own.compactMap { run -> Section? in
+                let isFromOwnNet = track.contains { $0.isFromOwnNet && $0.start < run.upperBound && $0.end > run.lowerBound }
+                guard !isFromOwnNet || found.count(where: { $0.contains { $0.overlaps(run) } }) >= 2,
+                      run.upperBound > analyzedUntil - Self.memory * 2 / 3, run.upperBound <= openSince ?? .infinity,
                       !(runs + extras).contains(where: { $0.overlaps(run) }) else { return nil }
                 extras.append(run)
                 return Section(range: run, isCertain: SpeechDetector.isCertain(track, in: run))

@@ -9,4 +9,4 @@ Trains `SpeechNet`, the small network that tells speech, music and vocals apart 
 5. `swift run -c release SpeechModel compare <folder> weights.bin <the same stations>` runs the app's rules with both and lists where they differ. It only uses what the network has not seen: the last fifth of every recording, and the stations held out.
 6. `python3 embed.py weights.bin` writes the weights into the app.
 
-The current weights come from up to 70 minutes each of 20 stations (December 20, 2026) and seven mixes of talk and music.
+The current weights come from 70 minutes each of 28 stations (December 22, 2026), most of them labelled a second time 0.75 s later, and nine mixes of talk and music. Seven more stations were held out.

@@ -91,13 +91,16 @@ final class Trainer {
     }
 
     func step(_ batchX: [Float], _ batchY: [Float], rate r: Float) -> Float {
-        let n = batchY.count / 3
-        let result = graph.run(with: queue, feeds: [x: tensor(batchX, [n, 1, SpeechNet.steps, SpeechNet.bands]),
-                                                    y: tensor(batchY, [n, 3]), rate: tensor([r], [1])],
-                               targetTensors: [loss], targetOperations: updates)
-        var value: Float = 0
-        result[loss]!.mpsndarray().readBytes(&value, strideBytes: nil)
-        return value
+        // Ohne eigenen Pool sammeln sich die Zwischenergebnisse aller Schritte an, viele Gigabyte.
+        autoreleasepool {
+            let n = batchY.count / 3
+            let result = graph.run(with: queue, feeds: [x: tensor(batchX, [n, 1, SpeechNet.steps, SpeechNet.bands]),
+                                                        y: tensor(batchY, [n, 3]), rate: tensor([r], [1])],
+                                   targetTensors: [loss], targetOperations: updates)
+            var value: Float = 0
+            result[loss]!.mpsndarray().readBytes(&value, strideBytes: nil)
+            return value
+        }
     }
 
     func weights() -> [[Float]] {
