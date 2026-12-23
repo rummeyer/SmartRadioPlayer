@@ -1091,11 +1091,10 @@ final class RadioController: ObservableObject {
                                                           delay: titleDelay.estimate, windowLength: Self.probeLength)
             else { continue }
             // Erst prüfen, ob dort wirklich Musik beginnt und nicht Moderation oder Werbung.
-            var music = start
             let (block, open) = SpeechDetector.transition(speech.windows, at: start)
             if open { continue }
             if let block { engine.addSpeechSegment(start: block.lowerBound, end: block.upperBound) }
-            music = engine.musicStart(after: start)
+            let music = engine.musicStart(after: start)
             guard music < event.announced - 1 else { continue }
             if titleDelay.estimate != nil { skipGap(before: music) }
             if moveTitle(event, to: music, located: false) { return }      // Streamzeiten haben sich geändert

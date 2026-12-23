@@ -334,7 +334,6 @@ The stations are kept in `~/Library/Application Support/SmartRadioPlayer/station
 | `streamURL` | The MP3, AAC, Ogg or FLAC stream, an HLS playlist, or an .m3u or .pls link to one of them. |
 | `folder` | The folder it is in, or none for Home. |
 | `titleDelays` | Learned by the app: how many seconds after a song's start the station announces it (the last 25 measurements). Delete it to start over. |
-| `bufferCapacity` | How many seconds the buffer keeps, 7200 by default. At most *Maximum Buffer*. |
 
 Every title, section and skip is written to `~/Library/Logs/SmartRadioPlayer/` as a tab-separated file. `research/icy_logger.py` logs a stream's titles without the app. While Apple's classifier works, the app's own network listens along, and the file also notes where the two disagree. `research/speech-model` trains that network. The files stay on the device.
 

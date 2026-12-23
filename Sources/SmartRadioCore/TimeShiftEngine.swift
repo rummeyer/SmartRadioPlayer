@@ -166,18 +166,18 @@ public final class TimeShiftEngine: @unchecked Sendable {
     private var jumps = 0
     private var pendingEvents: [LoggedEvent] = []
 
-    /// `maxBuffer`: So viele Sekunden hält der Puffer höchstens.
-    public init(profile: StationProfile, mode: SkipMode = .skip, maxBuffer: TimeInterval = .infinity) {
+    /// `maxBuffer`: So viele Sekunden hält der Puffer (2 h: ≈ 170 MB RAM bei 192 kbit/s).
+    public init(profile: StationProfile, mode: SkipMode = .skip, maxBuffer: TimeInterval = 7200) {
         self.profile = profile
         self.modeValue = mode
-        buffer = TimeShiftBuffer(capacity: min(profile.bufferCapacity, maxBuffer))
+        buffer = TimeShiftBuffer(capacity: maxBuffer)
         tracker = AdSegmentTracker(profile: profile)
     }
 
     /// Wirkt sofort. Liegt die Wiedergabe weiter zurück, als der kleinere Puffer reicht, rückt sie an dessen Anfang.
     public func setMaxBuffer(_ seconds: TimeInterval) {
         lock.withLock {
-            buffer.setCapacity(min(profile.bufferCapacity, seconds))
+            buffer.setCapacity(seconds)
             tracker.prune(before: buffer.oldestTime)
             if let c = cursor, c < buffer.baseIndex { cursor = buffer.baseIndex }
         }

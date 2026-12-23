@@ -1217,9 +1217,7 @@ final class EngineTests: XCTestCase {
 
     /// Es bleibt immer die ganze Länge erhalten, egal wo gehört wird; nur das Älteste fällt weg.
     func testBufferKeepsItsFullLengthWhereverYouListen() {
-        var p = klassikRadio
-        p.bufferCapacity = 40
-        let engine = TimeShiftEngine(profile: p, mode: .off)
+        let engine = TimeShiftEngine(profile: klassikRadio, mode: .off, maxBuffer: 40)
         let d = 1152.0 / 44100
         let second = Int((1 / d).rounded(.up))
         engine.ingest(frames: Array(repeating: loudFrame(), count: 15 * second))
@@ -1268,15 +1266,10 @@ final class EngineTests: XCTestCase {
     func testStationProfileDecodesWithMissingFields() throws {
         let json = #"[{"id":"x","name":"X","streamURL":"https://example.com/s"}]"#
         let p = try JSONDecoder().decode([StationProfile].self, from: Data(json.utf8))
-        XCTAssertEqual(p[0].bufferCapacity, 7200)
-        // Frühere Standards werden ersetzt, eine selbst gesetzte Größe bleibt.
-        func capacity(_ value: Int) throws -> Double {
-            let json = #"{"id":"x","name":"X","streamURL":"https://example.com/s","bufferCapacity":\#(value)}"#
-            return try JSONDecoder().decode(StationProfile.self, from: Data(json.utf8)).bufferCapacity
-        }
-        XCTAssertEqual(try capacity(7500), 7200)
-        XCTAssertEqual(try capacity(3600), 7200)
-        XCTAssertEqual(try capacity(5400), 5400)
+        XCTAssertFalse(p[0].isFavorite)
+        // Bis 1.2.74 stand die Puffergröße bei jedem Sender: Solche Dateien bleiben lesbar.
+        let old = #"[{"id":"x","name":"X","streamURL":"https://example.com/s","bufferCapacity":3600}]"#
+        XCTAssertEqual(try JSONDecoder().decode([StationProfile].self, from: Data(old.utf8)), p)
     }
 
     func testEventsAreLogged() {
