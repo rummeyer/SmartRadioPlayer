@@ -406,6 +406,124 @@ final class DetectionTests: XCTestCase {
         XCTAssertEqual(timeline.add(pieces(quiet), shifted: own([quiet, talk, talk]), signals: [], until: 18).map(\.range), [4.5...10.5])
     }
 
+    /// Prüft `speech` (Fenster zu 3 s ab 0) nach und liefert die geprüften Stücke und die gefundene Sprache.
+    private func recheckAll(_ recheck: inout SpeechRecheck, _ speech: [Double], playTime: Double?) -> (starts: [Double], found: [ClosedRange<Double>]) {
+        var starts: [Double] = [], found: [ClosedRange<Double>] = []
+        while let piece = recheck.next(playTime: playTime, oldestTime: 0, liveTime: Double(speech.count) * 3), starts.count < 50 {
+            starts.append(piece.start)
+            let first = Int(piece.start / 3), last = Int(piece.end / 3)
+            found += recheck.add([pieces(Array(speech[first..<last]), from: Double(first) * 3)], for: piece).talk.map(\.range)
+        }
+        return (starts, found)
+    }
+
+    /// Nachgeprüft wird ab der Wiedergabe, in Stücken; Sprache über deren Grenzen bleibt ein Abschnitt.
+    func testRecheckFindsTalkAcrossPieces() {
+        var speech = [Double](repeating: 0.1, count: 100)
+        for i in 17..<24 { speech[i] = 0.9 }                // 51–72, über die Grenze bei 60
+        for i in 58..<62 { speech[i] = 0.9 }                // 174–186, reicht über das Ende bei 180 hinaus
+        var recheck = SpeechRecheck()
+        for start in stride(from: 9.0, to: 180, by: 9) { recheck.add(start...(start + 9)) }
+        XCTAssertEqual(recheck.ranges, [0...180])
+        var fromHere = recheck
+        let all = recheckAll(&recheck, speech, playTime: nil)
+        XCTAssertEqual(all.starts, [0, 60, 120])
+        XCTAssertEqual(all.found, [51...72, 174...186])
+        XCTAssertEqual(recheck.ranges, [])
+        let later = recheckAll(&fromHere, speech, playTime: 90)
+        XCTAssertEqual(later.starts, [90, 150])
+        XCTAssertEqual(later.found, [174...186])
+        XCTAssertEqual(fromHere.ranges, [0...90])           // zurückgespult käme das noch dran
+    }
+
+    /// Gesang nach kurzer Sprache: Beim Nachprüfen bleibt davon nichts übrig, auch nicht über die Grenze zweier Stücke.
+    func testRecheckKeepsRapAcrossPieces() {
+        var recheck = SpeechRecheck()
+        recheck.add(9...120)
+        let first = recheck.next(playTime: nil, oldestTime: 0, liveTime: 200)!
+        XCTAssertEqual(recheck.add([pieces([Double](repeating: 0.1, count: 16) + [0.9, 0.9, 0.9, 0.9])], for: first), .init())
+        let second = recheck.next(playTime: nil, oldestTime: 0, liveTime: 200)!
+        let rap = (0..<20).map { SpeechDetector.Window(start: 60 + Double($0) * 3, duration: 3, speech: 0.7, music: 0.8, vocals: 0.65) }
+        XCTAssertEqual(recheck.add([rap], for: second), .init())
+    }
+
+    func testRecheckOnlyCoversWhatIsStillToBeHeard() {
+        var recheck = SpeechRecheck()
+        XCTAssertNil(recheck.next(playTime: nil, oldestTime: 0, liveTime: 100))     // Apples Erkennung ging immer
+        recheck.add(9...60)
+        XCTAssertEqual(recheck.next(playTime: nil, oldestTime: 0, liveTime: 100), .init(audioStart: 0, start: 0, end: 69, isLast: true))
+        XCTAssertEqual(recheck.next(playTime: 40, oldestTime: 0, liveTime: 65), .init(audioStart: 37, start: 40, end: 65, isLast: true))
+        XCTAssertNil(recheck.next(playTime: 58, oldestTime: 0, liveTime: 100))      // schon gehört
+        XCTAssertNil(recheck.next(playTime: nil, oldestTime: 60, liveTime: 200))    // nicht mehr im Puffer
+        XCTAssertEqual(recheck.ranges, [])
+    }
+
+    /// Das eigene Netz begann zu früh und hörte zu spät auf, hielt Gesang für Sprache oder lag richtig.
+    func testRecheckCorrectsTheOwnNet() {
+        var speech = [Double](repeating: 0.1, count: 80)
+        for i in 6..<12 { speech[i] = 0.9 }                 // 18–36
+        for i in 18..<23 { speech[i] = 0.9 }                // 54–69, über die Grenze bei 60
+        var recheck = SpeechRecheck()
+        recheck.add(9...150)
+        for range in [12.0...42, 54...69, 90...105] { recheck.add(.init(range: range, isFromOwnNet: true)) }
+        recheck.add(.init(range: 120...130))                // von Apple oder einem Signal: bleibt
+        var corrections: [SpeechRecheck.Correction] = []
+        while let piece = recheck.next(playTime: nil, oldestTime: 0, liveTime: 240) {
+            let windows = pieces(Array(speech[Int(piece.start / 3)..<Int(piece.end / 3)]), from: piece.start)
+            corrections += recheck.add([windows], for: piece).corrections
+        }
+        XCTAssertEqual(corrections, [.init(own: 12...42, talk: 18...36), .init(own: 54...69, talk: 54...69), .init(own: 90...105, talk: nil)])
+    }
+
+    /// Sprache, in der man gerade mittendrin ist, wurde nicht ganz nachgeprüft und bleibt, wie sie ist.
+    func testRecheckLeavesHalfCheckedTalkAlone() {
+        var recheck = SpeechRecheck()
+        recheck.add(9...60)
+        recheck.add(.init(range: 12...42, isFromOwnNet: true))
+        let piece = recheck.next(playTime: 30, oldestTime: 0, liveTime: 100)!
+        XCTAssertEqual(recheck.add([pieces([Double](repeating: 0.1, count: 13), from: 30)], for: piece), .init())
+    }
+
+    func testCorrectionOnlyMovesTheOwnNetsEdges() {
+        var tracker = AdSegmentTracker(profile: klassikRadio)
+        func add(_ start: Double, _ end: Double, title: Double? = nil) {
+            _ = tracker.addDetected(start: start, end: end, title: AdSegmentTracker.speechTitle, titleChanges: title.map { [$0] } ?? [], certain: true)
+        }
+        add(100, 130)
+        add(200, 215)
+        add(300, 330, title: 335)                           // bis zum Titelwechsel verlängert
+        tracker.correct(100...130, to: 106...121)
+        tracker.correct(200...215, to: nil)
+        tracker.correct(300...330, to: 303...324)
+        XCTAssertEqual(tracker.segments.map(\.start), [106, 303])
+        XCTAssertEqual(tracker.segments.map(\.end), [121, 335])
+        tracker.titleMoved(from: 1000, to: 900)             // trägt sonst jede erkannte Sprache wieder ein
+        XCTAssertEqual(tracker.segments.count, 2)
+        tracker.musicHeard(from: 190, to: 220)              // und Shazam darf dort wieder Musik hören
+        XCTAssertEqual(tracker.addDetected(start: 200, end: 215, title: AdSegmentTracker.speechTitle), [])
+    }
+
+    /// Nachgeprüfte Sprache: neu, wo keine bekannt war; sonst wächst der bekannte Abschnitt, statt doppelt zu zählen.
+    func testRecheckedTalkIsNotCountedTwice() {
+        var tracker = AdSegmentTracker(profile: klassikRadio)
+        _ = tracker.addDetected(start: 100, end: 120, title: AdSegmentTracker.speechTitle)
+        _ = tracker.addDetected(start: 300, end: 320, title: AdSegmentTracker.speechTitle)
+        XCTAssertEqual(tracker.addRechecked(start: 97, end: 126, certain: true), [])
+        XCTAssertEqual(tracker.addRechecked(start: 200, end: 210).count, 1)
+        XCTAssertEqual(tracker.segments.map(\.start), [97, 200, 300])
+        XCTAssertEqual(tracker.segments.map(\.end), [126, 210, 320])
+        tracker.extendDetected(to: 325)                     // der jüngste am Live-Ende wächst weiter
+        XCTAssertEqual(tracker.segments.last?.end, 325)
+        // Wo Shazam einen Song gehört hat, zählt nur eindeutige Sprache.
+        tracker.musicHeard(from: 400, to: 500)
+        XCTAssertEqual(tracker.addRechecked(start: 430, end: 440), [])
+        XCTAssertEqual(tracker.addRechecked(start: 430, end: 440, certain: true).count, 1)
+        // Läuft dort gerade ein offener Abschnitt, bleibt es dabei.
+        _ = tracker.addDetected(start: 600, end: 610, title: AdSegmentTracker.speechTitle, ongoing: true)
+        XCTAssertEqual(tracker.addRechecked(start: 605, end: 615, certain: true), [])
+        XCTAssertNil(tracker.segments.last?.end)
+    }
+
     /// Eine Ansage über die Grenze zweier Stücke hinweg.
     func testShortTalkInAShiftedGridCrossesPieces() {
         var timeline = SpeechTimeline()
@@ -448,6 +566,21 @@ final class DetectionTests: XCTestCase {
         XCTAssertEqual(timeline.add(pieces([0.9, 0.9, 0.9, 0.9]), signals: [], until: 12).map(\.isOngoing), [true])
         let rap = (0..<12).map { SpeechDetector.Window(start: 12 + Double($0) * 3, duration: 3, speech: 0.7, music: 0.8, vocals: 0.65) }
         XCTAssertEqual(timeline.add(rap, signals: [], until: 48), [.init(range: 0...12)])
+    }
+
+    /// Nur was allein vom eigenen Netz stammt, darf die Nachprüfung ändern – auch, wenn es erst als laufend gemeldet war.
+    func testSectionsKnowWhoFoundThem() {
+        func own(_ speech: [Float], from start: Double, vocals: Float = 0) -> [SpeechDetector.Window] {
+            SpeechDetector.windows(speech.map { [$0, 0.7, vocals] }, startTime: start)
+        }
+        var timeline = SpeechTimeline()
+        XCTAssertEqual(timeline.add(own([0.9, 0.9, 0.9, 0.9], from: 0), until: 12).map(\.isFromOwnNet), [true])
+        XCTAssertEqual(timeline.add(own([Float](repeating: 0.7, count: 12), from: 12, vocals: 0.65), until: 48), [.init(range: 0...12, isFromOwnNet: true)])
+        timeline = SpeechTimeline()
+        XCTAssertEqual(timeline.add(pieces([0.9, 0.9, 0.9, 0.1, 0.1]), until: 15).map(\.isFromOwnNet), [false])
+        timeline = SpeechTimeline()
+        let announced = timeline.add(own([0.9, 0.9, 0.9, 0.1, 0.1], from: 0), signals: [TrafficSignal(.start, 0...1.3)], until: 15)
+        XCTAssertEqual(announced.map(\.isFromOwnNet), [false])
     }
 
     /// Im Betrieb kommen die Fenster nach und nach: Was als laufend gemeldet wurde, muss später genauso anfangen.

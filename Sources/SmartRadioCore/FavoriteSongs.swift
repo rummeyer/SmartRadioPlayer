@@ -63,7 +63,6 @@ public final class FavoritesSync {
 
     private static let cloudKey = "favoriteSongs"
     private static let syncedKey = "favoriteSongsSynced"
-    private static let maxBytes = 1_000_000
 
     private let store = NSUbiquitousKeyValueStore.default
     private let defaults: UserDefaults
@@ -100,11 +99,11 @@ public final class FavoritesSync {
     }
 
     private var cloud: FavoriteSongs? {
-        store.data(forKey: Self.cloudKey).flatMap { try? Self.decoder.decode(FavoriteSongs.self, from: $0) }
+        store.data(forKey: Self.cloudKey).flatMap { CloudJSON.decode(FavoriteSongs.self, from: $0) }
     }
 
     private func reconcile() {
-        switch Self.decide(local: local(), hasSynced: defaults.bool(forKey: Self.syncedKey), cloud: cloud, now: Self.now()) {
+        switch Self.decide(local: local(), hasSynced: defaults.bool(forKey: Self.syncedKey), cloud: cloud, now: CloudJSON.now()) {
         case .keep: break
         case .push(let favorites): didChange(favorites)
         case .adopt(let favorites):
@@ -117,7 +116,7 @@ public final class FavoritesSync {
     }
 
     private func upload(_ favorites: FavoriteSongs) {
-        guard let data = try? Self.encoder.encode(favorites), data.count <= Self.maxBytes else { return }
+        guard let data = CloudJSON.encode(favorites) else { return }
         store.set(data, forKey: Self.cloudKey)
         store.synchronize()
     }
@@ -134,19 +133,4 @@ public final class FavoritesSync {
         if local.modified > cloud.modified { return .push(local) }
         return .keep
     }
-
-    /// Auf Millisekunden gerundet wie im JSON.
-    nonisolated public static func now() -> Date { Date(timeIntervalSince1970: (Date().timeIntervalSince1970 * 1000).rounded() / 1000) }
-
-    private static let encoder: JSONEncoder = {
-        let e = JSONEncoder()
-        e.dateEncodingStrategy = .millisecondsSince1970
-        return e
-    }()
-
-    static let decoder: JSONDecoder = {
-        let d = JSONDecoder()
-        d.dateDecodingStrategy = .millisecondsSince1970
-        return d
-    }()
 }

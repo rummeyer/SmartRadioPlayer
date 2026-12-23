@@ -131,4 +131,67 @@ final class SoundTests: XCTestCase {
         XCTAssertTrue(try SpeechDetector().classify(frames: [], startTime: 0).isEmpty)
         XCTAssertTrue(try TrafficSignal.find(in: [AudioFrame](), startTime: 0).isEmpty)
     }
+
+    /// Der ganze Weg der Nachprüfung mit echter Sprache: Das eigene Netz meldete zu viel und etwas Falsches, eine Ansage gar nicht.
+    func testRecheckWithRealTalk() throws {
+        let spoken = folder.appendingPathComponent("talk.aiff")
+        try run("/usr/bin/say", ["-v", "Samantha", "-o", spoken.path, String(repeating: "Here is the news. Parliament has debated the new budget today. ", count: 4)])
+        let talk = try frames(of: spoken), music = try frames(of: write(60) { t in
+            [220.0, 277.2, 329.6].reduce(0) { $0 + 0.15 * sin(2 * .pi * $1 * t) } * (0.6 + 0.4 * sin(2 * .pi * 2 * t))
+        })
+        let engine = TimeShiftEngine(profile: StationProfile(id: "x", name: "X", streamURL: URL(string: "https://example.com")!))
+        for part in [music, talk, music, talk, music] { engine.ingest(frames: part) }
+        let length = talk.reduce(0) { $0 + $1.duration }
+        let first = 60...(60 + length), second = (120 + length)...(120 + 2 * length)
+
+        var recheck = SpeechRecheck()
+        recheck.add(9...(180 + 2 * length))
+        for range in [(first.lowerBound - 9)...(first.upperBound + 9), 15.0...30] {
+            engine.addSpeechSegment(start: range.lowerBound, end: range.upperBound)
+            recheck.add(.init(range: range, isFromOwnNet: true))
+        }
+        let detector = SpeechDetector()
+        while let piece = recheck.next(playTime: nil, oldestTime: 0, liveTime: engine.snapshot().liveTime) {
+            let grids = try XCTUnwrap(detector.appleGrids(frames: engine.audio(from: piece.audioStart, to: piece.end), startTime: piece.audioStart))
+            XCTAssertEqual(grids.count, 4)
+            engine.apply(recheck.add(grids, for: piece))
+        }
+        let segments = engine.snapshot().segments
+        XCTAssertEqual(segments.count, 2)
+        for (segment, expected) in zip(segments, [first, second]) {
+            XCTAssertEqual(segment.start, expected.lowerBound, accuracy: 4)
+            XCTAssertEqual(segment.end ?? 0, expected.upperBound, accuracy: 4)
+        }
+        XCTAssertNil(SpeechDetector(appleIsBlocked: true).appleGrids(frames: talk, startTime: 0))
+    }
+
+    /// AirPlay auf dem Mac: Die Lautstärke wird in den AAC-Strom eingerechnet.
+    func testVolumeIsAppliedToAAC() throws {
+        let sine = try frames(of: write(4) { 0.5 * sin(2 * .pi * 440 * $0) })
+        func level(_ frames: [AudioFrame]) throws -> Float {
+            let audio = try XCTUnwrap(try XCTUnwrap(AACVolume(sample: frames)).decode(frames))
+            let middle = Int(audio.frameLength) / 4..<Int(audio.frameLength) * 3 / 4
+            return (middle.reduce(Float(0)) { $0 + pow(audio.floatChannelData![0][$1], 2) } / Float(middle.count)).squareRoot()
+        }
+        let original = try level(sine)
+        for volume in [Float(1), 0.5] {
+            var parser = AudioFrameParser()
+            let changed = parser.feed(try XCTUnwrap(AACVolume(sample: sine)).process(sine, volume: volume))
+            XCTAssertGreaterThan(changed.count, 150)
+            XCTAssertEqual(try level(changed) / original, volume, accuracy: 0.03)
+        }
+        let mp3 = try XCTUnwrap(AudioFrame.silent(header: [0xFF, 0xFB, 0x90, 0x00]))
+        XCTAssertNil(AACVolume(sample: [mp3]))
+        XCTAssertNil(AACVolume(sample: []))
+    }
+
+    func testLogIsAppendedAsTable() throws {
+        let logger = EventLogger(stationID: "test", directory: folder)
+        logger.write([])
+        XCTAssertEqual(try FileManager.default.contentsOfDirectory(atPath: folder.path), [])
+        for time in [1.0, 2.5] { logger.write([LoggedEvent(date: Date(), event: .note("Hinweis", streamTime: time))]) }
+        let file = try XCTUnwrap(FileManager.default.contentsOfDirectory(at: folder, includingPropertiesForKeys: nil).first)
+        let lines = try String(contentsOf: file, encoding: .utf8).split(separator: "\n").map { $0.split(separator: "\t").dropFirst().joined(separator: "|") }
+        XCTAssertEqual(lines, ["ereignis|streamzeit|detail", "INFO|1.00|Hinweis", "INFO|2.50|Hinweis"])
+    }
 }

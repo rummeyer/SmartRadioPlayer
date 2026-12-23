@@ -32,8 +32,6 @@ public final class LibrarySync {
 
     private static let cloudKey = "library"
     private static let modifiedKey = "libraryModified"
-    /// Grenze des Key-Value-Stores pro Schlüssel.
-    private static let maxBytes = 1_000_000
 
     private let store = NSUbiquitousKeyValueStore.default
     private let defaults: UserDefaults
@@ -63,7 +61,7 @@ public final class LibrarySync {
 
     /// Nach jeder lokalen Änderung aufrufen (die Bibliothek ist dann schon lokal gespeichert).
     public func libraryDidChange(stations: [StationProfile], folders: [String]) {
-        let library = SyncedLibrary(stations: stations, folders: folders, modified: Self.now())
+        let library = SyncedLibrary(stations: stations, folders: folders, modified: CloudJSON.now())
         defaults.set(library.modified, forKey: Self.modifiedKey)
         upload(library)
     }
@@ -71,13 +69,12 @@ public final class LibrarySync {
     private var localModified: Date? { defaults.object(forKey: Self.modifiedKey) as? Date }
 
     private var cloudLibrary: SyncedLibrary? {
-        guard let data = store.data(forKey: Self.cloudKey) else { return nil }
-        return try? Self.decoder.decode(SyncedLibrary.self, from: data)
+        store.data(forKey: Self.cloudKey).flatMap { CloudJSON.decode(SyncedLibrary.self, from: $0) }
     }
 
     private func reconcile() {
         let local = StationProfile.loadLibrary()
-        let decision = Self.decide(local: local, localModified: localModified, cloud: cloudLibrary, now: Self.now())
+        let decision = Self.decide(local: local, localModified: localModified, cloud: cloudLibrary, now: CloudJSON.now())
         switch decision {
         case .keep:
             break
@@ -101,7 +98,7 @@ public final class LibrarySync {
     }
 
     private func upload(_ library: SyncedLibrary) {
-        guard let data = try? Self.encoder.encode(library), data.count <= Self.maxBytes else { return }
+        guard let data = CloudJSON.encode(library) else { return }
         store.set(data, forKey: Self.cloudKey)
         store.synchronize()
     }
@@ -142,21 +139,4 @@ public final class LibrarySync {
         }
         return SyncedLibrary(stations: stations, folders: folders, modified: modified)
     }
-
-    /// Auf Millisekunden gerundet wie im JSON, sonst wäre die lokale Zeit nach dem Hochladen immer „neuer“.
-    static func now() -> Date {
-        Date(timeIntervalSince1970: (Date().timeIntervalSince1970 * 1000).rounded() / 1000)
-    }
-
-    private static let encoder: JSONEncoder = {
-        let e = JSONEncoder()
-        e.dateEncodingStrategy = .millisecondsSince1970
-        return e
-    }()
-
-    private static let decoder: JSONDecoder = {
-        let d = JSONDecoder()
-        d.dateDecodingStrategy = .millisecondsSince1970
-        return d
-    }()
 }

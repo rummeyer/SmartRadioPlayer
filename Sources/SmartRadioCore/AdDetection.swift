@@ -139,6 +139,45 @@ public struct AdSegmentTracker {
         }
     }
 
+    /// Beim Nachprüfen gefunden, also weit hinter Live. Überschneidet es sich mit einem bekannten Abschnitt, wächst dieser:
+    /// Zweimal dieselbe Stelle zählt nicht doppelt.
+    public mutating func addRechecked(start: Double, end: Double, titleChanges: [Double] = [], songs: [Double] = [],
+                                      certain isCertain: Bool = false) -> [TrackerChange] {
+        // Der jüngste Abschnitt am Live-Ende kann noch wachsen.
+        let last = lastDetectedID
+        defer { lastDetectedID = last }
+        guard let i = segments.firstIndex(where: { $0.start < end && ($0.end ?? .infinity) > start }) else {
+            return addDetected(start: start, end: end, title: Self.speechTitle, titleChanges: titleChanges, songs: songs, certain: isCertain)
+        }
+        guard let known = segments[i].end else { return [] }
+        if isCertain {
+            certain.append(start...end)
+            confirmedMusic = confirmedMusic.flatMap { Self.subtract([start...end], from: $0) }
+        }
+        for rest in Self.subtract(confirmedMusic, from: start...end) where rest.lowerBound < known && rest.upperBound > segments[i].start {
+            detected.append(rest)
+            segments[i].start = min(segments[i].start, rest.lowerBound)
+            segments[i].end = max(segments[i].end ?? known, rest.upperBound)
+        }
+        return []
+    }
+
+    /// Das eigene Netz hielt `own` für Sprache, nach Apple ist es nur `talk` (`nil`: nichts davon). Nur Grenzen, die noch genau
+    /// so stehen, ändern sich: Alle anderen haben inzwischen Shazam oder ein Titelwechsel gesetzt.
+    public mutating func correct(_ own: ClosedRange<Double>, to talk: ClosedRange<Double>?) {
+        detected.removeAll { $0 == own }
+        certain.removeAll { $0 == own }
+        guard let talk else {
+            segments.removeAll { $0.start == own.lowerBound && $0.end == own.upperBound }
+            return
+        }
+        detected.append(talk)
+        for i in segments.indices {
+            if segments[i].start == own.lowerBound { segments[i].start = talk.lowerBound }
+            if segments[i].end == own.upperBound { segments[i].end = talk.upperBound }
+        }
+    }
+
     /// Hier lief nachweislich ein Song (Shazam hat ihn davor und danach an passender Stelle gehört): Was dort nach
     /// Sprache klang, war Gesang. Song und „keine Musik“ überschneiden sich nie.
     public mutating func musicHeard(from start: Double, to end: Double) {

@@ -304,6 +304,18 @@ public final class TimeShiftEngine: @unchecked Sendable {
         }
     }
 
+    /// Das Ergebnis der Nachprüfung, siehe `SpeechRecheck`.
+    public func apply(_ result: SpeechRecheck.Result) {
+        lock.withLock {
+            let songs = buffer.titles.filter { !isAd($0) }.map(\.time)
+            for section in result.talk {
+                emit(tracker.addRechecked(start: section.range.lowerBound, end: section.range.upperBound, titleChanges: buffer.titles.map(\.time),
+                                          songs: songs, certain: section.isCertain).map(EngineEvent.segment))
+            }
+            for correction in result.corrections { tracker.correct(correction.own, to: correction.talk) }
+        }
+    }
+
     /// Zu kurzer Songteil: genau dieser Bereich gilt als „keine Musik“, ohne bis zum nächsten Titelwechsel zu wachsen.
     public func addNoMusic(start: Double, end: Double) {
         lock.withLock {

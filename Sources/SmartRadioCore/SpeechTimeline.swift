@@ -7,6 +7,8 @@ public struct SpeechTimeline: Sendable {
         public let range: ClosedRange<Double>
         public var isOngoing = false
         public var isCertain = false
+        /// Nur vom eigenen Netz erkannt, nicht von Apples Erkennung und nicht an einem Signal.
+        public var isFromOwnNet = false
     }
 
     /// Bis hierhin ist der Puffer analysiert.
@@ -18,16 +20,23 @@ public struct SpeechTimeline: Sendable {
     private var extras: [ClosedRange<Double>] = []
     private var signals: [TrafficSignal] = []
     private var committedUntil = 0.0
+    /// Ab hier läuft noch Sprache, siehe `SpeechDetector.speechRuns`.
+    private(set) var openSince: Double?
     /// Als noch laufend gemeldete Sprache.
     private var ongoing: ClosedRange<Double>?
 
     /// So lange bleiben Fenster erhalten: für Übergänge, die erst später auffallen, und für das Ende einer Durchsage.
     static let memory = 180.0
 
-    public init() {}
+    /// Ob laufende Sprache schon gemeldet wird. Beim Nachprüfen steht die Fortsetzung schon im Puffer.
+    var reportsOngoing: Bool
+
+    public init() { reportsOngoing = true }
+
+    init(reportsOngoing: Bool) { self.reportsOngoing = reportsOngoing }
 
     /// Nimmt die Fenster und Signale eines neuen Stücks auf, das bis `end` reicht.
-    public mutating func add(_ new: [SpeechDetector.Window], shifted more: [[SpeechDetector.Window]] = [], signals found: [TrafficSignal],
+    public mutating func add(_ new: [SpeechDetector.Window], shifted more: [[SpeechDetector.Window]] = [], signals found: [TrafficSignal] = [],
                              until end: Double) -> [Section] {
         // Der Rest hinter dem letzten ganzen Fenster kommt mit dem nächsten Stück noch einmal.
         let until = new.last.map { min($0.end, end) } ?? end
@@ -36,20 +45,22 @@ public struct SpeechTimeline: Sendable {
         signals += found.filter { new in !signals.contains { $0.range.overlaps(new.range) } }
         let announcements = TrafficSignal.announcements(signals)
         let (runs, stillOpen, openSince) = SpeechDetector.speechRuns(windows, announcements: announcements)
+        self.openSince = openSince
 
         func section(_ range: ClosedRange<Double>, isOngoing: Bool = false) -> Section {
-            let certain = announcements.contains { $0.overlaps(range) } || SpeechDetector.isCertain(windows, in: range)
-            return Section(range: range, isOngoing: isOngoing, isCertain: certain)
+            let isAnnounced = announcements.contains { $0.overlaps(range) }
+            return Section(range: range, isOngoing: isOngoing, isCertain: isAnnounced || SpeechDetector.isCertain(windows, in: range),
+                           isFromOwnNet: !isAnnounced && Self.isFromOwnNet(windows, in: range))
         }
         var sections: [Section] = []
         for run in runs.compactMap(unreported) {
             sections.append(section(run))
             committedUntil = run.upperBound
         }
-        let pending = stillOpen.flatMap(unreported)
+        let pending = reportsOngoing ? stillOpen.flatMap(unreported) : nil
         // Als laufend gemeldet, zählt aber doch nicht (Rap): abschließen, sonst bliebe es stumm.
         if let ongoing, pending?.lowerBound != ongoing.lowerBound, !sections.contains(where: { $0.range.lowerBound == ongoing.lowerBound }) {
-            sections.append(Section(range: ongoing))
+            sections.append(Section(range: ongoing, isFromOwnNet: Self.isFromOwnNet(windows, in: ongoing)))
         }
         // Lange Sprache schon melden, während sie noch läuft: Sonst wäre sie bei kurzem Puffer längst zu hören.
         if let pending { sections.append(section(pending, isOngoing: true)) }
@@ -79,14 +90,18 @@ public struct SpeechTimeline: Sendable {
         let found = shifted.map { SpeechDetector.speechRuns($0).runs }
         return zip(shifted, found).flatMap { track, own in
             own.compactMap { run -> Section? in
-                let isFromOwnNet = track.contains { $0.isFromOwnNet && $0.start < run.upperBound && $0.end > run.lowerBound }
+                let isFromOwnNet = Self.isFromOwnNet(track, in: run)
                 guard !isFromOwnNet || found.count(where: { $0.contains { $0.overlaps(run) } }) >= 2,
                       run.upperBound > analyzedUntil - Self.memory * 2 / 3, run.upperBound <= openSince ?? .infinity,
                       !(runs + extras).contains(where: { $0.overlaps(run) }) else { return nil }
                 extras.append(run)
-                return Section(range: run, isCertain: SpeechDetector.isCertain(track, in: run))
+                return Section(range: run, isCertain: SpeechDetector.isCertain(track, in: run), isFromOwnNet: isFromOwnNet)
             }
         }
+    }
+
+    private static func isFromOwnNet(_ windows: [SpeechDetector.Window], in range: ClosedRange<Double>) -> Bool {
+        windows.contains { $0.isFromOwnNet && $0.start < range.upperBound && $0.end > range.lowerBound }
     }
 
     /// Was davon noch nicht gemeldet ist: Ein spät gefundenes Signal kann fertige Sprache mit neuer verbinden.

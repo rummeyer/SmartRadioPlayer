@@ -371,6 +371,7 @@
 "Wiedergabe fehlgeschlagen: %@" = "Playback failed: %@";
 "Spracherkennung: Apples ist gesperrt, die eigene übernimmt" = "Speech detection: Apple's is blocked, the app's own takes over";
 "Spracherkennung: wieder Apples" = "Speech detection: Apple's again";
+"Spracherkennung: %lld–%lld mit Apples nachgeprüft, Sprache: %lld, korrigiert: %lld" = "Speech detection: %lld–%lld checked again with Apple's, talk: %lld, corrected: %lld";
 "Gefällt mir nicht: %@ übersprungen" = "Dislike: %@ skipped";
 "Lokaler Audio-Server konnte nicht starten" = "The local audio server could not start";
 "Unbekannter Titel" = "Unknown Title";

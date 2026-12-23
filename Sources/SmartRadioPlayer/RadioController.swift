@@ -1,5 +1,7 @@
 #if os(macOS)
 import AppKit
+#else
+import UIKit
 #endif
 import Foundation
 import SmartRadioCore
@@ -172,6 +174,9 @@ final class RadioController: ObservableObject {
     private var speech = SpeechTimeline()
     private var speechBusy = false
     private var speechUsesOwnNet = false
+    private var recheck = SpeechRecheck()
+    private var recheckBusy = false
+    private var recheckAfter = Date.distantPast
     /// Songanfänge, die nur aus dem Ende des vorigen Songs folgen: Dort kann noch Moderation oder Werbung kommen.
     private var assumedStarts: Set<Double> = []
     /// Wechselt mit jedem neuen Puffer (Senderwechsel, Neustart) – Streamzeiten gelten nur innerhalb einer Sitzung.
@@ -533,6 +538,7 @@ final class RadioController: ObservableObject {
         scheduleRecognition()
         followMusic()
         analyzeSpeech()
+        recheckSpeech()
         ticks += 1
         if ticks % 4 == 0 {
             updateBlockedSongs()
@@ -657,13 +663,13 @@ final class RadioController: ObservableObject {
 
     /// Gefällt mir: Ein Song, der nie wieder laufen sollte, darf dann wieder.
     private func toggleFavorite(_ song: SongName, track: RecognizedTrack?) {
-        favoriteSongs.toggle(song, track: track, now: FavoritesSync.now())
+        favoriteSongs.toggle(song, track: track, now: CloudJSON.now())
         if favoriteSongs.contains(song), isBlocked(song) { changeSkipList { $0.forget(song) } }
         favoritesChanged()
     }
 
     private func removeFavorite(_ song: SongName) {
-        favoriteSongs.remove(song, now: FavoritesSync.now())
+        favoriteSongs.remove(song, now: CloudJSON.now())
         favoritesChanged()
     }
 
@@ -1201,86 +1207,9 @@ final class RadioController: ObservableObject {
         Task { [weak self] in
             guard let self else { return }
             do {
-                let frames = engine.audio(from: window, to: window + Self.probeLength)
-                var found = try await shazam.match(frames: frames)
-                // Werbung und Moderation laufen oft über einem Stück, das Shazam kennt: Wird darüber geredet, ist es kein Song.
-                if found != nil, await isTalk(frames) { found = nil }
-                var trusted = false
-                if self.engine === engine {
-                    if let found { songPositions.add(found, window: window) }
-                    // Verstimmte Treffer tragen oft einen falschen Namen: Da ist der Sendertitel besser, falls es einen gibt.
-                    let titles = engine.snapshot().titleEvents.filter { !$0.isAd && !$0.recognized }
-                    if let match = found, !match.isExact, !titles.isEmpty,
-                       !titles.suffix(2).contains(where: { Self.track(match.track, matches: $0.title) }) { found = nil }
-                    // Schon bekannter Song (Einstieg kurz vor Schluss): auch der braucht keine zweite Prüfung.
-                    if let match = found, let latest = engine.snapshot().titleEvents.last,
-                       recognized[latest.time]?.isSameSong(as: match.track) == true { trusted = true }
-                    // Passt der Treffer zum Sendertitel, reicht einer: Cover und Titel sofort zeigen.
-                    if let match = found, let latest = engine.snapshot().titleEvents.last, !latest.isAd, !latest.recognized,
-                       latest.time <= window + Self.probeLength, recognized[latest.time] == nil,
-                       Self.track(match.track, matches: latest.title) {
-                        trusted = true
-                        placeHeldSong()
-                        if follower.current?.track.isSameSong(as: match.track) == true { store(match.track, for: latest) }
-                    }
-                }
-                // Nach einer langen Pause ist der Song weg (vom Sender gekürzt): sein Ende eingrenzen.
-                if self.engine === engine, let song = follower.current, let range = follower.unknownEnd(window: window),
-                   found.map({ !$0.track.isSameSong(as: song.track) }) ?? true {
-                    var (low, high) = (range.lowerBound, range.upperBound)
-                    while high - low > SongFollower.shortInterval {
-                        let middle = (low + high) / 2
-                        let match = try await shazam.match(frames: engine.audio(from: middle, to: middle + Self.probeLength))
-                        if match?.track.isSameSong(as: song.track) == true { low = middle } else { high = middle }
-                    }
-                    if self.engine === engine { follower.stillHeard(song.track, window: low) }
-                }
-                let before = follower.current
-                let new = self.engine === engine ? follower.add(found, window: window, trusted: trusted) : nil
-                // Derselbe Song an passender Stelle: Dazwischen lief er durch, auch wenn es nach Sprache klang.
-                if self.engine === engine, new == nil, let found, found.isExact, let before,
-                   before.track.isSameSong(as: found.track), abs(window - found.offset - before.start) <= SongFollower.tolerance {
-                    engine.musicHeard(from: before.musicSince, to: window + Self.probeLength / 2)
-                }
-                if self.engine === engine, let song = new, !(song.resumes && removeFalseName(before: song.track)) {
-                    let place = try? await shazam.locate(in: engine, from: window, to: window + Self.probeLength,
-                                                         earliest: min(earliest, song.firstHeard), clamp: true)
-                    if self.engine === engine {
-                        var start = place?.track.isSameSong(as: song.track) == true ? place?.start : nil
-                        if start == nil, found?.isExact == true {
-                            // Nicht von vorn gespielt oder eingeblendet: suchen, ab wo er zu hören ist.
-                            let shazam = shazam
-                            start = try? await SongOnset.find(from: min(earliest, song.firstHeard), heard: song.firstHeard, songStart: song.start) { time in
-                                guard let match = try await shazam.match(frames: engine.audio(from: time, to: time + Self.probeLength)) else { return false }
-                                // Nur der Song zählt, nicht die Stelle darin: Bei Musik aus Schleifen nennt Shazam mal diese, mal jene.
-                                return match.track.isSameSong(as: song.track)
-                            }
-                            guard self.engine === engine else { isRecognizing = false; return }
-                            if let found = start, found > max(song.start, min(earliest, song.firstHeard)) + 0.5,
-                               let latest = engine.snapshot().titleEvents.last, !latest.isAd, !latest.recognized, !latest.postponed,
-                               Self.track(song.track, matches: latest.title) {
-                                start = SongOnset.refined(found, announced: latest.announced, delay: titleDelay.estimate)
-                            }
-                        }
-                        // Beim Einstieg mitten im Song beginnt er mit dem Puffer: Daraus lässt sich keine Verspätung lernen.
-                        let exact = start.map { abs($0 - song.start) <= 2 } ?? false
-                        let end = follower.startAfterPrevious(windowLength: Self.probeLength)
-                        if start == nil, let end { assumedStarts.insert(end) }
-                        // Nach Moderation oder Werbung beginnt er erst dort, spätestens aber, wo er zu hören war.
-                        let fallback = end.map { min(engine.musicStart(after: $0), max($0, song.firstHeard), song.firstHeard + SongOnset.lead) }
-                            ?? song.firstHeard
-                        if let start {
-                            skipGap(before: start)
-                            if found?.isExact == true { engine.musicHeard(from: start, to: window + Self.probeLength / 2) }
-                        }
-                        if start == nil || runningSuite != nil { skipGapBeforeAnnouncedSong() }
-                        follower.begins(at: start ?? fallback)
-                        songHeard(song.track, at: start ?? fallback, located: start != nil, exact: exact)
-                    }
-                }
+                try await checkMusic(in: engine, window: window, earliest: earliest)
                 if self.engine === engine, !waiting {
-                    nextProbe = started.addingTimeInterval(follower.interval(settled: isSongSettled && !open,
-                                                                             windowLength: Self.probeLength))
+                    nextProbe = started.addingTimeInterval(follower.interval(settled: isSongSettled && !open, windowLength: Self.probeLength))
                 }
                 shazamSucceeded()
             } catch {
@@ -1288,6 +1217,103 @@ final class RadioController: ObservableObject {
             }
             isRecognizing = false
         }
+    }
+
+    /// Eine Prüfung von `followMusic`: Was läuft im Ausschnitt ab `window`? Nach jedem `await` kann ein anderer Sender
+    /// gewählt sein, dann gilt das Ergebnis nicht mehr.
+    private func checkMusic(in engine: TimeShiftEngine, window: Double, earliest: Double) async throws {
+        let frames = engine.audio(from: window, to: window + Self.probeLength)
+        var match = try await shazam.match(frames: frames)
+        // Werbung und Moderation laufen oft über einem Stück, das Shazam kennt: Wird darüber geredet, ist es kein Song.
+        if match != nil, await isTalk(frames) { match = nil }
+        guard self.engine === engine else { return }
+        let (found, trusted) = judge(match, window: window)
+        try await findEndOfCurrentSong(in: engine, window: window, found: found)
+        guard self.engine === engine else { return }
+        let before = follower.current
+        let new = follower.add(found, window: window, trusted: trusted)
+        guard let found else { return }
+        if let new {
+            if !(new.resumes && removeFalseName(before: new.track)) {
+                await placeNewSong(new, found: found, in: engine, window: window, earliest: earliest)
+            }
+        } else if found.isExact, let before, before.track.isSameSong(as: found.track),
+                  abs(window - found.offset - before.start) <= SongFollower.tolerance {
+            // Derselbe Song an passender Stelle: Dazwischen lief er durch, auch wenn es nach Sprache klang.
+            engine.musicHeard(from: before.musicSince, to: window + Self.probeLength / 2)
+        }
+    }
+
+    /// Gilt der Treffer, und braucht er keine zweite Prüfung (`trusted`)?
+    private func judge(_ found: ShazamMatch?, window: Double) -> (found: ShazamMatch?, trusted: Bool) {
+        guard let found else { return (nil, false) }
+        songPositions.add(found, window: window)
+        // Verstimmte Treffer tragen oft einen falschen Namen: Da ist der Sendertitel besser, falls es einen gibt.
+        let events = engine.snapshot().titleEvents
+        let titles = events.filter { !$0.isAd && !$0.recognized }
+        if !found.isExact, !titles.isEmpty, !titles.suffix(2).contains(where: { Self.track(found.track, matches: $0.title) }) { return (nil, false) }
+        guard let latest = events.last else { return (found, false) }
+        // Schon bekannter Song (Einstieg kurz vor Schluss): auch der braucht keine zweite Prüfung.
+        if let known = recognized[latest.time] { return (found, known.isSameSong(as: found.track)) }
+        // Passt der Treffer zum Sendertitel, reicht einer: Cover und Titel sofort zeigen.
+        guard !latest.isAd, !latest.recognized, latest.time <= window + Self.probeLength,
+              Self.track(found.track, matches: latest.title) else { return (found, false) }
+        placeHeldSong()
+        if follower.current?.track.isSameSong(as: found.track) == true { store(found.track, for: latest) }
+        return (found, true)
+    }
+
+    /// Nach einer langen Pause zwischen zwei Prüfungen ist der Song weg (vom Sender gekürzt): sein Ende eingrenzen.
+    private func findEndOfCurrentSong(in engine: TimeShiftEngine, window: Double, found: ShazamMatch?) async throws {
+        guard let song = follower.current?.track, let range = follower.unknownEnd(window: window),
+              found?.track.isSameSong(as: song) != true else { return }
+        var (low, high) = (range.lowerBound, range.upperBound)
+        while high - low > SongFollower.shortInterval {
+            let middle = (low + high) / 2
+            let match = try await shazam.match(frames: engine.audio(from: middle, to: middle + Self.probeLength))
+            if match?.track.isSameSong(as: song) == true { low = middle } else { high = middle }
+        }
+        if self.engine === engine { follower.stillHeard(song, window: low) }
+    }
+
+    /// Ein neuer Song steht fest: bestimmen, wo er beginnt, und ihn dort eintragen.
+    private func placeNewSong(_ song: SongFollower.Song, found: ShazamMatch, in engine: TimeShiftEngine,
+                              window: Double, earliest: Double) async {
+        let earliest = min(earliest, song.firstHeard)
+        let place = try? await shazam.locate(in: engine, from: window, to: window + Self.probeLength, earliest: earliest, clamp: true)
+        guard self.engine === engine else { return }
+        var start = place?.track.isSameSong(as: song.track) == true ? place?.start : nil
+        if start == nil, found.isExact {
+            start = await searchStart(of: song, in: engine, earliest: earliest)
+            guard self.engine === engine else { return }
+        }
+        // Beim Einstieg mitten im Song beginnt er mit dem Puffer: Daraus lässt sich keine Verspätung lernen.
+        let exact = start.map { abs($0 - song.start) <= 2 } ?? false
+        let end = follower.startAfterPrevious(windowLength: Self.probeLength)
+        if start == nil, let end { assumedStarts.insert(end) }
+        // Nach Moderation oder Werbung beginnt er erst dort, spätestens aber, wo er zu hören war.
+        let fallback = end.map { min(engine.musicStart(after: $0), max($0, song.firstHeard), song.firstHeard + SongOnset.lead) }
+            ?? song.firstHeard
+        if let start {
+            skipGap(before: start)
+            if found.isExact { engine.musicHeard(from: start, to: window + Self.probeLength / 2) }
+        }
+        if start == nil || runningSuite != nil { skipGapBeforeAnnouncedSong() }
+        follower.begins(at: start ?? fallback)
+        songHeard(song.track, at: start ?? fallback, located: start != nil, exact: exact)
+    }
+
+    /// Nicht von vorn gespielt oder eingeblendet: suchen, ab wo der Song zu hören ist.
+    private func searchStart(of song: SongFollower.Song, in engine: TimeShiftEngine, earliest: Double) async -> Double? {
+        let shazam = shazam
+        let start = try? await SongOnset.find(from: earliest, heard: song.firstHeard, songStart: song.start) { time in
+            // Nur der Song zählt, nicht die Stelle darin: Bei Musik aus Schleifen nennt Shazam mal diese, mal jene.
+            try await shazam.match(frames: engine.audio(from: time, to: time + Self.probeLength))?.track.isSameSong(as: song.track) == true
+        }
+        guard let start, start > max(song.start, earliest) + 0.5,
+              let latest = engine.snapshot().titleEvents.last, !latest.isAd, !latest.recognized, !latest.postponed,
+              Self.track(song.track, matches: latest.title) else { return start }
+        return SongOnset.refined(start, announced: latest.announced, delay: titleDelay.estimate)
     }
 
     /// Der Song davor läuft an passender Stelle weiter: Der jüngste, nur von Shazam genannte Titel war falsch und entfällt.
@@ -1610,6 +1636,7 @@ final class RadioController: ObservableObject {
         let lastHistoryEventTime: Double?
         let seenTitle: Double?
         let speech: SpeechTimeline
+        let recheck: SpeechRecheck
         let assumedStarts: Set<Double>
         let level: EvenVolume
         let allowedTimes: [Double]
@@ -1630,7 +1657,7 @@ final class RadioController: ObservableObject {
         return ParkedStation(station: station, engine: engine, bufferer: bufferer, player: player, sessionID: sessionID, connection: connection,
                              recognized: recognized, attempts: attempts, rechecks: rechecks, songPositions: songPositions, titleDelay: titleDelay,
                              follower: follower, passedOver: passedOver, heldSong: heldSong, locatedSongs: locatedSongs,
-                             lastHistoryEventTime: lastHistoryEventTime, seenTitle: seenTitle, speech: speech, assumedStarts: assumedStarts,
+                             lastHistoryEventTime: lastHistoryEventTime, seenTitle: seenTitle, speech: speech, recheck: recheck, assumedStarts: assumedStarts,
                              level: level, allowedTimes: allowedTimes, countedSkips: countedSkips)
     }
 
@@ -1670,6 +1697,7 @@ final class RadioController: ObservableObject {
         lastHistoryEventTime = p.lastHistoryEventTime
         seenTitle = p.seenTitle
         speech = p.speech
+        recheck = p.recheck
         assumedStarts = p.assumedStarts
         level = p.level
         allowedTimes = p.allowedTimes
@@ -1909,12 +1937,51 @@ final class RadioController: ObservableObject {
             await MainActor.run {
                 guard let self, self.analysisRun == run else { return }
                 self.speechBusy = false
-                if let analysis { self.logSpeech(analysis, at: from) }
+                if let analysis {
+                    self.logSpeech(analysis, at: from)
+                    if analysis.usedOwnNet { self.recheck.add(from...to) }
+                }
                 for section in self.speech.add(analysis?.windows ?? [], shifted: shifted, signals: signals, until: to) {
                     engine.addSpeechSegment(start: section.range.lowerBound, end: section.range.upperBound,
                                             ongoing: section.isOngoing, certain: section.isCertain)
+                    self.recheck.add(section)
                 }
             }
+        }
+    }
+
+    /// iOS lässt Apples Erkennung nur bei offener App zu.
+    private var canUseAppleSpeech: Bool {
+        #if os(iOS)
+        UIApplication.shared.applicationState == .active
+        #else
+        true
+        #endif
+    }
+
+    /// Prüft mit Apples Erkennung nach, was im Hintergrund nur das eigene Netz gehört hat, Stück für Stück ab der Wiedergabe.
+    private func recheckSpeech() {
+        guard !recheckBusy, canUseAppleSpeech, Date() >= recheckAfter else { return }
+        let s = snapshot
+        guard let piece = recheck.next(playTime: s.playTime, oldestTime: s.oldestTime, liveTime: s.liveTime) else { return }
+        let frames = engine.audio(from: piece.audioStart, to: piece.end)
+        recheckBusy = true
+        let detector = speechDetector
+        let run = analysisRun
+        Task {
+            let grids = await Task.detached(priority: .utility) { detector.appleGrids(frames: frames, startTime: piece.audioStart) }.value
+            guard analysisRun == run else { return }
+            recheckBusy = false
+            guard let grids else {
+                recheckAfter = Date().addingTimeInterval(10)
+                return
+            }
+            let result = recheck.add(grids, for: piece)
+            engine.apply(result)
+            let changed = result.corrections.count { $0.own != $0.talk }
+            let note = String(localized: "Spracherkennung: \(Int(piece.start))–\(Int(piece.end)) mit Apples nachgeprüft, Sprache: \(result.talk.count), korrigiert: \(changed)")
+            logger.write([LoggedEvent(date: Date(), event: .note(note, streamTime: piece.start))])
+            recheckSpeech()
         }
     }
 
@@ -1932,6 +1999,8 @@ final class RadioController: ObservableObject {
     private func resetSpeech() {
         speech = SpeechTimeline()
         speechBusy = false
+        recheck = SpeechRecheck()
+        recheckBusy = false
         assumedStarts.removeAll()
     }
 

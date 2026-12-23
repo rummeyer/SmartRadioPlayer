@@ -101,15 +101,19 @@ public final class SpeechDetector: @unchecked Sendable {
     /// Wo Apples Erkennung gesperrt ist, prüft wie in `analyze` das eigene Netz.
     public func shifted(frames: [AudioFrame], startTime: Double) -> [[Window]] {
         guard !frames.isEmpty else { return [] }
-        if !appleIsBlocked, let windows = try? classifyWithApple(frames: frames, startTime: startTime, step: Self.shift) {
-            // Jedes vierte Fenster liegt im normalen Raster.
-            return (1..<4).map { track in windows.enumerated().filter { $0.offset % 4 == track }.map(\.element) }
-        }
+        if let grids = appleGrids(frames: frames, startTime: startTime) { return Array(grids.dropFirst()) }
         guard let (samples, sampleRate) = try? frames.decoded() else { return [] }
         return (1..<4).map { track in
             let offset = Self.shift * Double(track)
             return Self.classifyOnCPU(Array(samples.dropFirst(Int(offset * sampleRate))), sampleRate: sampleRate, startTime: startTime + offset)
         }
+    }
+
+    /// Das normale und die drei versetzten Raster in einem Durchgang. `nil`, wo Apples Erkennung gesperrt ist.
+    public func appleGrids(frames: [AudioFrame], startTime: Double) -> [[Window]]? {
+        guard !appleIsBlocked, !frames.isEmpty,
+              let windows = try? classifyWithApple(frames: frames, startTime: startTime, step: Self.shift) else { return nil }
+        return (0..<4).map { track in windows.enumerated().filter { $0.offset % 4 == track }.map(\.element) }
     }
 
     /// Einzelne Fenster sind oft Grenzfälle, erst zwei hintereinander sind einen Eintrag wert.

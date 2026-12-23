@@ -64,4 +64,14 @@ final class FavoriteSongsTests: XCTestCase {
         same.modified = cloud.modified
         XCTAssertEqual(FavoritesSync.decide(local: same, hasSynced: true, cloud: cloud, now: t(5)), .keep)
     }
+
+    /// Was hochgeladen wird, kommt genauso zurück, sonst hielte sich jedes Gerät für neuer. Ältere Versionen lesen dasselbe Format.
+    func testCloudFormatKeepsTheTime() throws {
+        let list = FavoriteSongs(songs: [FavoriteSong(song: SongName(title: "A", artist: "B"), track: nil, added: CloudJSON.now())], modified: CloudJSON.now())
+        let data = try XCTUnwrap(CloudJSON.encode(list))
+        XCTAssertEqual(CloudJSON.decode(FavoriteSongs.self, from: data), list)
+        let old = #"{"songs":[],"modified":1700000000123}"#
+        XCTAssertEqual(CloudJSON.decode(FavoriteSongs.self, from: Data(old.utf8))?.modified, Date(timeIntervalSince1970: 1_700_000_000.123))
+        XCTAssertNil(CloudJSON.encode(String(repeating: "x", count: 1_000_001)))        // mehr nimmt iCloud nicht an
+    }
 }
