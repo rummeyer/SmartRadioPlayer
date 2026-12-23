@@ -113,6 +113,9 @@ private struct MusicSettings: View {
                     ForEach(SongLinkTarget.allCases) { Text($0.label).tag($0) }
                 }
             }
+            Section("Lieblingssongs") {
+                FavoriteNotificationToggle { SettingLabel("Mitteilen, wenn einer kommt", "bell") }
+            }
             Section("Klang") {
                 Toggle(isOn: $radio.evenVolume) { SettingLabel("Gleichmäßige Lautstärke", "speaker.wave.2") }
             }

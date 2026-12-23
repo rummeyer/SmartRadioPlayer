@@ -1839,6 +1839,43 @@ final class StationExportTests: XCTestCase {
     }
 }
 
+final class FavoriteAlertsTests: XCTestCase {
+    private let session = UUID()
+    private func song(_ title: String, _ time: Double) -> FavoriteAlerts.Song {
+        FavoriteAlerts.Song(name: SongName(title: title, artist: "Band"), time: time)
+    }
+
+    func testAnnouncesOnlyOnce() {
+        var alerts = FavoriteAlerts()
+        XCTAssertEqual(alerts.update(favorites: [song("A", 300)], now: 100, session: session), [song("A", 300)])
+        XCTAssertEqual(alerts.update(favorites: [song("A", 300)], now: 101, session: session), [])
+        // Anfang genauer bestimmt; anderer Song kommt dazu.
+        XCTAssertEqual(alerts.update(favorites: [song("A", 285), song("B", 500)], now: 102, session: session), [song("B", 500)])
+        // Nach einem Senderwechsel und zurück.
+        XCTAssertEqual(alerts.update(favorites: [song("A", 300)], now: 100, session: UUID()), [song("A", 300)])
+        XCTAssertEqual(alerts.update(favorites: [song("A", 285)], now: 103, session: session), [])
+    }
+
+    func testSameSongLaterIsNew() {
+        var alerts = FavoriteAlerts()
+        _ = alerts.update(favorites: [song("A", 300)], now: 100, session: session)
+        XCTAssertEqual(alerts.update(favorites: [song("A", 300), song("A", 4000)], now: 3000, session: session), [song("A", 4000)])
+    }
+
+    func testHeardAndImminentSongsStaySilent() {
+        var alerts = FavoriteAlerts()
+        XCTAssertEqual(alerts.update(favorites: [song("A", 50), song("B", 103)], now: 100, session: session), [])
+        // Zurückgesprungen: Beide liegen wieder vor der Wiedergabe.
+        XCTAssertEqual(alerts.update(favorites: [song("A", 50), song("B", 103)], now: 10, session: session), [])
+    }
+
+    func testIgnoresSongsJustLiked() {
+        var alerts = FavoriteAlerts()
+        alerts.ignore([song("A", 300)], session: session)
+        XCTAssertEqual(alerts.update(favorites: [song("A", 300)], now: 100, session: session), [])
+    }
+}
+
 final class SleepTimerTests: XCTestCase {
     private func snapshot(_ titles: [(Double, Bool)], segments: [AdSegment] = []) -> EngineSnapshot {
         var s = EngineSnapshot()

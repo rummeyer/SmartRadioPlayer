@@ -335,6 +335,13 @@
 "Gefällt mir" = "Like";
 "Gefällt mir nicht mehr" = "Remove Like";
 "Lieblingssongs" = "Favorite Songs";
+"Mitteilen, wenn einer kommt" = "Notify When One Is Coming Up";
+"Lieblingssong im Vorlauf: %@" = "Favorite song ahead: %@";
+"Lieblingssong gleich auf %@" = "Favorite song coming up on %@";
+"Lieblingssong in etwa %lld min auf %@" = "Favorite song in about %lld min on %@";
+"Einstellungen öffnen" = "Open Settings";
+"Mitteilungen sind nicht erlaubt" = "Notifications Aren’t Allowed";
+"Erlaube sie für Smart Radio in den Systemeinstellungen." = "Allow them for Smart Radio in the system settings.";
 "Noch keine Lieblingssongs" = "No Favorite Songs Yet";
 "Ein" = "On";
 "Neu in „%@“: %lld. Es kann einen Moment dauern, bis sie dort erscheinen." = "New in “%@”: %lld. They may take a moment to show up there.";

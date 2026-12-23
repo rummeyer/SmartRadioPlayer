@@ -27,6 +27,7 @@ targets:
       - path: ../Sources/SmartRadioPlayer/PlaybackMenu.swift
       - path: ../Sources/SmartRadioPlayer/ListeningViews.swift
       - path: ../Sources/SmartRadioPlayer/PlaylistExport.swift
+      - path: ../Sources/SmartRadioPlayer/FavoriteNotifier.swift
       - path: ../Resources
         includes:
           - "**/*.strings"
@@ -46,8 +47,8 @@ targets:
       properties:
         CFBundleDisplayName: Smart Radio
         CFBundleName: Smart Radio
-        CFBundleShortVersionString: "1.2.77"
-        CFBundleVersion: "87"
+        CFBundleShortVersionString: "1.2.78"
+        CFBundleVersion: "88"
         CFBundleDevelopmentRegion: de
         CFBundleLocalizations: [de, en]
         UIBackgroundModes: [audio]
@@ -94,8 +95,8 @@ targets:
       properties:
         CFBundleDisplayName: Smart Radio
         # Muss zur App passen, sonst lehnt Apple den Build ab.
-        CFBundleShortVersionString: "1.2.77"
-        CFBundleVersion: "87"
+        CFBundleShortVersionString: "1.2.78"
+        CFBundleVersion: "88"
         CFBundleDevelopmentRegion: de
         CFBundleLocalizations: [de, en]
         NSExtension:

@@ -122,6 +122,11 @@ final class RadioController: ObservableObject {
         }
     }
 
+    /// Mitteilung, sobald ein Lieblingssong im Vorlauf liegt.
+    @Published var notifiesFavorites: Bool {
+        didSet { UserDefaults.standard.set(notifiesFavorites, forKey: SettingsKey.notifiesFavorites) }
+    }
+
     /// Den zuletzt gehörten Sender weiter puffern, um ohne Wartezeit zurückzuwechseln.
     @Published var buffersPrevious: Bool {
         didSet {
@@ -216,6 +221,8 @@ final class RadioController: ObservableObject {
 
     @Published private(set) var favoriteSongs = FavoriteSongs()
     private var favoritesSync: FavoritesSync?
+    private var favoriteAlerts = FavoriteAlerts()
+    private let favoriteNotifier = FavoriteNotifier()
 
     private static var historyURL: URL { StationProfile.supportDirectory.appendingPathComponent("history.json") }
     private static var skipListURL: URL { StationProfile.supportDirectory.appendingPathComponent("skiplist.json") }
@@ -254,6 +261,7 @@ final class RadioController: ObservableObject {
         evenVolume = defaults.bool(forKey: SettingsKey.evenVolume)
         skipsDisliked = defaults.bool(forKey: SettingsKey.skipsDisliked)
         buffersPrevious = defaults.bool(forKey: SettingsKey.buffersPrevious)
+        notifiesFavorites = defaults.bool(forKey: SettingsKey.notifiesFavorites)
 
         (engine, bufferer, player) = Self.makePipeline(for: station, mode: savedMode, maxBufferMinutes: maxBuffer)
         engine.cutMargin = cutMargin
@@ -274,6 +282,7 @@ final class RadioController: ObservableObject {
         skipList = SkipList(entries: load(Self.skipListURL) ?? [])
         stats = load(Self.statsURL) ?? ListeningStats()
         favoriteSongs = load(Self.favoritesURL) ?? FavoriteSongs()
+        favoriteNotifier.onOpen = { [weak self] session, time in self?.openFavorite(session: session, time: time) }
         attachBufferer()
         if station.id != StationProfile.none.id { bufferer.start() } else { playWhenReady = false }
 
@@ -544,6 +553,7 @@ final class RadioController: ObservableObject {
             updateBlockedSongs()
             updateEvenVolume()
             dropStaleParked()
+            announceFavorites()
         }
         updateSleepTimer()
         updateStats()
@@ -665,6 +675,7 @@ final class RadioController: ObservableObject {
     private func toggleFavorite(_ song: SongName, track: RecognizedTrack?) {
         favoriteSongs.toggle(song, track: track, now: CloudJSON.now())
         if favoriteSongs.contains(song), isBlocked(song) { changeSkipList { $0.forget(song) } }
+        favoriteAlerts.ignore(bufferedFavorites, session: sessionID)
         favoritesChanged()
     }
 
@@ -687,6 +698,31 @@ final class RadioController: ObservableObject {
         if !isDisliked(event) { toggleDislike(event) }
         if skipsDisliked { nextTrack() }
         return title
+    }
+
+    private var bufferedFavorites: [FavoriteAlerts.Song] {
+        snapshot.titleEvents.compactMap { event in
+            guard let name = songName(event), favoriteSongs.contains(name), !isLateAnnouncement(event) else { return nil }
+            return FavoriteAlerts.Song(name: name, time: event.time)
+        }
+    }
+
+    private func announceFavorites() {
+        guard notifiesFavorites, isPlaying, let now = audibleTime else { return }
+        favoriteNotifier.removePassed(now: now, session: sessionID)
+        for song in favoriteAlerts.update(favorites: bufferedFavorites, now: now, session: sessionID) {
+            engine.note(String(localized: "Lieblingssong im Vorlauf: \(song.name.title)"))
+            favoriteNotifier.show(title: song.name.title, artist: song.name.artist, lead: song.time - now,
+                                  station: station.name, session: sessionID, time: song.time)
+        }
+    }
+
+    /// Auf eine Mitteilung getippt: hinspringen, sofern der Song noch kommt. Sein Anfang kann inzwischen genauer bestimmt sein.
+    private func openFavorite(session: UUID, time: Double) {
+        guard session == sessionID, let now = snapshot.playTime,
+              let song = bufferedFavorites.min(by: { abs($0.time - time) < abs($1.time - time) }),
+              abs(song.time - time) < 60, song.time > now else { return }
+        jump(to: song.time)
     }
 
     private func favoritesChanged() {

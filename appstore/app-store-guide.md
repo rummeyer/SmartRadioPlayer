@@ -1,15 +1,15 @@
 # App Store release, step by step
 
-For **Smart Radio Player on iPhone and iPad**, version 1.2.77 (87), as a paid app, one-time purchase. Checked against Apple's help pages on December 18, 2026.
+For **Smart Radio Player on iPhone and iPad**, version 1.2.78 (88), as a paid app, one-time purchase. Checked against Apple's help pages on December 18, 2026.
 
-## Updating from 1.2.47 to 1.2.77
+## Updating from 1.2.47 to 1.2.78
 
-1. Try build **87 (1.2.77)** from TestFlight on a real iPhone first, also with the screen locked.
-2. In App Store Connect, click the **+** next to *iOS App* in the sidebar and enter `1.2.77`. Texts, pictures and review details are carried over from 1.2.47.
+1. Try build **88 (1.2.78)** from TestFlight on a real iPhone first, also with the screen locked.
+2. In App Store Connect, click the **+** next to *iOS App* in the sidebar and enter `1.2.78`. Texts, pictures and review details are carried over from 1.2.47.
 3. **What's New**: paste the texts below, one per language.
 4. **Screenshots**: replace the pictures in both languages and for both devices (step 9). All of them are new.
 5. **Description** in both languages: paste again from step 9. New are the lines about Favorite Songs, Ogg, FLAC and HLS, Siri, the sleep timer, statistics and VoiceOver.
-6. **Build**: add **87 (1.2.77)**.
+6. **Build**: add **88 (1.2.78)**.
 7. **App Review Information → Notes**: paste again from step 10. Only the name of one setting changed (*Play* instead of *Off*).
 8. **App Store Version Release**: *Automatically release this version* puts the update out as soon as it is approved. Then **Save → Add for Review → Draft Submissions → Submit for Review**.
 
@@ -20,6 +20,7 @@ For **Smart Radio Player on iPhone and iPad**, version 1.2.77 (87), as a paid ap
 ```text whatsnew
 NEU
 • Daumen hoch: Lieblingssongs markieren, über iCloud abgeglichen. Der Verlauf zeigt auf Wunsch nur sie
+• Auf Wunsch eine Mitteilung, wenn ein Lieblingssong kommt. Ein Tipp darauf springt hin
 • Mehr Sender: HLS-Streams, wie sie viele öffentlich-rechtliche Sender nutzen (WDR, hr, MDR, SWR, BR …), dazu Ogg und FLAC
 • „Gefällt mir“ auch im Widget, über Siri und als Knopf im Kontrollzentrum (ab iOS 18), dort auch Abspielen und Pause
 • Die Statistik zählt über iCloud die Hörzeit aller deiner Geräte zusammen
@@ -47,6 +48,7 @@ BEHOBEN
 ```text whatsnew
 NEW
 • Thumbs up: mark your favorite songs, synced through iCloud. The history can show only those
+• Get a notification when a favorite song is coming up, if you like. Tap it to jump there
 • More stations: HLS streams, as many public broadcasters use them (BBC, FIP, WDR …), plus Ogg and FLAC
 • Like songs from the widget, with Siri and with a button in Control Center (iOS 18 and later), which also has play and pause
 • Statistics add up the listening time of all your devices through iCloud
@@ -194,7 +196,7 @@ Why this fits: you run no server and the app contains no analytics or advertisin
 Click the iOS version in the sidebar and set **Version** to
 
 ```text
-1.2.77
+1.2.78
 ```
 
 ### Screenshots
@@ -346,7 +348,7 @@ https://rummeyer.github.io/SmartRadioPlayer/
 
 ### Build
 
-**Build → Add Build → 87 (1.2.77)**. If Apple asks about encryption: the app only uses the standard encryption built into iOS (HTTPS). The build already declares this, so the question normally does not appear.
+**Build → Add Build → 88 (1.2.78)**. If Apple asks about encryption: the app only uses the standard encryption built into iOS (HTTPS). The build already declares this, so the question normally does not appear.
 
 ## Step 10: App Review Information
 

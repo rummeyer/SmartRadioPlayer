@@ -236,6 +236,10 @@ private struct MusicSettings: View {
                 }
             }
 
+            Section("Lieblingssongs") {
+                FavoriteNotificationToggle { Label("Mitteilen, wenn einer kommt", systemImage: "bell") }
+            }
+
             Section("Klang") {
                 Toggle(isOn: $radio.evenVolume) {
                     Label("Gleichmäßige Lautstärke", systemImage: "speaker.wave.2")
