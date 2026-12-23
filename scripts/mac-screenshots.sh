@@ -63,7 +63,7 @@ shoot history 1840 -screenshotSize 920x520 -screenshotTab history
 shoot no-music 1840 -screenshotSize 920x520 -screenshotTab noMusic
 shoot compact 1080 -screenshotSize 540x234
 shoot mini-player 640 -screenshotWindow mini
-shoot settings 1040 -screenshotWindow settings
+shoot settings 1080 -screenshotWindow settings -settingsTab playback
 
 for pair in stations:2-stations player:1-player history:3-history no-music:4-no-music; do
   sips -s format png -z 1200 552 "appstore/screenshots/en/${pair#*:}.jpg" --out "docs/screenshot-iphone-${pair%%:*}.png" >/dev/null
