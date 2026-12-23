@@ -304,16 +304,8 @@ private struct DataSettings: View {
         let panel = NSOpenPanel()
         panel.allowedContentTypes = [.json]
         guard panel.runModal() == .OK, let url = panel.url else { return }
-        do {
-            let count = try radio.importStations(Data(contentsOf: url))
-            showResult(count == 0 ? "Keine neuen Sender" : "Sender importiert",
-                       count == 0 ? String(localized: "Alle Sender aus der Datei sind schon in deiner Senderliste.")
-                                  : String(localized: "Neu in deiner Senderliste: \(count)."))
-        } catch is DecodingError {
-            showResult("Das hat nicht geklappt", String(localized: "Die Datei enthält keine Senderliste."))
-        } catch {
-            showResult("Das hat nicht geklappt", error.localizedDescription)
-        }
+        let result = radio.importStations(from: url)
+        showResult(result.heading, result.text)
     }
 
     private func showResult(_ heading: LocalizedStringKey, _ text: String) {
@@ -324,19 +316,13 @@ private struct DataSettings: View {
 }
 
 private struct AboutView: View {
-    private var version: String {
-        let v = Bundle.main.object(forInfoDictionaryKey: "CFBundleShortVersionString") as? String ?? "dev"
-        let b = Bundle.main.object(forInfoDictionaryKey: "CFBundleVersion") as? String ?? "0"
-        return "\(v) (\(b))"
-    }
-
     var body: some View {
         VStack(spacing: 12) {
             Image(nsImage: NSApp.applicationIconImage)
                 .resizable()
                 .frame(width: 128, height: 128)
             Text("Smart Radio Player").font(.title2.bold())
-            Text("Version \(version)").foregroundStyle(.secondary)
+            Text("Version \(AppInfo.version)").foregroundStyle(.secondary)
             Text("Internetradio mit Timeshift, das alles außer Musik erkennt und überspringt – Werbung, Jingles, Moderation. Titelerkennung per Shazam, Sender aus radio-browser.info.")
                 .multilineTextAlignment(.center)
                 .foregroundStyle(.secondary)

@@ -60,6 +60,15 @@ enum AppLinks {
     static let privacy = URL(string: "https://rummeyer.github.io/SmartRadioPlayer/privacy.html")!
 }
 
+enum AppInfo {
+    /// Version und Build, z. B. „1.2.3 (45)“.
+    static var version: String {
+        let v = Bundle.main.object(forInfoDictionaryKey: "CFBundleShortVersionString") as? String ?? "dev"
+        let b = Bundle.main.object(forInfoDictionaryKey: "CFBundleVersion") as? String ?? "0"
+        return "\(v) (\(b))"
+    }
+}
+
 enum SettingsKey {
     static let historyFilter = "historyFilter"
     static let historySort = "historySort"
@@ -143,5 +152,24 @@ enum LaunchOption {
         #else
         nil
         #endif
+    }
+}
+
+extension RadioController {
+    /// Ergänzt die Sender aus einer Datei und liefert die Meldung dazu.
+    func importStations(from url: URL) -> (heading: LocalizedStringKey, text: String) {
+        // Dateien aus der iOS-Dateiauswahl sind nur dazwischen lesbar.
+        let scoped = url.startAccessingSecurityScopedResource()
+        defer { if scoped { url.stopAccessingSecurityScopedResource() } }
+        do {
+            let count = try importStations(Data(contentsOf: url))
+            return count == 0
+                ? ("Keine neuen Sender", String(localized: "Alle Sender aus der Datei sind schon in deiner Senderliste."))
+                : ("Sender importiert", String(localized: "Neu in deiner Senderliste: \(count)."))
+        } catch is DecodingError {
+            return ("Das hat nicht geklappt", String(localized: "Die Datei enthält keine Senderliste."))
+        } catch {
+            return ("Das hat nicht geklappt", error.localizedDescription)
+        }
     }
 }

@@ -1,78 +1,72 @@
 # App Store release, step by step
 
-For **Smart Radio Player on iPhone and iPad**, version 1.2.76 (86), as a paid app, one-time purchase. Checked against Apple's help pages on December 18, 2026.
+For **Smart Radio Player on iPhone and iPad**, version 1.2.77 (87), as a paid app, one-time purchase. Checked against Apple's help pages on December 18, 2026.
 
-## Updating from 1.2.23 to 1.2.76
+## Updating from 1.2.47 to 1.2.77
 
-1. Try build **86 (1.2.76)** from TestFlight on a real iPhone first, also with the screen locked.
-2. In App Store Connect, click the **+** next to *iOS App* in the sidebar and enter `1.2.76`. Texts, pictures and review details are carried over from 1.2.23.
+1. Try build **87 (1.2.77)** from TestFlight on a real iPhone first, also with the screen locked.
+2. In App Store Connect, click the **+** next to *iOS App* in the sidebar and enter `1.2.77`. Texts, pictures and review details are carried over from 1.2.47.
 3. **What's New**: paste the texts below, one per language.
 4. **Screenshots**: replace the pictures in both languages and for both devices (step 9). All of them are new.
-5. **Description** in both languages: paste again from step 9. New are the lines about Spotify, the playlists, Favorite Songs and HLS stations.
-6. **Build**: add **86 (1.2.76)**.
-7. **App Review Information → Notes**: paste again from step 10. New is the paragraph about Apple Music, and the one about recording is more exact.
+5. **Description** in both languages: paste again from step 9. New are the lines about Favorite Songs, Ogg, FLAC and HLS, Siri, the sleep timer, statistics and VoiceOver.
+6. **Build**: add **87 (1.2.77)**.
+7. **App Review Information → Notes**: paste again from step 10. Only the name of one setting changed (*Play* instead of *Off*).
 8. **App Store Version Release**: *Automatically release this version* puts the update out as soon as it is approved. Then **Save → Add for Review → Draft Submissions → Submit for Review**.
 
-1.2.23 stays on sale during the review, also if Apple has questions about the update. Price, contract, age rating and privacy stay as they are.
+1.2.47 stays on sale during the review, also if Apple has questions about the update. Price, contract, age rating and privacy stay as they are.
 
 **What's New, German**
 
 ```text whatsnew
 NEU
-• Daumen hoch: Lieblingssongs markieren, über iCloud abgeglichen; der Verlauf zeigt auf Wunsch nur sie
-• Mehr Sender: auch HLS-Streams, wie sie viele öffentlich-rechtliche Sender nutzen (WDR, hr, MDR, SWR, BR …), dazu Ogg und FLAC
-• VoiceOver und große Schrift überall
-• Widgets für Home- und Sperrbildschirm: aktueller Song mit Daumen hoch und deine Sender; Knöpfe fürs Kontrollzentrum (ab iOS 18)
-• Siri und Kurzbefehle: „Spiele SWR3 in Smart Radio“, „Gefällt mir in Smart Radio“, auch für Automationen
-• Sleep-Timer: nach 15, 30 oder 60 Minuten oder am Ende des Songs
-• Unbeliebte Songs überspringen (Einstellungen)
-• Mehrere Sender puffern und ohne Wartezeit zurückwechseln (Einstellungen)
-• Alle Songs gleich laut (Einstellungen)
-• Statistik: wie lange du hörst und welche Sender am meisten, über iCloud von allen Geräten zusammengezählt
-• Gehörte Songs einer Playlist in Apple Music hinzufügen (mit Apple-Music-Abo)
-• Songs in Spotify öffnen
-• Voriger und nächster Song auf dem Sperrbildschirm und im Kontrollzentrum
-• Cover auch für Songs im Vorlauf; ausgelassene Songs bleiben in der Liste
-• Sicherheitsabstand für Anfang und Ende eines Songs getrennt einstellbar
+• Daumen hoch: Lieblingssongs markieren, über iCloud abgeglichen. Der Verlauf zeigt auf Wunsch nur sie
+• Mehr Sender: HLS-Streams, wie sie viele öffentlich-rechtliche Sender nutzen (WDR, hr, MDR, SWR, BR …), dazu Ogg und FLAC
+• „Gefällt mir“ auch im Widget, über Siri und als Knopf im Kontrollzentrum (ab iOS 18), dort auch Abspielen und Pause
+• Die Statistik zählt über iCloud die Hörzeit aller deiner Geräte zusammen
+• Bedienbar mit VoiceOver, und alle Ansichten passen sich großer Schrift an
+• Schon beim Puffern siehst du den Song, mit dem es losgeht
+• Sicherheitsabstand am Anfang und Ende eines Songs bis 10 Sekunden
+• Senderliste als Datei exportieren und importieren, auch zwischen Mac und iPhone
 
 BESSER
-• Werbung, Nachrichten und Moderation werden bei jedem Sender am Klang erkannt, auch über Musik und bei gesperrtem Bildschirm
-• Neues App-Symbol
-• Songs beginnen näher an ihrem richtigen Anfang
-• Rap wird seltener für Sprache gehalten
-• Verkehrsmeldungen mit Signalton werden genau von Ton zu Ton übersprungen
-• Was Shazam als Song erkennt, wird nicht mehr übersprungen
-• 30 Sekunden vor und zurück springen über Werbung und Moderation hinweg
+• Werbung, Nachrichten und Moderation werden zuverlässiger erkannt, auch kurze Ansagen und bei gesperrtem Bildschirm
+• Beim Öffnen prüft die App noch einmal nach, was sie bei gesperrtem Bildschirm gepuffert hat und du noch nicht gehört hast
+• Rap und Gesang werden seltener für Sprache gehalten
+• „Puffern beim Start“ gilt jetzt auch beim Senderwechsel
+• Der Puffer behält immer seine volle Länge, bis zu 2 Stunden
+• „Keine Musik“ zeigt jede Pause nur einmal, mit der gesamten Dauer
+• Weniger doppelte Songs im Verlauf
+• Übersichtlichere Einstellungen, nach Bereichen sortiert
+
+BEHOBEN
+• Nach einer Pause ohne Musik konnte in seltenen Fällen auch die folgende Musik als Pause gelten
 ```
 
 **What's New, English**
 
 ```text whatsnew
 NEW
-• Thumbs up: mark your favorite songs, synced through iCloud; the history can show only those
-• More stations: HLS streams too, as many public broadcasters use them (BBC, FIP, WDR …), plus Ogg and FLAC
-• VoiceOver and large text everywhere
-• Widgets for the Home and Lock Screen: the current song with a thumbs up, and your stations; buttons for Control Center (iOS 18 and later)
-• Siri and Shortcuts: “Play SWR3 in Smart Radio”, “Like this song in Smart Radio”, also for automations
-• Sleep timer: after 15, 30 or 60 minutes, or when the song ends
-• Skip disliked songs (Settings)
-• Buffer multiple stations and switch back without waiting (Settings)
-• Even volume for all songs (Settings)
-• Statistics: how long you listen, and your top stations, added up across your devices through iCloud
-• Add songs you heard to a playlist in Apple Music (with an Apple Music subscription)
-• Open songs in Spotify
-• Previous and next song on the Lock Screen and in Control Center
-• Covers for songs buffered ahead; songs you pass over stay in the list
-• Separate safety margins for the start and end of a song
+• Thumbs up: mark your favorite songs, synced through iCloud. The history can show only those
+• More stations: HLS streams, as many public broadcasters use them (BBC, FIP, WDR …), plus Ogg and FLAC
+• Like songs from the widget, with Siri and with a button in Control Center (iOS 18 and later), which also has play and pause
+• Statistics add up the listening time of all your devices through iCloud
+• Works with VoiceOver, and every view adapts to large text
+• While buffering, you already see the song playback will start with
+• Safety margins of up to 10 seconds at the start and end of a song
+• Export your station list to a file and import it, also between Mac and iPhone
 
 BETTER
-• Ads, news and talk are recognized by their sound on every station, even over music and with the screen locked
-• New app icon
-• Songs start closer to their real beginning
-• Rap is less often mistaken for talk
-• Traffic reports with a signal tone are skipped exactly from tone to tone
-• What Shazam recognizes as a song is no longer skipped
-• 30 seconds back and ahead jump over ads and talk
+• Ads, news and talk are recognized more reliably, including short announcements and with the screen locked
+• When you open the app, it checks again what it buffered with the screen locked and you haven't heard yet
+• Rap and singing are less often mistaken for talk
+• Buffer on Launch now also applies when you switch stations
+• The buffer always keeps its full length, up to 2 hours
+• No Music lists every break only once, with the total time
+• Fewer repeated songs in the history
+• Clearer settings, sorted into categories
+
+FIXED
+• In rare cases, the music after a break could be treated as part of the break
 ```
 
 Every grey box is one field: copy it as it is. Menu names are those of the English App Store Connect; small differences are possible.
@@ -200,12 +194,12 @@ Why this fits: you run no server and the app contains no analytics or advertisin
 Click the iOS version in the sidebar and set **Version** to
 
 ```text
-1.2.76
+1.2.77
 ```
 
 ### Screenshots
 
-Drag all four pictures of a folder in at once; they are already in the right order.
+Drag all five pictures of a folder in at once; they are already in the right order. The fifth shows the widgets.
 
 | Language | iPhone, large display (6.9″) | iPad 13″ |
 |---|---|---|
@@ -243,7 +237,7 @@ JEDER SONG MIT COVER
 • Verlauf mit allem, was du gehört hast, und den Songs, die schon gepuffert sind
 • Songs in Apple Music, Spotify oder Shazam öffnen
 • Gehörte Songs einer Playlist in Apple Music hinzufügen (mit Apple-Music-Abo)
-• Daumen hoch für Lieblingssongs, Daumen runter für Songs, die nie wieder laufen sollen
+• Daumen hoch für Lieblingssongs; Songs, die dir nicht gefallen, auf Wunsch überspringen
 
 DEINE SENDER
 • Suche im freien Verzeichnis radio-browser.info
@@ -253,6 +247,8 @@ DEINE SENDER
 ÜBERALL DABEI
 • Steuerung über Sperrbildschirm, Kontrollzentrum und AirPods
 • Widgets für Home- und Sperrbildschirm
+• Siri und Kurzbefehle, Sleep-Timer, Hörstatistik
+• Bedienbar mit VoiceOver und großer Schrift
 • AirPlay und Wiedergabe im Hintergrund
 • Auf dem iPad mit großer Oberfläche, im Vollbild oder im Fenster
 
@@ -299,7 +295,7 @@ EVERY SONG WITH ITS COVER
 • A history of everything you heard, and the songs already buffered ahead
 • Open songs in Apple Music, Spotify or Shazam
 • Add songs you heard to a playlist in Apple Music (with an Apple Music subscription)
-• Thumbs up for favorite songs, thumbs down for songs that should never play again
+• Thumbs up for favorite songs; skip songs you dislike, if you want
 
 YOUR STATIONS
 • Search the open directory radio-browser.info
@@ -309,6 +305,8 @@ YOUR STATIONS
 WHEREVER YOU LISTEN
 • Controls on the Lock Screen, in Control Center and on AirPods
 • Widgets for the Home and Lock Screen
+• Siri and Shortcuts, sleep timer, listening statistics
+• Works with VoiceOver and large text
 • AirPlay and background playback
 • A large layout on iPad, full screen or in a window
 
@@ -348,7 +346,7 @@ https://rummeyer.github.io/SmartRadioPlayer/
 
 ### Build
 
-**Build → Add Build → 86 (1.2.76)**. If Apple asks about encryption: the app only uses the standard encryption built into iOS (HTTPS). The build already declares this, so the question normally does not appear.
+**Build → Add Build → 87 (1.2.77)**. If Apple asks about encryption: the app only uses the standard encryption built into iOS (HTTPS). The build already declares this, so the question normally does not appear.
 
 ## Step 10: App Review Information
 
