@@ -1551,6 +1551,9 @@ final class UpdatesTests: XCTestCase {
         XCTAssertLessThan(AppVersion("1.0.2")!, AppVersion("v1.1")!)
         XCTAssertEqual(AppVersion("1.1")!, AppVersion("1.1.0")!)
         XCTAssertNil(AppVersion("1.x"))
+        // Mac-Releases ohne neue Versionsnummer hängen den Build an.
+        XCTAssertLessThan(AppVersion("1.3.0")!, AppVersion("v1.3.0.93")!)
+        XCTAssertLessThan(AppVersion("1.3.0.93")!, AppVersion("1.3.1")!)
     }
 
     func testNewerReleaseWithZipIsOffered() throws {
