@@ -5,7 +5,8 @@
     "Lounge & Chillout Music",
     "Jazz",
     "Mentale Gesundheit",
-    "Weltmusik und Crossover"
+    "Weltmusik und Crossover",
+    "Weihnachtsmusik"
   ],
   "stations" : [
     {
@@ -279,6 +280,48 @@
       "streamURL" : "https://stream.klassikradio.de/klassikfuerkinder/mp3-192/www.klassikradio.de/"
     },
     {
+      "artworkURL" : "https://krs3.fra1.cdn.digitaloceanspaces.com/images/stations/vitality-659bb563c64aa627492524.jpg",
+      "folder" : "Klassische Musik",
+      "id" : "klassikradio-vitality",
+      "name" : "Klassik Radio - Vitality Klassik",
+      "streamURL" : "https://stream.klassikradio.de/Vitality/mp3-192/www.klassikradio.de/"
+    },
+    {
+      "artworkURL" : "https://krs3.fra1.cdn.digitaloceanspaces.com/images/stations/classical-for-focus-920-6b22a1933ee3f258583496.jpg",
+      "folder" : "Klassische Musik",
+      "id" : "klassikradio-konzentration",
+      "name" : "Klassik Radio - Klassik zur Konzentration",
+      "streamURL" : "https://stream.klassikradio.de/freesender1/mp3-192/www.klassikradio.de/"
+    },
+    {
+      "artworkURL" : "https://krs3.fra1.cdn.digitaloceanspaces.com/images/stations/klassik-kindern-helfen-920-6639cd46cd031509809075.jpg",
+      "folder" : "Klassische Musik",
+      "id" : "klassikradio-kindernhelfen",
+      "name" : "Klassik Radio - Mit Klassik Kindern helfen",
+      "streamURL" : "https://stream.klassikradio.de/mit-klassik-kindern-helfen/mp3-192/www.klassikradio.de/"
+    },
+    {
+      "artworkURL" : "https://krs3.fra1.cdn.digitaloceanspaces.com/images/stations/furioso-920-6668180964ea8826012633.jpg",
+      "folder" : "Klassische Musik",
+      "id" : "klassikradio-furioso",
+      "name" : "Klassik Radio - Furioso! Die Rolando Villazón Show",
+      "streamURL" : "https://stream.klassikradio.de/furioso/mp3-192/www.klassikradio.de/"
+    },
+    {
+      "artworkURL" : "https://krs3.fra1.cdn.digitaloceanspaces.com/images/stations/live-in-concert-26-920-6ada392e2dc5a845413958.jpg",
+      "folder" : "Klassische Musik",
+      "id" : "klassikradio-liveinconcert",
+      "name" : "Klassik Radio - Live in Concert 2026",
+      "streamURL" : "https://stream.klassikradio.de/promo2/mp3-192/www.klassikradio.de/"
+    },
+    {
+      "artworkURL" : "https://krs3.fra1.cdn.digitaloceanspaces.com/images/stations/best-of-wahre-geschichte-65ad4d6d230cc127317691.jpg",
+      "folder" : "Klassische Musik",
+      "id" : "klassikradio-wahregeschichte",
+      "name" : "Klassik Radio - Best of Die Wahre Geschichte",
+      "streamURL" : "https://stream.klassikradio.de/die-wahre-geschichte/mp3-192/www.klassikradio.de/"
+    },
+    {
       "artworkURL" : "https://images.ctfassets.net/jkv7j7ridlow/3ORbIVFKEfWYCrAqAQH8ni/244147eeeb9ae0a7a618e65c5cdce4e5/Plus__Mobil-Banner_Website__21_.png?w=400&h=400&fit=fill&fm=jpg",
       "bufferCapacity" : 3600,
       "folder" : "Soundtracks Filme, Serien & Games",
@@ -309,6 +352,13 @@
       ]
     },
     {
+      "artworkURL" : "https://krs3.fra1.cdn.digitaloceanspaces.com/images/stations/series-soundtracks-6b22a610f0c34250652560.jpg",
+      "folder" : "Soundtracks Filme, Serien & Games",
+      "id" : "klassikradio-serien",
+      "name" : "Klassik Radio - Serien Hits",
+      "streamURL" : "https://stream.klassikradio.de/serien/mp3-192/www.klassikradio.de/"
+    },
+    {
       "artworkURL" : "https://images.ctfassets.net/jkv7j7ridlow/hgSSKRbkC7GyeIPJFiWtR/8553de5c4c8ffe183b2199c3cf928356/Plus__Mobil-Banner_Website__16_.png?w=400&h=400&fit=fill&fm=jpg",
       "bufferCapacity" : 3600,
       "folder" : "Lounge & Chillout Music",
@@ -316,6 +366,13 @@
       "isFavorite" : false,
       "name" : "Beats Radio - Chillout Beats",
       "streamURL" : "https://klassikr.streamabc.net/klr-chilloutbeats-aac-128-5665488"
+    },
+    {
+      "artworkURL" : "https://krs3.fra1.cdn.digitaloceanspaces.com/images/stations/plus-mobil-banner-website-2026-10-07t120058-951-6ac6186b7c3cd768716566.png",
+      "folder" : "Lounge & Chillout Music",
+      "id" : "klassikradio-friendshome",
+      "name" : "Klassik Radio - Friends at Home",
+      "streamURL" : "https://stream.klassikradio.de/friendshome/mp3-192/www.klassikradio.de/"
     },
     {
       "artworkURL" : "https://images.ctfassets.net/jkv7j7ridlow/2hAiJrYLfrejMIATgffWdi/98ca29232a05bca62b3b7f49d44e2bfe/Smooth_Jazz.jpg?w=400&h=400&fit=fill&fm=jpg",
@@ -334,6 +391,20 @@
       "isFavorite" : false,
       "name" : "Klassik Radio - Dinner Jazz",
       "streamURL" : "https://stream.klassikradio.de/dinnerjazz/mp3-192/www.klassikradio.de/"
+    },
+    {
+      "artworkURL" : "https://krs3.fra1.cdn.digitaloceanspaces.com/images/stations/bar-jazz-65ad4d5ad7eed239895278.jpg",
+      "folder" : "Jazz",
+      "id" : "klassikradio-barjazz",
+      "name" : "Klassik Radio - Bar Jazz",
+      "streamURL" : "https://stream.klassikradio.de/60iesbl/mp3-192/www.klassikradio.de/"
+    },
+    {
+      "artworkURL" : "https://krs3.fra1.cdn.digitaloceanspaces.com/images/stations/best-of-till-broenner-65a7f463bf0a1393792125.jpg",
+      "folder" : "Jazz",
+      "id" : "klassikradio-tillbroenner",
+      "name" : "Klassik Radio - Best of Till Brönner Show",
+      "streamURL" : "https://stream.klassikradio.de/tillbroenner/mp3-192/www.klassikradio.de/"
     },
     {
       "artworkURL" : "https://images.ctfassets.net/jkv7j7ridlow/36bNKMiVIuxYxkexeyjJmH/c0fd31d22afc39d3e8e1fbcd58b431d2/Plus__Mobil-Banner_Website__22_.png?w=400&h=400&fit=fill&fm=jpg",
@@ -425,6 +496,27 @@
         36.9,
         54.1
       ]
+    },
+    {
+      "artworkURL" : "https://krs3.fra1.cdn.digitaloceanspaces.com/images/stations/klassik-radio-christmas-920-65cb2c42cc3c5077463221.jpg",
+      "folder" : "Weihnachtsmusik",
+      "id" : "klassikradio-christmas",
+      "name" : "Klassik Radio - Christmas",
+      "streamURL" : "https://stream.klassikradio.de/christmas/mp3-192/www.klassikradio.de/"
+    },
+    {
+      "artworkURL" : "https://krs3.fra1.cdn.digitaloceanspaces.com/images/stations/american-christmas-920-6b1a5f9edbca1502891938.jpg",
+      "folder" : "Weihnachtsmusik",
+      "id" : "klassikradio-americanchristmas",
+      "name" : "Klassik Radio - American Christmas",
+      "streamURL" : "https://stream.klassikradio.de/amerxmas/mp3-192/www.klassikradio.de/"
+    },
+    {
+      "artworkURL" : "https://krs3.fra1.cdn.digitaloceanspaces.com/images/stations/classical-christmas-6b22a2b585a6f717647580.jpg",
+      "folder" : "Weihnachtsmusik",
+      "id" : "klassikradio-klassischeweihnachten",
+      "name" : "Klassik Radio - Klassische Weihnachten",
+      "streamURL" : "https://stream.klassikradio.de/klasswei/mp3-192/www.klassikradio.de/"
     }
   ]
 }
