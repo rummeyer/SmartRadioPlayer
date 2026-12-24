@@ -90,7 +90,8 @@
   .show p { color: #3d3631; margin: 0 0 12px; }
   .show ul { margin: 0; padding-left: 18px; color: #3d3631; }
   .show li { margin: 4px 0; }
-  .show .pair { display: grid; grid-template-columns: 1.7fr 1fr; gap: 18px; align-items: end; }
+  .show .pair { display: grid; grid-template-columns: 1fr 1fr; gap: 18px; }
+  .show .pair img:first-child { grid-column: 1 / -1; }
 
   .phones { display: grid; grid-template-columns: repeat(5, 1fr); gap: 18px; margin-top: 10px; }
   @media (max-width: 900px) { .phones { grid-template-columns: repeat(3, 1fr); } }
@@ -244,11 +245,12 @@
       <div class="show">
         <div class="text">
           <h4><span lang="de">Klein oder ganz klein</span><span lang="en">Small, or smaller</span></h4>
-          <p><span lang="de">Der Mini-Player füllt ein quadratisches Fenster mit dem Cover und bleibt auf Wunsch über allen anderen. Klein gezogen zeigt das Hauptfenster dann nur noch das Nötigste.</span><span lang="en">The mini player fills a square window with the cover and stays on top if you like. Made small, the main window shows only what matters.</span></p>
+          <p><span lang="de">Der Mini-Player füllt ein quadratisches Fenster mit dem Cover und bleibt auf Wunsch über allen anderen. Beim Darüberfahren erscheinen Sender, Steuerung und Lautstärke. Klein gezogen zeigt das Hauptfenster dann nur noch das Nötigste.</span><span lang="en">The mini player fills a square window with the cover and stays on top if you like. Point at it for the station, the controls and volume. Made small, the main window shows only what matters.</span></p>
         </div>
         <div class="pair">
           <img src="de/screenshot-compact.png" width="1080" height="468" loading="lazy" alt="Das Hauptfenster in kleinster Größe" data-en-alt="The main window at its smallest">
           <img src="de/screenshot-mini-player.png" width="640" height="640" loading="lazy" alt="Der Mini-Player mit Cover, Titel, Interpret und Laufzeit" data-en-alt="The mini player with cover, title, artist and song time">
+          <img src="de/screenshot-mini-player-controls.png" width="640" height="640" loading="lazy" alt="Der Mini-Player mit eingeblendeter Steuerung: Sender mit Format und Stern, Laufzeit, Pufferleiste, Tasten und Lautstärke" data-en-alt="The mini player with its controls: station with format and star, song time, buffer bar, buttons and volume">
         </div>
       </div>
     </section>

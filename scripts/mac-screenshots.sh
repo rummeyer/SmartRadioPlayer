@@ -66,6 +66,7 @@ shoot history 1840 -screenshotSize 920x520 -screenshotTab history
 shoot no-music 1840 -screenshotSize 920x520 -screenshotTab noMusic
 shoot compact 1080 -screenshotSize 540x234
 shoot mini-player 640 -screenshotWindow mini
+# mini-player-controls entsteht von Hand: Ohne Mauszeiger über dem Fenster blendet die App die Steuerung wieder aus.
 if [[ $LANGUAGE == en ]]; then # nur im README
   shoot add-station 1840 -screenshotSize 920x520 -screenshotTab add
   shoot settings 1080 -screenshotWindow settings -settingsTab playback
