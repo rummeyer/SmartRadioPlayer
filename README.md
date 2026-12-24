@@ -26,7 +26,7 @@
 </p>
 
 <p align="center">
-  <img src="docs/screenshot-home.png" alt="Home: two folders and two rows of station tiles, some of them starred as favorites, the playing one outlined in red; below, the floating player bar with previous track, 30 seconds back, pause, 30 seconds forward, next track, the cover, the title, the song time, the buffering button, the delay badge, favorite star, the button that opens the song, settings, AirPlay, volume and the buffer timeline" width="780">
+  <img src="docs/screenshot-home.png" alt="Home: two folders and two rows of station tiles, some of them starred as favorites, the playing one outlined in red; below, the floating player bar with previous track, 30 seconds back, pause, 30 seconds forward, next track, the cover, the title, the song time, the buffering button, the delay badge, favorite star, thumb up, the button that opens the song, the megaphone, AirPlay, settings, volume and the buffer timeline" width="780">
 </p>
 
 ---
@@ -223,7 +223,7 @@ The same radio also runs on the iPhone and iPad (iOS or iPadOS 17 or later), bui
 The iPad has the window of the Mac app, sized for fingers: the same [tabs, tiles and folders](#home), [History](#history), [No Music](#no-music) and the [player bar](#the-player-bar), full screen or in a window, upright or sideways. The status bar is hidden to leave the space to the app.
 
 <p align="center">
-  <img src="docs/screenshot-ipad-home.png" alt="iPad, Home: folders and stations as tiles, the playing station outlined in red, and the player bar at the bottom with previous, 30 seconds back, pause, 30 seconds forward, next, cover, title, buffering button, distance to live, favorite star, thumb up, the button that opens the song, settings, AirPlay and the timeline" width="780">
+  <img src="docs/screenshot-ipad-home.png" alt="iPad, Home: folders and stations as tiles, the playing station outlined in red, and the player bar at the bottom with previous, 30 seconds back, pause, 30 seconds forward, next, cover, title, buffering button, distance to live, favorite star, thumb up, the button that opens the song, the megaphone, AirPlay, sleep timer, settings and the timeline" width="780">
 </p>
 <p align="center">
   <img src="docs/screenshot-ipad-history.png" alt="iPad, History: the songs buffered ahead with how soon they come, below them the songs played with cover, title, artist, time, station and length" width="256">
