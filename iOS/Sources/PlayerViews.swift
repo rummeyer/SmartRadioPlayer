@@ -110,7 +110,7 @@ struct PlayerView: View {
                 HStack(spacing: 8) {
                     Artwork(url: radio.station.artworkURL, size: 26, placeholder: "radio", corner: 6, isLogo: true)
                         .accessibilityHidden(true)
-                    VStack(alignment: .leading, spacing: 1) {
+                    VStack(spacing: 1) {
                         Text(radio.station.name).font(.subheadline.weight(.semibold))
                         if let format = radio.streamFormat {
                             Text(verbatim: format).font(.caption2).foregroundStyle(.secondary)

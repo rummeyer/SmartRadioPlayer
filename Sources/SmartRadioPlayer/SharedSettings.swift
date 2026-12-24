@@ -139,7 +139,7 @@ struct MaxBufferHint: View {
 
 struct InitialBufferHint: View {
     var body: some View {
-        Text("Mehr Puffer überspringt mehr Werbung. Abspielen geht schon nach 1 min.")
+        Text("Mehr Puffer überspringt mehr Werbung. Abspielen geht schon nach 30 s.")
             .font(.caption).foregroundStyle(.secondary)
     }
 }

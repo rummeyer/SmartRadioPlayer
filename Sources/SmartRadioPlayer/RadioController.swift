@@ -460,14 +460,11 @@ final class RadioController: ObservableObject {
         return song(event)
     }
 
-    /// So viel Musik muss im Puffer liegen, bevor die Wiedergabe beginnt.
-    static let minimumBuffer = 60.0
+    /// So viel Musik muss im Puffer liegen, bevor „Abspielen“ geht. Im Hintergrund lässt iOS die App auch nicht länger puffern.
+    static let minimumBuffer = 30.0
 
-    /// Im Hintergrund muss die Wiedergabe schon damit beginnen: Länger lässt iOS die App dort nicht puffern.
-    private static let backgroundBuffer = 30.0
-
-    /// Abstand zu Live beim Start: die eingestellte Pufferzeit, mindestens aber `minimumBuffer`.
-    private var startDelay: Double { max(initialBufferMinutes * 60, Self.minimumBuffer) }
+    /// Abstand zu Live beim Start: die eingestellte Pufferzeit (mindestens 1 min).
+    private var startDelay: Double { initialBufferMinutes * 60 }
 
     /// Die eingestellte Zeit ist gepuffert, und darin liegt genug Musik. Mit etwas Toleranz: Genau an der Grenze
     /// kann die Rechnung knapp darunter liegen.
@@ -1827,13 +1824,13 @@ final class RadioController: ObservableObject {
 
     /// Im Hintergrund lässt iOS die App nicht so lange puffern, wie eingestellt ist; nur wer spielt, darf weiterladen.
     /// Nach einem Senderwechsel, oder wenn der letzte Sender beim Start spielen soll, beginnt er dort deshalb schon
-    /// nach `backgroundBuffer`.
+    /// nach `minimumBuffer`.
     var startsEarlyInBackground: Bool {
         isLaunchWaiting && (waitsAfterSelect || UserDefaults.standard.object(forKey: SettingsKey.playOnLaunch) as? Bool ?? true)
     }
 
     func startEarlyInBackground() {
-        if startsEarlyInBackground, engine.playableDuration(delay: startDelay) >= Self.backgroundBuffer - 0.1 { _ = playWithoutWaiting() }
+        if startsEarlyInBackground, hasMinimumBuffer { play() }
     }
 
     /// Der automatische Start kann im Hintergrund nicht beginnen: Er wartet beim nächsten Öffnen von vorn.
