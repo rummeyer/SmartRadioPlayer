@@ -28,6 +28,9 @@ struct MiniPlayerView: View {
         .frame(minWidth: Self.minSide, maxWidth: .infinity,
                minHeight: Self.minSide - titleBarInset, maxHeight: .infinity)
         .overlay(alignment: .bottom) { panel(now).environment(\.colorScheme, .dark) }
+        .overlay(alignment: .top) {
+            if hovering, radio.hasStation { stationHeader.environment(\.colorScheme, .dark).transition(.opacity) }
+        }
         .overlay(alignment: .topTrailing) {
             if hovering { windowButtons.environment(\.colorScheme, .dark).transition(.opacity) }
         }
@@ -47,6 +50,48 @@ struct MiniPlayerView: View {
         .onChange(of: onTop) { _, _ in if let window { configure(window) } }
     }
 
+    /// Oben zwischen den Fensterknöpfen: der Sender wie im großen Player des iPhones. Mittig, solange er dort Platz hat.
+    private var stationHeader: some View {
+        ViewThatFits(in: .horizontal) {
+            stationLine(logo: true).fixedSize().padding(.horizontal, 74)
+            stationLine(logo: false).fixedSize().padding(.horizontal, 74)
+            stationLine(logo: false).minimumScaleFactor(0.7).padding(.leading, 30).padding(.trailing, 74)
+        }
+        .frame(maxWidth: .infinity)
+        .frame(height: 42)
+        .padding(.bottom, 14)
+        .background {
+            ZStack {
+                Rectangle().fill(.ultraThinMaterial)
+                Color.black.opacity(0.25)
+            }
+            .mask(LinearGradient(stops: [.init(color: .black, location: 0.6), .init(color: .clear, location: 1)],
+                                 startPoint: .top, endPoint: .bottom))
+        }
+    }
+
+    private func stationLine(logo: Bool) -> some View {
+        HStack(spacing: 6) {
+            if logo { ArtworkView(url: radio.station.artworkURL, size: 20, placeholder: "radio").accessibilityHidden(true) }
+            VStack(spacing: 0) {
+                Text(radio.station.name).font(.system(size: 11, weight: .semibold))
+                if let format = radio.streamFormat {
+                    Text(verbatim: format).font(.system(size: 9)).foregroundStyle(.secondary)
+                }
+            }
+            .lineLimit(1)
+            // Der Stern gilt dem Sender, deshalb steht er bei dessen Namen.
+            Button { radio.toggleFavorite() } label: {
+                Image(systemName: radio.isCurrentFavorite ? "star.fill" : "star")
+                    .foregroundStyle(radio.isCurrentFavorite ? Color.yellow : Color.primary)
+                    .contentTransition(.symbolEffect(.replace))
+            }
+            .help(radio.isCurrentFavorite ? Text("Aus Favoriten entfernen") : Text("Als Favorit markieren"))
+            .buttonStyle(TransportButtonStyle(inset: 4))
+            .font(.system(size: 11))
+        }
+    }
+
     /// Unten über dem Cover: immer Titel und Laufzeit, beim Darüberfahren schiebt sich die Steuerung darunter auf.
     private func panel(_ now: NowPlaying) -> some View {
         VStack(spacing: 10) {
@@ -61,12 +106,6 @@ struct MiniPlayerView: View {
                 .lineLimit(1)
                 .frame(maxWidth: .infinity, alignment: .leading)
                 if hovering {
-                    Button { radio.toggleFavorite() } label: {
-                        Image(systemName: radio.isCurrentFavorite ? "star.fill" : "star")
-                            .foregroundStyle(radio.isCurrentFavorite ? Color.yellow : Color.primary)
-                            .contentTransition(.symbolEffect(.replace))
-                    }
-                    .help(radio.isCurrentFavorite ? Text("Aus Favoriten entfernen") : Text("Als Favorit markieren"))
                     // Wie in der Player-Leiste: Daumen für den laufenden Song.
                     SongRatingButtons()
                 }

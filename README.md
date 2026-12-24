@@ -138,7 +138,7 @@ What the app found and did: how far you are behind live, how much is buffered, a
   <img src="docs/screenshot-mini-player.png" alt="Mini player: a square window filled by the song's cover, with title, performer and song time at the bottom" width="240">
 </p>
 
-⌥⌘M, the cover in the player bar, or *Window → Mini Player* switch to a small square window filled by the cover, like the mini player of Apple Music. Title and song time stay visible, and you can drag the bar to move within the song (while the song time isn't known, the buffer bar is there instead). Point at it for the controls: previous and next track, ±30 seconds, play, the distance to live, favorite, Shazam, the megaphone, AirPlay and volume. The pin keeps it on top of other windows, and the arrows return to the full window. It resizes freely and always stays square.
+⌥⌘M, the cover in the player bar, or *Window → Mini Player* switch to a small square window filled by the cover, like the mini player of Apple Music. Title and song time stay visible, and you can drag the bar to move within the song (while the song time isn't known, the buffer bar is there instead). Point at it for the station with its format, bitrate, sample rate and favorite star, and for the controls: previous and next track, ±30 seconds, play, the distance to live, thumb up, volume, Shazam, the megaphone and AirPlay. The pin keeps it on top of other windows, and the arrows return to the full window. It resizes freely and always stays square.
 
 ### Compact window
 

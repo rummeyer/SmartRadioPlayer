@@ -129,12 +129,24 @@ struct WindowAccessor: NSViewRepresentable {
     let onWindow: (NSWindow) -> Void
 
     func makeNSView(context: Context) -> NSView {
-        let view = NSView()
-        DispatchQueue.main.async { if let w = view.window { onWindow(w) } }
+        let view = Probe()
+        view.onWindow = onWindow
         return view
     }
 
     func updateNSView(_ nsView: NSView, context: Context) {
         DispatchQueue.main.async { if let w = nsView.window { onWindow(w) } }
+    }
+
+    /// Beim Anlegen steckt die Ansicht noch in keinem Fenster: Sie meldet sich, sobald sie eines hat.
+    private final class Probe: NSView {
+        var onWindow: ((NSWindow) -> Void)?
+
+        override func viewDidMoveToWindow() {
+            super.viewDidMoveToWindow()
+            DispatchQueue.main.async { [weak self] in
+                if let self, let w = self.window { self.onWindow?(w) }
+            }
+        }
     }
 }
