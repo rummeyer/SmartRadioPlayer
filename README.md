@@ -197,7 +197,7 @@ The same radio also runs on the iPhone and iPad (iOS or iPadOS 17 or later), bui
 
 <p align="center">
   <img src="docs/screenshot-iphone-stations.png" alt="iPhone, Stations: the All/Favorites switch, two folders, and My Stations with the playing one on light red; the mini player and the tab bar at the bottom" width="200">
-  <img src="docs/screenshot-iphone-player.png" alt="iPhone, full player: the station with its favorite star, the song cover, title and artist with the thumb up, song time, buffer bar, the red buffering button, the badge with the distance to live, previous, 30 seconds back, pause, 30 seconds forward, next; below AirPlay and quick settings" width="200">
+  <img src="docs/screenshot-iphone-player.png" alt="iPhone, full player: the station with format, bitrate and favorite star, the song cover, title and artist with the thumb up, song time, buffer bar, the red buffering button, the badge with the distance to live, previous, 30 seconds back, pause, 30 seconds forward, next; below the link to the music app, the no-music button, AirPlay, sleep timer and quick settings" width="200">
   <img src="docs/screenshot-iphone-history.png" alt="iPhone, History: the All/Favorite Songs switch, the songs buffered ahead, and below them the songs played with cover, title, artist, time and length" width="200">
   <img src="docs/screenshot-iphone-no-music.png" alt="iPhone, No Music: behind live, buffered and skipped, the sections without music found, and the event log with titles and skips" width="200">
   <img src="docs/screenshot-iphone-widgets.png" alt="iPhone Home Screen with the widgets: Radio in medium size with cover, thumbs up, pause and next and the stations below, Stations in medium and small size, and Radio in small size" width="200">
@@ -226,7 +226,7 @@ The iPad has the window of the Mac app, sized for fingers: the same [tabs, tiles
 </p>
 <p align="center">
   <img src="docs/screenshot-ipad-history.png" alt="iPad, History: the songs buffered ahead with how soon they come, below them the songs played with cover, title, artist, time, station and length" width="256">
-  <img src="docs/screenshot-ipad-player.png" alt="iPad, full player: the station, the large cover, title and artist, the song time, the buffer bar and the controls" width="256">
+  <img src="docs/screenshot-ipad-player.png" alt="iPad, full player: the station with format and bitrate, the large cover, title and artist, the song time, the buffer bar and the controls" width="256">
   <img src="docs/screenshot-ipad-no-music.png" alt="iPad, No Music: behind live, buffered and skipped, the sections without music found, and the event log" width="256">
 </p>
 
