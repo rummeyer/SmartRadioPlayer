@@ -203,12 +203,12 @@ Click the iOS version in the sidebar and set **Version** to
 
 Delete the old pictures first, then drag all five pictures of a folder in at once; they are already in the right order. Each has a title above the device; the fifth shows the widgets. `swift scripts/store-titles.swift` makes them again from the plain screenshots.
 
-| Language | iPhone, large display (6.9″) | iPad 13″ |
+| Language | iPhone, medium display (6.3″) | iPad 13″ |
 |---|---|---|
-| German | `appstore/screenshots/de/titled/iphone-large` | `appstore/screenshots/de/titled/ipad` |
-| English | `appstore/screenshots/en/titled/iphone-large` | `appstore/screenshots/en/titled/ipad` |
+| German | `appstore/screenshots/de/titled/iphone` | `appstore/screenshots/de/titled/ipad` |
+| English | `appstore/screenshots/en/titled/iphone` | `appstore/screenshots/en/titled/ipad` |
 
-Leave the medium display (6.3″) empty: Apple then scales the large pictures down, titles included. If it still holds old pictures, delete them. Pictures for iPhone Duo are optional until April 2027.
+The iPhone pictures are 1206 × 2622. That is what the slot *iPhone with Dynamic Island (medium display)* takes, the only iPhone size Apple requires. Larger ones (1320 × 2868) are refused there with "The file dimensions are invalid". Only upload from the `titled` folders: the pictures outside them have no title and are only the source for these and for the website. Pictures for iPhone Duo are optional until April 2027.
 
 ### German
 

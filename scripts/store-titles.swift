@@ -1,5 +1,6 @@
 // Setzt die App-Store-Screenshots in einen Geräterahmen mit Überschrift darüber.
-// Quelle: appstore/screenshots/<Sprache>/{iphone-large,ipad}, Ergebnis: <Sprache>/titled/{iphone-large,ipad}
+// Quelle: appstore/screenshots/<Sprache>/ (iPhone, 1206 × 2622) und <Sprache>/ipad/ (2064 × 2752)
+// Ergebnis: appstore/screenshots/<Sprache>/titled/{iphone,ipad}
 // Aufruf: swift scripts/store-titles.swift
 import AppKit
 
@@ -26,7 +27,7 @@ struct Layout {
     let island: Bool
 }
 let layouts = [
-    "iphone-large": Layout(titleSize: 128, subSize: 50, top: 130, deviceTop: 590, screenWidth: 1050, radius: 150, bezel: 26, island: true),
+    "iphone": Layout(titleSize: 117, subSize: 46, top: 119, deviceTop: 539, screenWidth: 960, radius: 137, bezel: 24, island: true),
     "ipad": Layout(titleSize: 132, subSize: 60, top: 84, deviceTop: 590, screenWidth: 1660, radius: 50, bezel: 40, island: false),
 ]
 
@@ -77,7 +78,7 @@ for (lang, entries) in texts {
         let out = shots.appendingPathComponent("titled/\(device)")
         try FileManager.default.createDirectory(at: out, withIntermediateDirectories: true)
         for (name, text) in entries {
-            let source = shots.appendingPathComponent("\(device)/\(name).jpg")
+            let source = shots.appendingPathComponent(device == "iphone" ? "\(name).jpg" : "\(device)/\(name).jpg")
             guard let data = try? Data(contentsOf: source), let shot = NSBitmapImageRep(data: data) else { fail("Fehlt: \(source.path)") }
             let width = CGFloat(shot.pixelsWide), height = CGFloat(shot.pixelsHigh)
             // Ohne Alphakanal: Apple lehnt transparente Bilder ab.
@@ -110,7 +111,7 @@ for (lang, entries) in texts {
             NSBezierPath(roundedRect: screen, xRadius: layout.radius, yRadius: layout.radius).addClip()
             shot.draw(in: screen, from: .zero, operation: .copy, fraction: 1, respectFlipped: true, hints: [.interpolation: NSImageInterpolation.high.rawValue])
             if layout.island {
-                let scale = layout.screenWidth / 440   // Punkte des 6,9-Zoll-iPhones
+                let scale = layout.screenWidth / 402   // Punkte des 6,3-Zoll-iPhones
                 NSColor.black.setFill()
                 NSBezierPath(roundedRect: NSRect(x: width / 2 - 62 * scale, y: screen.minY + 14 * scale, width: 124 * scale, height: 36 * scale),
                              xRadius: 18 * scale, yRadius: 18 * scale).fill()
