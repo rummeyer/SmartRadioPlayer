@@ -342,11 +342,35 @@ final class RadioController: ObservableObject {
 
     // MARK: Anzeige
 
+    /// Format und Bitrate des Senders („MP3 · 192 kbit/s“), sobald sie gemessen sind.
+    var streamFormat: String? {
+        #if DEBUG
+        if Self.isDemo { return StreamFormat(name: "MP3", bitrate: 192).text }
+        #endif
+        return bufferer.streamFormat?.text
+    }
+
     var nowPlaying: NowPlaying {
         var now = currentNowPlaying
         if playWhenReady || isPreloading || isFilling, engine.format != nil { now.subtitle = bufferingText }
+        if waitsForMusic {
+            now = NowPlaying(title: String(localized: "Keine Musik"), subtitle: String(localized: "Nah an Live"),
+                             artworkURL: nil, link: nil, isAd: true, recognized: false)
+        }
         return now
     }
+
+    /// Zu wenig Vorlauf zum Überspringen: Es bleibt stumm, bis wieder Musik läuft.
+    var waitsForMusic: Bool { mode == .skip && isPlaying && snapshot.isMuted }
+
+    /// Der Vorlauf ist so klein, dass sich kaum etwas überspringen lässt.
+    var isTooCloseToLive: Bool { mode == .skip && isPlaying && !isLive && displayedDelay < Self.minimumBuffer }
+
+    /// Liegt genug Musik im Puffer, um von dort mit Vorlauf weiterzuhören?
+    var canListenWithDelay: Bool { snapshot.musicBehind >= Self.minimumBuffer }
+
+    /// So viel Musik zurück, wie sonst beim Start gepuffert wird; Abschnitte ohne Musik zählen nicht mit.
+    func listenWithDelay() { seek(-startDelay) }
 
     /// Musik ist zu hören, aber weder Sender noch Shazam kennen den Titel (bisher).
     private var unknownTitle: NowPlaying {

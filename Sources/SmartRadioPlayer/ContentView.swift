@@ -362,6 +362,9 @@ struct PlayerBar: View {
                 .frame(maxWidth: 320)
         }
         .frame(maxWidth: .infinity, minHeight: pt(46), alignment: .leading)
+        #if os(macOS)
+        .help(Text(verbatim: [radio.station.name, radio.streamFormat].compactMap { $0 }.joined(separator: "\n")))
+        #endif
         #if os(iOS)
         .contentShape(Rectangle())
         .onTapGesture(perform: openLargeCover)
@@ -466,7 +469,7 @@ struct DelayBadge: View {
                 .padding(.horizontal, pt(8))
                 .padding(.vertical, pt(3))
                 .background(Capsule().fill(radio.isLive ? Color.red : Color.primary.opacity(0.08)))
-                .foregroundStyle(radio.isLive ? Color.white : Color.primary)
+                .foregroundStyle(radio.isLive ? Color.white : radio.isTooCloseToLive ? Color.orange : Color.primary)
         }
         .buttonStyle(.plain)
         .help("Abstand zu Live – klicken springt zu Live")

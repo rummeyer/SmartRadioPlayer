@@ -199,6 +199,9 @@
 "in %@" = "in %@";
 "ausgelassen" = "passed over";
 "Keine Musik" = "No Music";
+"Keine Musik: %@" = "No Music: %@";
+"Nah an Live" = "Close to live";
+"Zurück zur Musik" = "Back to Music";
 "Wird gerade gepuffert" = "Being buffered right now";
 "Titel" = "Title";
 "Sprache erkannt" = "Speech detected";

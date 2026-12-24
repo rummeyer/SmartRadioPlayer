@@ -19,6 +19,32 @@ final class StreamFormatTests: XCTestCase {
         XCTAssertEqual(try station("", hls: nil).details, "? · 128 kbit/s · Germany")
     }
 
+    func testFormatAndBitrateAreMeasured() throws {
+        let mp3 = try XCTUnwrap(AudioFrame.silent(header: [0xFF, 0xFB, 0x90, 0x64]))      // 128 kbit/s
+        var meter = StreamFormatMeter()
+        meter.add(Array(repeating: mp3, count: Int(9 / mp3.duration)), source: nil)
+        XCTAssertNil(meter.format)                                                       // noch zu wenig Audio
+        meter.add(Array(repeating: mp3, count: Int(2 / mp3.duration)), source: nil)
+        XCTAssertEqual(meter.format?.text, "MP3 · 128 kbit/s")
+        meter.restart()
+        XCTAssertEqual(meter.format?.name, "MP3")                                        // bleibt, bis neu gemessen ist
+
+        // Umgerechnet (Ogg, FLAC) zählt das Original, nicht das AAC, das daraus wird.
+        meter.add(Array(repeating: mp3, count: Int(70 / mp3.duration)), source: ("FLAC", 70 * 903_000 / 8))
+        XCTAssertEqual(meter.format?.text, "FLAC · 900 kbit/s")
+
+        // AAC nennt keine Bitrate: 372 Bytes je Frame sind bei 44,1 kHz etwa 128 kbit/s.
+        let bytes = AudioFrame.adtsHeader(sampleRate: 44100, channels: 2, payload: 372) + [UInt8](repeating: 0x55, count: 372)
+        let aac = AudioFrame(header: try XCTUnwrap(AudioFrameHeader(adts: bytes[...])), data: Data(bytes))
+        meter = StreamFormatMeter()
+        meter.add(Array(repeating: aac, count: 500), source: nil)
+        XCTAssertEqual(meter.format?.text, "AAC · 128 kbit/s")
+    }
+
+    func testBitrateRounding() {
+        XCTAssertEqual([126.4, 191.8, 143, 903, 17, 65].map(StreamFormatMeter.rounded), [128, 192, 140, 900, 17, 64])
+    }
+
     func testPlaylistsLeadToTheStream() {
         let m3u = Data("#EXTM3U\n#EXTINF:-1,Bayern 1\nhttps://dispatcher.example.com/br1/mp3\n".utf8)
         XCTAssertEqual(StreamPlaylist.read(m3u, base: base, complete: true), .stream(URL(string: "https://dispatcher.example.com/br1/mp3")!))

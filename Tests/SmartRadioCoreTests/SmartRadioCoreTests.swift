@@ -1175,6 +1175,7 @@ final class EngineTests: XCTestCase {
         engine.addSpeechSegment(start: 1200 * d, end: 1550 * d, ongoing: true)
         engine.startPlayback(delay: 1)
         engine.seek(to: 1500 * d)
+        XCTAssertEqual(engine.snapshot().musicBehind, 800 * d, accuracy: 0.1)   // ohne beide Blöcke
         engine.skip(by: -5)
         XCTAssertEqual(try XCTUnwrap(engine.snapshot().playTime), 1200 * d - 5, accuracy: 0.05)
     }

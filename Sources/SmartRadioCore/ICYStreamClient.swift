@@ -184,6 +184,12 @@ public final class StationBufferer: @unchecked Sendable {
     /// Seit der Verbindung empfangen, ohne dass ein einziger Frame darin war.
     private var bytesWithoutFrames = 0
     private var sawFrames = false
+    private var meter = StreamFormatMeter()
+    private var source: (name: String, bytes: Int)?
+    private let lock = NSLock()
+    private var measuredFormat: StreamFormat?
+    /// Format und Bitrate des Senders, sobald sie gemessen sind.
+    public var streamFormat: StreamFormat? { lock.withLock { measuredFormat } }
     /// So viel Daten ohne MP3- oder AAC-Frame: Das ist ein anderes Format.
     static let unsupportedAfter = 64 * 1024
 
@@ -197,11 +203,15 @@ public final class StationBufferer: @unchecked Sendable {
             lastTitle = nil
             bytesWithoutFrames = 0
             sawFrames = false
+            source = nil
+            meter.restart()
             if let icyName { engine.addExactAdTitle(icyName) }
         }
+        stream.onSource = { [weak self] name, bytes in self?.source = (name, bytes) }
         stream.onAudio = { [weak self] data in
             guard let self else { return }
             let frames = parser.feed(data)
+            measure(frames)
             if !frames.isEmpty { sawFrames = true }
             if !sawFrames {
                 bytesWithoutFrames += data.count
@@ -214,6 +224,12 @@ public final class StationBufferer: @unchecked Sendable {
             lastTitle = title
             engine.ingest(title: title)
         }
+    }
+
+    private func measure(_ frames: [AudioFrame]) {
+        let known = meter.format
+        meter.add(frames, source: source)
+        if meter.format != known { lock.withLock { measuredFormat = meter.format } }
     }
 
     public func start() { stream.start() }

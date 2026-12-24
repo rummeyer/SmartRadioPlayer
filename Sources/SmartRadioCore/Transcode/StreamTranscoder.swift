@@ -26,6 +26,8 @@ final class StreamTranscoder {
     private var headers: [Data] = []
     private var readingHeaders = false
     private var failed = false
+    /// Audiopakete des Originals bisher, ohne Köpfe und Kommentare.
+    private(set) var audioBytes = 0
     /// Pakete fremder Ströme in Folge, seit zuletzt eines des gespielten kam; viele heißen: Der Sender ist zu einem
     /// Codec gewechselt, den die App nicht kennt.
     private var strayPackets = 0
@@ -151,6 +153,7 @@ final class StreamTranscoder {
 
     private func decode(_ packet: Data) -> [Output] {
         guard let decoder, let encoder, packet.count <= Self.maxAudioPacket else { return [] }
+        audioBytes += packet.count
         let aac = encoder.encode(decoder.decode(packet))
         return aac.isEmpty ? [] : [.audio(aac)]
     }

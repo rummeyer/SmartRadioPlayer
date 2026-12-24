@@ -121,6 +121,13 @@ public struct EngineSnapshot: Sendable {
     }
     public var skipsDuration: Double { skips.reduce(0) { $0 + $1.upperBound - $1.lowerBound } }
 
+    /// So viele Sekunden Musik liegen im Puffer vor der Wiedergabe.
+    public var musicBehind: Double {
+        guard let now = playTime else { return 0 }
+        let skipped = skips.reduce(0) { $0 + max(0, min($1.upperBound, now) - $1.lowerBound) }
+        return max(0, now - oldestTime - skipped)
+    }
+
     /// Wofür ein Sprung stand: „Sprache“ oder der Titel des Abschnitts, der dort liegt.
     public func label(of skip: ClosedRange<Double>) -> String? {
         segments.first { $0.start < skip.upperBound && ($0.end ?? liveTime) > skip.lowerBound }?.title

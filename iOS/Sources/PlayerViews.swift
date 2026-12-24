@@ -63,7 +63,7 @@ struct MiniPlayerBar: View {
 
     /// Während eines Songs auch der Sender, sofern neben der Laufzeit Platz ist; sonst steht er schon im Titel.
     private func subtitle(_ now: NowPlaying) -> String {
-        if radio.songProgress != nil { return now.subtitle }
+        if radio.songProgress != nil || radio.waitsForMusic { return now.subtitle }
         return [now.title, now.subtitle].contains(radio.station.name) ? now.subtitle : "\(radio.station.name) · \(now.subtitle)"
     }
 }
@@ -99,6 +99,8 @@ private struct MiniPlayerChrome: ViewModifier {
 struct PlayerView: View {
     @EnvironmentObject private var radio: RadioController
     @State private var showSettings = false
+    /// Nach dem Umschalten steht kurz da, was jetzt gilt.
+    @State private var modeHint: Task<Void, Never>?
 
     var body: some View {
         let now = radio.nowPlaying
@@ -108,7 +110,13 @@ struct PlayerView: View {
                 HStack(spacing: 8) {
                     Artwork(url: radio.station.artworkURL, size: 26, placeholder: "radio", corner: 6, isLogo: true)
                         .accessibilityHidden(true)
-                    Text(radio.station.name).font(.subheadline.weight(.semibold)).lineLimit(1)
+                    VStack(alignment: .leading, spacing: 1) {
+                        Text(radio.station.name).font(.subheadline.weight(.semibold))
+                        if let format = radio.streamFormat {
+                            Text(verbatim: format).font(.caption2).foregroundStyle(.secondary)
+                        }
+                    }
+                    .lineLimit(1)
                     // Der Stern gilt dem Sender, deshalb steht er bei dessen Namen.
                     Button { radio.toggleFavorite() } label: {
                         Image(systemName: radio.isCurrentFavorite ? "star.fill" : "star")
@@ -137,12 +145,14 @@ struct PlayerView: View {
                     }
                     .accessibilityElement(children: .combine)
                     Spacer()
-                    SongRatingButtons().font(.title2)
+                    if !radio.waitsForMusic { SongRatingButtons().font(.title2) }
                 }
 
                 SongProgressView(layout: .stacked, keepsSpace: true, barHeight: 5)
                     .font(.caption)
                     .foregroundStyle(.secondary)
+                    .opacity(radio.waitsForMusic ? 0 : 1)
+                    .overlay { if radio.waitsForMusic { waitingButtons } }
 
                 VStack(spacing: 4) {
                     BufferBar(snapshot: radio.snapshot) { radio.jump(to: $0) }
@@ -185,6 +195,8 @@ struct PlayerView: View {
                             .accessibilityLabel(link.label)
                             .frame(maxWidth: .infinity)
                     }
+                    NoMusicModeButton { showModeHint() }
+                        .frame(maxWidth: .infinity)
                     AirPlayButton()
                         .frame(width: 30, height: 30)
                         .frame(maxWidth: .infinity)
@@ -196,6 +208,20 @@ struct PlayerView: View {
                 }
                 .font(.title2)
                 .foregroundStyle(.secondary)
+                .overlay(alignment: .bottom) {
+                    if modeHint != nil {
+                        Text("Keine Musik: \(String(localized: String.LocalizationValue(radio.mode.label)))")
+                            .font(.footnote.weight(.medium))
+                            .foregroundStyle(.primary)
+                            .padding(.horizontal, 12)
+                            .padding(.vertical, 6)
+                            .background(.regularMaterial, in: Capsule())
+                            .offset(y: 38)
+                            .transition(.opacity)
+                            .allowsHitTesting(false)
+                            .accessibilityHidden(true)      // der Knopf sagt es selbst
+                    }
+                }
 
                 if let status = radio.shazamStatus {
                     Text(status).font(.caption).foregroundStyle(.secondary).multilineTextAlignment(.center)
@@ -218,6 +244,33 @@ struct PlayerView: View {
         .sheet(isPresented: $showSettings) { SettingsView() }
     }
 
+    /// Statt der Laufzeit, die es ohne Song nicht gibt: So kommt man wieder zu Musik.
+    private var waitingButtons: some View {
+        HStack(spacing: 10) {
+            if radio.canListenWithDelay {
+                Button { radio.listenWithDelay() } label: { Label("Zurück zur Musik", systemImage: "gobackward") }
+            }
+            Button { radio.pause() } label: { Label("Pause", systemImage: "pause.fill") }
+        }
+        .buttonStyle(.bordered)
+        .buttonBorderShape(.capsule)
+        .font(.subheadline.weight(.medium))
+        .tint(.primary)
+        .lineLimit(1)
+        .fixedSize()
+    }
+
+    private func showModeHint() {
+        modeHint?.cancel()
+        withAnimation {
+            modeHint = Task {
+                try? await Task.sleep(for: .seconds(2))
+                guard !Task.isCancelled else { return }
+                withAnimation { modeHint = nil }
+            }
+        }
+    }
+
     /// So groß wie möglich, aber alle Knöpfe darunter und der Sender darüber (rund 490 pt) bleiben sichtbar: iPad-Fenster, kleine iPhones.
     private static func coverSize(in size: CGSize) -> CGFloat {
         let limit: CGFloat = UIDevice.current.userInterfaceIdiom == .pad ? 560 : 380
@@ -235,6 +288,40 @@ struct PlayerView: View {
         .buttonStyle(TransportButtonStyle(inset: 4))
         .frame(maxWidth: .infinity)
         .disabled(disabled)
+    }
+}
+
+/// Zeigt, was geschieht, wenn keine Musik läuft, und schaltet beim Tippen weiter: überspringen, stumm, abspielen.
+private struct NoMusicModeButton: View {
+    @EnvironmentObject private var radio: RadioController
+    let changed: () -> Void
+
+    var body: some View {
+        Button {
+            let all = SkipMode.allCases
+            radio.mode = all[((all.firstIndex(of: radio.mode) ?? 0) + 1) % all.count]
+            changed()
+        } label: {
+            Image(systemName: "megaphone")
+                .overlay(alignment: .bottomTrailing) {
+                    Image(systemName: badge)
+                        .font(.system(size: 10, weight: .bold))
+                        .contentTransition(.symbolEffect(.replace))
+                        .offset(x: 12, y: 5)
+                }
+                .frame(width: 48, height: 32)
+                .contentShape(Rectangle())
+        }
+        .accessibilityLabel(Text("Wenn keine Musik läuft"))
+        .accessibilityValue(Text(LocalizedStringKey(radio.mode.label)))
+    }
+
+    private var badge: String {
+        switch radio.mode {
+        case .skip: "forward.fill"
+        case .mute: "speaker.slash.fill"
+        case .off: "play.fill"
+        }
     }
 }
 
