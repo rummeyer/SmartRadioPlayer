@@ -134,6 +134,7 @@ struct MiniPlayerView: View {
         .padding(.horizontal, 4)
     }
 
+    /// Reihenfolge wie in der Player-Leiste.
     private func extras(_ now: NowPlaying) -> some View {
         HStack(spacing: 12) {
             Button { radio.recognizeNow() } label: {
@@ -146,6 +147,16 @@ struct MiniPlayerView: View {
                 Link(destination: link.url) { Image(systemName: "music.note.list") }
                     .help(link.label)
                     .accessibilityLabel(Text(link.label))
+            }
+            NoMusicModeButton()
+            if audioOutput == PlaybackOutput.Kind.airplay.rawValue {
+                AirPlayButton { open in
+                    airPlayMenuOpen = open
+                    // Der Zeiger kann das Fenster verlassen haben, während das Menü offen war.
+                    if !open, let window { showControls(window.frame.contains(NSEvent.mouseLocation)) }
+                }
+                    .frame(width: 18, height: 18)
+                    .help("AirPlay und Audioausgabe")
             }
             HStack(spacing: 6) {
                 Button { radio.toggleMute() } label: {
@@ -161,15 +172,6 @@ struct MiniPlayerView: View {
                 Image(systemName: "speaker.wave.3.fill")
                     .font(.system(size: 11))
                     .accessibilityHidden(true)
-            }
-            if audioOutput == PlaybackOutput.Kind.airplay.rawValue {
-                AirPlayButton { open in
-                    airPlayMenuOpen = open
-                    // Der Zeiger kann das Fenster verlassen haben, während das Menü offen war.
-                    if !open, let window { showControls(window.frame.contains(NSEvent.mouseLocation)) }
-                }
-                    .frame(width: 18, height: 18)
-                    .help("AirPlay und Audioausgabe")
             }
         }
         .foregroundStyle(.secondary)
