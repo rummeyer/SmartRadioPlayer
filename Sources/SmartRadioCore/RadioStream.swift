@@ -36,7 +36,7 @@ public final class StationStream: RadioStream, @unchecked Sendable {
     public var onTitle: ((String) -> Void)?
     public var onStateChange: ((StreamState) -> Void)?
     /// Bei umgerechnetem Audio (Ogg, FLAC), jeweils vor `onAudio`: Name und bisherige Bytes des Originals.
-    var onSource: ((String, Int) -> Void)?
+    var onSource: ((StreamSource) -> Void)?
 
     public let url: URL
     private let lock = NSLock()
@@ -120,7 +120,7 @@ public final class StationStream: RadioStream, @unchecked Sendable {
         source.onAudio = { [weak self] data in
             guard isCurrent(), let self else { return }
             let outputs = input.feed(data)
-            if let source = input.source { onSource?(source.name, source.bytes) }
+            if let source = input.source { onSource?(source) }
             for output in outputs {
                 switch output {
                 case .audio(let audio): onAudio?(audio)
@@ -150,7 +150,7 @@ public final class StationStream: RadioStream, @unchecked Sendable {
         private var head: Data? = Data()
         private var transcoder: StreamTranscoder?
 
-        var source: (name: String, bytes: Int)? { transcoder.map { ($0.formatName, $0.audioBytes) } }
+        var source: StreamSource? { transcoder.map { StreamSource(name: $0.formatName, sampleRate: $0.sampleRate, bytes: $0.audioBytes) } }
 
         func reset() {
             head = Data()

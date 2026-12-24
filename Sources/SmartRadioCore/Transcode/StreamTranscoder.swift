@@ -51,6 +51,8 @@ final class StreamTranscoder {
         return "Ogg"
     }
 
+    var sampleRate: Int { Int(decoder?.setup.sampleRate ?? 0) }
+
     func feed(_ data: Data) -> [Output] {
         guard !failed else { return [] }
         var out: [Output] = []

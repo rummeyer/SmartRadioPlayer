@@ -345,7 +345,7 @@ final class RadioController: ObservableObject {
     /// Format und Bitrate des Senders („MP3 · 192 kbit/s“), sobald sie gemessen sind.
     var streamFormat: String? {
         #if DEBUG
-        if Self.isDemo { return StreamFormat(name: "MP3", bitrate: 192).text }
+        if Self.isDemo { return StreamFormat(name: "MP3", bitrate: 192, sampleRate: 44100).text }
         #endif
         return bufferer.streamFormat?.text
     }

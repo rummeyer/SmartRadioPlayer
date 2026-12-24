@@ -25,20 +25,20 @@ final class StreamFormatTests: XCTestCase {
         meter.add(Array(repeating: mp3, count: Int(9 / mp3.duration)), source: nil)
         XCTAssertNil(meter.format)                                                       // noch zu wenig Audio
         meter.add(Array(repeating: mp3, count: Int(2 / mp3.duration)), source: nil)
-        XCTAssertEqual(meter.format?.text, "MP3 · 128 kbit/s")
+        XCTAssertEqual(meter.format, StreamFormat(name: "MP3", bitrate: 128, sampleRate: 44100))
         meter.restart()
         XCTAssertEqual(meter.format?.name, "MP3")                                        // bleibt, bis neu gemessen ist
 
         // Umgerechnet (Ogg, FLAC) zählt das Original, nicht das AAC, das daraus wird.
-        meter.add(Array(repeating: mp3, count: Int(70 / mp3.duration)), source: ("FLAC", 70 * 903_000 / 8))
-        XCTAssertEqual(meter.format?.text, "FLAC · 900 kbit/s")
+        meter.add(Array(repeating: mp3, count: Int(70 / mp3.duration)), source: StreamSource(name: "FLAC", sampleRate: 96000, bytes: 70 * 903_000 / 8))
+        XCTAssertEqual(meter.format?.text, "FLAC · 900 kbit/s · 96 kHz")
 
         // AAC nennt keine Bitrate: 372 Bytes je Frame sind bei 44,1 kHz etwa 128 kbit/s.
         let bytes = AudioFrame.adtsHeader(sampleRate: 44100, channels: 2, payload: 372) + [UInt8](repeating: 0x55, count: 372)
         let aac = AudioFrame(header: try XCTUnwrap(AudioFrameHeader(adts: bytes[...])), data: Data(bytes))
         meter = StreamFormatMeter()
         meter.add(Array(repeating: aac, count: 500), source: nil)
-        XCTAssertEqual(meter.format?.text, "AAC · 128 kbit/s")
+        XCTAssertEqual(meter.format, StreamFormat(name: "AAC", bitrate: 128, sampleRate: 44100))
     }
 
     func testBitrateRounding() {

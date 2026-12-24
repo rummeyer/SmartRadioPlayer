@@ -185,7 +185,7 @@ public final class StationBufferer: @unchecked Sendable {
     private var bytesWithoutFrames = 0
     private var sawFrames = false
     private var meter = StreamFormatMeter()
-    private var source: (name: String, bytes: Int)?
+    private var source: StreamSource?
     private let lock = NSLock()
     private var measuredFormat: StreamFormat?
     /// Format und Bitrate des Senders, sobald sie gemessen sind.
@@ -207,7 +207,7 @@ public final class StationBufferer: @unchecked Sendable {
             meter.restart()
             if let icyName { engine.addExactAdTitle(icyName) }
         }
-        stream.onSource = { [weak self] name, bytes in self?.source = (name, bytes) }
+        stream.onSource = { [weak self] in self?.source = $0 }
         stream.onAudio = { [weak self] data in
             guard let self else { return }
             let frames = parser.feed(data)
