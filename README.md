@@ -26,7 +26,7 @@
 </p>
 
 <p align="center">
-  <img src="docs/screenshot-home.png" alt="Home: two folders and five station tiles, three of them starred as favorites, the playing one outlined in red; below, the floating player bar with previous track, 30 seconds back, pause, 30 seconds forward, next track, the cover, the title, the song time, the buffering button, the delay badge, favorite star, the button that opens the song, settings, AirPlay, volume and the buffer timeline" width="780">
+  <img src="docs/screenshot-home.png" alt="Home: two folders and two rows of station tiles, some of them starred as favorites, the playing one outlined in red; below, the floating player bar with previous track, 30 seconds back, pause, 30 seconds forward, next track, the cover, the title, the song time, the buffering button, the delay badge, favorite star, the button that opens the song, settings, AirPlay, volume and the buffer timeline" width="780">
 </p>
 
 ---
