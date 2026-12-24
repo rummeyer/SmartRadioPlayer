@@ -352,10 +352,14 @@ struct PlayerBar: View {
             Text(now.title)
                 .font(.system(size: pt(13), weight: .medium))
                 .lineLimit(1)
-            Text(now.subtitle)
-                .font(.system(size: pt(11)))
-                .foregroundStyle(.secondary)
-                .lineLimit(1)
+            if radio.waitsForMusic {
+                NearLiveBadge()
+            } else {
+                Text(now.subtitle)
+                    .font(.system(size: pt(11)))
+                    .foregroundStyle(.secondary)
+                    .lineLimit(1)
+            }
             SongProgressView()
                 .font(.system(size: pt(10)))
                 .foregroundStyle(.secondary)
@@ -454,6 +458,22 @@ struct PlayerBar: View {
     private func shazamColor(_ now: NowPlaying) -> Color {
         guard radio.shazamEnabled, radio.shazamStatus == nil else { return .secondary }
         return now.recognized ? Color(red: 0.0, green: 0.53, blue: 1.0) : Color(red: 0.95, green: 0.33, blue: 0.4)
+    }
+}
+
+/// Statt des Interpreten, solange es stumm bleibt, weil der Vorlauf nicht zum Überspringen reicht. Sieht aus wie „LIVE“.
+struct NearLiveBadge: View {
+    var size: CGFloat = pt(9)
+
+    var body: some View {
+        Text("NAHE LIVE")
+            .font(.system(size: size, weight: .bold))
+            .lineLimit(1)
+            .fixedSize()
+            .padding(.horizontal, size * 0.8)
+            .padding(.vertical, size * 0.2)
+            .background(Capsule().fill(Color.red))
+            .foregroundStyle(Color.white)
     }
 }
 

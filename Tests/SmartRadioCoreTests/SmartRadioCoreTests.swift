@@ -1180,6 +1180,33 @@ final class EngineTests: XCTestCase {
         XCTAssertEqual(try XCTUnwrap(engine.snapshot().playTime), 1200 * d - 5, accuracy: 0.05)
     }
 
+    /// „Trotzdem hören“ gilt nur für die laufende Pause, auch wenn darin kurz Musik zu hören ist.
+    func testOneBreakCanBePlayed() {
+        let d = 1152.0 / 44100, second = Int(1 / d)
+        let engine = TimeShiftEngine(profile: StationProfile(id: "t", name: "T", streamURL: URL(string: "http://t")!), mode: .skip)
+        let silent = loudFrame().silenced().data
+        func play(_ seconds: Int) -> [Bool] {
+            engine.ingest(frames: Array(repeating: loudFrame(), count: seconds * second))
+            return engine.nextFrames(maxBytes: .max, maxPackets: seconds * second).map { $0.data != silent }
+        }
+        engine.ingest(frames: Array(repeating: loudFrame(), count: second))
+        engine.startPlayback(delay: 1)
+        XCTAssertTrue(play(5).allSatisfy { $0 })
+        engine.addSpeechSegment(start: 4.9, end: 6, ongoing: true)
+        XCTAssertTrue(play(10).allSatisfy { !$0 })               // nah an Live: stumm
+        engine.playBreak()
+        XCTAssertTrue(play(10).allSatisfy { $0 })
+        XCTAssertFalse(engine.snapshot().isMuted)
+        engine.addSpeechSegment(start: 4.9, end: 25)               // zu Ende, nach einem Jingle geht es weiter
+        XCTAssertTrue(play(10).allSatisfy { $0 })
+        engine.addSpeechSegment(start: 34, end: 35, ongoing: true)
+        XCTAssertTrue(play(5).allSatisfy { $0 })
+        engine.addSpeechSegment(start: 34, end: 40)
+        XCTAssertTrue(play(60).allSatisfy { $0 })                // ein Song
+        engine.addSpeechSegment(start: 98, end: 99, ongoing: true)
+        XCTAssertTrue(play(5).allSatisfy { !$0 })                // die nächste Pause wieder stumm
+    }
+
     /// Schon ausgelieferter, aber ungehörter Ton reicht über einen übersprungenen Block: Es geht an die gehörte Stelle zurück.
     func testUnheardAudioIsRewoundAcrossSkippedSection() throws {
         let d = 1152.0 / 44100

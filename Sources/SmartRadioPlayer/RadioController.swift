@@ -354,7 +354,7 @@ final class RadioController: ObservableObject {
         var now = currentNowPlaying
         if playWhenReady || isPreloading || isFilling, engine.format != nil { now.subtitle = bufferingText }
         if waitsForMusic {
-            now = NowPlaying(title: String(localized: "Keine Musik"), subtitle: String(localized: "Nah an Live"),
+            now = NowPlaying(title: String(localized: "Keine Musik"), subtitle: String(localized: "Nahe Live"),
                              artworkURL: nil, link: nil, isAd: true, recognized: false)
         }
         return now
@@ -371,6 +371,9 @@ final class RadioController: ObservableObject {
 
     /// So viel Musik zurück, wie sonst beim Start gepuffert wird; Abschnitte ohne Musik zählen nicht mit.
     func listenWithDelay() { seek(-startDelay) }
+
+    /// Diese eine Pause doch hören; die Einstellung bleibt.
+    func listenToBreak() { reposition { $0.playBreak() } }
 
     /// Musik ist zu hören, aber weder Sender noch Shazam kennen den Titel (bisher).
     private var unknownTitle: NowPlaying {

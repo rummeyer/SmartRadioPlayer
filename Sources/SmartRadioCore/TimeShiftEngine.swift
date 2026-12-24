@@ -162,6 +162,8 @@ public final class TimeShiftEngine: @unchecked Sendable {
     private var cursor: Int?
     private var muted = false
     private var modeValue: SkipMode
+    /// Diese Pause soll zu hören sein: die letzte Stelle darin (Streamzeit), siehe `playBreak`.
+    private var playedBreak: Double?
     private var cutMarginValue = CutMargin()
     private var blockedValue: [BlockedSong] = []
     private var announcedBlocks: Set<Double> = []
@@ -400,6 +402,11 @@ public final class TimeShiftEngine: @unchecked Sendable {
         move(by: delta) { ($0.end ?? .infinity) + cutMarginValue.songStart <= buffer.liveTime - SkipPolicy.safetyMargin }
     }
 
+    /// Die Pause, in der die Wiedergabe gerade steht, ausnahmsweise abspielen; die nächste wird wieder ausgelassen.
+    public func playBreak() {
+        lock.withLock { playedBreak = cursor.flatMap(buffer.time(at:)) ?? buffer.liveTime }
+    }
+
     /// „30 s vor/zurück“: Beim Überspringen zählt nur Musik. Sonst landete ein Sprung in einem Abschnitt ohne Musik
     /// und es ginge gleich wieder an dessen Ende.
     public func skip(by delta: TimeInterval) { move(by: delta) { _ in true } }
@@ -425,10 +432,14 @@ public final class TimeShiftEngine: @unchecked Sendable {
 
     /// Was die Wiedergabe auslässt: Abschnitte ohne Musik samt Sicherheitsabstand und gesperrte Songs.
     private func gaps(leavingOut isLeftOut: (AdSegment) -> Bool) -> [(start: Double, end: Double)] {
-        let noMusic = modeValue == .skip ? tracker.segments.filter(isLeftOut).map {
+        let noMusic = modeValue == .skip ? tracker.segments.filter { isLeftOut($0) && !isPlayed($0) }.map {
             (start: $0.start - cutMarginValue.songEnd, end: ($0.end ?? .infinity) + cutMarginValue.songStart)
         } : []
         return noMusic + blockedValue.filter(canSkip).map { (start: $0.start, end: $0.end) }
+    }
+
+    private func isPlayed(_ segment: AdSegment) -> Bool {
+        playedBreak.map { $0 >= segment.start - cutMarginValue.songEnd && $0 <= (segment.end ?? .infinity) + cutMarginValue.songStart } ?? false
     }
 
     private func canSkip(_ song: BlockedSong) -> Bool { song.end <= buffer.liveTime - SkipPolicy.safetyMargin }
@@ -462,8 +473,13 @@ public final class TimeShiftEngine: @unchecked Sendable {
                         continue
                     }
                 }
-                let decision = SkipPolicy.decide(time: t, segments: tracker.segments, liveTime: buffer.liveTime,
+                var decision = SkipPolicy.decide(time: t, segments: tracker.segments, liveTime: buffer.liveTime,
                                                  mode: modeValue, margin: cutMarginValue)
+                if decision != .play, let played = playedBreak {
+                    // Kurze Musik dazwischen (Jingle, Musikbett) beendet die Pause nicht, erst ein Song.
+                    playedBreak = abs(t - played) < Self.interludeLimit ? t : nil
+                    if playedBreak != nil { decision = .play }
+                }
                 if case .jump(let target) = decision, tries < 8 {
                     let next = buffer.index(atOrAfter: target)
                     if next > c, next < buffer.endIndex {

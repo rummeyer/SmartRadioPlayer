@@ -200,8 +200,10 @@
 "ausgelassen" = "passed over";
 "Keine Musik" = "No Music";
 "Keine Musik: %@" = "No Music: %@";
-"Nah an Live" = "Close to live";
+"Nahe Live" = "Near Live";
+"NAHE LIVE" = "NEAR LIVE";
 "Zurück zur Musik" = "Back to Music";
+"Trotzdem hören" = "Listen Anyway";
 "Wird gerade gepuffert" = "Being buffered right now";
 "Titel" = "Title";
 "Sprache erkannt" = "Speech detected";

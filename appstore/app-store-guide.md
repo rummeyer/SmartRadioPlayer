@@ -1,15 +1,15 @@
 # App Store release, step by step
 
-For **Smart Radio Player on iPhone and iPad**, version 1.3.0 (91), as a paid app, one-time purchase. Checked against Apple's help pages on December 18, 2026.
+For **Smart Radio Player on iPhone and iPad**, version 1.3.0 (92), as a paid app, one-time purchase. Checked against Apple's help pages on December 18, 2026.
 
 ## Updating from 1.2.47 to 1.3.0
 
-1. Try build **91 (1.3.0)** from TestFlight on a real iPhone first, also with the screen locked.
+1. Try build **92 (1.3.0)** from TestFlight on a real iPhone first, also with the screen locked.
 2. In App Store Connect, click the **+** next to *iOS App* in the sidebar and enter `1.3.0`. Texts, pictures and review details are carried over from 1.2.47.
 3. **What's New**: paste the texts below, one per language.
 4. **Screenshots**: replace the pictures in both languages and for both devices (step 9). All of them are new.
 5. **Description** in both languages: paste again from step 9. New are the lines about Favorite Songs, Ogg, FLAC and HLS, Siri, the sleep timer, statistics and VoiceOver.
-6. **Build**: add **91 (1.3.0)**.
+6. **Build**: add **92 (1.3.0)**.
 7. **App Review Information → Notes**: paste again from step 10. Only the name of one setting changed (*Play* instead of *Off*).
 8. **App Store Version Release**: *Automatically release this version* puts the update out as soon as it is approved. Then **Save → Add for Review → Draft Submissions → Submit for Review**.
 
@@ -29,7 +29,7 @@ NEU
 • Sicherheitsabstand am Anfang und Ende eines Songs bis 10 Sekunden
 • Senderliste als Datei exportieren und importieren, auch zwischen Mac und iPhone
 • Der Player zeigt Format und Bitrate des Senders, und ein Knopf schaltet um: ohne Musik überspringen, stumm schalten oder abspielen
-• Reicht der Vorlauf nicht zum Überspringen, sagt der Player es und bringt dich mit einem Tipp zurück zur Musik
+• Reicht der Vorlauf nicht zum Überspringen, sagt der Player es und bringt dich mit einem Tipp zurück zur Musik oder spielt die Pause doch ab
 
 BESSER
 • Werbung, Nachrichten und Moderation werden zuverlässiger erkannt, auch kurze Ansagen und bei gesperrtem Bildschirm
@@ -59,7 +59,7 @@ NEW
 • Safety margins of up to 10 seconds at the start and end of a song
 • Export your station list to a file and import it, also between Mac and iPhone
 • The player shows the station’s format and bitrate, and a button sets what happens without music: skip, mute or play
-• When there is too little head start to skip, the player tells you and takes you back to the music with one tap
+• When there is too little head start to skip, the player tells you and takes you back to the music with one tap, or plays the break anyway
 
 BETTER
 • Ads, news and talk are recognized more reliably, including short announcements and with the screen locked
@@ -352,7 +352,7 @@ https://rummeyer.github.io/SmartRadioPlayer/
 
 ### Build
 
-**Build → Add Build → 91 (1.3.0)**. If Apple asks about encryption: the app only uses the standard encryption built into iOS (HTTPS). The build already declares this, so the question normally does not appear.
+**Build → Add Build → 92 (1.3.0)**. If Apple asks about encryption: the app only uses the standard encryption built into iOS (HTTPS). The build already declares this, so the question normally does not appear.
 
 ## Step 10: App Review Information
 

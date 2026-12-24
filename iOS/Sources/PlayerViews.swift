@@ -18,7 +18,11 @@ struct MiniPlayerBar: View {
             VStack(alignment: .leading, spacing: 2) {
                 Text(now.title).font(.subheadline.weight(.semibold)).lineLimit(1)
                 // Wie weit der Song ist, zeigt der Ring um Play; die Zeiten stehen im großen Player.
-                Text(subtitle(now)).lineLimit(1).font(.caption).foregroundStyle(.secondary)
+                if radio.waitsForMusic {
+                    NearLiveBadge(size: 10)
+                } else {
+                    Text(subtitle(now)).lineLimit(1).font(.caption).foregroundStyle(.secondary)
+                }
             }
             .frame(maxWidth: .infinity, alignment: .leading)
             // Getippt wird die ganze Leiste; VoiceOver braucht dafür einen Knopf.
@@ -63,7 +67,7 @@ struct MiniPlayerBar: View {
 
     /// Während eines Songs auch der Sender, sofern neben der Laufzeit Platz ist; sonst steht er schon im Titel.
     private func subtitle(_ now: NowPlaying) -> String {
-        if radio.songProgress != nil || radio.waitsForMusic { return now.subtitle }
+        if radio.songProgress != nil { return now.subtitle }
         return [now.title, now.subtitle].contains(radio.station.name) ? now.subtitle : "\(radio.station.name) · \(now.subtitle)"
     }
 }
@@ -141,7 +145,11 @@ struct PlayerView: View {
                 HStack(alignment: .center) {
                     VStack(alignment: .leading, spacing: 4) {
                         Text(now.title).font(.title3.weight(.semibold)).lineLimit(2)
-                        Text(now.subtitle).font(.body).foregroundStyle(.secondary).lineLimit(1)
+                        if radio.waitsForMusic {
+                            NearLiveBadge(size: 12).frame(height: 22)
+                        } else {
+                            Text(now.subtitle).font(.body).foregroundStyle(.secondary).lineLimit(1)
+                        }
                     }
                     .accessibilityElement(children: .combine)
                     Spacer()
@@ -246,18 +254,22 @@ struct PlayerView: View {
 
     /// Statt der Laufzeit, die es ohne Song nicht gibt: So kommt man wieder zu Musik.
     private var waitingButtons: some View {
-        HStack(spacing: 10) {
+        let buttons = HStack(spacing: 10) {
             if radio.canListenWithDelay {
                 Button { radio.listenWithDelay() } label: { Label("Zurück zur Musik", systemImage: "gobackward") }
             }
-            Button { radio.pause() } label: { Label("Pause", systemImage: "pause.fill") }
+            Button { radio.listenToBreak() } label: { Label("Trotzdem hören", systemImage: "play.fill") }
+        }
+        .fixedSize()
+        return ViewThatFits(in: .horizontal) {
+            buttons
+            buttons.labelStyle(.titleOnly)      // schmale iPhones
         }
         .buttonStyle(.bordered)
         .buttonBorderShape(.capsule)
         .font(.subheadline.weight(.medium))
         .tint(.primary)
         .lineLimit(1)
-        .fixedSize()
     }
 
     private func showModeHint() {
