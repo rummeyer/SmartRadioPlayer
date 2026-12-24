@@ -86,6 +86,7 @@ struct MiniPlayerView: View {
             if !hasSong, hovering { DelayBadge() }
             if hovering {
                 transport
+                volume
                 extras(now)
             }
         }
@@ -134,22 +135,45 @@ struct MiniPlayerView: View {
         .padding(.horizontal, 4)
     }
 
-    /// Reihenfolge wie in der Player-Leiste.
+    /// Eigene Zeile über die ganze Breite, wie in Apple Music.
+    private var volume: some View {
+        HStack(spacing: 6) {
+            Button { radio.toggleMute() } label: {
+                Image(systemName: radio.isMuted || radio.volume == 0 ? "speaker.slash.fill" : "speaker.fill")
+                    .font(.system(size: 11))
+                    .frame(width: 14)
+            }
+            .help(radio.isMuted ? Text("Ton einschalten") : Text("Stummschalten"))
+            Slider(value: $radio.volume, in: 0...1)
+                .controlSize(.mini)
+                .tint(.white)
+                .opacity(radio.isMuted ? 0.4 : 1)
+            Image(systemName: "speaker.wave.3.fill")
+                .font(.system(size: 11))
+                .accessibilityHidden(true)
+        }
+        .foregroundStyle(.secondary)
+    }
+
+    /// Reihenfolge wie in der Player-Leiste, gleichmäßig verteilt.
     private func extras(_ now: NowPlaying) -> some View {
-        HStack(spacing: 12) {
+        HStack(spacing: 0) {
             Button { radio.recognizeNow() } label: {
                 Image(systemName: "shazam.logo.fill")
                     .symbolEffect(.pulse, isActive: radio.isRecognizing)
             }
             .help("Mit Shazam erkennen")
             .accessibilityLabel(Text("Mit Shazam erkennen"))
+            Spacer(minLength: 0)
             if let link = now.link {
                 Link(destination: link.url) { Image(systemName: "music.note.list") }
                     .help(link.label)
                     .accessibilityLabel(Text(link.label))
+                Spacer(minLength: 0)
             }
             NoMusicModeButton()
             if audioOutput == PlaybackOutput.Kind.airplay.rawValue {
+                Spacer(minLength: 0)
                 AirPlayButton { open in
                     airPlayMenuOpen = open
                     // Der Zeiger kann das Fenster verlassen haben, während das Menü offen war.
@@ -158,22 +182,8 @@ struct MiniPlayerView: View {
                     .frame(width: 18, height: 18)
                     .help("AirPlay und Audioausgabe")
             }
-            HStack(spacing: 6) {
-                Button { radio.toggleMute() } label: {
-                    Image(systemName: radio.isMuted || radio.volume == 0 ? "speaker.slash.fill" : "speaker.fill")
-                        .font(.system(size: 11))
-                        .frame(width: 14)
-                }
-                .help(radio.isMuted ? Text("Ton einschalten") : Text("Stummschalten"))
-                Slider(value: $radio.volume, in: 0...1)
-                    .controlSize(.mini)
-                    .tint(.white)
-                    .opacity(radio.isMuted ? 0.4 : 1)
-                Image(systemName: "speaker.wave.3.fill")
-                    .font(.system(size: 11))
-                    .accessibilityHidden(true)
-            }
         }
+        .padding(.horizontal, 24)
         .foregroundStyle(.secondary)
     }
 
