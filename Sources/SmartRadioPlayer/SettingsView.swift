@@ -306,7 +306,7 @@ private struct DataSettings: View {
 
     private func importStations() {
         let panel = NSOpenPanel()
-        panel.allowedContentTypes = [.json]
+        panel.allowedContentTypes = RadioController.stationListTypes
         guard panel.runModal() == .OK, let url = panel.url else { return }
         let result = radio.importStations(from: url)
         showResult(result.heading, result.text)

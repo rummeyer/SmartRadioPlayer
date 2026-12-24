@@ -154,7 +154,7 @@ private struct DataSettings: View {
                       defaultFilename: String(localized: "Meine Radiosender")) { result in
             if case .failure(let error) = result { showResult("Das hat nicht geklappt", error.localizedDescription) }
         }
-        .fileImporter(isPresented: $showsImporter, allowedContentTypes: [.json]) { result in
+        .fileImporter(isPresented: $showsImporter, allowedContentTypes: RadioController.stationListTypes) { result in
             switch result {
             case .success(let url):
                 let imported = radio.importStations(from: url)

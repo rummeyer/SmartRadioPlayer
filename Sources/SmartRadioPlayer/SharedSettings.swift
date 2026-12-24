@@ -1,5 +1,6 @@
 import SmartRadioCore
 import SwiftUI
+import UniformTypeIdentifiers
 
 // Von der Mac- und der iPhone-App gemeinsam genutzt.
 
@@ -157,6 +158,9 @@ enum LaunchOption {
 }
 
 extension RadioController {
+    /// Safari hängt an eine geladene JSON-Datei manchmal .txt an.
+    static let stationListTypes: [UTType] = [.json, .plainText]
+
     /// Ergänzt die Sender aus einer Datei und liefert die Meldung dazu.
     func importStations(from url: URL) -> (heading: LocalizedStringKey, text: String) {
         // Dateien aus der iOS-Dateiauswahl sind nur dazwischen lesbar.
