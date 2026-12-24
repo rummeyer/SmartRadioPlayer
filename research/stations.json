@@ -406,6 +406,25 @@
       "isFavorite" : false,
       "name" : "Klassik Radio - Rock Classics",
       "streamURL" : "https://stream.klassikradio.de/klassikrock/mp3-192/www.klassikradio.de/"
+    },
+    {
+      "artworkURL" : "https://www.antenne1.de/images/logo.png",
+      "id" : "rb-95f0f827-fa7c-4a85-95ff-2476f9c53f88",
+      "isFavorite" : false,
+      "name" : "Hitradio antenne 1",
+      "streamURL" : "https://konsolelabs.streamabc.net/94-a1stg-mp3-192-7580453",
+      "titleDelays" : [
+        68,
+        33.5,
+        67.5,
+        65.8,
+        66,
+        64.9,
+        61.3,
+        63.2,
+        36.9,
+        54.1
+      ]
     }
   ]
 }
