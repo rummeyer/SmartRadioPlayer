@@ -1,4 +1,4 @@
-// Zeichnet erfundene Senderlogos (s1–s12) und Cover (c0–c9) für die App-Store-Screenshots. Die Cover entstehen aus
+// Zeichnet erfundene Senderlogos (s1–s31) und Cover (c0–c9) für die App-Store-Screenshots. Die Cover entstehen aus
 // gemeinfreien Fotos (CC0, siehe appstore/demo-photos/SOURCES.md), alles andere ist selbst gezeichnet.
 // Aufruf: swift scripts/demo-art.swift <Ordner> [de|en]
 import AppKit
@@ -268,5 +268,183 @@ try draw("s12") {     // Zitronen-Lounge
         wedge.appendArc(withCenter: tip, radius: 250, startAngle: middle - 17, endAngle: middle + 17)
         wedge.close(); wedge.lineJoinStyle = .round
         fill(rgb(0xFFDD33), wedge); stroke(rgb(0xFFDD33), 26, wedge)
+    }
+}
+
+// MARK: Weitere Senderlogos: füllen die Senderliste auf dem iPad.
+
+func line(_ points: [(Double, Double)]) -> NSBezierPath {
+    let p = NSBezierPath()
+    p.lineCapStyle = .round; p.lineJoinStyle = .round
+    p.move(to: NSPoint(x: points[0].0, y: points[0].1))
+    for q in points.dropFirst() { p.line(to: NSPoint(x: q.0, y: q.1)) }
+    return p
+}
+/// Geschlossene Form aus Kurven: Start, dann je (Kontrollpunkt, Kontrollpunkt, Ziel).
+func shape(_ start: (Double, Double), _ curves: [((Double, Double), (Double, Double), (Double, Double))]) -> NSBezierPath {
+    let p = NSBezierPath()
+    p.move(to: NSPoint(x: start.0, y: start.1))
+    for c in curves { p.curve(to: NSPoint(x: c.2.0, y: c.2.1), controlPoint1: NSPoint(x: c.0.0, y: c.0.1), controlPoint2: NSPoint(x: c.1.0, y: c.1.1)) }
+    p.close()
+    return p
+}
+
+try draw("s13") {     // Nachthimmel
+    gradient([rgb(0x07142E), rgb(0x133C5E)], 90)
+    for (i, color) in [0x36F1A5, 0x3BD6E8, 0xA66BFF].enumerated() {
+        stroke(rgb(color, 0.85), 110, wave(y: 520 + Double(i) * 130, height: 70, length: 150, shift: Double(i) * 0.7))
+    }
+    fill(rgb(0x050B18), polygon([(0, 0), (0, 260), (230, 420), (420, 250), (640, 400), (1000, 180), (1000, 0)]))
+}
+try draw("s14") {     // Zugvogel
+    gradient([rgb(0xFF8A5B), rgb(0xFFD9A0)], 90)
+    for (x, y, s) in [(500.0, 470.0, 1.0), (240, 760, 0.42), (770, 780, 0.34)] {
+        fill(rgb(0x2B2D5B), shape((x, y - 90 * s), [
+            ((x - 80 * s, y + 160 * s), (x - 260 * s, y + 210 * s), (x - 420 * s, y + 90 * s)),
+            ((x - 260 * s, y + 90 * s), (x - 130 * s, y - 20 * s), (x, y - 230 * s)),
+            ((x + 130 * s, y - 20 * s), (x + 260 * s, y + 90 * s), (x + 420 * s, y + 90 * s)),
+            ((x + 260 * s, y + 210 * s), (x + 80 * s, y + 160 * s), (x, y - 90 * s))]))
+    }
+}
+try draw("s15") {     // Vinylgarten
+    fill(rgb(0xBFE3C0), NSBezierPath(rect: full))
+    for i in 0..<8 { let a = Double(i) * .pi / 4; fill(rgb(0xF0568C), circle(500 + cos(a) * 290, 500 + sin(a) * 290, 145)) }
+    fill(rgb(0x1C1C22), circle(500, 500, 265))
+    for r in [165.0, 200, 235] { stroke(rgb(0x45454F), 7, circle(500, 500, r)) }
+    fill(rgb(0xFFD23F), circle(500, 500, 110)); fill(rgb(0x1C1C22), circle(500, 500, 22))
+}
+try draw("s16") {     // Gipfelfunk
+    gradient([rgb(0x8FD3F4), rgb(0x2B6CB0)], 90)
+    fill(rgb(0x5B7C99), polygon([(380, 0), (760, 640), (1140, 0)]))
+    fill(rgb(0x24405C), polygon([(-140, 0), (400, 800), (900, 0)]))
+    fill(.white, polygon([(400, 800), (265, 600), (345, 640), (400, 570), (460, 645), (525, 600)]))
+    for r in [90.0, 160] {
+        let p = NSBezierPath(); p.lineCapStyle = .round
+        p.appendArc(withCenter: NSPoint(x: 400, y: 800), radius: r, startAngle: 20, endAngle: 70)
+        stroke(.white, 28, p)
+    }
+}
+try draw("s17") {     // Taktwerk
+    fill(rgb(0x14213D), NSBezierPath(rect: full))
+    fill(rgb(0xF4A261), polygon([(370, 860), (630, 860), (800, 130), (200, 130)]))
+    fill(rgb(0x14213D), polygon([(415, 780), (585, 780), (680, 330), (320, 330)]))
+    stroke(.white, 34, line([(500, 330), (690, 800)]))
+    fill(rgb(0xE63946), circle(625, 640, 62))
+}
+try draw("s18") {     // Kirschblüte
+    fill(rgb(0xFFE5EC), NSBezierPath(rect: full))
+    for i in 0..<5 { let a = Double(i) * 72 * .pi / 180 + .pi / 2; fill(rgb(0xFF8FAB), circle(500 + cos(a) * 215, 490 + sin(a) * 215, 185)) }
+    for i in 0..<5 {
+        let a = Double(i) * 72 * .pi / 180 + .pi / 2 + .pi / 5
+        stroke(rgb(0xC9184A), 18, line([(500, 490), (500 + cos(a) * 170, 490 + sin(a) * 170)])); fill(rgb(0xFFD23F), circle(500 + cos(a) * 185, 490 + sin(a) * 185, 32))
+    }
+    fill(rgb(0xC9184A), circle(500, 490, 62))
+}
+try draw("s19") {     // Knisterfeuer
+    gradient([rgb(0x2B0F2E), rgb(0x55204A)], 90)
+    func flame(_ s: Double, _ color: Int) {
+        fill(rgb(color), shape((500, 230), [
+            ((500 - 420 * s, 230), (500 - 330 * s, 230 + 380 * s), (500 - 90 * s, 230 + 460 * s)),
+            ((500 - 40 * s, 230 + 560 * s), (500 - 60 * s, 230 + 620 * s), (500 - 20 * s, 230 + 720 * s)),
+            ((500 + 160 * s, 230 + 600 * s), (500 + 420 * s, 230), (500, 230))]))
+    }
+    flame(0.95, 0xFF5A1F); flame(0.66, 0xFFA62B); flame(0.38, 0xFFE58A)
+    stroke(rgb(0xA0623A), 78, line([(230, 130), (770, 245)])); stroke(rgb(0x7B4527), 78, line([(230, 245), (770, 130)]))
+}
+try draw("s20") {     // Blaue Stunde
+    gradient([rgb(0xF7A072), rgb(0x3A5BA0), rgb(0x101D4A)], 90)
+    text(german ? "20\nUHR" : "8\nPM", "AvenirNext-Heavy", 390, .white, x: 500, y: 560, align: .center, spacing: -4, leading: 0.86)
+}
+try draw("s21") {     // Sofa Swing
+    fill(rgb(0xF6C453), NSBezierPath(rect: full))
+    let green = rgb(0x1D5C63), light = rgb(0x2F8F9D)
+    fill(green, box(190, 330, 620, 400, 110)); fill(light, box(240, 300, 255, 200, 50)); fill(light, box(505, 300, 255, 200, 50))
+    fill(green, box(90, 240, 170, 330, 85)); fill(green, box(740, 240, 170, 330, 85)); fill(green, box(160, 220, 680, 130, 30))
+    fill(rgb(0x6B3E1E), box(200, 130, 50, 100, 14)); fill(rgb(0x6B3E1E), box(750, 130, 50, 100, 14))
+}
+try draw("s22") {     // Discokugel
+    gradient([rgb(0x3A0CA3), rgb(0xF72585)], 60)
+    stroke(.white, 16, line([(500, 1000), (500, 800)]))
+    clipped(circle(500, 470, 345)) {
+        gradient([rgb(0x8D99AE), rgb(0xF8F9FF)], 60)
+        for y in stride(from: 125.0, through: 815, by: 98) { stroke(rgb(0x5C6784), 13, line([(100, y), (900, y)])) }
+        for w in [0.0, 120, 235, 315] { stroke(rgb(0x5C6784), 13, NSBezierPath(ovalIn: NSRect(x: 500 - w, y: 125, width: 2 * w, height: 690))) }
+    }
+    fill(.white, star(300, 700, 170)); fill(.white, star(760, 330, 120))
+}
+try draw("s23") {     // Orbit 24
+    fill(rgb(0x0D1B2A), NSBezierPath(rect: full))
+    fill(rgb(0xFFB703), circle(500, 500, 235))
+    NSGraphicsContext.saveGraphicsState()
+    let turn = NSAffineTransform(); turn.translateX(by: 500, yBy: 500); turn.rotate(byDegrees: 24); turn.concat()
+    stroke(rgb(0x8ECAE6), 46, NSBezierPath(ovalIn: NSRect(x: -420, y: -125, width: 840, height: 250)))
+    clipped(box(-300, 0, 600, 300)) { fill(rgb(0xFFB703), circle(0, 0, 235)) }
+    NSGraphicsContext.restoreGraphicsState()
+    fill(.white, circle(210, 800, 26)); fill(.white, circle(800, 210, 20)); fill(.white, circle(150, 270, 16))
+}
+try draw("s24") {     // Eulennest
+    gradient([rgb(0x5F4B8B), rgb(0xE69A8D)], 90)
+    let brown = rgb(0x4A2C2A)
+    fill(brown, polygon([(200, 900), (420, 760), (580, 760), (800, 900), (800, 500), (200, 500)])); fill(brown, box(200, 100, 600, 700, 280))
+    fill(rgb(0xD9A679), box(320, 130, 360, 370, 170))
+    for x in [365.0, 635] { fill(.white, circle(x, 600, 145)); fill(rgb(0xFFB703), circle(x, 600, 100)); fill(rgb(0x1C1C1C), circle(x, 600, 58)) }
+    fill(rgb(0xFF8800), polygon([(445, 530), (555, 530), (500, 410)]))
+}
+try draw("s25") {     // Segelwind
+    gradient([rgb(0xE8F6FF), rgb(0x7CC6FE)], 90)
+    fill(rgb(0xE63946), polygon([(520, 890), (520, 330), (850, 330)])); fill(.white, polygon([(480, 820), (480, 330), (210, 330)]))
+    fill(rgb(0x1D3557), polygon([(150, 290), (870, 290), (730, 130), (280, 130)]))
+    fill(rgb(0x2A7FBA), { let p = wave(y: 150, height: 26, length: 60, shift: 0); p.line(to: NSPoint(x: 1060, y: 0)); p.line(to: NSPoint(x: -60, y: 0)); p.close(); return p }())
+}
+try draw("s26") {     // Regenschirm
+    fill(rgb(0x264653), NSBezierPath(rect: full))
+    for (x, y) in [(150.0, 880.0), (390, 930), (640, 890), (870, 930), (130, 330), (880, 300), (270, 170), (740, 130)] { stroke(rgb(0x7FC8D8), 24, line([(x, y), (x - 25, y - 70)])) }
+    clipped(circle(500, 440, 370)) {
+        clipped(box(0, 440, 1000, 400)) {
+            for (i, color) in [0xE76F51, 0xF4A261, 0xE9C46A, 0xF4A261, 0xE76F51].enumerated() { fill(rgb(color), box(130 + Double(i) * 148, 440, 148, 400)) }
+        }
+    }
+    stroke(.white, 36, line([(500, 440), (500, 190), (520, 145), (570, 130), (620, 150), (640, 200)]))
+}
+try draw("s27") {     // Heißluftradio
+    gradient([rgb(0xFFF3B0), rgb(0x64C5EB)], 90)
+    stroke(rgb(0x6B3E1E), 14, line([(380, 370), (440, 210)])); stroke(rgb(0x6B3E1E), 14, line([(620, 370), (560, 210)]))
+    let balloon = shape((500, 330), [((330, 330), (190, 520), (190, 640)), ((190, 820), (330, 930), (500, 930)),
+                                     ((670, 930), (810, 820), (810, 640)), ((810, 520), (670, 330), (500, 330))])
+    fill(rgb(0xE84855), balloon)
+    clipped(balloon) { for (x, w) in [(310.0, 90.0), (455, 90), (600, 90)] { fill(rgb(0xFFFD82), box(x, 300, w, 700)) } }
+    fill(rgb(0x8B5E34), box(425, 100, 150, 125, 26))
+}
+try draw("s28") {     // Walgesang
+    gradient([rgb(0x023E8A), rgb(0x48CAE4)], 90)
+    let whale = rgb(0xE8F7FF)
+    fill(whale, shape((110, 470), [((110, 700), (420, 760), (600, 600)), ((680, 520), (740, 480), (800, 560)),
+                                   ((790, 680), (720, 720), (690, 760)), ((790, 770), (840, 730), (860, 690)),
+                                   ((890, 730), (930, 760), (980, 750)), ((970, 690), (930, 600), (890, 560)),
+                                   ((860, 330), (680, 220), (430, 220)), ((230, 220), (110, 320), (110, 470))]))
+    fill(rgb(0x023E8A), circle(265, 480, 32))
+    for x in [330.0, 400, 470, 540] { stroke(rgb(0x90CFE8), 18, line([(x, 250), (x + 40, 340)])) }
+    stroke(whale, 34, line([(330, 760), (330, 850), (250, 900)])); stroke(whale, 34, line([(330, 850), (410, 900)]))
+}
+try draw("s29") {     // Pixelpop
+    fill(rgb(0x1A1A2E), NSBezierPath(rect: full))
+    for (row, cells) in ["0110110", "1111111", "1211111", "1111111", "0111110", "0011100", "0001000"].enumerated() {
+        for (column, cell) in cells.enumerated() where cell != "0" {
+            fill(rgb(cell == "2" ? 0xFFFFFF : 0xFF2E63), box(155 + Double(column) * 99, 745 - Double(row) * 99, 92, 92))
+        }
+    }
+}
+try draw("s30") {     // Glühwürmchen
+    gradient([rgb(0x0B2B26), rgb(0x1F5F4A)], 90)
+    for (x, y, r) in [(330.0, 640.0, 105.0), (680, 740, 70), (640, 370, 125), (270, 270, 60), (850, 540, 45)] {
+        for (scale, alpha) in [(1.9, 0.15), (1.45, 0.3)] { fill(rgb(0xFFF275, alpha), circle(x, y, r * scale)) }
+        fill(rgb(0xFFF275), circle(x, y, r))
+    }
+}
+try draw("s31") {     // Honigwabe
+    fill(rgb(0xFFF1C1), NSBezierPath(rect: full))
+    for (x, y, color) in [(500.0, 500.0, 0xF08A00), (500, 818, 0xFFB627), (500, 182, 0xFFB627), (225, 659, 0xFFC94D), (225, 341, 0xFFB627),
+                          (775, 659, 0xFFB627), (775, 341, 0xFFC94D)] {
+        fill(rgb(color), polygon((0..<6).map { (x + cos(Double($0) * .pi / 3) * 168, y + sin(Double($0) * .pi / 3) * 168) }))
     }
 }

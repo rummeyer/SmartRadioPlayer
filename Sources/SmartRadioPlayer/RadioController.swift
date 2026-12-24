@@ -2418,7 +2418,18 @@ extension RadioController {
                     demo("s9", german ? "Polarfuchs" : "Arctic Fox FM"), demo("s10", german ? "Tintenfisch Beats" : "Octobeat"),
                     demo("s11", german ? "Wolkenkiosk" : "Cloud Kiosk"), demo("s12", german ? "Zitronen-Lounge" : "Lemon Lounge"),
                     demo("s6", "Station 6", folder: quiet), demo("s7", "Station 7", folder: quiet),
-                    demo("s8", "Station 8", folder: evening)]
+                    demo("s8", "Station 8", folder: evening),
+                    // Füllen die Senderliste auf dem iPad.
+                    demo("s13", german ? "Nachthimmel" : "Skyglow"), demo("s14", german ? "Zugvogel" : "Wandering Bird", favorite: true),
+                    demo("s15", german ? "Vinylgarten" : "Vinyl Garden"), demo("s16", german ? "Gipfelfunk" : "Summit Sounds"),
+                    demo("s17", german ? "Taktwerk" : "Tick Tock Beat"), demo("s18", german ? "Kirschblüte" : "Cherry Blossom"),
+                    demo("s19", german ? "Knisterfeuer" : "Crackling Fire", favorite: true), demo("s20", german ? "Blaue Stunde" : "Blue Hour"),
+                    demo("s21", "Sofa Swing"), demo("s22", german ? "Discokugel" : "Mirrorball"),
+                    demo("s23", "Orbit 24"), demo("s24", german ? "Eulennest" : "Owl’s Nest"),
+                    demo("s25", german ? "Segelwind" : "Sailwind", favorite: true), demo("s26", german ? "Regenschirm" : "Umbrella Radio"),
+                    demo("s27", german ? "Heißluftradio" : "Balloon Radio"), demo("s28", german ? "Walgesang" : "Whale Song"),
+                    demo("s29", "Pixelpop"), demo("s30", german ? "Glühwürmchen" : "Firefly Radio"),
+                    demo("s31", german ? "Honigwabe" : "Honeycomb")]
         station = stations[0]
         (engine, bufferer, player) = Self.makePipeline(for: station, mode: .skip, maxBufferMinutes: maxBufferMinutes)
 

@@ -201,14 +201,14 @@ Click the iOS version in the sidebar and set **Version** to
 
 ### Screenshots
 
-Drag all five pictures of a folder in at once; they are already in the right order. The fifth shows the widgets.
+Delete the old pictures first, then drag all five pictures of a folder in at once; they are already in the right order. Each has a title above the device; the fifth shows the widgets. `swift scripts/store-titles.swift` makes them again from the plain screenshots.
 
 | Language | iPhone, large display (6.9″) | iPad 13″ |
 |---|---|---|
-| German | `appstore/screenshots/de/iphone-large` | `appstore/screenshots/de/ipad` |
-| English | `appstore/screenshots/en/iphone-large` | `appstore/screenshots/en/ipad` |
+| German | `appstore/screenshots/de/titled/iphone-large` | `appstore/screenshots/de/titled/ipad` |
+| English | `appstore/screenshots/en/titled/iphone-large` | `appstore/screenshots/en/titled/ipad` |
 
-The pictures directly in `de` and `en` are for the medium display (6.3″). They are optional; Apple otherwise scales the large ones down. Pictures for iPhone Duo are optional until April 2027.
+Leave the medium display (6.3″) empty: Apple then scales the large pictures down, titles included. If it still holds old pictures, delete them. Pictures for iPhone Duo are optional until April 2027.
 
 ### German
 

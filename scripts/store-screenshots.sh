@@ -2,6 +2,7 @@
 # Macht die App-Store-Screenshots (Deutsch und Englisch, 1206 × 2622) im iPhone-Simulator:
 # echte App im Debug-Build mit erfundenen Sendern, Songs und Covern (siehe RadioController.loadDemo).
 # Ergebnis: appstore/screenshots/<Sprache>/ bzw. <Sprache>/ipad/
+# Danach swift scripts/store-titles.swift: setzt die Überschriften für den App Store darüber.
 # Aufruf: scripts/store-screenshots.sh                                  (iPhone)
 #         scripts/store-screenshots.sh "iPad Pro 13-inch (M5)" /ipad     (iPad, 2064 × 2752)
 set -euo pipefail
