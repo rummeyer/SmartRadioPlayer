@@ -1175,17 +1175,16 @@ final class EngineTests: XCTestCase {
         engine.addSpeechSegment(start: 1200 * d, end: 1550 * d, ongoing: true)
         engine.startPlayback(delay: 1)
         engine.seek(to: 1500 * d)
-        XCTAssertEqual(engine.snapshot().musicBehind, 800 * d, accuracy: 0.1)   // ohne beide Blöcke
         engine.skip(by: -5)
         XCTAssertEqual(try XCTUnwrap(engine.snapshot().playTime), 1200 * d - 5, accuracy: 0.05)
     }
 
-    /// „Trotzdem hören“ gilt nur für die laufende Pause, auch wenn darin kurz Musik zu hören ist.
-    func testOneBreakCanBePlayed() {
-        let d = 1152.0 / 44100, second = Int(1 / d)
-        let engine = TimeShiftEngine(profile: StationProfile(id: "t", name: "T", streamURL: URL(string: "http://t")!), mode: .skip)
+    /// Spielt nah an Live, bis nach 5 s eine Pause beginnt, deren Ende noch nicht gepuffert ist.
+    private func engineAtOpenBreak(_ mode: SkipMode = .skip) -> (engine: TimeShiftEngine, play: (Int) -> [Bool]) {
+        let second = Int(44100 / 1152.0)
+        let engine = TimeShiftEngine(profile: StationProfile(id: "t", name: "T", streamURL: URL(string: "http://t")!), mode: mode)
         let silent = loudFrame().silenced().data
-        func play(_ seconds: Int) -> [Bool] {
+        let play = { (seconds: Int) -> [Bool] in
             engine.ingest(frames: Array(repeating: loudFrame(), count: seconds * second))
             return engine.nextFrames(maxBytes: .max, maxPackets: seconds * second).map { $0.data != silent }
         }
@@ -1193,18 +1192,95 @@ final class EngineTests: XCTestCase {
         engine.startPlayback(delay: 1)
         XCTAssertTrue(play(5).allSatisfy { $0 })
         engine.addSpeechSegment(start: 4.9, end: 6, ongoing: true)
-        XCTAssertTrue(play(10).allSatisfy { !$0 })               // nah an Live: stumm
-        engine.playBreak()
-        XCTAssertTrue(play(10).allSatisfy { $0 })
-        XCTAssertFalse(engine.snapshot().isMuted)
-        engine.addSpeechSegment(start: 4.9, end: 25)               // zu Ende, nach einem Jingle geht es weiter
-        XCTAssertTrue(play(10).allSatisfy { $0 })
-        engine.addSpeechSegment(start: 34, end: 35, ongoing: true)
-        XCTAssertTrue(play(5).allSatisfy { $0 })
-        engine.addSpeechSegment(start: 34, end: 40)
-        XCTAssertTrue(play(60).allSatisfy { $0 })                // ein Song
-        engine.addSpeechSegment(start: 98, end: 99, ongoing: true)
-        XCTAssertTrue(play(5).allSatisfy { !$0 })                // die nächste Pause wieder stumm
+        _ = play(1)
+        return (engine, play)
+    }
+
+    /// Zu nah an Live zum Überspringen: Die Wiedergabe steht, bis hinter der Pause der Vorlauf liegt.
+    func testBreakNearLiveWaitsForHeadStart() throws {
+        let (engine, play) = engineAtOpenBreak()
+        let start = try XCTUnwrap(engine.snapshot().playTime)
+        XCTAssertTrue(engine.snapshot().isWaiting)
+        let silence = play(20)
+        XCTAssertFalse(silence.isEmpty)                          // Stille statt nichts: Sonst hielte iOS die App an
+        XCTAssertTrue(silence.allSatisfy { !$0 })
+        XCTAssertEqual(try XCTUnwrap(engine.snapshot().playTime), start)
+        XCTAssertEqual(engine.playableAhead, 0, accuracy: 0.1)
+        engine.addSpeechSegment(start: 4.9, end: 25)
+        XCTAssertTrue(play(40).allSatisfy { !$0 })
+        XCTAssertTrue(engine.snapshot().isWaiting)
+        XCTAssertTrue(play(30).allSatisfy { $0 })                // über 60 s Musik gepuffert
+        let after = engine.snapshot()
+        XCTAssertFalse(after.isWaiting)
+        XCTAssertGreaterThan(try XCTUnwrap(after.playTime), 25)
+        XCTAssertEqual(after.skippedCount, 1)
+    }
+
+    /// „Abspielen“ kürzt das Warten ab, überspringt die Pause aber trotzdem.
+    func testWaitCanBeCutShort() throws {
+        let (engine, play) = engineAtOpenBreak()
+        engine.endWait()
+        XCTAssertTrue(play(10).allSatisfy { !$0 })               // noch keine Musik da
+        XCTAssertTrue(engine.snapshot().isWaiting)
+        engine.addSpeechSegment(start: 4.9, end: 12)
+        XCTAssertTrue(play(20).allSatisfy { !$0 })
+        engine.endWait()
+        XCTAssertTrue(play(1).allSatisfy { $0 })
+        XCTAssertGreaterThan(try XCTUnwrap(engine.snapshot().playTime), 12)
+    }
+
+    func testModeChangeEndsWait() throws {
+        let (engine, play) = engineAtOpenBreak()
+        let start = try XCTUnwrap(engine.snapshot().playTime)
+        _ = play(20)
+        engine.mode = .off
+        XCTAssertTrue(play(5).allSatisfy { $0 })                 // die Pause ab der Stelle, an der es stand
+        XCTAssertEqual(try XCTUnwrap(engine.snapshot().playTime), start + 5, accuracy: 0.2)
+        XCTAssertFalse(engine.snapshot().isWaiting)
+    }
+
+    func testMuteModeNeverWaits() throws {
+        let (engine, play) = engineAtOpenBreak(.mute)
+        let start = try XCTUnwrap(engine.snapshot().playTime)
+        XCTAssertTrue(play(10).allSatisfy { !$0 })
+        XCTAssertTrue(engine.snapshot().isMuted)
+        XCTAssertFalse(engine.snapshot().isWaiting)
+        XCTAssertEqual(try XCTUnwrap(engine.snapshot().playTime), start + 10, accuracy: 0.2)
+    }
+
+    /// Fehlalarm: Stellt sich heraus, dass es Musik war, geht es gleich weiter.
+    func testWaitEndsWhenItWasMusic() {
+        let (engine, play) = engineAtOpenBreak()
+        _ = play(5)
+        engine.musicHeard(from: 0, to: 12)
+        XCTAssertTrue(play(2).allSatisfy { $0 })
+    }
+
+    /// Der Player gibt ungehörte Stille zurück: Die Wiedergabestelle bleibt, erst Ton davor zählt.
+    func testUnheardSilenceIsNotRewound() throws {
+        let (engine, play) = engineAtOpenBreak()
+        let start = try XCTUnwrap(engine.snapshot().playTime)
+        _ = play(10)
+        XCTAssertEqual(try XCTUnwrap(engine.playTime(before: 3)), start, accuracy: 0.05)
+        engine.seek(by: -3)
+        XCTAssertEqual(try XCTUnwrap(engine.snapshot().playTime), start, accuracy: 0.05)
+        XCTAssertTrue(engine.snapshot().isWaiting)
+        engine.addSpeechSegment(start: 4.9, end: 15)
+        _ = play(70)
+        let end = try XCTUnwrap(engine.snapshot().playTime)
+        XCTAssertEqual(try XCTUnwrap(engine.playTime(before: 72)), 15, accuracy: 0.2)      // 70 s Musik, 2 s Stille
+        XCTAssertEqual(try XCTUnwrap(engine.playTime(before: 30)), end - 30, accuracy: 0.2)
+        engine.seek(by: -200)                                    // weiter zurück als alles Gelieferte
+        XCTAssertLessThan(try XCTUnwrap(engine.snapshot().playTime), start)
+    }
+
+    /// Wer selbst springt, beendet das Warten.
+    func testSeekingEndsWait() throws {
+        let (engine, play) = engineAtOpenBreak()
+        _ = play(10)
+        engine.seek(to: 1)
+        XCTAssertFalse(engine.snapshot().isWaiting)
+        XCTAssertTrue(engine.nextFrames(maxBytes: .max, maxPackets: 50).allSatisfy { $0.data != loudFrame().silenced().data })
     }
 
     /// Schon ausgelieferter, aber ungehörter Ton reicht über einen übersprungenen Block: Es geht an die gehörte Stelle zurück.

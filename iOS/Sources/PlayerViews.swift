@@ -18,11 +18,7 @@ struct MiniPlayerBar: View {
             VStack(alignment: .leading, spacing: 2) {
                 Text(now.title).font(.subheadline.weight(.semibold)).lineLimit(1)
                 // Wie weit der Song ist, zeigt der Ring um Play; die Zeiten stehen im großen Player.
-                if radio.waitsForMusic {
-                    NearLiveBadge(size: 10)
-                } else {
-                    Text(subtitle(now)).lineLimit(1).font(.caption).foregroundStyle(.secondary)
-                }
+                Text(subtitle(now)).lineLimit(1).font(.caption).foregroundStyle(.secondary)
             }
             .frame(maxWidth: .infinity, alignment: .leading)
             // Getippt wird die ganze Leiste; VoiceOver braucht dafür einen Knopf.
@@ -145,22 +141,16 @@ struct PlayerView: View {
                 HStack(alignment: .center) {
                     VStack(alignment: .leading, spacing: 4) {
                         Text(now.title).font(.title3.weight(.semibold)).lineLimit(2)
-                        if radio.waitsForMusic {
-                            NearLiveBadge(size: 12).frame(height: 22)
-                        } else {
-                            Text(now.subtitle).font(.body).foregroundStyle(.secondary).lineLimit(1)
-                        }
+                        Text(now.subtitle).font(.body).foregroundStyle(.secondary).lineLimit(1)
                     }
                     .accessibilityElement(children: .combine)
                     Spacer()
-                    if !radio.waitsForMusic { SongRatingButtons().font(.title2) }
+                    SongRatingButtons().font(.title2)
                 }
 
                 SongProgressView(layout: .stacked, keepsSpace: true, barHeight: 5)
                     .font(.caption)
                     .foregroundStyle(.secondary)
-                    .opacity(radio.waitsForMusic ? 0 : 1)
-                    .overlay { if radio.waitsForMusic { waitingButtons } }
 
                 VStack(spacing: 4) {
                     BufferBar(snapshot: radio.snapshot) { radio.jump(to: $0) }
@@ -252,26 +242,6 @@ struct PlayerView: View {
         .sheet(isPresented: $showSettings) { SettingsView() }
     }
 
-    /// Statt der Laufzeit, die es ohne Song nicht gibt: So kommt man wieder zu Musik.
-    private var waitingButtons: some View {
-        let buttons = HStack(spacing: 10) {
-            if radio.canListenWithDelay {
-                Button { radio.listenWithDelay() } label: { Label("Zurück zur Musik", systemImage: "gobackward") }
-            }
-            Button { radio.listenToBreak() } label: { Label("Trotzdem hören", systemImage: "play.fill") }
-        }
-        .fixedSize()
-        return ViewThatFits(in: .horizontal) {
-            buttons
-            buttons.labelStyle(.titleOnly)      // schmale iPhones
-        }
-        .buttonStyle(.bordered)
-        .buttonBorderShape(.capsule)
-        .font(.subheadline.weight(.medium))
-        .tint(.primary)
-        .lineLimit(1)
-    }
-
     private func showModeHint() {
         modeHint?.cancel()
         withAnimation {
@@ -300,40 +270,6 @@ struct PlayerView: View {
         .buttonStyle(TransportButtonStyle(inset: 4))
         .frame(maxWidth: .infinity)
         .disabled(disabled)
-    }
-}
-
-/// Zeigt, was geschieht, wenn keine Musik läuft, und schaltet beim Tippen weiter: überspringen, stumm, abspielen.
-private struct NoMusicModeButton: View {
-    @EnvironmentObject private var radio: RadioController
-    let changed: () -> Void
-
-    var body: some View {
-        Button {
-            let all = SkipMode.allCases
-            radio.mode = all[((all.firstIndex(of: radio.mode) ?? 0) + 1) % all.count]
-            changed()
-        } label: {
-            Image(systemName: "megaphone")
-                .overlay(alignment: .bottomTrailing) {
-                    Image(systemName: badge)
-                        .font(.system(size: 10, weight: .bold))
-                        .contentTransition(.symbolEffect(.replace))
-                        .offset(x: 12, y: 5)
-                }
-                .frame(width: 48, height: 32)
-                .contentShape(Rectangle())
-        }
-        .accessibilityLabel(Text("Wenn keine Musik läuft"))
-        .accessibilityValue(Text(LocalizedStringKey(radio.mode.label)))
-    }
-
-    private var badge: String {
-        switch radio.mode {
-        case .skip: "forward.fill"
-        case .mute: "speaker.slash.fill"
-        case .off: "play.fill"
-        }
     }
 }
 

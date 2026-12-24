@@ -114,12 +114,10 @@ struct BufferButton: View {
     }
 }
 
-/// Auswahl der Pufferzeit vor dem Start; 0 steht für das Minimum.
+/// Auswahl der Pufferzeit vor dem Start.
 struct InitialBufferOptions: View {
     var body: some View {
-        ForEach([0.0, 1, 2, 5, 10, 15, 20, 30], id: \.self) { m in
-            if m == 0 { Text(verbatim: "\(Int(RadioController.minimumBuffer)) s").tag(m) } else { Text("\(Int(m)) min").tag(m) }
-        }
+        ForEach([1.0, 2, 5, 10, 15, 20, 30], id: \.self) { Text("\(Int($0)) min").tag($0) }
     }
 }
 
@@ -141,7 +139,7 @@ struct MaxBufferHint: View {
 
 struct InitialBufferHint: View {
     var body: some View {
-        Text("Mehr Puffer überspringt mehr Werbung. Abspielen geht schon nach 30 s.")
+        Text("Mehr Puffer überspringt mehr Werbung. Abspielen geht schon nach 1 min.")
             .font(.caption).foregroundStyle(.secondary)
     }
 }

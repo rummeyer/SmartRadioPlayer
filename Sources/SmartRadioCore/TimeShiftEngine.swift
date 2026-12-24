@@ -96,6 +96,8 @@ public struct EngineSnapshot: Sendable {
     public var capacity = 0.0
     public var playTime: Double?
     public var isMuted = false
+    /// Die Wiedergabe steht vor einem Abschnitt, dessen Ende noch nicht gepuffert ist; siehe `Wait`.
+    public var isWaiting = false
     public var liveTitle: String?
     public var playTitle: String?
     public var segments: [AdSegment] = []
@@ -121,13 +123,6 @@ public struct EngineSnapshot: Sendable {
     }
     public var skipsDuration: Double { skips.reduce(0) { $0 + $1.upperBound - $1.lowerBound } }
 
-    /// So viele Sekunden Musik liegen im Puffer vor der Wiedergabe.
-    public var musicBehind: Double {
-        guard let now = playTime else { return 0 }
-        let skipped = skips.reduce(0) { $0 + max(0, min($1.upperBound, now) - $1.lowerBound) }
-        return max(0, now - oldestTime - skipped)
-    }
-
     /// Wofür ein Sprung stand: „Sprache“ oder der Titel des Abschnitts, der dort liegt.
     public func label(of skip: ClosedRange<Double>) -> String? {
         segments.first { $0.start < skip.upperBound && ($0.end ?? liveTime) > skip.lowerBound }?.title
@@ -151,6 +146,20 @@ public struct EngineSnapshot: Sendable {
     }
 }
 
+/// Beim Überspringen kommt eine Pause des Senders, deren Ende noch nicht gepuffert ist: Die Wiedergabe bleibt stehen,
+/// bis dahinter genug Musik liegt. So lange liefert die Engine Stille; ohne laufenden Ton hielte iOS die App im
+/// Hintergrund an, und sie ginge nie von selbst weiter.
+private struct Wait {
+    /// Hier steht die Wiedergabe (Streamzeit).
+    let start: Double
+    /// Gelieferte Stille, die der Player noch zurückgeben kann.
+    var silence = 0.0
+    /// Weiter, auch wenn der Vorlauf noch nicht reicht.
+    var isCutShort = false
+    /// Hier ging es weiter; nil, solange sie steht.
+    var end: Double?
+}
+
 /// Herzstück: nimmt Frames und Titel vom Stream entgegen, verwaltet den Wiedergabecursor
 /// und liefert dem Player die nächsten Frames – mit übersprungener oder stummgeschalteter Werbung.
 /// Thread-sicher: Netzwerk-, Audio- und UI-Thread greifen gleichzeitig zu.
@@ -162,8 +171,8 @@ public final class TimeShiftEngine: @unchecked Sendable {
     private var cursor: Int?
     private var muted = false
     private var modeValue: SkipMode
-    /// Diese Pause soll zu hören sein: die letzte Stelle darin (Streamzeit), siehe `playBreak`.
-    private var playedBreak: Double?
+    private var wait: Wait?
+    private var waitTargetValue = 60.0
     private var cutMarginValue = CutMargin()
     private var blockedValue: [BlockedSong] = []
     private var announcedBlocks: Set<Double> = []
@@ -195,6 +204,12 @@ public final class TimeShiftEngine: @unchecked Sendable {
     public var mode: SkipMode {
         get { lock.withLock { modeValue } }
         set { lock.withLock { modeValue = newValue } }
+    }
+
+    /// So viel Musik muss nach einer Pause gepuffert sein, bevor es weitergeht (siehe `Wait`).
+    public var waitTarget: Double {
+        get { lock.withLock { waitTargetValue } }
+        set { lock.withLock { waitTargetValue = newValue } }
     }
 
     /// Sicherheitsabstand vor und nach jedem Abschnitt ohne Musik (Sekunden); wirkt auch auf schon erkannte.
@@ -364,11 +379,13 @@ public final class TimeShiftEngine: @unchecked Sendable {
             guard cursor != nil else { return }
             let target = min(max(buffer.oldestTime, time), buffer.liveTime)
             cursor = buffer.index(containing: target)
+            wait = nil
         }
     }
 
     public func startPlayback(delay: TimeInterval) {
         lock.withLock {
+            wait = nil
             cursor = buffer.index(containing: max(buffer.oldestTime, buffer.liveTime - delay))
         }
     }
@@ -376,35 +393,62 @@ public final class TimeShiftEngine: @unchecked Sendable {
     /// Wie viele Sekunden zu hören wären, begänne die Wiedergabe jetzt `delay` hinter Live.
     /// Beim Überspringen zählen Abschnitte ohne Musik nicht mit.
     public func playableDuration(delay: TimeInterval) -> TimeInterval {
-        lock.withLock {
-            let live = buffer.liveTime
-            let start = max(buffer.oldestTime, live - delay)
-            var playable = 0.0
-            var position = start
-            for gap in gaps(leavingOut: { _ in true }).sorted(by: { $0.start < $1.start }) {
-                playable += max(0, min(live, gap.start) - position)
-                position = max(position, gap.end)
-            }
-            return playable + max(0, live - position)
+        lock.withLock { playable(from: max(buffer.oldestTime, buffer.liveTime - delay)) }
+    }
+
+    /// Wie viele Sekunden ab der Wiedergabestelle zu hören sind, so weit gepuffert ist.
+    public var playableAhead: TimeInterval {
+        lock.withLock { cursor.flatMap(buffer.time(at:)).map(playable) ?? 0 }
+    }
+
+    private func playable(from start: Double) -> Double {
+        let live = buffer.liveTime
+        var playable = 0.0
+        var position = start
+        for gap in gaps(leavingOut: { _ in true }).sorted(by: { $0.start < $1.start }) {
+            playable += max(0, min(live, gap.start) - position)
+            position = max(position, gap.end)
         }
+        return playable + max(0, live - position)
+    }
+
+    /// Nicht länger auf den Vorlauf warten: weiter mit der Musik, die schon da ist.
+    public func endWait() {
+        lock.withLock { wait?.isCutShort = true }
     }
 
     public func stopPlayback() {
         lock.withLock {
             cursor = nil
             muted = false
+            wait = nil
         }
     }
 
     /// Nimmt ausgelieferten, aber ungehörten Ton zurück. Dazwischen übersprungene Abschnitte zählen nicht:
     /// Sie wurden nie ausgeliefert.
     public func seek(by delta: TimeInterval) {
-        move(by: delta) { ($0.end ?? .infinity) + cutMarginValue.songStart <= buffer.liveTime - SkipPolicy.safetyMargin }
+        lock.withLock {
+            guard let target = target(byDelivered: delta) else { return }
+            if let current = wait, let t = cursor.flatMap(buffer.time(at:)) {
+                // Zuerst kommt der Ton seit der Pause zurück, dann ihre Stille.
+                let silence = max(0, -delta - (current.end.map { t - $0 } ?? 0))
+                if silence > current.silence { wait = nil } else { wait?.silence -= silence }
+            }
+            cursor = buffer.index(containing: target)
+        }
     }
 
-    /// Die Pause, in der die Wiedergabe gerade steht, ausnahmsweise abspielen; die nächste wird wieder ausgelassen.
-    public func playBreak() {
-        lock.withLock { playedBreak = cursor.flatMap(buffer.time(at:)) ?? buffer.liveTime }
+    /// Wie `target(by:)` für Ausgeliefertes; Stille aus einer Wartezeit hat keine eigene Stelle im Puffer.
+    private func target(byDelivered delta: TimeInterval) -> Double? {
+        guard let c = cursor, let t = buffer.time(at: c) else { return nil }
+        let isSkipped = { (s: AdSegment) in (s.end ?? .infinity) + self.cutMarginValue.songStart <= self.buffer.liveTime - SkipPolicy.safetyMargin }
+        guard let wait, delta < 0 else { return target(by: delta, leavingOut: isSkipped) }
+        let played = wait.end.map { t - $0 } ?? 0
+        if -delta <= played { return target(by: delta, leavingOut: isSkipped) }
+        let rest = -delta - played - wait.silence
+        guard rest > 0 else { return max(buffer.oldestTime, wait.end ?? wait.start) }
+        return max(buffer.oldestTime, SkipPolicy.move(from: wait.start, by: -rest, gaps: gaps(leavingOut: isSkipped)))
     }
 
     /// „30 s vor/zurück“: Beim Überspringen zählt nur Musik. Sonst landete ein Sprung in einem Abschnitt ohne Musik
@@ -415,14 +459,13 @@ public final class TimeShiftEngine: @unchecked Sendable {
         lock.withLock {
             guard let target = target(by: delta, leavingOut: isLeftOut) else { return }
             cursor = buffer.index(containing: target)
+            wait = nil
         }
     }
 
     /// Stelle `seconds` vor dem Cursor, ohne ihn zu bewegen: was zu hören ist, wenn so viel noch ungehört ist.
     public func playTime(before seconds: TimeInterval) -> Double? {
-        lock.withLock {
-            target(by: -seconds) { ($0.end ?? .infinity) + cutMarginValue.songStart <= buffer.liveTime - SkipPolicy.safetyMargin }
-        }
+        lock.withLock { target(byDelivered: -seconds) }
     }
 
     private func target(by delta: TimeInterval, leavingOut isLeftOut: (AdSegment) -> Bool) -> Double? {
@@ -432,14 +475,10 @@ public final class TimeShiftEngine: @unchecked Sendable {
 
     /// Was die Wiedergabe auslässt: Abschnitte ohne Musik samt Sicherheitsabstand und gesperrte Songs.
     private func gaps(leavingOut isLeftOut: (AdSegment) -> Bool) -> [(start: Double, end: Double)] {
-        let noMusic = modeValue == .skip ? tracker.segments.filter { isLeftOut($0) && !isPlayed($0) }.map {
+        let noMusic = modeValue == .skip ? tracker.segments.filter(isLeftOut).map {
             (start: $0.start - cutMarginValue.songEnd, end: ($0.end ?? .infinity) + cutMarginValue.songStart)
         } : []
         return noMusic + blockedValue.filter(canSkip).map { (start: $0.start, end: $0.end) }
-    }
-
-    private func isPlayed(_ segment: AdSegment) -> Bool {
-        playedBreak.map { $0 >= segment.start - cutMarginValue.songEnd && $0 <= (segment.end ?? .infinity) + cutMarginValue.songStart } ?? false
     }
 
     private func canSkip(_ song: BlockedSong) -> Bool { song.end <= buffer.liveTime - SkipPolicy.safetyMargin }
@@ -447,6 +486,7 @@ public final class TimeShiftEngine: @unchecked Sendable {
     public func goLive(margin: TimeInterval = 2) {
         lock.withLock {
             guard cursor != nil else { return }
+            wait = nil
             cursor = buffer.index(containing: max(buffer.oldestTime, buffer.liveTime - margin))
         }
     }
@@ -459,6 +499,11 @@ public final class TimeShiftEngine: @unchecked Sendable {
             var out: [AudioFrame] = []
             var bytes = 0
             var tries = 0
+            if let current = wait, current.end == nil, !isWaitOver(current, at: c), let frame = buffer.frame(at: c) {
+                let count = min(maxPackets, maxBytes / max(1, frame.data.count))
+                wait?.silence += Double(count) * frame.header.duration
+                return Array(repeating: frame.silenced(), count: count)
+            }
             while out.count < maxPackets, var frame = buffer.frame(at: c), let t = buffer.time(at: c) {
                 if bytes + frame.data.count > maxBytes { break }
                 if let song = blockedValue.first(where: { t >= $0.start && t < $0.end }), canSkip(song), tries < 8 {
@@ -473,12 +518,14 @@ public final class TimeShiftEngine: @unchecked Sendable {
                         continue
                     }
                 }
-                var decision = SkipPolicy.decide(time: t, segments: tracker.segments, liveTime: buffer.liveTime,
+                let decision = SkipPolicy.decide(time: t, segments: tracker.segments, liveTime: buffer.liveTime,
                                                  mode: modeValue, margin: cutMarginValue)
-                if decision != .play, let played = playedBreak {
-                    // Kurze Musik dazwischen (Jingle, Musikbett) beendet die Pause nicht, erst ein Song.
-                    playedBreak = abs(t - played) < Self.interludeLimit ? t : nil
-                    if playedBreak != nil { decision = .play }
+                if modeValue == .skip, decision == .mute {
+                    // Nicht weiterrücken, sonst käme die Wiedergabe mit kaum Vorlauf aus der Pause.
+                    if wait == nil || wait?.end != nil { wait = Wait(start: t) }
+                    wait?.isCutShort = false
+                    muted = false
+                    break
                 }
                 if case .jump(let target) = decision, tries < 8 {
                     let next = buffer.index(atOrAfter: target)
@@ -489,6 +536,7 @@ public final class TimeShiftEngine: @unchecked Sendable {
                         continue
                     }
                 }
+                if wait != nil, wait?.end == nil { wait?.end = t }
                 if decision == .play {
                     frame.gain = gains.first { t >= $0.start && t < $0.end }?.gain ?? usualGain
                     out.append(frame)
@@ -503,6 +551,13 @@ public final class TimeShiftEngine: @unchecked Sendable {
             cursor = c
             return out
         }
+    }
+
+    /// Es geht weiter, sobald hinter der Pause genug Musik liegt – oder wenn sich herausstellt, dass es keine war.
+    private func isWaitOver(_ wait: Wait, at index: Int) -> Bool {
+        guard modeValue == .skip, !wait.isCutShort, let t = buffer.time(at: index) else { return true }
+        let decision = SkipPolicy.decide(time: t, segments: tracker.segments, liveTime: buffer.liveTime, mode: .skip, margin: cutMarginValue)
+        return decision == .play || playable(from: t) >= waitTargetValue - 0.1
     }
 
     /// Zählt nur, was noch nicht übersprungen wurde. Grenzt ein Sprung an einen früheren, ist es derselbe Abschnitt.
@@ -538,6 +593,7 @@ public final class TimeShiftEngine: @unchecked Sendable {
             s.titleEvents = buffer.titles.map { TitleInfo(time: $0.time, title: $0.title, isAd: isAd($0), recognized: $0.recognized,
                                                            announced: $0.announced, located: $0.located, postponed: $0.postponed) }
             s.isMuted = muted && cursor != nil
+            s.isWaiting = cursor != nil && wait != nil && wait?.end == nil
             s.segments = tracker.segments
             s.skippedCount = skippedCount
             s.skippedSeconds = skippedSeconds

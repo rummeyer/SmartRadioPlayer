@@ -352,14 +352,10 @@ struct PlayerBar: View {
             Text(now.title)
                 .font(.system(size: pt(13), weight: .medium))
                 .lineLimit(1)
-            if radio.waitsForMusic {
-                NearLiveBadge()
-            } else {
-                Text(now.subtitle)
-                    .font(.system(size: pt(11)))
-                    .foregroundStyle(.secondary)
-                    .lineLimit(1)
-            }
+            Text(now.subtitle)
+                .font(.system(size: pt(11)))
+                .foregroundStyle(.secondary)
+                .lineLimit(1)
             SongProgressView()
                 .font(.system(size: pt(10)))
                 .foregroundStyle(.secondary)
@@ -390,6 +386,7 @@ struct PlayerBar: View {
         #endif
     }
 
+    /// Reihenfolge wie im großen Player des iPhones.
     @ViewBuilder
     private func extras(_ now: NowPlaying) -> some View {
         Button { radio.toggleFavorite() } label: {
@@ -421,13 +418,7 @@ struct PlayerBar: View {
                 .accessibilityLabel(Text(link.label))
         }
 
-        #if os(macOS)
-        if radio.sleepTimer != nil { SleepTimerButton() }      // gestellt wird er im Menü daneben
-        #else
-        SleepTimerButton().barTouchArea()
-        #endif
-
-        SettingsMenu()
+        if !layoutWidth.isNarrow { NoMusicModeButton() }
 
         if audioOutput == PlaybackOutput.Kind.airplay.rawValue {
             AirPlayButton()
@@ -435,6 +426,14 @@ struct PlayerBar: View {
                 .barTouchArea()
                 .help("AirPlay und Audioausgabe")
         }
+
+        #if os(macOS)
+        if radio.sleepTimer != nil { SleepTimerButton() }      // gestellt wird er im Menü daneben
+        #else
+        SleepTimerButton().barTouchArea()
+        #endif
+
+        SettingsMenu()
 
         #if os(macOS)      // auf dem iPad regeln die Tasten am Gerät die Lautstärke
         HStack(spacing: 6) {
@@ -461,19 +460,38 @@ struct PlayerBar: View {
     }
 }
 
-/// Statt des Interpreten, solange es stumm bleibt, weil der Vorlauf nicht zum Überspringen reicht. Sieht aus wie „LIVE“.
-struct NearLiveBadge: View {
-    var size: CGFloat = pt(9)
+/// Zeigt, was geschieht, wenn keine Musik läuft, und schaltet beim Tippen weiter: überspringen, stumm, abspielen.
+struct NoMusicModeButton: View {
+    @EnvironmentObject private var radio: RadioController
+    var changed: () -> Void = {}
 
     var body: some View {
-        Text("NAHE LIVE")
-            .font(.system(size: size, weight: .bold))
-            .lineLimit(1)
-            .fixedSize()
-            .padding(.horizontal, size * 0.8)
-            .padding(.vertical, size * 0.2)
-            .background(Capsule().fill(Color.red))
-            .foregroundStyle(Color.white)
+        Button {
+            let all = SkipMode.allCases
+            radio.mode = all[((all.firstIndex(of: radio.mode) ?? 0) + 1) % all.count]
+            changed()
+        } label: {
+            Image(systemName: "megaphone")
+                .overlay(alignment: .bottomTrailing) {
+                    Image(systemName: badge)
+                        .font(.system(size: pt(8), weight: .bold))
+                        .contentTransition(.symbolEffect(.replace))
+                        .offset(x: pt(10), y: pt(4))
+                }
+                .padding(.trailing, pt(8))
+                .barTouchArea()
+        }
+        .help(Text("Keine Musik: \(String(localized: String.LocalizationValue(radio.mode.label)))"))
+        .accessibilityLabel(Text("Wenn keine Musik läuft"))
+        .accessibilityValue(Text(LocalizedStringKey(radio.mode.label)))
+    }
+
+    private var badge: String {
+        switch radio.mode {
+        case .skip: "forward.fill"
+        case .mute: "speaker.slash.fill"
+        case .off: "play.fill"
+        }
     }
 }
 
@@ -489,7 +507,7 @@ struct DelayBadge: View {
                 .padding(.horizontal, pt(8))
                 .padding(.vertical, pt(3))
                 .background(Capsule().fill(radio.isLive ? Color.red : Color.primary.opacity(0.08)))
-                .foregroundStyle(radio.isLive ? Color.white : radio.isTooCloseToLive ? Color.orange : Color.primary)
+                .foregroundStyle(radio.isLive ? Color.white : Color.primary)
         }
         .buttonStyle(.plain)
         .help("Abstand zu Live – klicken springt zu Live")

@@ -83,7 +83,7 @@ final class SystemSurfaces {
         let now = radio.nowPlaying
         var state = RadioState(station: radio.station.name, title: now.title, subtitle: now.subtitle)
         state.isPlaying = radio.isPlayingOrWaiting
-        state.isWaiting = state.isPlaying && !radio.isPlaying
+        state.isWaiting = state.isPlaying && !radio.isPlaying || radio.isWaitingForMusic
         // Der Zähler des Puffers änderte sich jede Sekunde.
         if state.isWaiting { state.subtitle = String(localized: "Puffert …") }
         if !state.isPlaying, radio.isPreloading || radio.isFilling { state.subtitle = String(localized: "Angehalten") }

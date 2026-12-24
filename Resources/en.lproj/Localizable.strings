@@ -90,7 +90,7 @@
 "1,5 Stunden" = "1.5 hours";
 "2 Stunden" = "2 hours";
 "So weit kannst du zurück. 2 Stunden brauchen rund 170 MB Speicher je Sender." = "This is how far you can go back. 2 hours take about 170 MB of memory per station.";
-"Mehr Puffer überspringt mehr Werbung. Abspielen geht schon nach 30 s." = "More buffer skips more ads. You can press play after 30 s.";
+"Mehr Puffer überspringt mehr Werbung. Abspielen geht schon nach 1 min." = "More buffer skips more ads. You can press play after 1 min.";
 "%lld min" = "%lld min";
 "Neu mit Vorlauf starten" = "Restart with Head Start";
 "Shazam-Erkennung" = "Shazam Recognition";
@@ -200,10 +200,6 @@
 "ausgelassen" = "passed over";
 "Keine Musik" = "No Music";
 "Keine Musik: %@" = "No Music: %@";
-"Nahe Live" = "Near Live";
-"NAHE LIVE" = "NEAR LIVE";
-"Zurück zur Musik" = "Back to Music";
-"Trotzdem hören" = "Listen Anyway";
 "Wird gerade gepuffert" = "Being buffered right now";
 "Titel" = "Title";
 "Sprache erkannt" = "Speech detected";
