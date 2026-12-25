@@ -151,7 +151,7 @@ struct PlayerView: View {
                     // Eigene Ebene: So bleibt der Knopf mittig, egal wie breit die Zeiten links und rechts sind.
                     ZStack {
                         HStack {
-                            Text(formatDuration(radio.snapshot.bufferedDuration))
+                            Text(formatDuration(radio.snapshot.shownBuffered))
                                 .accessibilityHidden(true)      // steht schon beim Puffer
                             Spacer()
                             DelayBadge()
@@ -198,7 +198,7 @@ struct PlayerView: View {
                 .foregroundStyle(.secondary)
                 .overlay(alignment: .bottom) {
                     if modeHint != nil {
-                        Text("Sprache: \(String(localized: String.LocalizationValue(radio.mode.label)))")
+                        Text("Sprache: \(radio.mode.localizedLabel)")
                             .font(.footnote.weight(.medium))
                             .foregroundStyle(.primary)
                             .padding(.horizontal, 12)

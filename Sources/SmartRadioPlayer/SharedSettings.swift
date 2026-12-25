@@ -145,6 +145,10 @@ struct InitialBufferHint: View {
     }
 }
 
+extension SkipMode {
+    var localizedLabel: String { String(localized: String.LocalizationValue(label)) }
+}
+
 enum LaunchOption {
     /// Nur im Debug-Build: Startansicht per Startargument (`-screenshotTab history`), für Screenshots.
     static func value(_ key: String) -> String? {

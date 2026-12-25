@@ -137,6 +137,14 @@ public struct EngineSnapshot: Sendable {
     /// Abstand zu Live; vor dem Start der, mit dem die Wiedergabe jetzt begänne (`startDelay`, begrenzt durch das Gepufferte).
     public func delay(startDelay: Double) -> Double { delay ?? min(startDelay, bufferedDuration) }
 
+    /// Volle Sekunden für die Anzeige. Wachsen beide (angehalten oder beim Auffüllen), springen sie im selben Moment um:
+    /// Der Abstand ergibt sich aus dem Gepufferten.
+    public var shownBuffered: Double { bufferedDuration.rounded(.down) }
+    public func shownDelay(startDelay: Double) -> Double {
+        // Etwas Luft gegen Rundungsfehler, sonst wackelte ein glatter Abstand um eine Sekunde.
+        max(0, shownBuffered - (bufferedDuration - delay(startDelay: startDelay) + 0.001).rounded(.down))
+    }
+
     /// Bezugspunkt für "was gerade läuft": Wiedergabeposition, sonst Live.
     public var referenceTime: Double { playTime ?? liveTime }
 

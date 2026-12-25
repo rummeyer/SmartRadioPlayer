@@ -50,8 +50,10 @@ struct HistoryView: View {
                                 .contentShape(Rectangle())
                                 .onTapGesture { radio.jump(to: event.time) }
                                 .help("Hierhin springen")
-                                .steadyContextMenu([event, radio.canRate(event), radio.isFavorite(event), radio.skipsDisliked, radio.isDisliked(event)]) {
+                                .steadyContextMenu([event, radio.recognized[event.time]?.appleMusicURL, songLink, export.running,
+                                                    radio.canRate(event), radio.isFavorite(event), radio.skipsDisliked, radio.isDisliked(event)]) {
                                     Button("Hierhin springen") { radio.jump(to: event.time) }
+                                    AddToPlaylistItem(track: radio.recognized[event.time], songLink: songLink, export: export)
                                     if radio.canRate(event) {
                                         SongRatingMenuItems(liked: radio.isFavorite(event), dislikeEnabled: radio.skipsDisliked,
                                                             disliked: radio.isDisliked(event),
@@ -158,6 +160,7 @@ struct HistoryView: View {
                                 if let link = item.track.flatMap(songLink.link) {
                                     Link(link.label, destination: link.url)
                                 }
+                                AddToPlaylistItem(track: item.track, songLink: songLink, export: export)
                                 if radio.canRate(item) {
                                     SongRatingMenuItems(liked: radio.isFavorite(item), dislikeEnabled: radio.skipsDisliked,
                                                         disliked: radio.isDisliked(item),
@@ -251,6 +254,18 @@ struct BufferingDot: View {
     }
 }
 
+/// Blaues Zeichen für einen von Shazam erkannten Song; in den Beispieldaten nicht.
+struct ShazamMark: View {
+    var body: some View {
+        if !RadioController.isDemo {
+            Image(systemName: "shazam.logo.fill")
+                .foregroundStyle(Color(red: 0.0, green: 0.53, blue: 1.0))
+                .help("Von Shazam erkannt")
+                .accessibilityLabel(Text("Von Shazam erkannt"))
+        }
+    }
+}
+
 private struct HistoryRow: View {
     let item: HistoryItem
     let jumpable: Bool
@@ -289,11 +304,7 @@ private struct HistoryRow: View {
             .foregroundStyle(.secondary)
             // Ab hier feste Breiten, damit Shazam-Zeichen, Länge und Link in allen Zeilen bündig stehen.
             Group {
-                if item.track != nil && !RadioController.isDemo {
-                    Image(systemName: "shazam.logo.fill")
-                        .foregroundStyle(Color(red: 0.0, green: 0.53, blue: 1.0))
-                        .help("Von Shazam erkannt")
-                }
+                if item.track != nil { ShazamMark() }
             }
             .frame(width: pt(18))
             DurationLabel(seconds: item.duration, running: item.duration == nil && current)
@@ -317,7 +328,7 @@ struct AdsView: View {
     private func stats(spacing: CGFloat) -> some View {
         HStack(spacing: spacing) {
             Stat(label: "Hinter Live", value: radio.hasStation ? formatDuration(radio.displayedDelay) : "—")
-            Stat(label: "Gepuffert", value: formatDuration(radio.snapshot.bufferedDuration))
+            Stat(label: "Gepuffert", value: formatDuration(radio.snapshot.shownBuffered))
             Stat(label: "Übersprungen",
                  value: "\(radio.snapshot.skips.count)× · \(formatDuration(radio.snapshot.skipsDuration))")
         }

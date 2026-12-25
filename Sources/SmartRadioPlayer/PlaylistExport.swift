@@ -17,6 +17,14 @@ final class PlaylistExport: ObservableObject {
         let name: String
         let names: [String]
         let description: String
+
+        var allNames: [String] { [name] + names.filter { $0 != name } }
+        var memory: AppleMusicPlaylist.Memory? {
+            UserDefaults.standard.data(forKey: memoryKey).flatMap { try? JSONDecoder().decode(AppleMusicPlaylist.Memory.self, from: $0) }
+        }
+        func remember(_ memory: AppleMusicPlaylist.Memory) {
+            UserDefaults.standard.set(try? JSONEncoder().encode(memory), forKey: memoryKey)
+        }
     }
 
     private static var heard: Target {
@@ -34,30 +42,49 @@ final class PlaylistExport: ObservableObject {
 
     func add(_ history: [HistoryItem]) { add(Self.songs(history), to: Self.heard) }
 
+    /// Ob sich der Song einzeln hinzufügen lässt.
+    static func canAdd(_ track: RecognizedTrack?) -> Bool { track?.appleMusicURL.flatMap(AppleMusicPlaylist.songID) != nil }
+
+    /// Nur diesen einen Song.
+    func add(_ track: RecognizedTrack) {
+        guard let song = track.appleMusicURL.flatMap(AppleMusicPlaylist.songID) else { return }
+        let target = Self.heard
+        run(onNoSongs: String(localized: "Der Song ist in deinem Apple Music nicht verfügbar.")) { [self] in
+            let outcome = try await AppleMusicPlaylist.add(song: song, names: target.allNames, description: target.description,
+                                                           memory: target.memory)
+            target.remember(outcome.memory)
+            heading = outcome.added ? "Song hinzugefügt" : "Schon in der Playlist"
+            result = outcome.added
+                ? String(localized: "„\(track.title)“ ist jetzt in „\(target.name)“. Es kann einen Moment dauern, bis er dort erscheint.")
+                : String(localized: "„\(track.title)“ steht schon in „\(target.name)“.")
+        }
+    }
+
     private func add(_ songs: [AppleMusicPlaylist.Heard], to target: Target) {
+        run(onNoSongs: String(localized: "Keiner der Songs ist in deinem Apple Music verfügbar.")) { [self] in
+            let outcome = try await AppleMusicPlaylist.add(songs: songs, names: target.allNames,
+                                                           description: target.description, memory: target.memory)
+            if let memory = outcome.memory { target.remember(memory) }
+            heading = outcome.added == 0 ? "Keine neuen Songs" : "Songs hinzugefügt"
+            result = outcome.added == 0
+                ? String(localized: "Seit dem letzten Mal ist kein neuer Song dazugekommen.")
+                : String(localized: "Neu in „\(target.name)“: \(outcome.added). Es kann einen Moment dauern, bis sie dort erscheinen.")
+            if outcome.unavailable > 0 {
+                result += " " + String(localized: "Nicht in deinem Apple Music verfügbar: \(outcome.unavailable).")
+            }
+            if !outcome.complete {
+                result += " " + String(localized: "Danach hat Apple Music nicht mehr geantwortet. Versuche es später noch einmal, dann kommen die übrigen dazu.")
+            }
+        }
+    }
+
+    private func run(onNoSongs: String, _ work: @escaping @MainActor () async throws -> Void) {
         guard !running else { return }
         running = true
-        let defaults = UserDefaults.standard
-        let memory = defaults.data(forKey: target.memoryKey).flatMap { try? JSONDecoder().decode(AppleMusicPlaylist.Memory.self, from: $0) }
         Task {
-            do {
-                let outcome = try await AppleMusicPlaylist.add(songs: songs,
-                                                               names: [target.name] + target.names.filter { $0 != target.name },
-                                                               description: target.description, memory: memory)
-                if let memory = outcome.memory { defaults.set(try? JSONEncoder().encode(memory), forKey: target.memoryKey) }
-                heading = outcome.added == 0 ? "Keine neuen Songs" : "Songs hinzugefügt"
-                result = outcome.added == 0
-                    ? String(localized: "Seit dem letzten Mal ist kein neuer Song dazugekommen.")
-                    : String(localized: "Neu in „\(target.name)“: \(outcome.added). Es kann einen Moment dauern, bis sie dort erscheinen.")
-                if outcome.unavailable > 0 {
-                    result += " " + String(localized: "Nicht in deinem Apple Music verfügbar: \(outcome.unavailable).")
-                }
-                if !outcome.complete {
-                    result += " " + String(localized: "Danach hat Apple Music nicht mehr geantwortet. Versuche es später noch einmal, dann kommen die übrigen dazu.")
-                }
-            } catch {
+            do { try await work() } catch {
                 heading = "Das hat nicht geklappt"
-                result = Self.message(error)
+                result = error as? AppleMusicPlaylist.Failure == .noSongs ? onNoSongs : Self.message(error)
             }
             running = false
             showsResult = true
@@ -70,12 +97,24 @@ final class PlaylistExport: ObservableObject {
             String(localized: "Die App darf nicht auf Apple Music zugreifen. Erlaube es in den Systemeinstellungen unter Datenschutz & Sicherheit → Medien & Apple Music.")
         case .noLibrary:
             String(localized: "Dafür brauchst du ein Apple-Music-Abo, und in Apple Music muss die Mediathek synchronisiert werden.")
-        case .noSongs:
-            String(localized: "Keiner der Songs ist in deinem Apple Music verfügbar.")
         case .rejected(let status):
             String(localized: "Apple Music hat die Anfrage abgelehnt (Fehler \(status)). Versuche es später noch einmal.")
-        case nil:
+        case .noSongs, nil:
             error.localizedDescription
+        }
+    }
+}
+
+/// „Zur Playlist hinzufügen“ im Kontextmenü eines Songs; nur mit Apple Music als Musik-App und wenn es ihn dort gibt.
+struct AddToPlaylistItem: View {
+    let track: RecognizedTrack?
+    let songLink: SongLinkTarget
+    let export: PlaylistExport
+
+    var body: some View {
+        if songLink == .appleMusic, let track, PlaylistExport.canAdd(track) {
+            Button { export.add(track) } label: { Label("Zur Playlist hinzufügen", systemImage: "text.badge.plus") }
+                .disabled(export.running)
         }
     }
 }

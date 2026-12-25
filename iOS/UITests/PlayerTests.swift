@@ -60,9 +60,9 @@ final class PlayerTests: ClickTest {
             tap(top(name))
             wait("\(name) \(second)") { top(name).value as? String == second }
         }
-        let mode = "Wenn keine Musik läuft"
+        let mode = "Sprache:"
         XCTAssertEqual(top(mode).value as? String, "Überspringen")
-        for next in ["Abspielen", "Stumm", "Überspringen"] {
+        for next in ["Spielen", "Stumm", "Überspringen"] {
             tap(top(mode))
             wait("Modus \(next)") { top(mode).value as? String == next }
         }
@@ -99,7 +99,7 @@ final class PlayerTests: ClickTest {
     /// Nichts darf sich überdecken oder aus dem Bild ragen.
     func testIconsAreSpreadOverTheWidth() {
         openPlayer()
-        let row = ["Wenn keine Musik läuft", "music.note.list", "AirPlay", "Sleep-Timer"].map { top($0).frame }
+        let row = ["Sprache:", "music.note.list", "AirPlay", "Sleep-Timer"].map { top($0).frame }
         for (left, right) in zip(row, row.dropFirst()) {
             XCTAssertLessThan(left.maxX, right.minX)
             XCTAssertEqual(left.midY, right.midY, accuracy: 6)

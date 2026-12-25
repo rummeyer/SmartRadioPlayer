@@ -13,7 +13,7 @@ struct MenuBarView: View {
         if radio.snapshot.delay != nil {
             Text("\(radio.isLive ? "Live" : "−" + formatDuration(radio.displayedDelay)) · \(radio.snapshot.skips.count)× übersprungen")
         } else {
-            Text("\(formatDuration(radio.snapshot.bufferedDuration)) gepuffert")
+            Text("\(formatDuration(radio.snapshot.shownBuffered)) gepuffert")
         }
         Divider()
         Button(radio.showsPause ? LocalizedStringKey("Pause") : LocalizedStringKey("Abspielen")) { radio.togglePlay() }
@@ -42,7 +42,7 @@ struct MenuBarView: View {
                 }
             }
         }
-        Picker("Wenn keine Musik läuft", selection: $radio.mode) {
+        Picker("Sprache:", selection: $radio.mode) {
             ForEach(SkipMode.allCases) { Text(LocalizedStringKey($0.label)).tag($0) }
         }
         Button("Mit Shazam erkennen") { radio.recognizeNow() }

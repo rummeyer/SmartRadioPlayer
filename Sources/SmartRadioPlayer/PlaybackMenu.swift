@@ -34,7 +34,7 @@ struct PlaybackMenu: View {
         }
         SleepTimerMenu(radio: radio)
         Divider()
-        Picker("Wenn keine Musik läuft", selection: $radio.mode) {
+        Picker("Sprache:", selection: $radio.mode) {
             ForEach(SkipMode.allCases) { Text(LocalizedStringKey($0.label)).tag($0) }
         }
         Button("Mit Shazam erkennen") { radio.recognizeNow() }

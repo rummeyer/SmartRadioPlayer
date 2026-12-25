@@ -66,4 +66,16 @@ final class StationSearchTests: XCTestCase {
         XCTAssertFalse(station.isFavorite)
         XCTAssertNil(station.folder)
     }
+
+    /// Der Haken gilt nur, solange der Sender in der Liste steht: Nach dem Löschen lässt er sich wieder hinzufügen.
+    func testDeletedStationCanBeAddedAgain() throws {
+        let result = try hit("MP3")
+        XCTAssertFalse(result.isContained(in: []))
+        var stations = [try XCTUnwrap(result.makeProfile(folder: nil))]
+        XCTAssertTrue(result.isContained(in: stations))
+        stations[0].id = "custom"                                // von Hand mit derselben Adresse angelegt
+        XCTAssertTrue(result.isContained(in: stations))
+        stations.removeAll()
+        XCTAssertFalse(result.isContained(in: stations))
+    }
 }

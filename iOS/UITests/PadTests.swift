@@ -41,7 +41,7 @@ final class PadTests: ClickTest {
         see(button("pause.fill"))
         tap(button("forward.fill"))
         see(text("Kaffee um drei"))
-        for (name, value) in [("Sender ist Favorit", "Aus"), ("Gefällt mir", "Ein"), ("Wenn keine Musik läuft", "Abspielen")] {
+        for (name, value) in [("Sender ist Favorit", "Aus"), ("Gefällt mir", "Ein"), ("Sprache:", "Spielen")] {
             tap(button(name))
             waitValue(button(name), value)
         }
@@ -55,13 +55,12 @@ final class PadTests: ClickTest {
     func testQuickSettings() {
         launch()
         tap(button("slider.horizontal.3"))
-        tap(button("Wenn keine Musik läuft, Vorwärts").exists ? button("Wenn keine Musik läuft, Vorwärts") : panelRow("Wenn keine Musik läuft"))
+        tap(panelRow("Sprache: Überspringen"))
         tap(button("Stumm"))
         gone(button("Stumm"))
-        waitValue(app.buttons.matching(NSPredicate(format: "label == 'Wenn keine Musik läuft' AND value != ''")).firstMatch, "Stumm")
+        waitValue(app.buttons.matching(NSPredicate(format: "label == 'Sprache:' AND value != ''")).firstMatch, "Stumm")
     }
 
-    /// Die Zeile der Tafel heißt wie das Megafon, hat aber keinen Wert.
     private func panelRow(_ name: String) -> XCUIElement {
         app.buttons.matching(NSPredicate(format: "label BEGINSWITH %@", name)).allElementsBoundByIndex.last!
     }
@@ -149,7 +148,7 @@ final class PadTests: ClickTest {
         defer { XCUIDevice.shared.orientation = .portrait }
         launch()
         for name in ["backward.fill", "pause.fill", "forward.fill", "Zu Live springen", "Sender ist Favorit", "Gefällt mir",
-                     "Wenn keine Musik läuft", "AirPlay", "Sleep-Timer", "slider.horizontal.3"] {
+                     "Sprache:", "AirPlay", "Sleep-Timer", "slider.horizontal.3"] {
             see(button(name))
             XCTAssertTrue(button(name).isHittable, name)
         }

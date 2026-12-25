@@ -104,6 +104,26 @@ final class PhoneTests: ClickTest {
     func testEditMode() {
         launch()
         tap(button("Bearbeiten"))
+        // Rotes Minus wie in Apples Apps; ein Ordner fragt nach, weil seine Sender mitgelöscht werden.
+        func minus(_ row: XCUIElement) {
+            see(row)
+            row.coordinate(withNormalizedOffset: CGVector(dx: 0, dy: 0.5)).withOffset(CGVector(dx: 28, dy: 0)).tap()
+        }
+        // iOS 26 stellt den Namen „Entfernen, “ voran.
+        func row(_ name: String) -> XCUIElement {
+            app.buttons.matching(NSPredicate(format: "label == %@ OR label == %@", name, "Entfernen, " + name)).firstMatch
+        }
+        // Erst wenn die Zeilen eingerückt sind: Ein zu früher Tipp träfe den Sender statt des Minus.
+        see(button("Fertig"))
+        see(app.images["minus.circle.fill"].firstMatch)
+        sleep(1)
+        minus(row("Funkelfunk"))
+        tap(button("Löschen"))
+        gone(row("Funkelfunk"))
+        minus(row("Abends, 1"))
+        tap(button("Ordner löschen"))
+        tap(app.alerts.buttons["Ordner löschen"])
+        gone(row("Abends, 1"))
         tap(button("Fertig"))
         see(button("Bearbeiten"))
     }

@@ -78,7 +78,7 @@ private struct SkipSettings: View {
     var body: some View {
         SettingsPage("Überspringen", close: close) {
             Section("Ohne Musik") {
-                SettingPicker("Wenn keine Musik läuft", "megaphone", selection: $radio.mode) {
+                SettingPicker("Sprache:", "megaphone", selection: $radio.mode) {
                     ForEach(SkipMode.allCases) { Text(LocalizedStringKey($0.label)).tag($0) }
                 }
                 SettingPicker("Sicherheitsabstand am Songanfang", "scissors", selection: $radio.cutMargin.songStart) { CutMarginOptions() }

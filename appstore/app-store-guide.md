@@ -28,7 +28,7 @@ NEU
 • Schon beim Puffern siehst du den Song, mit dem es losgeht
 • Sicherheitsabstand am Anfang und Ende eines Songs bis 10 Sekunden
 • Senderliste als Datei exportieren und importieren, auch zwischen Mac und iPhone
-• Der Player zeigt Format und Bitrate des Senders, und ein Knopf schaltet um: ohne Musik überspringen, stumm schalten oder abspielen
+• Der Player zeigt Format und Bitrate des Senders, und ein Knopf schaltet um: ohne Musik überspringen, stumm schalten oder spielen
 • Kommt eine Pause zu nah an Live, um sie zu überspringen, wartet die Wiedergabe, bis wieder genug Musik gepuffert ist
 
 BESSER

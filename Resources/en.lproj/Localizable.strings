@@ -25,6 +25,7 @@
 "Ziehe Sender auf „Startseite“ zurück oder sortiere sie über „Bearbeiten“ ein." = "Drag stations back to “Home” or file them via “Edit”.";
 "Öffnen" = "Open";
 "Abspielen" = "Play";
+"Spielen" = "Play";
 "Pause" = "Pause";
 "Bearbeiten …" = "Edit…";
 "Umbenennen" = "Rename";
@@ -77,13 +78,13 @@
 "30 s zurück" = "Back 30 s";
 "30 s vor" = "Forward 30 s";
 "Pause puffert weiter und baut Vorlauf auf" = "Pausing keeps buffering and builds up a head start";
-"Keine Musik – stumm, warte auf das Ende" = "No music – muted until it ends";
+"Sprache: Stumm, bis sie zu Ende ist" = "Speech: Muted until it ends";
 "Abstand zu Live – klicken springt zu Live" = "Distance to live – click to jump to live";
 "Von Shazam erkannt" = "Recognized by Shazam";
 "Mit Shazam erkennen" = "Recognize with Shazam";
 "Shazam nicht verfügbar: %@" = "Shazam unavailable: %@";
 "In Apple Music öffnen" = "Open in Apple Music";
-"Wenn keine Musik läuft" = "When There’s No Music";
+"Sprache:" = "Speech:";
 "Puffern beim Start" = "Buffer on Launch";
 "Maximaler Puffer" = "Maximum Buffer";
 "1 Stunde" = "1 hour";
@@ -199,6 +200,7 @@
 "ausgelassen" = "passed over";
 "Keine Musik" = "No Music";
 "Sprache: %@" = "Speech: %@";
+"Puffer zu Ende – angehalten, weil das Puffern aus ist" = "End of the buffer – paused because buffering is off";
 "Wird gerade gepuffert" = "Being buffered right now";
 "Titel" = "Title";
 "Sprache erkannt" = "Speech detected";
@@ -219,6 +221,7 @@
 "Letzten Sender beim Start abspielen" = "Play last station on launch";
 "Pausiert puffert die App im Hintergrund nicht weiter." = "While paused, the app stops buffering in the background.";
 "Fertig" = "Done";
+"Bearbeiten" = "Edit";
 "Laufzeit des Songs" = "Song Time";
 "Puffern anhalten" = "Stop Buffering";
 "Puffern fortsetzen" = "Resume Buffering";
@@ -262,6 +265,12 @@
 
 /* Playlist in Apple Music */
 "Songs zur Playlist hinzufügen" = "Add Songs to Playlist";
+"Zur Playlist hinzufügen" = "Add to Playlist";
+"Song hinzugefügt" = "Song Added";
+"Schon in der Playlist" = "Already in the Playlist";
+"„%@“ ist jetzt in „%@“. Es kann einen Moment dauern, bis er dort erscheint." = "“%@” is now in “%@”. It may take a moment to appear there.";
+"„%@“ steht schon in „%@“." = "“%@” is already in “%@”.";
+"Der Song ist in deinem Apple Music nicht verfügbar." = "This song isn’t available in your Apple Music.";
 "Neue Songs zu „Meine Radio-Titel“ hinzufügen" = "Add new songs to “My Radio Songs”";
 "Meine Radio-Titel" = "My Radio Songs";
 "Im Radio gehört mit Smart Radio Player" = "Heard on the radio with Smart Radio Player";

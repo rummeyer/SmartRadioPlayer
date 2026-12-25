@@ -44,6 +44,14 @@ struct RootView: View {
 /// Vier Bereiche wie in der Mac-App, darunter die Mini-Player-Leiste wie in Apple Music.
 struct PhoneRootView: View {
     @EnvironmentObject private var radio: RadioController
+
+    var body: some View { PhoneTabs(hasStation: radio.hasStation) }
+}
+
+/// Beobachtet den Player nicht: Der meldet sich viermal je Sekunde, und jedes Mal baute die Tab-Leiste ihr Zubehör
+/// neu. Ein Tippen auf den Mini-Player ging dabei oft verloren.
+private struct PhoneTabs: View {
+    let hasStation: Bool
     @State private var showPlayer = LaunchOption.value("screenshotPlayer") == "1"
     @State private var tab = Tab(rawValue: LaunchOption.value("screenshotTab") ?? "") ?? .stations
 
@@ -51,7 +59,7 @@ struct PhoneRootView: View {
 
     var body: some View {
         // Getippt auf ein Widget.
-        content.onOpenURL { _ in showPlayer = radio.hasStation }
+        content.onOpenURL { _ in showPlayer = hasStation }
     }
 
     @ViewBuilder
@@ -60,13 +68,13 @@ struct PhoneRootView: View {
             // Wie Apple Music: Mini-Player als Zubehör der Tab-Leiste. Das System rückt Listen
             // korrekt ein, so dass nichts (z. B. die Ordner) unter dem Player verschwindet.
             tabs(inset: false)
-                .tabViewBottomAccessory(isEnabled: radio.hasStation) {
+                .tabViewBottomAccessory(isEnabled: hasStation) {
                     AccessoryMiniPlayer { showPlayer = true }
                 }
                 .tabBarMinimizeBehavior(.onScrollDown)
                 .sheet(isPresented: $showPlayer) { PlayerSheet() }
         } else {
-            tabs(inset: radio.hasStation)
+            tabs(inset: hasStation)
                 .sheet(isPresented: $showPlayer) { PlayerSheet() }
         }
     }

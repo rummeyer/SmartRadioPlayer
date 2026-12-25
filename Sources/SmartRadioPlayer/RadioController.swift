@@ -47,8 +47,15 @@ final class RadioController: ObservableObject {
     @Published private(set) var isPlaying = false
     /// Der Stream ist angehalten: keine Verbindung, kein Puffern. Der Puffer bleibt erhalten.
     @Published private(set) var isStreamingPaused = false {
-        didSet { engine.refillsAtBreaks = !isStreamingPaused }
+        didSet {
+            engine.refillsAtBreaks = !isStreamingPaused
+            if !isStreamingPaused { staysStopped = false }
+        }
     }
+    /// Von Hand angehalten: Dann geht das Puffern nicht von selbst wieder an, sondern erst mit dem Knopf, „Abspielen“ am Ende oder „Live“.
+    private var staysStopped = false
+    /// Dann ist auch der letzte Ton im Puffer zu hören gewesen.
+    private var bufferEnds: Date?
     @Published private(set) var recentEvents: [LoggedEvent] = []
     @Published private(set) var history: [HistoryItem] = []
     @Published private(set) var recognized: [Double: RecognizedTrack] = [:]
@@ -533,7 +540,7 @@ final class RadioController: ObservableObject {
 
     /// Abstand zu Live für die Anzeige, auch schon vor dem Start.
     var displayedDelay: Double {
-        (isPlaying ? heardDelay.value : nil) ?? snapshot.delay(startDelay: startDelay)
+        (isPlaying && !snapshot.isWaiting ? heardDelay.value : nil) ?? snapshot.shownDelay(startDelay: startDelay)
     }
 
     /// Abstand der hörbaren Stelle und des Wiedergabe-Cursors zu Live, beide ohne Schwankungen.
@@ -580,10 +587,7 @@ final class RadioController: ObservableObject {
             engine.note(String(localized: "Wiedergabe ausgefallen – Player startet neu"))
             rebuildPlayer()
         }
-        // Ohne Puffern käme die Musik nach der Pause nie.
-        if isWaitingForMusic, isStreamingPaused { resumeStreaming() }
-        // Puffern aus und Puffer leer gespielt: Wer weiterhört, will jetzt live hören.
-        if isPlaying, isStreamingPaused, let delay = snapshot.delay, delay < 0.5 { resumeStreaming() }
+        endOfStoppedBuffer()
         mergeAnnouncedSongs()
         placeUnknownSongs()
         checkTransitions()
@@ -705,10 +709,10 @@ final class RadioController: ObservableObject {
 
     /// Für den Daumen in den Listen; „gefällt mir nicht“ nur, solange das auch gilt (Einstellung an).
     func rating(_ event: TitleInfo) -> SongRating {
-        isFavorite(event) ? .liked : skipsDisliked && isDisliked(event) ? .disliked : .none
+        !canRate(event) ? .none : isFavorite(event) ? .liked : skipsDisliked && isDisliked(event) ? .disliked : .none
     }
     func rating(_ item: HistoryItem) -> SongRating {
-        isFavorite(item) ? .liked : skipsDisliked && isDisliked(item) ? .disliked : .none
+        !canRate(item) ? .none : isFavorite(item) ? .liked : skipsDisliked && isDisliked(item) ? .disliked : .none
     }
 
     func isFavorite(_ event: TitleInfo) -> Bool { songName(event).map(favoriteSongs.contains) ?? false }
@@ -782,12 +786,11 @@ final class RadioController: ObservableObject {
     /// Der Song, den der Player zeigt, sofern er sich bewerten lässt: Daumen und Siri meinen ihn, auch schon beim Puffern.
     var currentSong: TitleInfo? { shownTitle.flatMap { canRate($0) ? $0 : nil } }
 
-    /// Daumen gibt es nur, wenn der Song feststeht: von Shazam erkannt oder schon bewertet. Ohne Shazam also nicht.
+    /// Daumen gibt es überall nur für Songs, die Shazam erkannt hat.
     func canRate(_ event: TitleInfo) -> Bool {
-        (shazamEnabled || Self.isDemo) && songName(event) != nil
-            && (recognized[event.time] != nil || isFavorite(event) || isDisliked(event))
+        (shazamEnabled || Self.isDemo) && !event.isAd && recognized[event.time] != nil
     }
-    func canRate(_ item: HistoryItem) -> Bool { item.track != nil || isFavorite(item) || isDisliked(item) }
+    func canRate(_ item: HistoryItem) -> Bool { item.track != nil }
 
     /// „Weiter“ kurz vor dem Ende sagt nichts über den Song.
     private static let skipCountsBefore = 20.0
@@ -1887,6 +1890,10 @@ final class RadioController: ObservableObject {
         isAutostarting = false
         autostartsWhenOpened = false
         if canEndWait { return reposition { $0.endWait() } }
+        // Puffern aus: Erst spielt, was noch da ist. Ist nichts mehr da, soll es weitergehen.
+        if isStreamingPaused, engine.isPlaybackActive {
+            if engine.playableAhead < 3 { resumeStreaming() } else { engine.endWait() }
+        }
         // Spielt schon, und der Player setzt neu an: Zurück zur hörbaren Stelle, sonst fehlten die Sekunden dazwischen.
         if isPlaying { player.pause() }
         // Erst mit genug Puffer beginnen; bis dahin versucht es `tick()` immer wieder.
@@ -1965,6 +1972,22 @@ final class RadioController: ObservableObject {
         startParked()
     }
 
+    /// Puffern aus und der Puffer leer gespielt, oder es geht nur nach einer Pause weiter, deren Ende noch fehlt.
+    private func endOfStoppedBuffer() {
+        guard isPlaying, isStreamingPaused, isWaitingForMusic || snapshot.delay.map({ $0 < 0.5 }) ?? false else {
+            bufferEnds = nil
+            return
+        }
+        guard staysStopped else { return resumeStreaming() }
+        // Der Player hat den letzten Ton schon, zu hören ist er erst noch.
+        let end = bufferEnds ?? Date().addingTimeInterval(player.unheard)
+        bufferEnds = end
+        guard Date() >= end else { return }
+        bufferEnds = nil
+        pause()
+        engine.note(String(localized: "Puffer zu Ende – angehalten, weil das Puffern aus ist"))
+    }
+
     /// Wieder eingeschaltet, geht es im selben Puffer weiter: Was schon darin liegt, bleibt hörbar. Zwischen altem
     /// und neuem Ton fehlt dann das Stück, in dem nicht gepuffert wurde.
     func toggleStreaming() {
@@ -1975,6 +1998,7 @@ final class RadioController: ObservableObject {
             playWhenReady = false      // sonst schaltete das Warten auf den Puffer ihn gleich wieder ein
             if isWaitingForMusic { pause() }
             pauseStreaming()
+            staysStopped = true
         }
     }
 
@@ -1998,7 +2022,10 @@ final class RadioController: ObservableObject {
         allowedTimes.append(time + 1)
         updateBlockedSongs()
     }
-    func goLive() { reposition { $0.goLive() } }
+    func goLive() {
+        resumeStreaming()      // ohne Puffern wäre der Puffer gleich zu Ende
+        reposition { $0.goLive() }
+    }
 
     // MARK: Sprache erkennen
 

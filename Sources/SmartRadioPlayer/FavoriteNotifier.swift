@@ -50,15 +50,23 @@ final class FavoriteNotifier: NSObject, UNUserNotificationCenterDelegate {
         Self.center?.removeDeliveredNotifications(withIdentifiers: passed.map(\.id))
     }
 
-    /// Auch zeigen, wenn die App gerade offen ist.
-    nonisolated func userNotificationCenter(_ center: UNUserNotificationCenter, willPresent notification: UNNotification) async
-        -> UNNotificationPresentationOptions { [.banner, .list] }
+    // Beide mit `completionHandler` statt `async`: Dort käme die Rückmeldung an iOS von einem Nebenthread, und die App
+    // stürzte beim Tippen auf eine Mitteilung ab. iOS ruft sie auf dem Hauptthread auf.
 
-    nonisolated func userNotificationCenter(_ center: UNUserNotificationCenter, didReceive response: UNNotificationResponse) async {
+    /// Auch zeigen, wenn die App gerade offen ist.
+    nonisolated func userNotificationCenter(_ center: UNUserNotificationCenter, willPresent notification: UNNotification,
+                                            withCompletionHandler completionHandler: @escaping (UNNotificationPresentationOptions) -> Void) {
+        completionHandler([.banner, .list])
+    }
+
+    nonisolated func userNotificationCenter(_ center: UNUserNotificationCenter, didReceive response: UNNotificationResponse,
+                                            withCompletionHandler completionHandler: @escaping () -> Void) {
         let info = response.notification.request.content.userInfo
-        guard response.actionIdentifier == UNNotificationDefaultActionIdentifier, let time = info["time"] as? Double,
-              let session = (info["session"] as? String).flatMap(UUID.init) else { return }
-        await MainActor.run { onOpen?(session, time) }
+        if response.actionIdentifier == UNNotificationDefaultActionIdentifier, let time = info["time"] as? Double,
+           let session = (info["session"] as? String).flatMap(UUID.init) {
+            Task { @MainActor in onOpen?(session, time) }
+        }
+        completionHandler()
     }
 }
 

@@ -33,7 +33,7 @@ struct PhoneHistoryView: View {
                                             Text(song?.title ?? event.title).lineLimit(large ? 4 : 1)
                                             if !event.isAd { SongRatingMark(rating: radio.rating(event)).font(.caption) }
                                         }
-                                        Text(song?.subtitle ?? "").font(.caption).foregroundStyle(.secondary).lineLimit(large ? 3 : 1)
+                                        ArtistLine(artist: song?.subtitle ?? "", recognized: radio.canRate(event), large: large)
                                     }
                                     Spacer()
                                     Text(upcomingLabel(event, playTime: radio.snapshot.playTime ?? 0, skipped: radio.willSkip(event)))
@@ -43,7 +43,9 @@ struct PhoneHistoryView: View {
                                 .contentShape(Rectangle())
                             }
                             .buttonStyle(.plain)
-                            .steadyContextMenu([event, radio.canRate(event), radio.isFavorite(event), radio.skipsDisliked, radio.isDisliked(event)]) {
+                            .steadyContextMenu([event, radio.recognized[event.time]?.appleMusicURL, songLink, export.running,
+                                                radio.canRate(event), radio.isFavorite(event), radio.skipsDisliked, radio.isDisliked(event)]) {
+                                AddToPlaylistItem(track: radio.recognized[event.time], songLink: songLink, export: export)
                                 if radio.canRate(event) {
                                     SongRatingMenuItems(liked: radio.isFavorite(event), dislikeEnabled: radio.skipsDisliked,
                                                         disliked: radio.isDisliked(event),
@@ -103,7 +105,7 @@ struct PhoneHistoryView: View {
                         Text(item.title).fontWeight(current ? .semibold : .regular).lineLimit(large ? 4 : 1)
                         SongRatingMark(rating: radio.rating(item)).font(.caption)
                     }
-                    Text(item.subtitle).font(.caption).foregroundStyle(.secondary).lineLimit(large ? 3 : 1)
+                    ArtistLine(artist: item.subtitle, recognized: item.track != nil, large: large)
                 }
                 Spacer()
                 VStack(alignment: large ? .leading : .trailing, spacing: 2) {
@@ -117,12 +119,13 @@ struct PhoneHistoryView: View {
             .contentShape(Rectangle())
         }
         .buttonStyle(.plain)
-        .steadyContextMenu([item, jumpable, songLink, radio.canRate(item), radio.isFavorite(item), radio.skipsDisliked, radio.isDisliked(item)]) {
+        .steadyContextMenu([item, jumpable, songLink, export.running, radio.canRate(item), radio.isFavorite(item), radio.skipsDisliked, radio.isDisliked(item)]) {
             Button { radio.jump(to: item.eventTime) } label: { Label("Hierhin springen", systemImage: "play") }
                 .disabled(!jumpable)
             if let link = item.track.flatMap(songLink.link) {
                 Link(destination: link.url) { Label(link.label, systemImage: "music.note") }
             }
+            AddToPlaylistItem(track: item.track, songLink: songLink, export: export)
             if radio.canRate(item) {
                 SongRatingMenuItems(liked: radio.isFavorite(item), dislikeEnabled: radio.skipsDisliked, disliked: radio.isDisliked(item),
                                     like: { radio.toggleFavorite(item) }, dislike: { radio.toggleDislike(item) })
@@ -130,6 +133,21 @@ struct PhoneHistoryView: View {
         }
     }
 
+}
+
+/// Künstler, davor das Shazam-Zeichen, wenn der Song erkannt ist. Nicht in einer eigenen Spalte: Dort fiele jede Lücke auf.
+private struct ArtistLine: View {
+    let artist: String
+    let recognized: Bool
+    let large: Bool
+
+    var body: some View {
+        HStack(spacing: 4) {
+            if recognized { ShazamMark() }
+            Text(artist).foregroundStyle(.secondary).lineLimit(large ? 3 : 1)
+        }
+        .font(.caption)
+    }
 }
 
 /// Was die App gefunden und getan hat.
@@ -144,7 +162,7 @@ struct NoMusicView: View {
                 Section {
                     AdaptiveRow(large: large, spacing: 8) {
                         stat("Hinter Live", radio.hasStation ? formatDuration(radio.displayedDelay) : "—")
-                        stat("Gepuffert", formatDuration(radio.snapshot.bufferedDuration))
+                        stat("Gepuffert", formatDuration(radio.snapshot.shownBuffered))
                         stat("Übersprungen", "\(radio.snapshot.skips.count)× · \(formatDuration(radio.snapshot.skipsDuration))")
                     }
                 }

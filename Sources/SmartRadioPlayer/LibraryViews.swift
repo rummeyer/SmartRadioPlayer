@@ -827,10 +827,6 @@ struct SearchResultRow: View {
     let result: RadioBrowserStation
     let folder: String?
 
-    private var alreadyAdded: Bool {
-        radio.stations.contains { $0.streamURL == result.streamURL || $0.id == "rb-\(result.stationuuid)" }
-    }
-
     var body: some View {
         HStack(spacing: 12) {
             ArtworkView(url: result.artworkURL, size: pt(34), placeholder: "radio")
@@ -841,7 +837,7 @@ struct SearchResultRow: View {
             Spacer()
             if !result.isSupported {
                 Text("nicht unterstützt").font(.caption).foregroundStyle(.secondary)
-            } else if alreadyAdded {
+            } else if result.isContained(in: radio.stations) {
                 Image(systemName: "checkmark.circle.fill").foregroundStyle(.green).help("Schon in deiner Liste")
             } else {
                 Button {

@@ -374,7 +374,7 @@ struct PlayerBar: View {
         if radio.isPlaying && radio.snapshot.isMuted {
             Image(systemName: "speaker.slash.fill")
                 .foregroundStyle(.orange)
-                .help("Keine Musik – stumm, warte auf das Ende")
+                .help("Sprache: Stumm, bis sie zu Ende ist")
         }
     }
 
@@ -516,8 +516,8 @@ struct NoMusicModeButton: View {
                 .frame(minHeight: touchPadding > 0 ? 44 : nil)
                 .contentShape(Rectangle())
         }
-        .help(Text("Sprache: \(String(localized: String.LocalizationValue(radio.mode.label)))"))
-        .accessibilityLabel(Text("Wenn keine Musik läuft"))
+        .help(Text("Sprache: \(radio.mode.localizedLabel)"))
+        .accessibilityLabel(Text("Sprache:"))
         .accessibilityValue(Text(LocalizedStringKey(radio.mode.label)))
     }
 
@@ -561,7 +561,7 @@ struct SettingsMenu: View {
 
     var body: some View {
         Menu {
-            Picker("Wenn keine Musik läuft", selection: $radio.mode) {
+            Picker("Sprache:", selection: $radio.mode) {
                 ForEach(SkipMode.allCases) { Text(LocalizedStringKey($0.label)).tag($0) }
             }
             Divider()
@@ -614,13 +614,13 @@ private struct SettingsPanel: View {
         VStack(spacing: 0) {
             switch page {
             case .main:
-                row("Wenn keine Musik läuft", opensPage: true) { page = .mode }
+                row("Sprache: \(radio.mode.localizedLabel)", opensPage: true) { page = .mode }
                 Divider().padding(.vertical, 6)
                 row("Shazam-Erkennung", checked: radio.shazamEnabled) { radio.shazamEnabled.toggle(); close() }
                 Divider().padding(.vertical, 6)
                 row("Einstellungen …") { openSettings(); close() }
             case .mode:
-                back("Wenn keine Musik läuft")
+                back("Sprache:")
                 ForEach(SkipMode.allCases) { mode in
                     row(LocalizedStringKey(mode.label), checked: radio.mode == mode) { radio.mode = mode; close() }
                 }
@@ -981,7 +981,7 @@ private struct AirPlayPicker: NSViewRepresentable {
 
 /// Was VoiceOver zum Puffer sagt: wie viel gepuffert ist, wie weit hinter Live und wie viel davon keine Musik ist.
 func bufferAccessibilityValue(_ snapshot: EngineSnapshot) -> Text {
-    let buffered = formatDuration(snapshot.bufferedDuration)
+    let buffered = formatDuration(snapshot.shownBuffered)
     let behind = snapshot.delay.map { $0 < 2 ? String(localized: "Live") : String(localized: "\(formatDuration($0)) hinter Live") }
         ?? String(localized: "Angehalten")
     let skips = snapshot.skips

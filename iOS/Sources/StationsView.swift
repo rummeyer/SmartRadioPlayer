@@ -10,6 +10,7 @@ enum StationFilter: String {
 struct StationsView: View {
     @EnvironmentObject private var radio: RadioController
     @State private var showSettings = false
+    @State private var editMode = EditMode.inactive
     @State private var newFolderFor: StationProfile?
     @State private var showNewFolder = false
     @State private var folderToDelete: String?
@@ -59,12 +60,14 @@ struct StationsView: View {
                                 }
                             }
                             .onMove { radio.moveFolders(from: $0, to: $1) }
+                            .onDelete { folderToDelete = $0.first.map { radio.folders[$0] } }
                         }
                     }
                     if !radio.stations(in: nil).isEmpty {
                         Section("Meine Sender") {
                             ForEach(radio.stations(in: nil)) { row($0) }
                                 .onMove { radio.moveStations(radio.stations(in: nil), from: $0, to: $1) }
+                                .onDelete { radio.deleteStations(radio.stations(in: nil), at: $0) }
                         }
                     }
                 }
@@ -91,9 +94,10 @@ struct StationsView: View {
                 Text("Alle Sender darin werden mitgelöscht, auch Favoriten.")
             }
             .navigationTitle("Sender")
+            .environment(\.editMode, $editMode)
             .toolbar {
                 if !radio.stations.isEmpty {
-                    ToolbarItem(placement: .topBarLeading) { EditButton() }
+                    ToolbarItem(placement: .topBarLeading) { ListEditButton(editMode: $editMode) }
                 }
                 ToolbarItem(placement: .topBarTrailing) {
                     Button { showSettings = true } label: { Image(systemName: "gearshape").accessibilityLabel(Text("Einstellungen")) }
@@ -198,10 +202,27 @@ private extension RadioController {
         ids.move(fromOffsets: source, toOffset: destination)
         reorderStations(ids)
     }
+
+    /// Beim Bearbeiten über das rote Minus gelöscht. Unter „Favoriten“ gibt es keins: Es könnte auch nur den Stern meinen.
+    func deleteStations(_ list: [StationProfile], at offsets: IndexSet) {
+        offsets.map { list[$0].id }.forEach(deleteStation)
+    }
+}
+
+/// Statt Apples `EditButton`: Bei dem gingen auf iOS 18 kurz nach dem Start die meisten Tipps verloren.
+private struct ListEditButton: View {
+    @Binding var editMode: EditMode
+
+    var body: some View {
+        Button(editMode.isEditing ? "Fertig" : "Bearbeiten") {
+            withAnimation { editMode = editMode.isEditing ? .inactive : .active }
+        }
+    }
 }
 
 private struct FolderView: View {
     @EnvironmentObject private var radio: RadioController
+    @State private var editMode = EditMode.inactive
     let folder: String
     let row: (StationProfile) -> AnyView
 
@@ -209,9 +230,11 @@ private struct FolderView: View {
         List {
             ForEach(radio.stations(in: folder)) { row($0) }
                 .onMove { radio.moveStations(radio.stations(in: folder), from: $0, to: $1) }
+                .onDelete { radio.deleteStations(radio.stations(in: folder), at: $0) }
         }
         .navigationTitle(folder)
-        .toolbar { EditButton() }
+        .environment(\.editMode, $editMode)
+        .toolbar { ListEditButton(editMode: $editMode) }
     }
 }
 
@@ -222,7 +245,6 @@ struct SearchStationsView: View {
     @State private var results: [RadioBrowserStation] = []
     @State private var searching = false
     @State private var error: String?
-    @State private var added: Set<String> = []
     @State private var showManual = false
 
     var body: some View {
@@ -237,14 +259,11 @@ struct SearchStationsView: View {
                             Text(result.details).font(.caption).foregroundStyle(.secondary).lineLimit(1)
                         }
                         Spacer()
-                        if added.contains(result.id) {
+                        if result.isContained(in: radio.stations) {
                             Image(systemName: "checkmark.circle.fill").foregroundStyle(.green)
                         } else if result.isSupported {
                             Button {
-                                if let profile = result.makeProfile(folder: nil) {
-                                    radio.addStation(profile)
-                                    added.insert(result.id)
-                                }
+                                if let profile = result.makeProfile(folder: nil) { radio.addStation(profile) }
                             } label: { Image(systemName: "plus.circle.fill").font(.title2) }
                             .buttonStyle(.plain)
                             .foregroundStyle(.tint)

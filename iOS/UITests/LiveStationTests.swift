@@ -12,7 +12,8 @@ final class LiveStationTests: ClickTest {
         super.tearDown()
     }
 
-    func testAddBufferPlayAndDelete() {
+    /// Legt den Sender an und öffnet den großen Player, sobald er spielt. Ergebnis: die Taste „Zu Live springen“ und „Pause“.
+    private func playTestStation() -> (live: XCUIElement, pause: XCUIElement) {
         launch(demo: false, "-playOnLaunch", "<false/>")
         if isPad {
             tap(button("Sender hinzufügen"))
@@ -38,9 +39,8 @@ final class LiveStationTests: ClickTest {
         // Zwei Minuten sind sofort gepuffert: Die Wiedergabe beginnt von selbst, zwei Minuten hinter Live.
         if !isPad {
             wait("Titel im Mini-Player", timeout: 20) { button(startingWith: "Song ").exists }
-            // Genau im Moment, in dem die Wiedergabe beginnt, ginge ein Tippen verloren.
             see(app.buttons.matching(identifier: "pause.fill").firstMatch, timeout: 20)
-            sleep(1)
+            sleep(2)      // der Mini-Player schiebt sich gerade erst herein; ein Tipp in diesem Moment geht ins Leere
             button(startingWith: "Song ").coordinate(withNormalizedOffset: CGVector(dx: 0.5, dy: 0.5)).tap()
         }
         let pause = app.buttons.matching(identifier: "pause.fill").firstMatch
@@ -49,6 +49,40 @@ final class LiveStationTests: ClickTest {
         see(live)      // die Pause-Taste hat schon der Mini-Player, der große Player öffnet sich erst
         wait("Vorlauf") { (live.value as? String)?.hasSuffix("hinter Live") == true }
         see(app.staticTexts.matching(NSPredicate(format: "label BEGINSWITH 'Song '")).firstMatch)
+        return (live, pause)
+    }
+
+    private func deleteTestStation() {
+        if isPad {
+            menu(button(startingWith: "Teststation"), "Löschen …")
+            tap(button("Löschen"))
+        } else {
+            swipeSheetAway()
+            let row = app.cells.buttons["Teststation"].firstMatch
+            see(row)
+            row.swipeLeft()
+            tap(button("Löschen"))
+        }
+        gone(isPad ? button(startingWith: "Teststation") : app.cells.buttons["Teststation"].firstMatch)
+    }
+
+    /// Von Hand angehalten bleibt das Puffern aus: Am Ende des Puffers hält die Wiedergabe an, „Abspielen“ schaltet es wieder ein.
+    func testStoppedBufferingStaysOff() {
+        let (_, pause) = playTestStation()
+        tap(button("Puffern anhalten"))
+        see(button("Puffern fortsetzen"))
+        for _ in 0 ..< 6 { app.buttons["goforward.30"].firstMatch.tap() }
+        see(app.buttons["play.fill"].firstMatch, timeout: 30)
+        sleep(3)
+        see(button("Puffern fortsetzen"))
+        app.buttons["play.fill"].firstMatch.tap()
+        see(pause)
+        see(button("Puffern anhalten"))
+        deleteTestStation()
+    }
+
+    func testAddBufferPlayAndDelete() {
+        let (live, pause) = playTestStation()
 
         // Angehalten wächst der Vorlauf weiter.
         func delay() -> Int {
@@ -74,17 +108,7 @@ final class LiveStationTests: ClickTest {
         see(pause)
         sleep(1)
 
-        if isPad {
-            menu(button(startingWith: "Teststation"), "Löschen …")
-            tap(button("Löschen"))
-        } else {
-            swipeSheetAway()
-            let row = app.cells.buttons["Teststation"].firstMatch
-            see(row)
-            row.swipeLeft()
-            tap(button("Löschen"))
-        }
-        gone(isPad ? button(startingWith: "Teststation") : app.cells.buttons["Teststation"].firstMatch)
+        deleteTestStation()
     }
 
     /// Kein Sender hinter der Adresse: Die App bleibt bedienbar und versucht es weiter.

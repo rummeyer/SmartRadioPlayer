@@ -174,7 +174,7 @@ private struct SkipSettings: View {
                 Picker(selection: $radio.mode) {
                     ForEach(SkipMode.allCases) { Text(LocalizedStringKey($0.label)).tag($0) }
                 } label: {
-                    Label("Wenn keine Musik läuft", systemImage: "megaphone")
+                    Label("Sprache:", systemImage: "megaphone")
                 }
                 .pickerStyle(.segmented)
 

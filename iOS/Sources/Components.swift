@@ -186,11 +186,35 @@ struct AirPlayButton: View {
 private struct AirPlayPicker: UIViewRepresentable {
     func makeUIView(context: Context) -> AVRoutePickerView {
         let view = AVRoutePickerView()
-        view.tintColor = .secondaryLabel
-        view.activeTintColor = .tintColor
+        // Feste Farbe statt `.tintColor`: Die wird hinter dem offenen AirPlay-Menü grau.
+        view.activeTintColor = .systemBlue
+        view.tintAdjustmentMode = .normal
         view.prioritizesVideoDevices = false
+        context.coordinator.follow(view)
         return view
     }
 
     func updateUIView(_ uiView: AVRoutePickerView, context: Context) {}
+    func makeCoordinator() -> Coordinator { Coordinator() }
+
+    /// Blau, solange der Ton über AirPlay läuft. Auf Apples Knopf allein ist kein Verlass: Nach dem Öffnen des Menüs
+    /// blieb er grau, obwohl AirPlay weiterlief.
+    @MainActor
+    final class Coordinator {
+        private var observer: AnyCancellable?
+
+        func follow(_ view: AVRoutePickerView) {
+            Self.color(view)
+            observer = NotificationCenter.default.publisher(for: AVAudioSession.routeChangeNotification)
+                .receive(on: DispatchQueue.main)
+                .sink { [weak view] _ in
+                    MainActor.assumeIsolated { if let view { Self.color(view) } }
+                }
+        }
+
+        private static func color(_ view: AVRoutePickerView) {
+            let airPlay = AVAudioSession.sharedInstance().currentRoute.outputs.contains { $0.portType == .airPlay }
+            view.tintColor = airPlay ? .systemBlue : .secondaryLabel
+        }
+    }
 }

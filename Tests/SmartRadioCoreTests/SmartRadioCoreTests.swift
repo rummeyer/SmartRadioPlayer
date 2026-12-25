@@ -1830,6 +1830,17 @@ final class UpdatesTests: XCTestCase {
 }
 
 final class AppleMusicPlaylistTests: XCTestCase {
+    /// Ein einzeln hinzugefügter Song kommt beim nächsten Mal nicht noch einmal dazu, die übrigen fehlen nicht.
+    func testSingleSongDoesNotHideOrRepeatSongs() throws {
+        let songs = "1234".enumerated().map { AppleMusicPlaylist.Heard(id: String($1), date: Date(timeIntervalSince1970: Double($0))) }
+        var memory = AppleMusicPlaylist.Memory(id: "p", lastUsed: Date(timeIntervalSince1970: 0))
+        memory.addedSingle("3", now: Date(timeIntervalSince1970: 9))
+        memory.addedSingle("3", now: Date(timeIntervalSince1970: 10))
+        memory = try JSONDecoder().decode(AppleMusicPlaylist.Memory.self, from: JSONEncoder().encode(memory))
+        XCTAssertEqual(memory.singles, ["3"])
+        XCTAssertEqual(AppleMusicPlaylist.heard(songs, after: memory.lastUsed, except: memory.singles ?? []).map(\.id), ["2", "4"])
+    }
+
     func testSongIDs() {
         let urls = ["https://music.apple.com/de/album/lied/100?i=1&itscg=30201&itsct=bglsk",
                     "https://music.apple.com/de/song/anderes/2",
@@ -2282,5 +2293,24 @@ final class ListeningStatsTests: XCTestCase {
         let all = stats.total(days: nil, until: today, calendar: calendar)
         XCTAssertEqual(all.seconds, 390)
         XCTAssertEqual(try JSONDecoder().decode(ListeningStats.self, from: JSONEncoder().encode(stats)), stats)
+    }
+
+    /// Gepuffert und Abstand zu Live springen angehalten im selben Moment um; vor dem Start bleibt der Vorlauf glatt.
+    func testBufferTimesChangeTogether() {
+        var s = EngineSnapshot()
+        s.oldestTime = 7.3
+        s.playTime = 41.9
+        var differences = Set<Double>()
+        for step in 0 ..< 200 {
+            s.liveTime = 60.05 + Double(step) * 0.26
+            differences.insert(s.shownBuffered - s.shownDelay(startDelay: 120))
+            XCTAssertEqual(s.shownDelay(startDelay: 120), s.liveTime - 41.9, accuracy: 1.01)
+        }
+        XCTAssertEqual(differences.count, 1)
+        s.playTime = nil
+        for step in 0 ..< 400 {
+            s.liveTime = 60.05 + Double(step) * 0.26
+            XCTAssertEqual(s.shownDelay(startDelay: 120), min(120, s.shownBuffered))
+        }
     }
 }

@@ -32,7 +32,7 @@ final class SettingsTests: ClickTest {
 
     func testSkipping() {
         open("Überspringen")
-        pick("Wenn keine Musik läuft", "Stumm", back: "Überspringen")
+        pick("Sprache:", "Stumm", back: "Überspringen")
         pick("Sicherheitsabstand am Songanfang", "5 s", back: "1 s")
         pick("Sicherheitsabstand am Songende", "250 ms", back: "1 s")
         flip("Unbeliebte Songs überspringen")
