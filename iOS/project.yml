@@ -48,7 +48,7 @@ targets:
         CFBundleDisplayName: Smart Radio
         CFBundleName: Smart Radio
         CFBundleShortVersionString: "1.3.0"
-        CFBundleVersion: "110"
+        CFBundleVersion: "109"
         CFBundleDevelopmentRegion: de
         CFBundleLocalizations: [de, en]
         UIBackgroundModes: [audio]
@@ -96,7 +96,7 @@ targets:
         CFBundleDisplayName: Smart Radio
         # Muss zur App passen, sonst lehnt Apple den Build ab.
         CFBundleShortVersionString: "1.3.0"
-        CFBundleVersion: "110"
+        CFBundleVersion: "109"
         CFBundleDevelopmentRegion: de
         CFBundleLocalizations: [de, en]
         NSExtension:
