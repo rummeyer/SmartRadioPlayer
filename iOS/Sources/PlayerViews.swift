@@ -188,13 +188,13 @@ struct PlayerView: View {
                         .accessibilityLabel(Text("Mit Shazam erkennen"))
                         .frame(maxWidth: .infinity)
                     }
+                    NoMusicModeButton(badgeSize: 14) { showModeHint() }
+                        .frame(maxWidth: .infinity)
                     if let link = now.link {
                         Link(destination: link.url) { Image(systemName: "music.note.list") }
                             .accessibilityLabel(link.label)
                             .frame(maxWidth: .infinity)
                     }
-                    NoMusicModeButton { showModeHint() }
-                        .frame(maxWidth: .infinity)
                     AirPlayButton()
                         .frame(width: 30, height: 30)
                         .frame(maxWidth: .infinity)

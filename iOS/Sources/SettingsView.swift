@@ -63,8 +63,9 @@ private struct PlaybackSettings: View {
                 MaxBufferHint()
                 Text("Pausiert puffert die App im Hintergrund nicht weiter.")
                     .font(.caption).foregroundStyle(.secondary)
-                Button { radio.restartWithDelay(); close() } label: { SettingLabel("Neu mit Vorlauf starten", "gobackward") }
-                    .disabled(!radio.canRestartWithDelay)
+            }
+            Section("Darstellung") {
+                Toggle(isOn: $radio.showsStreamFormat) { SettingLabel("Format und Bitrate anzeigen", "waveform") }
             }
         }
     }

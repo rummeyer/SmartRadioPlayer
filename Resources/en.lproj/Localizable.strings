@@ -92,7 +92,6 @@
 "So weit kannst du zurück. 2 Stunden brauchen rund 170 MB Speicher je Sender." = "This is how far you can go back. 2 hours take about 170 MB of memory per station.";
 "Mehr Puffer überspringt mehr Werbung. Abspielen geht schon nach 30 s." = "More buffer skips more ads. You can press play after 30 s.";
 "%lld min" = "%lld min";
-"Neu mit Vorlauf starten" = "Restart with Head Start";
 "Shazam-Erkennung" = "Shazam Recognition";
 "Einstellungen …" = "Settings…";
 
@@ -225,6 +224,8 @@
 "Puffern fortsetzen" = "Resume Buffering";
 "Puffert … %lld von %lld s" = "Buffering… %lld of %lld s";
 "Puffert … %@ von %@" = "Buffering… %@ of %@";
+"Wartet auf Musik …" = "Waiting for music…";
+"Format und Bitrate anzeigen" = "Show Format and Bitrate";
 "Sicherheitsabstand am Songanfang" = "Safety Margin at Song Start";
 "Sicherheitsabstand am Songende" = "Safety Margin at Song End";
 "Schneidet um Werbung und Moderation etwas mehr weg." = "Cuts a little more around ads and talk.";

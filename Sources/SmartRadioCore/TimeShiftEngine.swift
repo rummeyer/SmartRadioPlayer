@@ -396,6 +396,26 @@ public final class TimeShiftEngine: @unchecked Sendable {
         lock.withLock { playable(from: max(buffer.oldestTime, buffer.liveTime - delay)) }
     }
 
+    /// Ob `delay` hinter Live genug Musik liegt, um zu beginnen. Läuft live gerade eine Pause und ist die Zeit schon
+    /// gepuffert, reicht weniger: Mehr wird es erst nach der Pause, und bis dahin wäre die Musik davor vorbei.
+    public func canStart(delay: TimeInterval, minimum: TimeInterval) -> Bool {
+        lock.withLock {
+            let music = playable(from: max(buffer.oldestTime, buffer.liveTime - delay))
+            if music >= minimum - 0.1 { return true }
+            guard buffer.bufferedDuration >= delay - 0.1 else { return false }
+            // Bei kurzem Vorlauf ließe schon eine Ansage darin nie genug übrig.
+            return music >= (isBreakAtLive ? Self.shortestStart : min(minimum, delay / 2))
+        }
+    }
+
+    /// Weniger Musik vor einer Pause lohnt den Anfang nicht.
+    static let shortestStart = 10.0
+
+    /// Am Live-Ende läuft gerade keine Musik, und sie würde übersprungen.
+    public var isWithoutMusicAtLive: Bool { lock.withLock { isBreakAtLive } }
+
+    private var isBreakAtLive: Bool { gaps(leavingOut: { _ in true }).contains { $0.start <= buffer.liveTime && $0.end > buffer.liveTime } }
+
     /// Wie viele Sekunden ab der Wiedergabestelle zu hören sind, so weit gepuffert ist.
     public var playableAhead: TimeInterval {
         lock.withLock { cursor.flatMap(buffer.time(at:)).map(playable) ?? 0 }

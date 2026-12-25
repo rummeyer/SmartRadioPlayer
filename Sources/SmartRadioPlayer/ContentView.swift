@@ -412,13 +412,13 @@ struct PlayerBar: View {
             .accessibilityLabel(Text("Mit Shazam erkennen"))
         }
 
+        if !layoutWidth.isNarrow { NoMusicModeButton() }
+
         if let link = now.link, !layoutWidth.isNarrow {
             Link(destination: link.url) { Image(systemName: "music.note.list").barTouchArea() }
                 .help(link.label)
                 .accessibilityLabel(Text(link.label))
         }
-
-        if !layoutWidth.isNarrow { NoMusicModeButton() }
 
         if audioOutput == PlaybackOutput.Kind.airplay.rawValue {
             AirPlayButton()
@@ -463,6 +463,8 @@ struct PlayerBar: View {
 /// Zeigt, was geschieht, wenn keine Musik läuft, und schaltet beim Tippen weiter: überspringen, stumm, abspielen.
 struct NoMusicModeButton: View {
     @EnvironmentObject private var radio: RadioController
+    /// Für das größere Megafon im iPhone-Player.
+    var badgeSize = pt(10)
     var changed: () -> Void = {}
 
     var body: some View {
@@ -474,11 +476,13 @@ struct NoMusicModeButton: View {
             Image(systemName: "megaphone")
                 .overlay(alignment: .bottomTrailing) {
                     Image(systemName: badge)
-                        .font(.system(size: pt(8), weight: .bold))
+                        .font(.system(size: badgeSize, weight: .heavy))
+                        .foregroundStyle(.primary)
                         .contentTransition(.symbolEffect(.replace))
-                        .offset(x: pt(10), y: pt(4))
+                        .offset(x: badgeSize * 1.3, y: badgeSize * 0.4)
                 }
-                .padding(.trailing, pt(8))
+                .padding(.trailing, badgeSize * 1.1)
+                .scaleEffect(0.85)      // mit dem kleinen Symbol wirkt es sonst größer als die anderen
                 .barTouchArea()
         }
         .help(Text("Keine Musik: \(String(localized: String.LocalizationValue(radio.mode.label)))"))
@@ -529,8 +533,6 @@ struct SettingsMenu: View {
             Picker("Wenn keine Musik läuft", selection: $radio.mode) {
                 ForEach(SkipMode.allCases) { Text(LocalizedStringKey($0.label)).tag($0) }
             }
-            Button("Neu mit Vorlauf starten") { radio.restartWithDelay() }
-                .disabled(!radio.canRestartWithDelay)
             Divider()
             Toggle("Shazam-Erkennung", isOn: $radio.shazamEnabled)
             SleepTimerMenu(radio: radio)
@@ -581,9 +583,6 @@ private struct SettingsPanel: View {
             switch page {
             case .main:
                 row("Wenn keine Musik läuft", opensPage: true) { page = .mode }
-                row("Neu mit Vorlauf starten") { radio.restartWithDelay(); close() }
-                    .disabled(!radio.canRestartWithDelay)
-                    .opacity(radio.canRestartWithDelay ? 1 : 0.35)
                 Divider().padding(.vertical, 6)
                 row("Shazam-Erkennung", checked: radio.shazamEnabled) { radio.shazamEnabled.toggle(); close() }
                 Divider().padding(.vertical, 6)

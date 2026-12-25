@@ -49,6 +49,7 @@ private struct ExplainedLabel: View {
 }
 
 private struct GeneralSettings: View {
+    @EnvironmentObject private var radio: RadioController
     @AppStorage(SettingsKey.appearance) private var appearance: AppearanceMode = .system
     @AppStorage(SettingsKey.language) private var language: LanguageChoice = .system
     @AppStorage(SettingsKey.hideDockIcon) private var hideDockIcon = false
@@ -85,6 +86,10 @@ private struct GeneralSettings: View {
                             AppControl.relaunch()
                         }
                     }
+                }
+
+                Toggle(isOn: $radio.showsStreamFormat) {
+                    Label("Format und Bitrate anzeigen", systemImage: "waveform")
                 }
             }
 

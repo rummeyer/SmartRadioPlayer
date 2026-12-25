@@ -1216,6 +1216,39 @@ final class EngineTests: XCTestCase {
         XCTAssertEqual(after.skippedCount, 1)
     }
 
+    /// Beim Start läuft eine Pause: Die Musik davor beginnt, bevor sie aus dem Vorlauf rutscht.
+    func testStartsWithTheMusicBeforeABreak() {
+        let second = Int(44100 / 1152.0)
+        let engine = TimeShiftEngine(profile: StationProfile(id: "t", name: "T", streamURL: URL(string: "http://t")!), mode: .skip)
+        let buffer = { (seconds: Int) in engine.ingest(frames: Array(repeating: loudFrame(), count: seconds * second)) }
+        let canStart = { engine.canStart(delay: 60, minimum: 30) }
+        buffer(40)
+        XCTAssertTrue(canStart())
+        engine.addSpeechSegment(start: 23, end: 39, ongoing: true)
+        XCTAssertFalse(canStart())                               // die eingestellte Zeit ist noch nicht um
+        XCTAssertTrue(engine.isWithoutMusicAtLive)
+        buffer(21)
+        XCTAssertTrue(canStart())
+        buffer(20)                                               // zu wenig Musik übrig
+        XCTAssertFalse(canStart())
+        engine.addSpeechSegment(start: 23, end: 80)
+        buffer(20)
+        XCTAssertFalse(engine.isWithoutMusicAtLive)
+        XCTAssertFalse(canStart())                               // nach der Pause zählt wieder die ganze Mindestmenge
+        buffer(20)
+        XCTAssertTrue(canStart())
+    }
+
+    /// 30 s Vorlauf: Eine kurze Ansage darin verhindert den Anfang nicht.
+    func testShortHeadStartWithAnAnnouncement() {
+        let engine = TimeShiftEngine(profile: StationProfile(id: "t", name: "T", streamURL: URL(string: "http://t")!), mode: .skip)
+        engine.ingest(frames: Array(repeating: loudFrame(), count: 31 * Int(44100 / 1152.0)))
+        engine.addSpeechSegment(start: 10, end: 15)
+        XCTAssertTrue(engine.canStart(delay: 30, minimum: 30))
+        engine.addSpeechSegment(start: 3, end: 26)
+        XCTAssertFalse(engine.canStart(delay: 30, minimum: 30))
+    }
+
     /// „Abspielen“ kürzt das Warten ab, überspringt die Pause aber trotzdem.
     func testWaitCanBeCutShort() throws {
         let (engine, play) = engineAtOpenBreak()

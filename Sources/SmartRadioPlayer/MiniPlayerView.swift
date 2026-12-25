@@ -204,13 +204,13 @@ struct MiniPlayerView: View {
             .help("Mit Shazam erkennen")
             .accessibilityLabel(Text("Mit Shazam erkennen"))
             Spacer(minLength: 0)
+            NoMusicModeButton()
             if let link = now.link {
+                Spacer(minLength: 0)
                 Link(destination: link.url) { Image(systemName: "music.note.list") }
                     .help(link.label)
                     .accessibilityLabel(Text(link.label))
-                Spacer(minLength: 0)
             }
-            NoMusicModeButton()
             if audioOutput == PlaybackOutput.Kind.airplay.rawValue {
                 Spacer(minLength: 0)
                 AirPlayButton { open in

@@ -82,6 +82,11 @@ final class RadioController: ObservableObject {
         }
     }
 
+    /// Format, Bitrate und Abtastrate unter dem Sendernamen.
+    @Published var showsStreamFormat: Bool {
+        didSet { UserDefaults.standard.set(showsStreamFormat, forKey: SettingsKey.showsStreamFormat) }
+    }
+
     /// So viel hält der Puffer insgesamt höchstens (zurück und voraus) – er liegt im Arbeitsspeicher.
     @Published var maxBufferMinutes: Double {
         didSet {
@@ -253,7 +258,7 @@ final class RadioController: ObservableObject {
         let songEnd = defaults.object(forKey: "cutMargin") as? Double ?? 1
         cutMargin = CutMargin(songEnd: songEnd, songStart: defaults.object(forKey: "cutMarginStart") as? Double ?? songEnd)
         // Neuer Schlüssel: „startDelayMinutes“ früherer Versionen ließ nicht warten, meist stand es auf 30 min.
-        initialBufferMinutes = max(1, defaults.object(forKey: "initialBufferMinutes") as? Double ?? 1)
+        initialBufferMinutes = max(Self.minimumBuffer / 60, defaults.object(forKey: "initialBufferMinutes") as? Double ?? 1)
         let maxBuffer = defaults.object(forKey: "maxBufferMinutes") as? Double ?? 120
         maxBufferMinutes = maxBuffer
         shazamEnabled = defaults.object(forKey: "shazamEnabled") as? Bool ?? true
@@ -267,6 +272,7 @@ final class RadioController: ObservableObject {
         evenVolume = defaults.bool(forKey: SettingsKey.evenVolume)
         skipsDisliked = defaults.bool(forKey: SettingsKey.skipsDisliked)
         buffersPrevious = defaults.bool(forKey: SettingsKey.buffersPrevious)
+        showsStreamFormat = defaults.object(forKey: SettingsKey.showsStreamFormat) as? Bool ?? true
         notifiesFavorites = defaults.bool(forKey: SettingsKey.notifiesFavorites)
 
         (engine, bufferer, player) = Self.makePipeline(for: station, mode: savedMode, maxBufferMinutes: maxBuffer)
@@ -351,6 +357,7 @@ final class RadioController: ObservableObject {
 
     /// Format und Bitrate des Senders („MP3 · 192 kbit/s“), sobald sie gemessen sind.
     var streamFormat: String? {
+        guard showsStreamFormat else { return nil }
         #if DEBUG
         if Self.isDemo { return StreamFormat(name: "MP3", bitrate: 192, sampleRate: 44100).text }
         #endif
@@ -463,19 +470,15 @@ final class RadioController: ObservableObject {
     /// So viel Musik muss im Puffer liegen, bevor „Abspielen“ geht. Im Hintergrund lässt iOS die App auch nicht länger puffern.
     static let minimumBuffer = 30.0
 
-    /// Abstand zu Live beim Start: die eingestellte Pufferzeit (mindestens 1 min).
+    /// Abstand zu Live beim Start: die eingestellte Pufferzeit (mindestens `minimumBuffer`).
     private var startDelay: Double { initialBufferMinutes * 60 }
 
-    /// Die eingestellte Zeit ist gepuffert, und darin liegt genug Musik. Mit etwas Toleranz: Genau an der Grenze
-    /// kann die Rechnung knapp darunter liegen.
-    private var hasInitialBuffer: Bool {
-        hasMinimumBuffer && engine.snapshot().bufferedDuration >= startDelay - 0.1
-    }
+    /// Die eingestellte Zeit ist gepuffert. Mit etwas Toleranz: Genau an der Grenze kann die Rechnung knapp darunter liegen.
+    private var hasBufferedStartDelay: Bool { engine.snapshot().bufferedDuration >= startDelay - 0.1 }
 
-    private var hasMinimumBuffer: Bool { engine.playableDuration(delay: startDelay) >= Self.minimumBuffer - 0.1 }
+    private var hasInitialBuffer: Bool { hasMinimumBuffer && hasBufferedStartDelay }
 
-    /// „Neu mit Vorlauf starten“ springt auf die eingestellte Zeit zurück: Dafür muss so viel im Puffer liegen.
-    var canRestartWithDelay: Bool { hasStation && snapshot.bufferedDuration >= startDelay - 0.1 }
+    private var hasMinimumBuffer: Bool { engine.canStart(delay: startDelay, minimum: Self.minimumBuffer) }
 
     /// Spielt oder wartet nur noch auf den Puffer – dann zeigt der Knopf „Pause“.
     var isPlayingOrWaiting: Bool { isPlaying || playWhenReady }
@@ -500,7 +503,9 @@ final class RadioController: ObservableObject {
             let have = min(engine.playableAhead.rounded(.down), startDelay)
             return String(localized: "Puffert … \(formatDuration(have)) von \(formatDuration(startDelay))")
         }
-        if isLaunchWaiting || !playWhenReady, startDelay > Self.minimumBuffer {
+        // Genug gepuffert, aber zu wenig Musik darin.
+        if hasBufferedStartDelay, engine.isWithoutMusicAtLive { return String(localized: "Wartet auf Musik …") }
+        if isLaunchWaiting || !playWhenReady, startDelay > Self.minimumBuffer, !hasBufferedStartDelay {
             let have = min(snapshot.bufferedDuration.rounded(.down), startDelay)
             return String(localized: "Puffert … \(formatDuration(have)) von \(formatDuration(startDelay))")
         }
@@ -2184,17 +2189,6 @@ final class RadioController: ObservableObject {
         player.stop()
         isPlaying = false
         play()
-    }
-
-    func restartWithDelay() {
-        guard canRestartWithDelay else { return }
-        if isPlaying, hasMinimumBuffer {
-            let delay = startDelay
-            reposition { $0.startPlayback(delay: delay) }
-        } else {
-            stop()
-            play()
-        }
     }
 
     // MARK: Senderverwaltung

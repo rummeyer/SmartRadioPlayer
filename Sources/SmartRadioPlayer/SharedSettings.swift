@@ -85,6 +85,7 @@ enum SettingsKey {
     static let skipsDisliked = "skipsDisliked"
     static let buffersPrevious = "buffersPrevious"
     static let notifiesFavorites = "notifiesFavorites"
+    static let showsStreamFormat = "showsStreamFormat"
 }
 
 /// Puffern an/aus: rot blinkend, solange gepuffert wird, sonst schwarz (im dunklen Modus weiß).
@@ -117,6 +118,7 @@ struct BufferButton: View {
 /// Auswahl der Pufferzeit vor dem Start.
 struct InitialBufferOptions: View {
     var body: some View {
+        Text(verbatim: "30 s").tag(RadioController.minimumBuffer / 60)
         ForEach([1.0, 2, 5, 10, 15, 20, 30], id: \.self) { Text("\(Int($0)) min").tag($0) }
     }
 }
