@@ -136,7 +136,7 @@ What the app found and did: how far you are behind live, how much is buffered, a
 
 <p align="center">
   <img src="docs/screenshot-mini-player.png" alt="Mini player: a square window filled by the song's cover, with title, performer and song time at the bottom" width="240">
-  <img src="docs/screenshot-mini-player-controls.png" alt="The mini player with the pointer on it: station with format and star at the top, below the song the buffer bar, playback buttons, volume, Shazam, song link, megaphone and AirPlay" width="240">
+  <img src="docs/screenshot-mini-player-controls.png" alt="The mini player with the pointer on it: station with format and star at the top, below the song the buffer bar, playback buttons, volume, Shazam, megaphone, song link and AirPlay" width="240">
 </p>
 
 ⌥⌘M, the cover in the player bar, or *Window → Mini Player* switch to a small square window filled by the cover, like the mini player of Apple Music. Title and song time stay visible, and you can drag the bar to move within the song (while the song time isn't known, the buffer bar is there instead). Point at it for the station with its format, bitrate, sample rate and favorite star, and for the controls: previous and next track, ±30 seconds, play, the distance to live, thumb up, volume, Shazam, the megaphone and AirPlay. The pin keeps it on top of other windows, and the arrows return to the full window. It resizes freely and always stays square.
@@ -199,7 +199,7 @@ The same radio also runs on the iPhone and iPad (iOS or iPadOS 17 or later), bui
 
 <p align="center">
   <img src="docs/screenshot-iphone-stations.png" alt="iPhone, Stations: the All/Favorites switch, two folders, and My Stations with the playing one on light red; the mini player and the tab bar at the bottom" width="200">
-  <img src="docs/screenshot-iphone-player.png" alt="iPhone, full player: the station with format, bitrate and favorite star, the song cover, title and artist with the thumb up, song time, buffer bar, the red buffering button, the badge with the distance to live, previous, 30 seconds back, pause, 30 seconds forward, next; below the link to the music app, the no-music button, AirPlay, sleep timer and quick settings" width="200">
+  <img src="docs/screenshot-iphone-player.png" alt="iPhone, full player: the station with format, bitrate and favorite star, the song cover, title and artist with the thumb up, song time, buffer bar, the red buffering button, the badge with the distance to live, previous, 30 seconds back, pause, 30 seconds forward, next; below the no-music button, the link to the music app, AirPlay, sleep timer and quick settings" width="200">
   <img src="docs/screenshot-iphone-history.png" alt="iPhone, History: the All/Favorite Songs switch, the songs buffered ahead, and below them the songs played with cover, title, artist, time and length" width="200">
   <img src="docs/screenshot-iphone-no-music.png" alt="iPhone, No Music: behind live, buffered and skipped, the sections without music found, and the event log with titles and skips" width="200">
   <img src="docs/screenshot-iphone-widgets.png" alt="iPhone Home Screen with the widgets: Radio in medium size with cover, thumbs up, pause and next and the stations below, Stations in medium and small size, and Radio in small size" width="200">
