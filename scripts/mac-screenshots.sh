@@ -3,6 +3,7 @@
 # Sendern, Songs und Covern (siehe RadioController.loadDemo), dazu die iPhone-Bilder aus appstore/screenshots/<Sprache>.
 # Aufruf: scripts/mac-screenshots.sh        (Englisch, nach docs/)
 #         scripts/mac-screenshots.sh de     (Deutsch, nach docs/de/, nur die Bilder der Website)
+#         scripts/mac-screenshots.sh de manual (nur die Bilder der Anleitung, nach docs/manual/de/; ebenso mit en)
 # Eigene Bundle-ID und eigener Benutzerordner: Die echte Senderliste bleibt unberührt, auch bei laufender App.
 # Das Terminal braucht die Erlaubnis zur Bildschirmaufnahme. Vorher scripts/store-screenshots.sh laufen lassen.
 set -euo pipefail
@@ -61,6 +62,17 @@ shoot() {
   echo "$name: kein brauchbares Bild" >&2
   return 1
 }
+if [[ "${2:-}" == manual ]]; then
+  DOCS="docs/manual/$LANGUAGE"
+  mkdir -p "$DOCS"
+  shoot add-station 1840 -screenshotSize 920x520 -screenshotTab add
+  shoot list 1840 -screenshotSize 920x520 -libraryLayout list
+  for tab in general playback; do
+    shoot settings-$tab 1080 -screenshotWindow settings -settingsTab $tab
+  done
+  for name in add-station list settings-{general,playback}; do mv "$DOCS/screenshot-$name.png" "$DOCS/mac-$name.png"; done
+  exit 0
+fi
 shoot home 1840 -screenshotSize 920x520
 shoot history 1840 -screenshotSize 920x520 -screenshotTab history
 shoot no-music 1840 -screenshotSize 920x520 -screenshotTab noMusic

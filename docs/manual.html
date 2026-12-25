@@ -1,0 +1,617 @@
+<!DOCTYPE html>
+<html lang="de" data-lang="de">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Anleitung – Smart Radio Player</title>
+<meta name="description" content="Anleitung zu Smart Radio Player für iPhone, iPad und Mac: jeder Knopf, jedes Symbol, Ordner, Gesten und Einstellungen. Manual in English and German.">
+<link rel="icon" href="icon.png">
+<link rel="apple-touch-icon" href="apple-touch-icon.png">
+<style>
+  :root {
+    --paper: #fbf9f5; --page: #efebe4; --ink: #1d1a17; --soft: #6b625a; --text: #3d3631; --line: #ddd5c9; --card: #fff;
+    --wood: #8a3b1c; --wood-dark: #5e2611; --brass: #d9b779; --cream: #f4e6c8;
+    --mono: ui-monospace, 'SF Mono', Menlo, Consolas, monospace;
+    --sans: -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, 'Helvetica Neue', Arial, sans-serif;
+  }
+  * { box-sizing: border-box; }
+  html { scroll-behavior: smooth; scroll-padding-top: 80px; }
+  @media (prefers-reduced-motion: reduce) { html { scroll-behavior: auto; } }
+  body { margin: 0; background: var(--page); color: var(--ink); font: 17px/1.6 var(--sans); }
+  html[data-lang="de"] [lang="en"], html[data-lang="en"] [lang="de"] { display: none !important; }
+  a { color: inherit; }
+  .wrap { max-width: 1080px; margin: 0 auto; padding: 0 24px; }
+  .sheet { background: var(--paper); box-shadow: 0 1px 3px rgba(0,0,0,.08); }
+  p, li, td, figcaption { text-wrap: pretty; }
+
+  header.top { position: sticky; top: 0; z-index: 10; background: rgba(251,249,245,.92); backdrop-filter: blur(8px); border-bottom: 1px solid var(--line); }
+  header.top .wrap { display: flex; align-items: center; gap: 20px; height: 60px; }
+  .brand { font: 600 14px var(--mono); letter-spacing: .12em; text-transform: uppercase; text-decoration: none; display: inline-flex; align-items: center; gap: 10px; white-space: nowrap; }
+  .brand img { width: 28px; height: 28px; flex: none; }
+  .langs { margin-left: auto; font: 12px var(--mono); letter-spacing: .12em; color: var(--soft); white-space: nowrap; }
+  .langs button { background: none; border: 0; font: inherit; letter-spacing: inherit; color: inherit; cursor: pointer; padding: 4px; }
+  .langs button[aria-pressed="true"] { color: var(--ink); font-weight: 700; }
+  @media (max-width: 420px) { .brand { font-size: 12px; letter-spacing: .06em; } }
+
+  .hero { padding: 52px 0 36px; border-bottom: 1px solid var(--line); }
+  .hero .i { width: 46px; height: 46px; color: var(--wood); display: block; margin: 0 0 14px; }
+  h1 { font-size: clamp(34px, 5vw, 52px); line-height: 1.08; letter-spacing: -.02em; margin: 0 0 14px; }
+  .lead { font-size: clamp(17px, 2vw, 20px); color: var(--text); max-width: 42rem; margin: 0 0 10px; }
+  .note { font-size: 14px; color: var(--soft); margin: 0; }
+
+  .cols { display: grid; grid-template-columns: 210px minmax(0, 1fr); gap: 52px; }
+  .toc { position: sticky; top: 60px; align-self: start; max-height: calc(100vh - 60px); overflow-y: auto; padding: 36px 0; }
+  .toc a { display: block; padding: 6px 0 6px 12px; border-left: 2px solid var(--line); font-size: 15px; line-height: 1.35; text-decoration: none; color: var(--soft); }
+  .toc a:hover { color: var(--ink); }
+  .toc a.on { color: var(--wood); border-color: var(--wood); font-weight: 600; }
+  @media (max-width: 860px) {
+    .cols { grid-template-columns: minmax(0, 1fr); gap: 0; }
+    .toc { position: static; max-height: none; padding: 26px 0 6px; columns: 2; column-gap: 20px; }
+  }
+
+  section { padding: 44px 0; border-top: 1px dotted var(--line); }
+  section:first-of-type { border-top: 0; }
+  h2 { font-size: clamp(26px, 3.4vw, 34px); line-height: 1.18; letter-spacing: -.01em; margin: 0 0 14px; }
+  h3 { font-size: 20px; line-height: 1.3; margin: 34px 0 8px; }
+  main p { color: var(--text); margin: 0 0 14px; }
+  main ul, main ol { color: var(--text); margin: 0 0 18px; padding-left: 22px; }
+  main li { margin: 7px 0; }
+  main b { color: var(--ink); }
+
+  .i { width: 21px; height: 21px; fill: none; stroke: currentColor; stroke-width: 1.8; stroke-linecap: round; stroke-linejoin: round; vertical-align: -.24em; }
+  .i text { font-family: var(--sans); }
+  .i.red { color: #e0352b; } .i.gold { color: #e5a800; } .i.orange { color: #e07b00; }
+  .i.sm { width: 14px; height: 14px; margin-left: -9px; vertical-align: -.55em; }
+  .chip { display: inline-block; font-size: 12px; font-weight: 600; line-height: 1; padding: 6px 8px; border: 1px solid var(--line); border-radius: 7px; background: var(--paper); }
+  .live, .delay { display: inline-block; font-size: 12px; font-weight: 700; line-height: 1; padding: 5px 9px; border-radius: 99px; margin: 2px 0; }
+  .live { background: #ff3b30; color: #fff; } .delay { background: #e9e6e1; }
+  .dot { display: inline-block; width: 9px; height: 9px; border-radius: 50%; background: #ff3b30; }
+
+  .tw { margin: 0 0 22px; border: 1px solid var(--line); background: var(--card); }
+  table { width: 100%; border-collapse: collapse; font-size: 15.5px; line-height: 1.5; color: var(--text); }
+  th { text-align: left; font: 600 11px var(--mono); letter-spacing: .12em; text-transform: uppercase; color: var(--soft); padding: 10px 14px; border-bottom: 1px solid var(--line); }
+  td { vertical-align: top; padding: 12px 14px; }
+  tr + tr td { border-top: 1px dotted var(--line); }
+  .ic { width: 92px; color: var(--ink); white-space: nowrap; }
+  .ic .i { width: 25px; height: 25px; margin-right: 5px; }
+  .ic .i.sm { width: 15px; height: 15px; margin-left: -9px; }
+  .set td:first-child { width: 36%; }
+  .kc { width: 190px; white-space: nowrap; }
+  kbd { display: inline-block; font: 600 13px var(--sans); padding: 3px 8px; border: 1px solid var(--line); border-bottom-width: 2px; border-radius: 6px; background: var(--paper); color: var(--ink); }
+  .tip { background: var(--cream); border: 1px solid var(--brass); padding: 14px 16px; margin: 0 0 20px; font-size: 15.5px; color: var(--text); }
+
+  .figs { display: grid; gap: 18px; margin: 22px 0 28px; }
+  .figs.phones { grid-template-columns: repeat(auto-fill, minmax(150px, 1fr)); }
+  .figs.two { grid-template-columns: 1fr 2.4fr; align-items: center; }
+  .figs.two.even { grid-template-columns: 1fr 1fr; }
+  .figs.drag { grid-template-columns: repeat(auto-fit, minmax(170px, 1fr)); }
+  .figs.drag svg { width: 100%; display: block; background: var(--card); border: 1px solid var(--line); border-radius: 10px; }
+  .figs.mini { grid-template-columns: repeat(2, minmax(0, 260px)); }
+  @media (max-width: 560px) { .figs.phones { grid-template-columns: 1fr 1fr; } .figs.two, .figs.two.even { grid-template-columns: 1fr; } .figs.two figure:first-child:not(:only-child) { max-width: 240px; } .figs.two.even figure:first-child { max-width: none !important; } .set td, .set tr { display: block; width: auto !important; } .set td + td { border-top: 0; padding-top: 0; } .set td:first-child { padding-bottom: 2px; } }
+  figure { margin: 0; }
+  figure img { width: 100%; height: auto; display: block; border: 1px solid var(--line); border-radius: 10px; box-shadow: 0 6px 18px rgba(40,24,12,.12); }
+  .phones img { border-radius: 20px; }
+  .phones figure { max-width: 210px; }
+  figure img { cursor: zoom-in; }
+  dialog { border: 0; padding: 0; background: none; max-width: 96vw; max-height: 94vh; cursor: zoom-out; }
+  dialog::backdrop { background: rgba(29,26,23,.8); }
+  dialog img { display: block; max-width: 96vw; max-height: 94vh; width: auto; height: auto; border-radius: 12px; }
+  figcaption { font-size: 13.5px; line-height: 1.4; color: var(--soft); margin-top: 8px; }
+
+  details { border: 1px solid var(--line); background: var(--card); margin: 0 0 8px; }
+  summary { cursor: pointer; padding: 12px 16px; font-weight: 600; }
+  details p { padding: 0 16px; }
+  footer { padding: 34px 0 48px; font: 12px/1.8 var(--mono); color: var(--soft); }
+  a:focus-visible, button:focus-visible, summary:focus-visible { outline: 2px solid var(--wood); outline-offset: 2px; }
+  @media print { header.top, .toc { display: none; } .cols { display: block; } section, figure, tr { break-inside: avoid-page; } }
+</style>
+</head>
+<body>
+<!-- Symbole: eigene Zeichnungen, einige nach Feather Icons (MIT). -->
+<svg width="0" height="0" style="position:absolute" aria-hidden="true">
+<symbol id="play" viewBox="0 0 24 24"><path fill="currentColor" d="M7 4.5v15l12.5-7.5z"/></symbol>
+<symbol id="pause" viewBox="0 0 24 24"><path fill="currentColor" d="M6 4.5h4v15H6zM14 4.5h4v15h-4z"/></symbol>
+<symbol id="prev" viewBox="0 0 24 24"><path fill="currentColor" d="M12 6v12L3 12zM21 6v12l-9-6z"/></symbol>
+<symbol id="next" viewBox="0 0 24 24"><path fill="currentColor" d="M12 6v12l9-6zM3 6v12l9-6z"/></symbol>
+<symbol id="b30" viewBox="0 0 24 24"><path d="M7 5.2A9 9 0 1 0 12 3.5M12 .8 8.8 3.6 12 6.4"/><text x="12" y="15.600" font-size="9" font-weight="700" text-anchor="middle" fill="currentColor" stroke="none">30</text></symbol>
+<symbol id="f30" viewBox="0 0 24 24"><path d="M17 5.2A9 9 0 1 1 12 3.5M12 .8l3.2 2.8L12 6.4"/><text x="12" y="15.600" font-size="9" font-weight="700" text-anchor="middle" fill="currentColor" stroke="none">30</text></symbol>
+<symbol id="rec" viewBox="0 0 24 24"><circle cx="12" cy="12" r="9"/><circle cx="12" cy="12" r="4.5" fill="currentColor"/></symbol>
+<symbol id="star" viewBox="0 0 24 24"><path d="m12 2 3.1 6.3 6.9 1-5 4.8 1.2 6.9L12 17.8 5.8 21 7 14.1 2 9.3l6.9-1z"/></symbol>
+<symbol id="starf" viewBox="0 0 24 24"><path fill="currentColor" d="m12 2 3.1 6.3 6.9 1-5 4.8 1.2 6.9L12 17.8 5.8 21 7 14.1 2 9.3l6.9-1z"/></symbol>
+<symbol id="up" viewBox="0 0 24 24"><path d="M14 9V5a3 3 0 0 0-3-3l-4 9v11h11.3a2 2 0 0 0 2-1.7l1.4-9a2 2 0 0 0-2-2.3zM7 22H4a2 2 0 0 1-2-2v-7a2 2 0 0 1 2-2h3"/></symbol>
+<symbol id="down" viewBox="0 0 24 24"><path d="M10 15v4a3 3 0 0 0 3 3l4-9V2H5.7a2 2 0 0 0-2 1.7l-1.4 9a2 2 0 0 0 2 2.3zM17 2h2.7A2.3 2.3 0 0 1 22 4v7a2.3 2.3 0 0 1-2.3 2H17"/></symbol>
+<symbol id="mega" viewBox="0 0 24 24"><path d="M3 9.5v5l3 .8L19 19V5L6 8.7zM19 9.5a2.6 2.6 0 0 1 0 5M7 15.6V18a2.5 2.5 0 0 0 5 .3v-1.2"/></symbol>
+<symbol id="notes" viewBox="0 0 24 24"><path d="M3 5h9M3 10h7M3 15h5M15 18V5l5 1.6"/><circle cx="12.7" cy="18" r="2.3" fill="currentColor"/></symbol>
+<symbol id="moon" viewBox="0 0 24 24"><path d="M21 12.8A9 9 0 1 1 11.2 3 7 7 0 0 0 21 12.8z"/></symbol>
+<symbol id="sliders" viewBox="0 0 24 24"><path d="M3 6h9M17 6h4M3 12h3M11 12h10M3 18h10M18 18h3"/><circle cx="14.5" cy="6" r="2.2"/><circle cx="8.5" cy="12" r="2.2"/><circle cx="15.5" cy="18" r="2.2"/></symbol>
+<symbol id="vol" viewBox="0 0 24 24"><path d="M11 5 6 9H2v6h4l5 4zM15.5 8.5a5 5 0 0 1 0 7M19 5a10 10 0 0 1 0 14"/></symbol>
+<symbol id="mute" viewBox="0 0 24 24"><path fill="currentColor" d="M11 5 6 9H2v6h4l5 4z"/><path d="m22 9-6 6M16 9l6 6"/></symbol>
+<symbol id="gear" viewBox="0 0 24 24"><circle cx="12" cy="12" r="3"/><circle cx="12" cy="12" r="7"/><path d="M12 1.8V5M12 19v3.2M1.8 12H5M19 12h3.2M4.8 4.8 7 7M17 17l2.2 2.2M4.8 19.2 7 17M17 7l2.2-2.2"/></symbol>
+<symbol id="plus" viewBox="0 0 24 24"><path d="M12 4v16M4 12h16"/></symbol>
+<symbol id="plusc" viewBox="0 0 24 24"><circle cx="12" cy="12" r="10" fill="currentColor"/><path stroke="#fff" d="M12 7.5v9M7.5 12h9"/></symbol>
+<symbol id="filter" viewBox="0 0 24 24"><path d="M4 7h16M7 12h10M10 17h4"/></symbol>
+<symbol id="dots" viewBox="0 0 24 24"><g fill="currentColor"><circle cx="5" cy="12" r="1.4"/><circle cx="12" cy="12" r="1.4"/><circle cx="19" cy="12" r="1.4"/></g></symbol>
+<symbol id="search" viewBox="0 0 24 24"><circle cx="11" cy="11" r="7.5"/><path d="m21 21-4.6-4.6"/></symbol>
+<symbol id="clock" viewBox="0 0 24 24"><circle cx="12" cy="12" r="9.5"/><path d="M12 6v6l4 2"/></symbol>
+<symbol id="home" viewBox="0 0 24 24"><path d="m3 11 9-8 9 8v10h-6v-6H9v6H3z"/></symbol>
+<symbol id="radio" viewBox="0 0 24 24"><rect x="2.5" y="8" width="19" height="12.5" rx="2.5"/><path d="M6 8 17 3M12.500 12H18M12.500 16H18"/><circle cx="7.500" cy="14.200" r="2.500"/></symbol>
+<symbol id="trash" viewBox="0 0 24 24"><path d="M3 6h18M19 6v14a2 2 0 0 1-2 2H7a2 2 0 0 1-2-2V6M8 6V4a2 2 0 0 1 2-2h4a2 2 0 0 1 2 2v2M10 11v6M14 11v6"/></symbol>
+<symbol id="pencil" viewBox="0 0 24 24"><path d="M17 3a2.8 2.8 0 1 1 4 4L7.500 20.500 2 22l1.500-5.500z"/></symbol>
+<symbol id="folderp" viewBox="0 0 24 24"><path d="M22 19a2 2 0 0 1-2 2H4a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h5l2 3h9a2 2 0 0 1 2 2zM12 10.500v6M9 13.500h6"/></symbol>
+<symbol id="grid" viewBox="0 0 24 24"><path d="M3 3h7v7H3zM14 3h7v7h-7zM14 14h7v7h-7zM3 14h7v7H3z"/></symbol>
+<symbol id="list" viewBox="0 0 24 24"><path d="M8 6h13M8 12h13M8 18h13M3 6h.01M3 12h.01M3 18h.01"/></symbol>
+<symbol id="wave" viewBox="0 0 24 24"><path d="M3 10v4M7.500 6v12M12 3v18M16.500 7v10M21 10v4"/></symbol>
+<symbol id="ext" viewBox="0 0 24 24"><rect x="3" y="3" width="18" height="18" rx="4"/><path d="m8.500 15.500 7-7M10 8.500h5.500V14"/></symbol>
+<symbol id="padd" viewBox="0 0 24 24"><path d="M3 6h13M3 11h13M3 16h7M18 13v8M14 17h8"/></symbol>
+<symbol id="chart" viewBox="0 0 24 24"><path d="M18 20V10M12 20V4M6 20v-6"/></symbol>
+<symbol id="pin" viewBox="0 0 24 24"><path d="M8 3h8M9 3v7l-3 4h12l-3-4V3M12 14v8"/></symbol>
+<symbol id="expand" viewBox="0 0 24 24"><path d="M15 3h6v6M9 21H3v-6M21 3l-7 7M3 21l7-7"/></symbol>
+<symbol id="book" viewBox="0 0 24 24"><path d="M2 3h6a4 4 0 0 1 4 4v14a3 3 0 0 0-3-3H2zM22 3h-6a4 4 0 0 0-4 4v14a3 3 0 0 1 3-3h7z"/></symbol>
+</svg>
+<header class="top"><div class="wrap">
+  <a class="brand" href="index.html"><img src="icon.png" alt="">Smart Radio Player</a>
+  <div class="langs"><button data-set="de" aria-pressed="true">DE</button>·<button data-set="en" aria-pressed="false">EN</button></div>
+</div></header>
+<main class="sheet"><div class="wrap">
+<div class="hero">
+  <svg class="i " aria-hidden="true"><use href="#book"/></svg>
+  <h1><span lang="de">Anleitung</span><span lang="en">Manual</span></h1>
+  <p class="lead"><span lang="de">Jeder Knopf, jedes Symbol und alles, was man nicht gleich sieht: für iPhone, iPad und Mac.</span><span lang="en">Every button, every symbol and everything you don’t see at first glance: for iPhone, iPad and Mac.</span></p>
+  <p class="note"><span lang="de">Beschreibt Version 1.3. In älteren Versionen fehlt manches davon.</span><span lang="en">Describes version 1.3. Older versions lack some of it.</span></p>
+</div>
+<div class="cols">
+<nav class="toc" aria-label="Inhalt · Contents">
+  <a href="#start"><span lang="de">Schnellstart</span><span lang="en">Quick start</span></a>
+  <a href="#areas"><span lang="de">Die vier Bereiche</span><span lang="en">The four tabs</span></a>
+  <a href="#player"><span lang="de">Der Player</span><span lang="en">The player</span></a>
+  <a href="#stations"><span lang="de">Sender und Ordner</span><span lang="en">Stations and folders</span></a>
+  <a href="#speech"><span lang="de">Sprache überspringen</span><span lang="en">Skipping talk</span></a>
+  <a href="#songs">Songs</a>
+  <a href="#history"><span lang="de">Verlauf und Statistik</span><span lang="en">History and statistics</span></a>
+  <a href="#several"><span lang="de">Mehrere Sender puffern</span><span lang="en">Several stations</span></a>
+  <a href="#iphone"><span lang="de">iPhone und iPad</span><span lang="en">iPhone and iPad</span></a>
+  <a href="#mac">Mac</a>
+  <a href="#settings"><span lang="de">Einstellungen</span><span lang="en">Settings</span></a>
+  <a href="#icloud"><span lang="de">iCloud-Abgleich</span><span lang="en">iCloud sync</span></a>
+  <a href="#help"><span lang="de">Wenn etwas nicht klappt</span><span lang="en">Troubleshooting</span></a>
+</nav>
+<div>
+
+<section id="start">
+<h2><span lang="de">Schnellstart</span><span lang="en">Quick start</span></h2>
+<ol>
+  <li><span lang="de"><b>Sender hinzufügen.</b> Öffne <b>Hinzufügen</b> (Mac und iPad: <b>Sender hinzufügen</b>), gib einen Namen ein und tippe beim Treffer auf das Plus.</span><span lang="en"><b>Add a station.</b> Open <b>Add</b> (Mac and iPad: <b>Add Station</b>), type a name and tap the plus next to a result.</span></li>
+  <li><span lang="de"><b>Auswählen.</b> Tippe den Sender in deiner Liste an. Die App puffert zuerst zwei Minuten und spielt dann von selbst los. Nach 30 Sekunden kannst du auch schon auf Play tippen.</span><span lang="en"><b>Choose it.</b> Tap the station in your list. The app first buffers two minutes, then starts playing by itself. After 30 seconds you can also tap play.</span></li>
+  <li><span lang="de"><b>Zuhören.</b> Wird gesprochen, springt die App zum nächsten Song.</span><span lang="en"><b>Listen.</b> When people talk, the app jumps to the next song.</span></li>
+  <li><span lang="de"><b>Vorlauf sammeln.</b> Drück ruhig mal auf Pause: Das Puffern läuft weiter, und je mehr Vorlauf du hast, desto mehr lässt sich überspringen.</span><span lang="en"><b>Build a head start.</b> Feel free to press pause: buffering goes on, and the more head start you have, the more can be skipped.</span></li>
+</ol>
+<h3><span lang="de">Drei Begriffe, die alles erklären</span><span lang="en">Three words that explain everything</span></h3>
+<ul>
+  <li><span lang="de"><b>Live</b> ist das, was der Sender gerade in diesem Moment ausstrahlt.</span><span lang="en"><b>Live</b> is what the station is sending at this very moment.</span></li>
+  <li><span lang="de"><b>Puffer</b> ist alles, was die App davon schon geladen hat, höchstens die letzten zwei Stunden.</span><span lang="en"><b>Buffer</b> is everything the app has already loaded, at most the last two hours.</span></li>
+  <li><span lang="de"><b>Vorlauf</b> ist der Teil des Puffers, den du noch nicht gehört hast. Nur darin kann die App etwas überspringen. Jeder Sprung nach vorn verbraucht ein Stück davon, eine Pause füllt ihn wieder auf.</span><span lang="en"><b>Head start</b> is the part of the buffer you haven’t heard yet. Only there can the app skip anything. Every jump forward uses up a piece of it; a pause fills it up again.</span></li>
+</ul>
+</section>
+
+<section id="areas">
+<h2><span lang="de">Die vier Bereiche</span><span lang="en">The four tabs</span></h2>
+<p lang="de">Auf dem iPhone liegen sie unten, auf Mac und iPad oben links. In schmalen Fenstern stehen dort nur die Symbole.</p><p lang="en">They are at the bottom on the iPhone, and at the top left on Mac and iPad. Narrow windows show only the symbols.</p>
+<div class="tw"><table><thead><tr><th>Symbol</th><th><span lang="de">Bereich</span><span lang="en">Tab</span></th></tr></thead><tbody>
+<tr><td class="ic"><svg class="i " aria-hidden="true"><use href="#radio"/></svg><svg class="i " aria-hidden="true"><use href="#home"/></svg></td><td><b><span lang="de">Sender (iPhone) · Startseite (Mac, iPad)</span><span lang="en">Stations (iPhone) · Home (Mac, iPad)</span></b><br><span lang="de">Deine Sender und Ordner.</span><span lang="en">Your stations and folders.</span></td></tr>
+<tr><td class="ic"><svg class="i " aria-hidden="true"><use href="#search"/></svg></td><td><b><span lang="de">Hinzufügen · Sender hinzufügen</span><span lang="en">Add · Add Station</span></b><br><span lang="de">Neue Sender suchen oder von Hand eintragen.</span><span lang="en">Search for new stations or enter one by hand.</span></td></tr>
+<tr><td class="ic"><svg class="i " aria-hidden="true"><use href="#clock"/></svg></td><td><b><span lang="de">Verlauf · Wiedergabeverlauf</span><span lang="en">History</span></b><br><span lang="de">Was gleich kommt und was du gehört hast.</span><span lang="en">What is coming up and what you have heard.</span></td></tr>
+<tr><td class="ic"><svg class="i " aria-hidden="true"><use href="#mega"/></svg></td><td><b><span lang="de">Sprache</span><span lang="en">Speech</span></b><br><span lang="de">Was die App erkannt und übersprungen hat.</span><span lang="en">What the app found and skipped.</span></td></tr>
+</tbody></table></div>
+<div class="figs phones">
+  <figure><img src="de/screenshot-iphone-stations.png" width="552" height="1200" loading="lazy" alt="iPhone: Sender" data-en-alt="iPhone: Stations"><figcaption><span lang="de">iPhone: Sender</span><span lang="en">iPhone: Stations</span></figcaption></figure>
+  <figure><img src="manual/de/iphone-search.png" width="552" height="1200" loading="lazy" alt="iPhone: Hinzufügen" data-en-alt="iPhone: Add"><figcaption><span lang="de">iPhone: Hinzufügen</span><span lang="en">iPhone: Add</span></figcaption></figure>
+  <figure><img src="de/screenshot-iphone-history.png" width="552" height="1200" loading="lazy" alt="iPhone: Verlauf" data-en-alt="iPhone: History"><figcaption><span lang="de">iPhone: Verlauf</span><span lang="en">iPhone: History</span></figcaption></figure>
+  <figure><img src="de/screenshot-iphone-no-music.png" width="552" height="1200" loading="lazy" alt="iPhone: Sprache" data-en-alt="iPhone: Speech"><figcaption><span lang="de">iPhone: Sprache</span><span lang="en">iPhone: Speech</span></figcaption></figure>
+</div>
+<div class="figs wide">
+  <figure><img src="de/screenshot-home.png" width="1840" height="1040" loading="lazy" alt="Mac: die Bereiche oben links, unten die Player-Leiste" data-en-alt="Mac: the tabs at the top left, the player bar at the bottom"><figcaption><span lang="de">Mac: die Bereiche oben links, unten die Player-Leiste</span><span lang="en">Mac: the tabs at the top left, the player bar at the bottom</span></figcaption></figure>
+</div>
+</section>
+
+<section id="player">
+<h2><span lang="de">Der Player</span><span lang="en">The player</span></h2>
+<p lang="de">Auf dem iPhone siehst du über den Reitern die kleine Leiste mit Cover, Titel, Play und Weiter. <b>Tippe darauf, und der große Player öffnet sich;</b> nach unten wischen schließt ihn. Der Ring um Play zeigt, wie weit der Song ist. Auf Mac und iPad steht die Player-Leiste immer unten.</p><p lang="en">On the iPhone, a small bar above the tabs shows cover, title, play and next. <b>Tap it to open the full player;</b> swipe down to close it. The ring around play shows how far the song is. On Mac and iPad, the player bar is always at the bottom.</p>
+<div class="figs two">
+  <figure><img src="de/screenshot-iphone-player.png" width="552" height="1200" loading="lazy" alt="Der große Player auf dem iPhone" data-en-alt="The full player on the iPhone"><figcaption><span lang="de">Der große Player auf dem iPhone</span><span lang="en">The full player on the iPhone</span></figcaption></figure>
+  <figure><img src="de/screenshot-ipad-player.png" width="1600" height="1103" loading="lazy" alt="Der große Player auf dem iPad: Tippe in der Player-Leiste auf das Cover" data-en-alt="The full player on the iPad: tap the cover in the player bar"><figcaption><span lang="de">Der große Player auf dem iPad: Tippe in der Player-Leiste auf das Cover</span><span lang="en">The full player on the iPad: tap the cover in the player bar</span></figcaption></figure>
+</div>
+<h3><span lang="de">Abspielen und springen</span><span lang="en">Playing and jumping</span></h3>
+<div class="tw"><table><thead><tr><th>Symbol</th><th><span lang="de">Was es tut</span><span lang="en">What it does</span></th></tr></thead><tbody>
+<tr><td class="ic"><svg class="i " aria-hidden="true"><use href="#play"/></svg><svg class="i " aria-hidden="true"><use href="#pause"/></svg></td><td><b><span lang="de">Play und Pause</span><span lang="en">Play and pause</span></b><br><span lang="de">Pause hält nur den Ton an, das Puffern läuft weiter. Play ist ausgegraut, bis die ersten 30 Sekunden Musik da sind.</span><span lang="en">Pause only stops the sound; buffering goes on. Play is greyed out until the first 30 seconds of music are there.</span></td></tr>
+<tr><td class="ic"><svg class="i " aria-hidden="true"><use href="#prev"/></svg></td><td><b><span lang="de">Vorheriger Titel</span><span lang="en">Previous track</span></b><br><span lang="de">Läuft der Song schon länger als 10 Sekunden, beginnt er von vorn. Davor geht es zum vorherigen Song.</span><span lang="en">Once the song has played for more than 10 seconds, it starts over. Before that, it goes to the previous song.</span></td></tr>
+<tr><td class="ic"><svg class="i " aria-hidden="true"><use href="#next"/></svg></td><td><b><span lang="de">Nächster Titel</span><span lang="en">Next track</span></b><br><span lang="de">Geht nur, wenn der nächste Song schon gepuffert ist. Sonst ist der Knopf grau.</span><span lang="en">Only works when the next song is already buffered. Otherwise the button is grey.</span></td></tr>
+<tr><td class="ic"><svg class="i " aria-hidden="true"><use href="#b30"/></svg><svg class="i " aria-hidden="true"><use href="#f30"/></svg></td><td><b><span lang="de">30 Sekunden zurück und vor</span><span lang="en">30 seconds back and forward</span></b><br><span lang="de">Springt über Sprache hinweg, ohne sie mitzuzählen.</span><span lang="en">Jumps over talk without counting it.</span></td></tr>
+<tr><td class="ic"><span class="live">LIVE</span><br><span class="delay">−12:30</span></td><td><b><span lang="de">Abstand zu Live</span><span lang="en">Distance to live</span></b><br><span lang="de">So weit bist du hinter Live. Rot heißt: Du hörst live. <b>Ein Tipp springt zu Live</b>, dein Vorlauf ist dann aufgebraucht.</span><span lang="en">How far behind live you are. Red means you are live. <b>A tap jumps to live</b>, which uses up your head start.</span></td></tr>
+</tbody></table></div>
+<h3 id="bars"><span lang="de">Pufferleiste und Laufzeit</span><span lang="en">Buffer bar and song time</span></h3>
+<ul>
+  <li><span lang="de"><b>Die Pufferleiste</b> zeigt den ganzen Puffer, rechts ist Live. <b>Rote Stücke</b> sind Sprache. Auf Mac und iPad ist Musik blau, und ein orangefarbenes Stück läuft gerade noch.</span><span lang="en"><b>The buffer bar</b> shows the whole buffer, with live on the right. <b>Red pieces</b> are talk. On Mac and iPad music is blue, and an orange piece is still going on.</span></li>
+  <li><span lang="de"><b>Punkt oder Dreieck:</b> Hier hörst du gerade.</span><span lang="en"><b>Dot or triangle:</b> this is where you are listening.</span></li>
+  <li><span lang="de"><b>Tippen oder ziehen</b> springt an eine Stelle. Auf dem Mac nennt der Mauszeiger, was dort läuft, auf dem iPad der Finger, solange er auf der Leiste liegt.</span><span lang="en"><b>Tap or drag</b> to jump to a point. On the Mac, point at the bar to see what plays there; on the iPad, keep your finger on it.</span></li>
+  <li><span lang="de"><b>Die Laufzeit</b> darüber gehört zum Song. Sie erscheint, sobald Shazam ihn kennt. Zieh am Balken, um im Song zu springen.</span><span lang="en"><b>The song time</b> above it belongs to the song. It appears once Shazam knows the song. Drag the bar to move within the song.</span></li>
+</ul>
+<h3><span lang="de">Alle weiteren Knöpfe</span><span lang="en">All other buttons</span></h3>
+<div class="tw"><table><thead><tr><th>Symbol</th><th><span lang="de">Was es tut</span><span lang="en">What it does</span></th></tr></thead><tbody>
+<tr><td class="ic"><svg class="i red" aria-hidden="true"><use href="#rec"/></svg><svg class="i " aria-hidden="true"><use href="#rec"/></svg></td><td><b><span lang="de">Puffern an und aus</span><span lang="en">Buffering on and off</span></b><br><span lang="de"><b>Rot blinkend:</b> Die App puffert. Ein Tipp hält Puffern und Datenverbrauch an, der Knopf wird schwarz (im dunklen Modus weiß). Was schon gepuffert ist, spielt weiter. Noch einmal tippen setzt es fort.</span><span lang="en"><b>Blinking red:</b> the app is buffering. A tap stops buffering and data use, and the button turns black (white in dark mode). What is already buffered keeps playing. Tap again to resume.</span></td></tr>
+<tr><td class="ic"><svg class="i " aria-hidden="true"><use href="#star"/></svg><svg class="i gold" aria-hidden="true"><use href="#starf"/></svg></td><td><b><span lang="de">Stern</span><span lang="en">Star</span></b><br><span lang="de">Macht den <b>Sender</b> zum Favoriten.</span><span lang="en">Makes the <b>station</b> a favorite.</span></td></tr>
+<tr><td class="ic"><svg class="i " aria-hidden="true"><use href="#up"/></svg><svg class="i " aria-hidden="true"><use href="#down"/></svg></td><td><b><span lang="de">Daumen</span><span lang="en">Thumbs</span></b><br><span lang="de">Bewerten den <b>Song</b>. Es gibt sie nur, wenn Shazam ihn erkannt hat. Mehr unter <a href="#songs">Songs</a>.</span><span lang="en">Rate the <b>song</b>. They only appear when Shazam has recognized it. More in <a href="#songs">Songs</a>.</span></td></tr>
+<tr><td class="ic"><span class="chip">Shazam</span></td><td><b><span lang="de">Song erkennen</span><span lang="en">Recognize the song</span></b><br><span lang="de"><b>Blau:</b> erkannt. <b>Blau pulsierend:</b> erkannt, und Shazam arbeitet schon an späteren Songs. <b>Grau pulsierend:</b> sucht noch. <b>Grau:</b> nicht gefunden. Ein Tipp sucht noch einmal.</span><span lang="en"><b>Blue:</b> recognized. <b>Pulsing blue:</b> recognized, and Shazam is already working on later songs. <b>Pulsing grey:</b> still searching. <b>Grey:</b> not found. A tap tries again.</span></td></tr>
+<tr><td class="ic"><svg class="i " aria-hidden="true"><use href="#mega"/></svg></td><td><b><span lang="de">Megafon</span><span lang="en">Megaphone</span></b><br><span lang="de">Was bei Sprache passiert: überspringen, stumm oder spielen. Ein Tipp schaltet weiter. Mehr unter <a href="#speech">Sprache überspringen</a>.</span><span lang="en">What happens when people talk: skip, mute or play. A tap switches. More in <a href="#speech">Skipping talk</a>.</span></td></tr>
+<tr><td class="ic"><svg class="i " aria-hidden="true"><use href="#notes"/></svg></td><td><b><span lang="de">Song öffnen</span><span lang="en">Open the song</span></b><br><span lang="de">Öffnet den Song in Apple Music, Spotify oder Shazam, je nach <a href="#set-music">Einstellung</a>.</span><span lang="en">Opens the song in Apple Music, Spotify or Shazam, depending on the <a href="#set-music">setting</a>.</span></td></tr>
+<tr><td class="ic"><span class="chip">AirPlay</span></td><td><b><span lang="de">Ausgabe wählen</span><span lang="en">Choose the output</span></b><br><span lang="de">Schickt den Ton an HomePod, AirPods oder andere Lautsprecher. Auf iPhone und iPad ist das Symbol blau, solange AirPlay läuft.</span><span lang="en">Sends the sound to a HomePod, AirPods or other speakers. On iPhone and iPad the symbol is blue while AirPlay is in use.</span></td></tr>
+<tr><td class="ic"><svg class="i " aria-hidden="true"><use href="#moon"/></svg></td><td><b><span lang="de">Sleep-Timer</span><span lang="en">Sleep timer</span></b><br><span lang="de">Hält nach 5 bis 60 Minuten Wiedergabe und Puffern an, der Ton wird vorher leiser. Daneben steht die Restzeit. Zum Beenden: antippen, dann <b>Ausschalten</b>. Auf dem Mac stellst du ihn im Menü daneben, erst danach erscheint der Mond.</span><span lang="en">Stops playback and buffering after 5 to 60 minutes, fading out first. The time left is shown next to it. To cancel, tap it and choose <b>Turn Off</b>. On the Mac, set it in the menu next to it; the moon appears after that.</span></td></tr>
+<tr><td class="ic"><svg class="i " aria-hidden="true"><use href="#sliders"/></svg></td><td><b><span lang="de">Schnelleinstellungen (Mac, iPad)</span><span lang="en">Quick settings (Mac, iPad)</span></b><br><span lang="de">Sprache, Shazam und der Weg zu allen Einstellungen, auf dem Mac auch der Sleep-Timer.</span><span lang="en">Speech, Shazam and the way to all settings; on the Mac also the sleep timer.</span></td></tr>
+<tr><td class="ic"><svg class="i " aria-hidden="true"><use href="#vol"/></svg><svg class="i " aria-hidden="true"><use href="#mute"/></svg></td><td><b><span lang="de">Lautstärke (Mac)</span><span lang="en">Volume (Mac)</span></b><br><span lang="de">Ein Klick auf den Lautsprecher schaltet stumm. Über AirPlay dauert eine Änderung ein paar Sekunden.</span><span lang="en">A click on the speaker mutes. Over AirPlay a change takes a few seconds.</span></td></tr>
+<tr><td class="ic"><svg class="i orange" aria-hidden="true"><use href="#mute"/></svg></td><td><b><span lang="de">Lautsprecher in Orange (Mac, iPad)</span><span lang="en">Orange speaker (Mac, iPad)</span></b><br><span lang="de">Die App ist gerade stumm, weil gesprochen wird.</span><span lang="en">The app is silent right now because people are talking.</span></td></tr>
+</tbody></table></div>
+<div class="figs two">
+  <figure><img src="manual/de/iphone-sleep.png" width="552" height="1200" loading="lazy" alt="Sleep-Timer: Tippe auf den Mond" data-en-alt="Sleep timer: tap the moon"><figcaption><span lang="de">Sleep-Timer: Tippe auf den Mond</span><span lang="en">Sleep timer: tap the moon</span></figcaption></figure>
+  <figure><img src="manual/de/ipad-quick-settings.png" width="1600" height="2321" loading="lazy" alt="iPad: die Schnelleinstellungen" data-en-alt="iPad: the quick settings"><figcaption><span lang="de">iPad: die Schnelleinstellungen</span><span lang="en">iPad: the quick settings</span></figcaption></figure>
+</div>
+<h3><span lang="de">Was der Player beim Warten sagt</span><span lang="en">What the player says while waiting</span></h3>
+<ul>
+  <li><span lang="de"><b>Puffert … 0:45 von 2:00:</b> Die App sammelt Vorlauf. Nach 30 Sekunden kannst du Play drücken.</span><span lang="en"><b>Buffering… 0:45 of 2:00:</b> the app is collecting a head start. After 30 seconds you can press play.</span></li>
+  <li><span lang="de"><b>Wartet auf Musik …:</b> Gerade wird gesprochen, und davor war noch keine Musik.</span><span lang="en"><b>Waiting for music…:</b> people are talking, and there was no music before that yet.</span></li>
+  <li><span lang="de"><b>Titel noch unbekannt:</b> Es läuft Musik, aber weder Sender noch Shazam kennen den Titel bisher.</span><span lang="en"><b>Title not known yet:</b> music is playing, but neither the station nor Shazam knows the title so far.</span></li>
+</ul>
+</section>
+
+<section id="stations">
+<h2><span lang="de">Sender und Ordner</span><span lang="en">Stations and folders</span></h2>
+<h3 id="add"><span lang="de">Einen Sender hinzufügen</span><span lang="en">Adding a station</span></h3>
+<ol>
+  <li><span lang="de">Öffne <b>Hinzufügen</b> (Mac und iPad: <b>Sender hinzufügen</b>), gib einen Namen ein und drücke <b>Suchen</b> oder die Eingabetaste.</span><span lang="en">Open <b>Add</b> (Mac and iPad: <b>Add Station</b>), type a name and press <b>Search</b> or Return.</span></li>
+  <li><span lang="de">Das Plus <svg class="i " aria-hidden="true"><use href="#plusc"/></svg> übernimmt den Sender. Ein grünes Häkchen heißt: schon in deiner Liste. <b>Nicht unterstützt</b> steht bei Formaten, die die App nicht spielen kann.</span><span lang="en">The plus <svg class="i " aria-hidden="true"><use href="#plusc"/></svg> adds the station. A green checkmark means it is already in your list. <b>Not supported</b> marks formats the app can’t play.</span></li>
+  <li><span lang="de">Auf Mac und iPad wählst du oben unter <b>Einsortieren in</b> gleich den Ordner. Vor der ersten Suche stehen unter dem Feld deine letzten Suchen.</span><span lang="en">On Mac and iPad, <b>Add to</b> at the top picks the folder right away. Before you search, your recent searches are listed below the field.</span></li>
+</ol>
+<p lang="de">Gesucht wird im freien Verzeichnis <a href="https://www.radio-browser.info">radio-browser.info</a>.</p><p lang="en">The search uses the open directory <a href="https://www.radio-browser.info">radio-browser.info</a>.</p>
+<p lang="de"><b>Nicht dabei?</b> Dann trag ihn selbst ein: auf dem iPhone mit <svg class="i " aria-hidden="true"><use href="#plus"/></svg> oben rechts im Bereich Hinzufügen, auf Mac und iPad mit <b>Manuell hinzufügen</b>. Du brauchst einen Namen und die Stream-Adresse. Links auf .m3u und .pls gehen auch. Ein Bild ist freiwillig.</p><p lang="en"><b>Not there?</b> Enter it yourself: on the iPhone with <svg class="i " aria-hidden="true"><use href="#plus"/></svg> at the top right of the Add tab, on Mac and iPad with <b>Add Manually</b>. You need a name and the stream address. Links to .m3u and .pls work too. A picture is optional.</p>
+<div class="figs two">
+  <figure><img src="manual/de/iphone-search.png" width="552" height="1200" loading="lazy" alt="iPhone: Suche" data-en-alt="iPhone: search"><figcaption><span lang="de">iPhone: Suche</span><span lang="en">iPhone: search</span></figcaption></figure>
+  <figure><img src="manual/de/mac-add-station.png" width="1840" height="1040" loading="lazy" alt="Mac: Suche mit Ordnerwahl" data-en-alt="Mac: search with a choice of folder"><figcaption><span lang="de">Mac: Suche mit Ordnerwahl</span><span lang="en">Mac: search with a choice of folder</span></figcaption></figure>
+</div>
+<h3><span lang="de">Zeichen in der Senderliste</span><span lang="en">Marks in the station list</span></h3>
+<ul>
+  <li><span lang="de"><b>Rot hinterlegt oder rot umrandet:</b> der gewählte Sender. Auch sein Ordner ist markiert.</span><span lang="en"><b>Red background or outline:</b> the selected station. Its folder is marked too.</span></li>
+  <li><span lang="de"><b>Tonwellen</b> <svg class="i red" aria-hidden="true"><use href="#wave"/></svg>: Er spielt gerade.</span><span lang="en"><b>Sound waves</b> <svg class="i red" aria-hidden="true"><use href="#wave"/></svg>: it is playing.</span></li>
+  <li><span lang="de"><b>Pulsierender roter Punkt</b> <span class="dot"></span>: Er puffert im Hintergrund weiter, siehe <a href="#several">Mehrere Sender</a>.</span><span lang="en"><b>Pulsing red dot</b> <span class="dot"></span>: it keeps buffering in the background, see <a href="#several">Several stations</a>.</span></li>
+  <li><span lang="de"><b>Gelber Stern</b> <svg class="i gold" aria-hidden="true"><use href="#starf"/></svg>: Favorit.</span><span lang="en"><b>Yellow star</b> <svg class="i gold" aria-hidden="true"><use href="#starf"/></svg>: a favorite.</span></li>
+</ul>
+<p lang="de">Tippst du den laufenden Sender noch einmal an, pausiert er.</p><p lang="en">Tapping the station that is playing pauses it.</p>
+<h3 id="stations-iphone"><span lang="de">Auf dem iPhone</span><span lang="en">On the iPhone</span></h3>
+<div class="tw"><table><thead><tr><th>Symbol</th><th><span lang="de">Oben in der Leiste</span><span lang="en">At the top</span></th></tr></thead><tbody>
+<tr><td class="ic"><svg class="i " aria-hidden="true"><use href="#gear"/></svg></td><td><b><span lang="de">Zahnrad</span><span lang="en">Gear</span></b><br><span lang="de">Öffnet die <a href="#settings">Einstellungen</a>.</span><span lang="en">Opens the <a href="#settings">settings</a>.</span></td></tr>
+<tr><td class="ic"><svg class="i " aria-hidden="true"><use href="#plus"/></svg></td><td><b>Plus</b><br><span lang="de"><b>Neuer Ordner</b> oder <b>Sender hinzufügen</b>.</span><span lang="en"><b>New Folder</b> or <b>Add Station</b>.</span></td></tr>
+<tr><td class="ic"><svg class="i " aria-hidden="true"><use href="#filter"/></svg></td><td><b>Filter</b><br><span lang="de">Alle Sender oder nur <b>Favoriten</b>. Farbig heißt: Der Filter ist an, und es fehlt etwas in der Liste.</span><span lang="en">All stations or only <b>Favorites</b>. In color, the filter is on and the list is not complete.</span></td></tr>
+<tr><td class="ic"><svg class="i " aria-hidden="true"><use href="#dots"/></svg></td><td><b><span lang="de">Darstellung</span><span lang="en">Appearance</span></b><br><span lang="de">Kacheln oder Liste, sortiert nach Name, <b>Hinzugefügt am</b> oder <b>Letztes Abspieldatum</b>. Ordner stehen immer zuerst.</span><span lang="en">Tiles or a list, sorted by name, <b>Date Added</b> or <b>Last Played</b>. Folders always come first.</span></td></tr>
+</tbody></table></div>
+<div class="figs phones">
+  <figure><img src="manual/de/iphone-add-menu.png" width="552" height="1200" loading="lazy" alt="Plus: Ordner oder Sender anlegen" data-en-alt="Plus: make a folder or add a station"><figcaption><span lang="de">Plus: Ordner oder Sender anlegen</span><span lang="en">Plus: make a folder or add a station</span></figcaption></figure>
+  <figure><img src="manual/de/iphone-view-menu.png" width="552" height="1200" loading="lazy" alt="Drei Punkte: Darstellung und Reihenfolge" data-en-alt="Three dots: layout and order"><figcaption><span lang="de">Drei Punkte: Darstellung und Reihenfolge</span><span lang="en">Three dots: layout and order</span></figcaption></figure>
+  <figure><img src="manual/de/iphone-swipe-favorite.png" width="552" height="1200" loading="lazy" alt="Nach rechts wischen: Favorit" data-en-alt="Swipe right: favorite"><figcaption><span lang="de">Nach rechts wischen: Favorit</span><span lang="en">Swipe right: favorite</span></figcaption></figure>
+  <figure><img src="manual/de/iphone-swipe-delete.png" width="552" height="1200" loading="lazy" alt="Nach links wischen: löschen" data-en-alt="Swipe left: delete"><figcaption><span lang="de">Nach links wischen: löschen</span><span lang="en">Swipe left: delete</span></figcaption></figure>
+</div>
+<h3 id="move-iphone"><span lang="de">Sender in einen Ordner legen: iPhone</span><span lang="en">Putting a station in a folder: iPhone</span></h3>
+<ol>
+  <li><span lang="de"><b>Halte den Sender gedrückt,</b> bis das Menü erscheint.</span><span lang="en"><b>Touch and hold the station</b> until the menu appears.</span></li>
+  <li><span lang="de">Tippe auf <b>Verschieben nach</b>.</span><span lang="en">Tap <b>Move to</b>.</span></li>
+  <li><span lang="de">Wähle den Ordner, oder <b>Neuer Ordner</b>, um gleich einen anzulegen. Mit <b>Startseite</b> holst du den Sender wieder heraus.</span><span lang="en">Pick the folder, or <b>New Folder</b> to make one on the spot. <b>Home</b> takes the station out of its folder again.</span></li>
+</ol>
+<div class="figs phones">
+  <figure><img src="manual/de/iphone-station-menu.png" width="552" height="1200" loading="lazy" alt="1. Gedrückt halten" data-en-alt="1. Touch and hold"><figcaption><span lang="de">1. Gedrückt halten</span><span lang="en">1. Touch and hold</span></figcaption></figure>
+  <figure><img src="manual/de/iphone-move-menu.png" width="552" height="1200" loading="lazy" alt="2. Verschieben nach" data-en-alt="2. Move to"><figcaption><span lang="de">2. Verschieben nach</span><span lang="en">2. Move to</span></figcaption></figure>
+</div>
+<p lang="de">Einen Sender löschst du mit einem Wisch nach links, <b>ohne Rückfrage</b>.</p><p lang="en">Swipe a station to the left to delete it. <b>The app doesn’t ask first.</b></p>
+<p lang="de">Einen Ordner löschst du genauso. <b>Alle Sender darin werden mitgelöscht;</b> die App fragt vorher.</p><p lang="en">Folders are deleted the same way. <b>All stations in it are deleted too;</b> the app asks first.</p>
+<div class="tip"><span lang="de">Umbenennen von Ordnern und Bearbeiten von Sendern (Name, Adresse, Bild) geht auf dem iPad und dem Mac. Mit iCloud kommt die Änderung aufs iPhone.</span><span lang="en">Folders can be renamed and stations edited (name, address, picture) on the iPad and the Mac. With iCloud, the change reaches the iPhone.</span></div>
+<h3 id="move-mac"><span lang="de">Sender in einen Ordner legen: Mac und iPad</span><span lang="en">Putting a station in a folder: Mac and iPad</span></h3>
+<p lang="de">Hier geht alles durch Ziehen, wie auf dem Home-Bildschirm des iPhones. Auf dem iPad hältst du die Kachel kurz gedrückt und ziehst dann los.</p><p lang="en">Everything works by dragging, as on the iPhone Home Screen. On the iPad, touch and hold the tile for a moment, then drag.</p>
+<ul>
+  <li><span lang="de"><b>Auf einen Ordner ziehen:</b> Der Sender kommt hinein.</span><span lang="en"><b>Drag onto a folder:</b> the station goes in.</span></li>
+  <li><span lang="de"><b>Mitten auf einen anderen Sender ziehen:</b> Beide kommen in einen neuen Ordner, und du gibst ihm einen Namen.</span><span lang="en"><b>Drag onto the middle of another station:</b> both go into a new folder, and you give it a name.</span></li>
+  <li><span lang="de"><b>An den Rand eines Senders ziehen:</b> Ein blauer Strich zeigt, wo er landet. So sortierst du von Hand, auch Ordner untereinander.</span><span lang="en"><b>Drag to the edge of a station:</b> a blue line shows where it will land. This is how you sort by hand, folders too.</span></li>
+  <li><span lang="de"><b>Aus einem Ordner heraus:</b> Öffne ihn und zieh den Sender oben links auf <b>Startseite</b>.</span><span lang="en"><b>Out of a folder:</b> open it and drag the station onto <b>Home</b> at the top left.</span></li>
+</ul>
+<div class="figs drag"><figure><svg viewBox="0 0 184 72" aria-hidden="true"><rect x="9" y="14" width="44" height="44" rx="10" fill="none" stroke="#c4b8a6" stroke-width="2" stroke-dasharray="4 4"/><rect x="92" y="10" width="52" height="52" rx="12" fill="#fff" stroke="#d9b779" stroke-width="3"/><path d="M104 27h9l3 4h16v18h-28z" fill="none" stroke="#6b625a" stroke-width="2" stroke-linejoin="round"/><g transform="translate(68 8)"><rect width="44" height="44" rx="10" fill="#8a3b1c" stroke="#fff" stroke-width="2"/><path d="M26 24v17l4.500-4 3.500 7 3-1.500-3.500-7h6z" fill="#fff" stroke="#1d1a17" stroke-width="1.300" stroke-linejoin="round"/></g></svg><figcaption><span lang="de">Auf einen Ordner: hinein damit</span><span lang="en">Onto a folder: goes in</span></figcaption></figure><figure><svg viewBox="0 0 184 72" aria-hidden="true"><rect x="9" y="14" width="44" height="44" rx="10" fill="none" stroke="#c4b8a6" stroke-width="2" stroke-dasharray="4 4"/><rect x="92" y="10" width="52" height="52" rx="12" fill="#fff" stroke="#d9b779" stroke-width="3"/><rect x="96" y="14" width="44" height="44" rx="10" fill="#7c9cc4"/><g transform="translate(84 8)"><rect width="44" height="44" rx="10" fill="#8a3b1c" stroke="#fff" stroke-width="2"/><path d="M26 24v17l4.500-4 3.500 7 3-1.500-3.500-7h6z" fill="#fff" stroke="#1d1a17" stroke-width="1.300" stroke-linejoin="round"/></g></svg><figcaption><span lang="de">Mitten auf einen Sender: neuer Ordner</span><span lang="en">Onto the middle of a station: new folder</span></figcaption></figure><figure><svg viewBox="0 0 184 72" aria-hidden="true"><rect x="9" y="14" width="44" height="44" rx="10" fill="none" stroke="#c4b8a6" stroke-width="2" stroke-dasharray="4 4"/><rect x="64" y="14" width="44" height="44" rx="10" fill="#7c9cc4"/><rect x="130" y="14" width="44" height="44" rx="10" fill="#a9b98a"/><g transform="translate(78 8)"><rect width="44" height="44" rx="10" fill="#8a3b1c" stroke="#fff" stroke-width="2"/><path d="M26 24v17l4.500-4 3.500 7 3-1.500-3.500-7h6z" fill="#fff" stroke="#1d1a17" stroke-width="1.300" stroke-linejoin="round"/></g><path d="M119 6v60" stroke="#0a84ff" stroke-width="4" stroke-linecap="round"/></svg><figcaption><span lang="de">An den Rand: neue Reihenfolge</span><span lang="en">To the edge: new order</span></figcaption></figure></div>
+<p lang="de">Ohne Ziehen: Ein Rechtsklick (Mac) oder langes Drücken (iPad) öffnet das Menü mit <b>Verschieben nach</b>, Favorit, <b>Bearbeiten</b> und <b>Löschen</b>.</p><p lang="en">Without dragging: a right-click (Mac) or touch and hold (iPad) opens the menu with <b>Move to</b>, favorite, <b>Edit</b> and <b>Delete</b>.</p>
+<div class="figs wide">
+  <figure><img src="manual/de/ipad-station-menu.png" width="1600" height="2321" loading="lazy" alt="iPad: langes Drücken öffnet das Menü eines Senders" data-en-alt="iPad: touch and hold opens a station’s menu"><figcaption><span lang="de">iPad: langes Drücken öffnet das Menü eines Senders</span><span lang="en">iPad: touch and hold opens a station’s menu</span></figcaption></figure>
+</div>
+<div class="tw"><table><thead><tr><th>Symbol</th><th><span lang="de">Auf der Startseite</span><span lang="en">On the Home tab</span></th></tr></thead><tbody>
+<tr><td class="ic"><svg class="i " aria-hidden="true"><use href="#pencil"/></svg><svg class="i " aria-hidden="true"><use href="#trash"/></svg></td><td><b><span lang="de">Stift und Papierkorb</span><span lang="en">Pencil and trash</span></b><br><span lang="de">Erscheinen, wenn du mit der Maus auf eine Kachel oder Zeile zeigst: bearbeiten und löschen. Bei Ordnern benennt der Stift um.</span><span lang="en">Appear when you point at a tile or row with the mouse: edit and delete. On folders, the pencil renames.</span></td></tr>
+<tr><td class="ic"><svg class="i " aria-hidden="true"><use href="#folderp"/></svg></td><td><b><span lang="de">Neuer Ordner</span><span lang="en">New Folder</span></b><br><span lang="de">Legt einen leeren Ordner an.</span><span lang="en">Makes an empty folder.</span></td></tr>
+<tr><td class="ic"><svg class="i " aria-hidden="true"><use href="#grid"/></svg><svg class="i " aria-hidden="true"><use href="#list"/></svg></td><td><b><span lang="de">Kacheln und Liste</span><span lang="en">Tiles and list</span></b><br><span lang="de">Wechselt die Darstellung.</span><span lang="en">Switches the layout.</span></td></tr>
+<tr><td class="ic"><svg class="i " aria-hidden="true"><use href="#filter"/></svg></td><td><b><span lang="de">Filter und Sortierung</span><span lang="en">Filter and order</span></b><br><span lang="de">Alle Sender oder nur Favoriten, in eigener Reihenfolge oder nach Name. Schwarz heißt: Der Filter ist an.</span><span lang="en">All stations or favorites only, in your own order or by name. Black means the filter is on.</span></td></tr>
+</tbody></table></div>
+<div class="figs wide">
+  <figure><img src="manual/de/mac-list.png" width="1840" height="1040" loading="lazy" alt="Mac: die Sender als Liste" data-en-alt="Mac: the stations as a list"><figcaption><span lang="de">Mac: die Sender als Liste</span><span lang="en">Mac: the stations as a list</span></figcaption></figure>
+</div>
+<h3><span lang="de">Den Sender wechseln</span><span lang="en">Switching stations</span></h3>
+<p lang="de">Beim Wechsel geht der Puffer des alten Senders verloren. Ist schon mindestens eine Minute gepuffert, fragt die App deshalb nach. Willst du oft hin und her wechseln, schalte <a href="#several">Mehrere Sender puffern</a> ein.</p><p lang="en">Switching loses the old station’s buffer, so the app asks first once at least a minute is buffered. If you switch back and forth a lot, turn on <a href="#several">Buffer Multiple Stations</a>.</p>
+<div class="figs phones">
+  <figure><img src="manual/de/iphone-switch.png" width="552" height="1200" loading="lazy" alt="Die Frage vor dem Wechsel" data-en-alt="The question before switching"><figcaption><span lang="de">Die Frage vor dem Wechsel</span><span lang="en">The question before switching</span></figcaption></figure>
+</div>
+</section>
+
+<section id="speech">
+<h2><span lang="de">Sprache überspringen</span><span lang="en">Skipping talk</span></h2>
+<p lang="de">Die App erkennt am Klang, wo gesprochen wird: Moderation, Nachrichten, Werbung. Was dann passiert, bestimmt das Megafon. Ein Tipp schaltet weiter:</p><p lang="en">The app hears where people talk: hosts, news, ads. The megaphone decides what happens then. A tap switches:</p>
+<div class="tw"><table><thead><tr><th>Symbol</th><th><span lang="de">Einstellung</span><span lang="en">Setting</span></th></tr></thead><tbody>
+<tr><td class="ic"><svg class="i " aria-hidden="true"><use href="#mega"/></svg><svg class="i sm" aria-hidden="true"><use href="#next"/></svg></td><td><b><span lang="de">Überspringen</span><span lang="en">Skip</span></b><br><span lang="de">Springt zum Ende der Sprache, sobald es gepuffert ist.</span><span lang="en">Jumps to the end of the talk once it is buffered.</span></td></tr>
+<tr><td class="ic"><svg class="i " aria-hidden="true"><use href="#mega"/></svg><svg class="i sm" aria-hidden="true"><use href="#mute"/></svg></td><td><b><span lang="de">Stumm</span><span lang="en">Mute</span></b><br><span lang="de">Spielt so lange Stille. Dein Vorlauf bleibt unverändert.</span><span lang="en">Plays silence instead. Your head start stays the same.</span></td></tr>
+<tr><td class="ic"><svg class="i " aria-hidden="true"><use href="#mega"/></svg><svg class="i sm" aria-hidden="true"><use href="#play"/></svg></td><td><b><span lang="de">Spielen</span><span lang="en">Play</span></b><br><span lang="de">Spielt alles, auch Sprache. Gut für Nachrichten.</span><span lang="en">Plays everything, talk included. Good for the news.</span></td></tr>
+</tbody></table></div>
+<h3><span lang="de">Warum die App manchmal pausiert</span><span lang="en">Why the app sometimes pauses</span></h3>
+<p lang="de">Überspringen verbraucht Vorlauf. Wäre nach einer Unterbrechung weniger als die Hälfte übrig, oder bist du zu nah an Live, hält die App dort an und füllt den Vorlauf wieder auf. Das passiert nie mitten im Song. Der Player zeigt, wie weit sie ist.</p><p lang="en">Skipping uses up your head start. If less than half would be left after a break, or you are too close to live, the app pauses there and fills it up again. This never happens in the middle of a song. The player shows how far it is.</p>
+<ul>
+  <li><span lang="de">Nach 30 Sekunden kannst du mit Play weiterhören.</span><span lang="en">After 30 seconds you can press play to go on.</span></li>
+  <li><span lang="de">Schalte das Megafon auf <b>Spielen</b>, um die Unterbrechung zu hören.</span><span lang="en">Switch the megaphone to <b>Play</b> to hear the break.</span></li>
+  <li><span lang="de">Passiert es dir zu oft, stell <b>Puffern beim Start</b> höher.</span><span lang="en">If it happens too often, set <b>Buffer on Launch</b> higher.</span></li>
+</ul>
+<div class="tip"><span lang="de">Mit einer halben Stunde Vorlauf und etwa zehn Minuten Sprache pro Stunde kommst du ungefähr anderthalb Stunden aus.</span><span lang="en">With half an hour of head start and about ten minutes of talk an hour, you can listen for about an hour and a half.</span></div>
+<h3><span lang="de">Bleibt ein Rest stehen?</span><span lang="en">Still hearing a scrap?</span></h3>
+<p lang="de">Hörst du am Songanfang oder -ende noch ein Stück Jingle, erhöhe in den Einstellungen unter <b>Überspringen</b> den <b>Sicherheitsabstand</b>. Die Erkennung ist nicht perfekt: Werbung ganz ohne Stimme klingt für die App wie Musik, und kurze Senderansagen rutschen manchmal durch.</p><p lang="en">If you still hear a bit of a jingle at the start or end of a song, raise the <b>Safety Margin</b> in the settings under <b>Skip</b>. Detection isn’t perfect: an ad without any voice sounds like music to the app, and short station calls sometimes slip through.</p>
+<h3><span lang="de">Der Bereich „Sprache“</span><span lang="en">The Speech tab</span></h3>
+<p lang="de">Oben steht, wie weit du hinter Live bist, wie viel gepuffert ist und wie viel übersprungen wird. Darunter findest du jede erkannte Stelle und ein Protokoll der Ereignisse: Titel, Sprache, Sprünge und Shazam-Treffer.</p><p lang="en">At the top you see how far behind live you are, how much is buffered and how much is skipped. Below are all the sections found and a log of events: titles, talk, jumps and Shazam matches.</p>
+<div class="figs wide">
+  <figure><img src="manual/de/ipad-no-music.png" width="1600" height="2321" loading="lazy" alt="iPad: der Bereich Sprache" data-en-alt="iPad: the Speech tab"><figcaption><span lang="de">iPad: der Bereich Sprache</span><span lang="en">iPad: the Speech tab</span></figcaption></figure>
+</div>
+</section>
+
+<section id="songs">
+<h2>Songs</h2>
+<p lang="de">Shazam erkennt die Songs aus dem Puffer, nicht über das Mikrofon. Oft steht ein Song deshalb schon fest, bevor er läuft.</p><p lang="en">Shazam recognizes songs from the buffer, not through the microphone. That is why a song is often known before it plays.</p>
+<h3 id="rating"><span lang="de">Daumen hoch und runter</span><span lang="en">Thumbs up and down</span></h3>
+<div class="tw"><table><thead><tr><th>Symbol</th><th><span lang="de">Was es tut</span><span lang="en">What it does</span></th></tr></thead><tbody>
+<tr><td class="ic"><svg class="i " aria-hidden="true"><use href="#up"/></svg></td><td><b><span lang="de">Gefällt mir</span><span lang="en">Like</span></b><br><span lang="de">Der Song kommt zu deinen Lieblingssongs. Noch einmal tippen nimmt ihn heraus. Bereits gelikte Songs tragen in den Listen einen kleinen Daumen.</span><span lang="en">The song joins your favorite songs. Tap again to remove it. Liked songs have a small thumb in the lists.</span></td></tr>
+<tr><td class="ic"><svg class="i " aria-hidden="true"><use href="#down"/></svg></td><td><b><span lang="de">Gefällt mir nicht</span><span lang="en">Dislike</span></b><br><span lang="de">Der Song läuft nicht wieder, und es geht gleich mit dem nächsten weiter. Den Daumen gibt es nur, wenn <b>Unbeliebte Songs überspringen</b> an ist.</span><span lang="en">The song isn’t played again, and the next one starts right away. This thumb is only there when <b>Skip disliked songs</b> is on.</span></td></tr>
+</tbody></table></div>
+<ul>
+  <li><span lang="de"><b>Aus Versehen gedrückt?</b> Wähle im Menü des Songs <b>Wieder spielen</b>, oder in den Einstellungen unter <b>Überspringen → Unbeliebte Songs</b>.</span><span lang="en"><b>Pressed by mistake?</b> Choose <b>Play Again</b> in the song’s menu, or in the settings under <b>Skip → Disliked Songs</b>.</span></li>
+  <li><span lang="de"><b>Die App lernt mit:</b> Drückst du denselben Song dreimal mit <b>Nächster Titel</b> weg, gilt er auch als unbeliebt.</span><span lang="en"><b>The app learns:</b> if you skip the same song three times with <b>Next Track</b>, it counts as disliked too.</span></li>
+</ul>
+<h3 id="notify"><span lang="de">Bescheid bekommen, wenn ein Lieblingssong kommt</span><span lang="en">Being told when a favorite song is coming</span></h3>
+<p lang="de">Schalte in den Einstellungen unter <b>Musik</b> den Punkt <b>Mitteilen, wenn einer kommt</b> ein, auf jedem Gerät einzeln. Dann erscheint eine stille Mitteilung, sobald einer deiner Lieblingssongs gepuffert ist. Ein Tipp darauf springt hin. Je mehr Vorlauf du hast, desto früher kommt sie.</p><p lang="en">In the settings under <b>Music</b>, turn on <b>Notify When One Is Coming Up</b>, on each device separately. You then get a silent notification once one of your favorite songs is buffered. Tap it to jump there. The more head start you have, the earlier it comes.</p>
+<h3 id="playlist"><span lang="de">Songs in eine Playlist legen</span><span lang="en">Putting songs in a playlist</span></h3>
+<p lang="de">Mit einem Apple-Music-Abo sammelt die App deine Songs in der Playlist <b>Meine Radio-Titel</b>. Dafür muss in den Einstellungen Apple Music als Musik-App gewählt und in Apple Music die Mediathek synchronisiert sein.</p><p lang="en">With an Apple Music subscription, the app collects your songs in the playlist <b>My Radio Songs</b>. For this, Apple Music has to be the chosen music app in the settings, and library syncing must be on in Apple Music.</p>
+<ul>
+  <li><span lang="de"><b>Alle auf einmal:</b> im Verlauf <b>Songs zur Playlist hinzufügen</b> <svg class="i " aria-hidden="true"><use href="#padd"/></svg>, auf dem iPhone unter <svg class="i " aria-hidden="true"><use href="#dots"/></svg>. Hinzu kommt, was die Liste gerade zeigt und noch nicht dabei war.</span><span lang="en"><b>All at once:</b> <b>Add Songs to Playlist</b> <svg class="i " aria-hidden="true"><use href="#padd"/></svg> in the history, on the iPhone under <svg class="i " aria-hidden="true"><use href="#dots"/></svg>. It adds what the list shows and wasn’t added before.</span></li>
+  <li><span lang="de"><b>Nur Lieblingssongs:</b> vorher den Filter auf <b>Lieblingssongs</b> stellen.</span><span lang="en"><b>Favorite songs only:</b> set the filter to <b>Favorite Songs</b> first.</span></li>
+  <li><span lang="de"><b>Einen einzelnen:</b> Song gedrückt halten (Mac: Rechtsklick), dann <b>Zur Playlist hinzufügen</b>.</span><span lang="en"><b>Just one:</b> touch and hold the song (Mac: right-click), then <b>Add to Playlist</b>.</span></li>
+</ul>
+<p lang="de">Was du aus der Playlist löschst, kommt beim Sammeln nicht zurück. Löschst du die ganze Playlist, fängt die App neu an.</p><p lang="en">Songs you delete from the playlist don’t come back when you add all. If you delete the whole playlist, the app starts over.</p>
+</section>
+
+<section id="history">
+<h2><span lang="de">Verlauf und Statistik</span><span lang="en">History and statistics</span></h2>
+<p lang="de"><b>Im Vorlauf</b> steht, was schon gepuffert ist und wann es kommt. <b>Gespielt</b> zeigt, was du gehört hast.</p><p lang="en"><b>Buffered Ahead</b> lists what is already buffered and when it comes. <b>Played</b> shows what you have heard.</p>
+<ul>
+  <li><span lang="de"><b>Ein Tipp auf einen Song spielt ihn von vorn,</b> solange er noch im Puffer ist. Blasse Songs sind nicht mehr im Puffer.</span><span lang="en"><b>Tap a song to play it from the start,</b> as long as it is still in the buffer. Pale songs are no longer in it.</span></li>
+  <li><span lang="de"><b>Gedrückt halten</b> (Mac: Rechtsklick) öffnet das Menü des Songs: hinspringen, in Apple Music öffnen, zur Playlist, bewerten.</span><span lang="en"><b>Touch and hold</b> (Mac: right-click) opens the song’s menu: jump there, open it in Apple Music, add it to the playlist, rate it.</span></li>
+  <li><span lang="de"><b>Ausgelassen</b> steht bei Songs, über die du hinweggesprungen bist. <b>Wird übersprungen</b> steht bei unbeliebten Songs; ein Tipp spielt sie trotzdem.</span><span lang="en"><b>Passed over</b> marks songs you jumped over. <b>Will be skipped</b> marks disliked songs; a tap plays them anyway.</span></li>
+  <li><span lang="de">Der <b>pulsierende rote Punkt</b> <span class="dot"></span> steht beim Song, der gerade gepuffert wird.</span><span lang="en">The <b>pulsing red dot</b> <span class="dot"></span> marks the song being buffered right now.</span></li>
+  <li><span lang="de"><b>Auf Mac und iPad</b> öffnet <svg class="i " aria-hidden="true"><use href="#ext"/></svg> am Ende der Zeile den Song in deiner Musik-App.</span><span lang="en"><b>On Mac and iPad</b>, <svg class="i " aria-hidden="true"><use href="#ext"/></svg> at the end of the row opens the song in your music app.</span></li>
+</ul>
+<div class="tw"><table><thead><tr><th>Symbol</th><th><span lang="de">Knöpfe im Verlauf</span><span lang="en">Buttons in the history</span></th></tr></thead><tbody>
+<tr><td class="ic"><svg class="i " aria-hidden="true"><use href="#filter"/></svg></td><td><b>Filter</b><br><span lang="de">Alle Songs oder nur Lieblingssongs. Auf Mac und iPad steckt hier auch die Sortierung.</span><span lang="en">All songs or favorite songs only. On Mac and iPad it also holds the order.</span></td></tr>
+<tr><td class="ic"><svg class="i " aria-hidden="true"><use href="#dots"/></svg></td><td><b><span lang="de">Weitere (iPhone)</span><span lang="en">More (iPhone)</span></b><br><span lang="de">Playlist, Statistik, <b>Verlauf leeren</b> und die Sortierung nach Zeit oder Titel.</span><span lang="en">Playlist, statistics, <b>Clear History</b>, and sorting by time or title.</span></td></tr>
+<tr><td class="ic"><svg class="i " aria-hidden="true"><use href="#chart"/></svg></td><td><b><span lang="de">Statistik</span><span lang="en">Statistics</span></b><br><span lang="de">Wie lange du gehört hast, welche Sender und wie viel übersprungen wurde: für 7 Tage, 30 Tage oder insgesamt. Tippe auf einen Balken, um den Tag zu sehen. Der Papierkorb löscht sie auf allen Geräten.</span><span lang="en">How long you listened, to which stations, and how much was skipped: for 7 days, 30 days or in total. Tap a bar to see that day. The trash deletes it on all devices.</span></td></tr>
+</tbody></table></div>
+<p lang="de"><b>Verlauf leeren</b> findest du auf dem Mac mit einem Rechtsklick in die Liste, auf dem iPad, wenn du einen Song gedrückt hältst. Der laufende Song und die Statistik bleiben.</p><p lang="en"><b>Clear History</b> is in the right-click menu of the list on the Mac, and on the iPad when you touch and hold a song. The song playing and the statistics stay.</p>
+<div class="figs phones">
+  <figure><img src="manual/de/iphone-song-menu.png" width="552" height="1200" loading="lazy" alt="Song gedrückt halten" data-en-alt="Touch and hold a song"><figcaption><span lang="de">Song gedrückt halten</span><span lang="en">Touch and hold a song</span></figcaption></figure>
+  <figure><img src="manual/de/iphone-history-menu.png" width="552" height="1200" loading="lazy" alt="Drei Punkte im Verlauf" data-en-alt="Three dots in the history"><figcaption><span lang="de">Drei Punkte im Verlauf</span><span lang="en">Three dots in the history</span></figcaption></figure>
+  <figure><img src="manual/de/iphone-statistics.png" width="552" height="1200" loading="lazy" alt="Statistik" data-en-alt="Statistics"><figcaption><span lang="de">Statistik</span><span lang="en">Statistics</span></figcaption></figure>
+</div>
+<div class="figs wide">
+  <figure><img src="de/screenshot-history.png" width="1840" height="1040" loading="lazy" alt="Mac: der Verlauf" data-en-alt="Mac: the history"><figcaption><span lang="de">Mac: der Verlauf</span><span lang="en">Mac: the history</span></figcaption></figure>
+</div>
+</section>
+
+<section id="several">
+<h2><span lang="de">Mehrere Sender puffern</span><span lang="en">Several stations</span></h2>
+<p lang="de">Normalerweise puffert nur der gewählte Sender. Mit <b>Mehrere Sender puffern</b> (Einstellungen → Wiedergabe) laufen bis zu vier weiter: der gewählte und die, von denen du zuletzt gewechselt bist. Kehrst du zurück, geht es dort weiter, wo du warst, mit vollem Vorlauf.</p><p lang="en">Normally only the selected station buffers. With <b>Buffer Multiple Stations</b> (Settings → Playback), up to four go on: the selected one and those you left last. When you return, it continues where you were, with its full head start.</p>
+<ul>
+  <li><span lang="de">Die Sender teilen sich den Puffer: bei zwei Stunden je 60 Minuten für zwei, 40 für drei und 30 für vier.</span><span lang="en">The stations share the buffer: with two hours, 60 minutes each for two, 40 for three and 30 for four.</span></li>
+  <li><span lang="de">Jeder puffernde Sender braucht Daten, bei 192 kbit/s etwa 86 MB in der Stunde. Unterwegs lohnt sich ein Blick darauf.</span><span lang="en">Every buffering station uses data, about 86 MB an hour at 192 kbit/s. Keep an eye on that on the go.</span></li>
+  <li><span lang="de">Beim Wechseln fragt die App dann nicht mehr nach.</span><span lang="en">The app then no longer asks before switching.</span></li>
+</ul>
+</section>
+
+<section id="iphone">
+<h2><span lang="de">iPhone und iPad</span><span lang="en">iPhone and iPad</span></h2>
+<h3 id="background"><span lang="de">Im Hintergrund</span><span lang="en">In the background</span></h3>
+<ul>
+  <li><span lang="de"><b>Beim Hören</b> spielt und puffert die App weiter, auch bei gesperrtem Bildschirm.</span><span lang="en"><b>While you listen,</b> the app keeps playing and buffering, even with the screen locked.</span></li>
+  <li><span lang="de"><b>Pausiert</b> hört sie im Hintergrund nach etwa 30 Sekunden auf zu puffern. Das gibt iOS so vor. Öffne die App, um Vorlauf zu sammeln.</span><span lang="en"><b>While paused,</b> it stops buffering in the background after about 30 seconds. iOS requires this. Keep the app open to build a head start.</span></li>
+  <li><span lang="de"><b>Verlässt du die App noch beim Puffern,</b> spielt sie schon nach 30 Sekunden los, damit sie weiterpuffern darf.</span><span lang="en"><b>If you leave while it is still buffering,</b> it starts playing after 30 seconds, so that it may go on buffering.</span></li>
+</ul>
+<h3 id="widgets"><span lang="de">Widgets, Kontrollzentrum und Sperrbildschirm</span><span lang="en">Widgets, Control Center and Lock Screen</span></h3>
+<ul>
+  <li><span lang="de"><b>Widget Radio:</b> Cover, Song und Play. In mittlerer Größe auch Daumen hoch, Weiter und deine Sender. Es gibt es auch für den Sperrbildschirm.</span><span lang="en"><b>Radio widget:</b> cover, song and play. The medium size adds thumbs up, next and your stations. There is one for the Lock Screen too.</span></li>
+  <li><span lang="de"><b>Widget Sender:</b> spielt einen Sender mit einem Tipp, Favoriten zuerst.</span><span lang="en"><b>Stations widget:</b> plays a station with one tap, favorites first.</span></li>
+  <li><span lang="de"><b>So fügst du sie hinzu:</b> Halte eine freie Stelle des Home-Bildschirms gedrückt, tippe auf <b>Bearbeiten → Widget hinzufügen</b> und suche nach „Smart Radio“.</span><span lang="en"><b>How to add them:</b> touch and hold an empty spot on the Home Screen, tap <b>Edit → Add Widget</b> and search for “Smart Radio”.</span></li>
+  <li><span lang="de"><b>Kontrollzentrum</b> (ab iOS 18): die Knöpfe <b>Radio abspielen</b> und <b>Gefällt mir</b>.</span><span lang="en"><b>Control Center</b> (iOS 18 and later): the buttons <b>Play Radio</b> and <b>Like</b>.</span></li>
+  <li><span lang="de"><b>Sperrbildschirm, AirPods und Auto:</b> Play, Pause, vorheriger und nächster Titel funktionieren wie gewohnt.</span><span lang="en"><b>Lock Screen, AirPods and car:</b> play, pause, previous and next track work as usual.</span></li>
+</ul>
+<div class="figs phones">
+  <figure><img src="de/screenshot-iphone-widgets.png" width="552" height="1200" loading="lazy" alt="Widgets auf dem Home-Bildschirm" data-en-alt="Widgets on the Home Screen"><figcaption><span lang="de">Widgets auf dem Home-Bildschirm</span><span lang="en">Widgets on the Home Screen</span></figcaption></figure>
+</div>
+<h3 id="siri"><span lang="de">Siri und Kurzbefehle</span><span lang="en">Siri and Shortcuts</span></h3>
+<p lang="de">Sag zum Beispiel:</p><p lang="en">Say, for example:</p>
+<ul>
+  <li><span lang="de">„Spiele <i>Sendername</i> in Smart Radio“</span><span lang="en">“Play <i>station name</i> in Smart Radio”</span></li>
+  <li><span lang="de">„Was läuft in Smart Radio?“</span><span lang="en">“What is playing in Smart Radio?”</span></li>
+  <li><span lang="de">„Dieser Song gefällt mir in Smart Radio“</span><span lang="en">“I like this song in Smart Radio”</span></li>
+  <li><span lang="de">„Sleep-Timer in Smart Radio“</span><span lang="en">“Sleep timer in Smart Radio”</span></li>
+</ul>
+<p lang="de">Dieselben Aktionen gibt es in der App <b>Kurzbefehle</b>, etwa um morgens oder im Auto automatisch einen Sender zu starten.</p><p lang="en">The same actions are in the <b>Shortcuts</b> app, for example to start a station every morning or in the car.</p>
+<h3 id="ipad"><span lang="de">Nur auf dem iPad</span><span lang="en">Only on the iPad</span></h3>
+<ul>
+  <li><span lang="de">Ein Tipp auf das <b>Cover</b> in der Player-Leiste öffnet den großen Player.</span><span lang="en">Tap the <b>cover</b> in the player bar to open the full player.</span></li>
+  <li><span lang="de"><b>Mit Tastatur</b> gelten die <a href="#keys">Kürzel vom Mac</a> für die Wiedergabe, mit Maus oder Trackpad erscheinen Stift und Papierkorb.</span><span lang="en"><b>With a keyboard,</b> the Mac’s <a href="#keys">playback shortcuts</a> work; with a mouse or trackpad, pencil and trash appear.</span></li>
+  <li><span lang="de">In einem sehr schmalen Fenster wechselt die App zur Oberfläche des iPhones.</span><span lang="en">In a very narrow window, the app switches to the iPhone layout.</span></li>
+</ul>
+<div class="figs wide">
+  <figure><img src="de/screenshot-ipad-home.png" width="1600" height="1103" loading="lazy" alt="iPad: Sender, Ordner und die Player-Leiste" data-en-alt="iPad: stations, folders and the player bar"><figcaption><span lang="de">iPad: Sender, Ordner und die Player-Leiste</span><span lang="en">iPad: stations, folders and the player bar</span></figcaption></figure>
+</div>
+</section>
+
+<section id="mac">
+<h2>Mac</h2>
+<h3 id="mini"><span lang="de">Mini-Player</span><span lang="en">Mini player</span></h3>
+<p lang="de">Ein Klick auf das Cover in der Player-Leiste oder ⌥⌘M wechselt zum kleinen quadratischen Fenster. <b>Zeig mit der Maus darauf,</b> dann erscheinen Sender, Tasten, Lautstärke und Megafon.</p><p lang="en">Click the cover in the player bar or press ⌥⌘M to switch to the small square window. <b>Point at it</b> to see the station, buttons, volume and megaphone.</p>
+<div class="tw"><table><thead><tr><th>Symbol</th><th><span lang="de">Nur im Mini-Player</span><span lang="en">Only in the mini player</span></th></tr></thead><tbody>
+<tr><td class="ic"><svg class="i " aria-hidden="true"><use href="#pin"/></svg></td><td><b><span lang="de">Nadel</span><span lang="en">Pin</span></b><br><span lang="de">Hält das Fenster über allen anderen.</span><span lang="en">Keeps the window above all others.</span></td></tr>
+<tr><td class="ic"><svg class="i " aria-hidden="true"><use href="#expand"/></svg></td><td><b><span lang="de">Pfeile</span><span lang="en">Arrows</span></b><br><span lang="de">Zurück zum großen Fenster.</span><span lang="en">Back to the main window.</span></td></tr>
+</tbody></table></div>
+<div class="figs mini">
+  <figure><img src="de/screenshot-mini-player.png" width="640" height="640" loading="lazy" alt="Mini-Player" data-en-alt="Mini player"><figcaption><span lang="de">Mini-Player</span><span lang="en">Mini player</span></figcaption></figure>
+  <figure><img src="de/screenshot-mini-player-controls.png" width="640" height="640" loading="lazy" alt="Mit der Maus darauf" data-en-alt="With the pointer on it"><figcaption><span lang="de">Mit der Maus darauf</span><span lang="en">With the pointer on it</span></figcaption></figure>
+</div>
+<h3 id="menubar"><span lang="de">Fenster und Menüleiste</span><span lang="en">Window and menu bar</span></h3>
+<ul>
+  <li><span lang="de"><b>Schließen beendet nicht.</b> Das Fenster verschwindet nur, das Radio läuft weiter. Beenden mit ⌘Q.</span><span lang="en"><b>Closing doesn’t quit.</b> The window only disappears, the radio goes on. Quit with ⌘Q.</span></li>
+  <li><span lang="de"><b>Das Radio-Symbol</b> <svg class="i " aria-hidden="true"><use href="#radio"/></svg> in der Menüleiste oben enthält die wichtigsten Befehle, alle Sender und den Weg zurück zum Fenster.</span><span lang="en"><b>The radio symbol</b> <svg class="i " aria-hidden="true"><use href="#radio"/></svg> in the menu bar has the main commands, all stations and the way back to the window.</span></li>
+  <li><span lang="de"><b>Zieh das Fenster klein:</b> Schmal zeigt es nur noch Symbole, ganz flach nur den laufenden Sender.</span><span lang="en"><b>Make the window small:</b> narrow, it shows only symbols; very low, only the station playing.</span></li>
+  <li><span lang="de"><b>Updates:</b> Die App sucht beim Start danach. Von Hand geht es über <b>Smart Radio Player → Nach Updates suchen …</b></span><span lang="en"><b>Updates:</b> the app looks for them on launch. To check by hand, choose <b>Smart Radio Player → Check for Updates…</b></span></li>
+</ul>
+<div class="figs wide">
+  <figure><img src="de/screenshot-compact.png" width="1080" height="468" loading="lazy" alt="Das Fenster in kleinster Größe" data-en-alt="The window at its smallest"><figcaption><span lang="de">Das Fenster in kleinster Größe</span><span lang="en">The window at its smallest</span></figcaption></figure>
+</div>
+<h3 id="keys"><span lang="de">Tastenkürzel</span><span lang="en">Keyboard shortcuts</span></h3>
+<div class="tw"><table class="keys"><tbody>
+<tr><td class="kc"><kbd><span lang="de">Leertaste</span><span lang="en">Space</span></kbd> <kbd>⌘P</kbd></td><td><span lang="de">Abspielen und Pause</span><span lang="en">Play and pause</span></td></tr>
+<tr><td class="kc"><kbd>⌘←</kbd> <kbd>⌘→</kbd></td><td><span lang="de">30 Sekunden zurück und vor</span><span lang="en">30 seconds back and forward</span></td></tr>
+<tr><td class="kc"><kbd>⌥⌘←</kbd> <kbd>⌥⌘→</kbd></td><td><span lang="de">Vorheriger und nächster Titel</span><span lang="en">Previous and next track</span></td></tr>
+<tr><td class="kc"><kbd>⌘L</kbd></td><td><span lang="de">Zu Live springen</span><span lang="en">Jump to live</span></td></tr>
+<tr><td class="kc"><kbd>⌘.</kbd></td><td><span lang="de">Puffern anhalten und fortsetzen</span><span lang="en">Stop and resume buffering</span></td></tr>
+<tr><td class="kc"><kbd>⌘D</kbd></td><td><span lang="de">Sender als Favorit</span><span lang="en">Station as favorite</span></td></tr>
+<tr><td class="kc"><kbd>⌥⌘L</kbd></td><td><span lang="de">Gefällt mir</span><span lang="en">Like the song</span></td></tr>
+<tr><td class="kc"><kbd>⌘I</kbd></td><td><span lang="de">Mit Shazam erkennen</span><span lang="en">Recognize with Shazam</span></td></tr>
+<tr><td class="kc"><kbd>⌥⌘M</kbd></td><td><span lang="de">Mini-Player</span><span lang="en">Mini player</span></td></tr>
+<tr><td class="kc"><kbd>⌘0</kbd></td><td><span lang="de">Großes Fenster</span><span lang="en">Main window</span></td></tr>
+<tr><td class="kc"><kbd>⌘,</kbd></td><td><span lang="de">Einstellungen</span><span lang="en">Settings</span></td></tr>
+<tr><td class="kc"><kbd>⌘Q</kbd></td><td><span lang="de">Beenden</span><span lang="en">Quit</span></td></tr>
+</tbody></table></div>
+</section>
+
+<section id="settings">
+<h2><span lang="de">Einstellungen</span><span lang="en">Settings</span></h2>
+<p lang="de">iPhone: Zahnrad <svg class="i " aria-hidden="true"><use href="#gear"/></svg> im Bereich Sender. iPad: <svg class="i " aria-hidden="true"><use href="#sliders"/></svg> in der Player-Leiste, dann <b>Einstellungen&nbsp;…</b> Mac: ebenso oder <kbd>⌘,</kbd></p><p lang="en">iPhone: the gear <svg class="i " aria-hidden="true"><use href="#gear"/></svg> in the Stations tab. iPad: <svg class="i " aria-hidden="true"><use href="#sliders"/></svg> in the player bar, then <b>Settings…</b> Mac: the same, or <kbd>⌘,</kbd></p>
+<h3 id="set-playback"><span lang="de">Wiedergabe</span><span lang="en">Playback</span></h3>
+<div class="tw"><table class="set"><tbody>
+<tr><td><b><span lang="de">Letzten Sender beim Start abspielen</span><span lang="en">Play last station on launch</span></b></td><td><span lang="de">Startet mit dem Sender von zuletzt.</span><span lang="en">Starts with the station you heard last.</span></td></tr>
+<tr><td><b><span lang="de">Puffern beim Start</span><span lang="en">Buffer on Launch</span></b></td><td><span lang="de">2 bis 30 Minuten. So lange puffert die App, bevor ein Sender losspielt, auch nach einem Wechsel. Auf diesen Vorlauf füllt sie bei einer Unterbrechung wieder auf. <b>Der wichtigste Regler: mehr Zeit, mehr übersprungene Sprache.</b></span><span lang="en">2 to 30 minutes. This is how long the app buffers before a station starts, also after switching. It is also the head start it refills to at a break. <b>The most important setting: more time, more talk skipped.</b></span></td></tr>
+<tr><td><b><span lang="de">Mehrere Sender puffern</span><span lang="en">Buffer Multiple Stations</span></b></td><td><span lang="de">Siehe <a href="#several">Mehrere Sender puffern</a>. <b>Anzahl der Sender</b> geht von 2 bis 4.</span><span lang="en">See <a href="#several">Several stations</a>. <b>Number of Stations</b> goes from 2 to 4.</span></td></tr>
+<tr><td><b><span lang="de">Maximaler Puffer</span><span lang="en">Maximum Buffer</span></b></td><td><span lang="de">1, 1,5 oder 2 Stunden. So weit kannst du zurück. Zwei Stunden brauchen etwa 200 bis 450 MB Arbeitsspeicher.</span><span lang="en">1, 1.5 or 2 hours. This is how far you can go back. Two hours take about 200 to 450 MB of memory.</span></td></tr>
+<tr><td><b><span lang="de">Format und Bitrate anzeigen</span><span lang="en">Show Format and Bitrate</span></b></td><td><span lang="de">Zeigt unter dem Sendernamen zum Beispiel „MP3 · 192 kbit/s“. Auf dem Mac unter <b>Allgemein</b>.</span><span lang="en">Shows, for example, “MP3 · 192 kbit/s” below the station name. On the Mac under <b>General</b>.</span></td></tr>
+<tr><td><b><span lang="de">Audioausgabe (Mac)</span><span lang="en">Audio Output (Mac)</span></b></td><td><span lang="de"><b>AirPlay-fähig</b> ist normal. <b>Direkt</b> reagiert schneller auf Sprünge, kann aber kein AirPlay.</span><span lang="en"><b>AirPlay-capable</b> is the default. <b>Direct</b> reacts faster to jumps but has no AirPlay.</span></td></tr>
+</tbody></table></div>
+<h3 id="set-skip"><span lang="de">Überspringen</span><span lang="en">Skip</span></h3>
+<div class="tw"><table class="set"><tbody>
+<tr><td><b><span lang="de">Sprache</span><span lang="en">Speech</span></b></td><td><span lang="de">Dasselbe wie das <a href="#speech">Megafon</a>.</span><span lang="en">The same as the <a href="#speech">megaphone</a>.</span></td></tr>
+<tr><td><b><span lang="de">Sicherheitsabstand am Songanfang und am Songende</span><span lang="en">Safety Margin at Song Start and at Song End</span></b></td><td><span lang="de">Schneidet rund um Sprache etwas mehr weg, normal 1 Sekunde, höchstens 10. Dafür kann ein Stück vom Song fehlen.</span><span lang="en">Cuts a little more around talk, normally 1 second, at most 10. In return, a bit of the song may be missing.</span></td></tr>
+<tr><td><b><span lang="de">Unbeliebte Songs überspringen</span><span lang="en">Skip disliked songs</span></b></td><td><span lang="de">Schaltet den Daumen runter ein. Die Liste darunter holt Songs zurück.</span><span lang="en">Turns on the thumb down. The list below brings songs back.</span></td></tr>
+</tbody></table></div>
+<h3 id="set-music"><span lang="de">Musik</span><span lang="en">Music</span></h3>
+<div class="tw"><table class="set"><tbody>
+<tr><td><b><span lang="de">Shazam-Erkennung</span><span lang="en">Shazam Recognition</span></b></td><td><span lang="de">Ohne sie gibt es keine Cover, Laufzeiten und Daumen.</span><span lang="en">Without it there are no covers, song times or thumbs.</span></td></tr>
+<tr><td><b><span lang="de">Songs öffnen in</span><span lang="en">Open Songs in</span></b></td><td><span lang="de">Apple Music, Spotify oder Shazam. Die Playlist gibt es nur mit Apple Music.</span><span lang="en">Apple Music, Spotify or Shazam. The playlist is only available with Apple Music.</span></td></tr>
+<tr><td><b><span lang="de">Mitteilen, wenn einer kommt</span><span lang="en">Notify When One Is Coming Up</span></b></td><td><span lang="de">Siehe <a href="#notify">Lieblingssongs</a>.</span><span lang="en">See <a href="#notify">favorite songs</a>.</span></td></tr>
+<tr><td><b><span lang="de">Gleichmäßige Lautstärke</span><span lang="en">Even volume</span></b></td><td><span lang="de">Spielt alle Songs gleich laut. Leise und laute Stellen im Song bleiben.</span><span lang="en">Plays all songs equally loud. Quiet and loud passages within a song stay.</span></td></tr>
+</tbody></table></div>
+<h3 id="set-data"><span lang="de">Daten</span><span lang="en">Data</span></h3>
+<div class="tw"><table class="set"><tbody>
+<tr><td><b><span lang="de">Verlauf beim Start leeren</span><span lang="en">Clear History on Launch</span></b></td><td><span lang="de">Beginnt jedes Mal mit einem leeren Verlauf.</span><span lang="en">Begins with an empty history every time.</span></td></tr>
+<tr><td><b><span lang="de">Verlauf löschen</span><span lang="en">Clear History</span></b></td><td><span lang="de">Leert ihn sofort, nach einer Rückfrage.</span><span lang="en">Clears it right away, after asking.</span></td></tr>
+<tr><td><b><span lang="de">Senderliste: Exportieren und Importieren</span><span lang="en">Station List: Export and Import</span></b></td><td><span lang="de">Sichert deine Sender mit Ordnern in eine Datei oder liest eine ein. Beim Import kommen nur Sender dazu, die du noch nicht hast. So gibst du deine Liste auch ohne iCloud weiter.</span><span lang="en">Saves your stations and folders to a file, or reads one. Importing only adds stations you don’t have yet. This also lets you pass on your list without iCloud.</span></td></tr>
+<tr><td><b><span lang="de">Protokolle (Mac)</span><span lang="en">Logs (Mac)</span></b></td><td><span lang="de">Öffnet den Ordner mit den Ereignissen, hilfreich bei Fehlermeldungen.</span><span lang="en">Opens the folder with the event logs, useful when reporting a problem.</span></td></tr>
+</tbody></table></div>
+<h3 id="set-general"><span lang="de">Allgemein (nur Mac)</span><span lang="en">General (Mac only)</span></h3>
+<div class="tw"><table class="set"><tbody>
+<tr><td><b><span lang="de">Farbmodus und Sprache</span><span lang="en">Color Mode and Language</span></b></td><td><span lang="de">Hell, dunkel oder automatisch; Deutsch, Englisch oder wie der Mac.</span><span lang="en">Light, dark or automatic; English, German or the same as the Mac.</span></td></tr>
+<tr><td><b><span lang="de">App-Symbol im Dock ausblenden</span><span lang="en">Hide Dock Icon</span></b></td><td><span lang="de">Die App ist dann nur über die Menüleiste erreichbar.</span><span lang="en">The app is then only reachable from the menu bar.</span></td></tr>
+<tr><td><b><span lang="de">Automatisch nach Updates suchen</span><span lang="en">Check for Updates Automatically</span></b></td><td><span lang="de">Sucht bei jedem Start nach einer neuen Version.</span><span lang="en">Looks for a new version on every launch.</span></td></tr>
+</tbody></table></div>
+<div class="figs phones">
+  <figure><img src="manual/de/iphone-settings-playback.png" width="552" height="1200" loading="lazy" alt="iPhone: Wiedergabe" data-en-alt="iPhone: Playback"><figcaption><span lang="de">iPhone: Wiedergabe</span><span lang="en">iPhone: Playback</span></figcaption></figure>
+  <figure><img src="manual/de/iphone-settings-skip.png" width="552" height="1200" loading="lazy" alt="iPhone: Überspringen" data-en-alt="iPhone: Skip"><figcaption><span lang="de">iPhone: Überspringen</span><span lang="en">iPhone: Skip</span></figcaption></figure>
+  <figure><img src="manual/de/iphone-settings-music.png" width="552" height="1200" loading="lazy" alt="iPhone: Musik" data-en-alt="iPhone: Music"><figcaption><span lang="de">iPhone: Musik</span><span lang="en">iPhone: Music</span></figcaption></figure>
+  <figure><img src="manual/de/iphone-settings-data.png" width="552" height="1200" loading="lazy" alt="iPhone: Daten" data-en-alt="iPhone: Data"><figcaption><span lang="de">iPhone: Daten</span><span lang="en">iPhone: Data</span></figcaption></figure>
+</div>
+<div class="figs two even">
+  <figure><img src="manual/de/mac-settings-general.png" width="1080" height="1240" loading="lazy" alt="Mac: Allgemein" data-en-alt="Mac: General"><figcaption><span lang="de">Mac: Allgemein</span><span lang="en">Mac: General</span></figcaption></figure>
+  <figure><img src="manual/de/mac-settings-playback.png" width="1080" height="1240" loading="lazy" alt="Mac: Wiedergabe" data-en-alt="Mac: Playback"><figcaption><span lang="de">Mac: Wiedergabe</span><span lang="en">Mac: Playback</span></figcaption></figure>
+</div>
+</section>
+
+<section id="icloud">
+<h2><span lang="de">iCloud-Abgleich</span><span lang="en">iCloud sync</span></h2>
+<p lang="de">Sind deine Geräte mit demselben iCloud-Account angemeldet, geht der Abgleich von selbst. Es gibt keinen Schalter dafür. Ohne iCloud funktioniert die App genauso, nur ohne Abgleich.</p><p lang="en">If your devices are signed in to the same iCloud account, syncing works by itself. There is no switch for it. Without iCloud the app works just the same, only without syncing.</p>
+<ul>
+  <li><span lang="de"><b>Wird abgeglichen:</b> Sender, Ordner, Favoriten, Lieblingssongs und Statistik.</span><span lang="en"><b>Synced:</b> stations, folders, favorites, favorite songs and statistics.</span></li>
+  <li><span lang="de"><b>Bleibt auf jedem Gerät:</b> Verlauf, Einstellungen, unbeliebte Songs, Puffer und wann du einen Sender zuletzt gehört hast.</span><span lang="en"><b>Stays on each device:</b> history, settings, disliked songs, the buffer, and when you last played a station.</span></li>
+</ul>
+</section>
+
+<section id="help">
+<h2><span lang="de">Wenn etwas nicht klappt</span><span lang="en">Troubleshooting</span></h2>
+<details><summary><span lang="de">Der Sender spielt nicht gleich los.</span><span lang="en">The station doesn’t start right away.</span></summary><p><span lang="de">Die App puffert zuerst, normalerweise zwei Minuten. Nach 30 Sekunden kannst du auf Play tippen.</span><span lang="en">The app buffers first, normally for two minutes. After 30 seconds you can tap play.</span></p></details>
+<details><summary><span lang="de">Sprache wird nicht übersprungen.</span><span lang="en">Talk isn’t skipped.</span></summary><p><span lang="de">Sieh nach, ob das Megafon auf <b>Überspringen</b> steht und du genug Vorlauf hast: Neben <b>LIVE</b> geht nichts zu überspringen. Eine Pause oder ein höherer Wert bei <b>Puffern beim Start</b> hilft.</span><span lang="en">Check that the megaphone is set to <b>Skip</b> and that you have enough head start: right at <b>LIVE</b>, nothing can be skipped. A pause or a higher <b>Buffer on Launch</b> helps.</span></p></details>
+<details><summary><span lang="de">Ich kann nicht vorspulen oder „Nächster Titel“ ist grau.</span><span lang="en">I can’t go forward, or Next Track is grey.</span></summary><p><span lang="de">Du bist zu nah an Live. Was der Sender noch nicht gesendet hat, kann die App nicht spielen.</span><span lang="en">You are too close to live. The app can’t play what the station hasn’t sent yet.</span></p></details>
+<details><summary><span lang="de">Es fehlen Cover, Laufzeit oder Daumen.</span><span lang="en">Cover, song time or thumbs are missing.</span></summary><p><span lang="de">Dann hat Shazam den Song nicht erkannt, oder die Erkennung ist aus. Ein Tipp auf das Shazam-Symbol versucht es noch einmal.</span><span lang="en">Shazam hasn’t recognized the song, or recognition is off. Tap the Shazam symbol to try again.</span></p></details>
+<details><summary><span lang="de">In der Liste fehlen Sender.</span><span lang="en">Stations are missing from the list.</span></summary><p><span lang="de">Vielleicht ist der Filter <svg class="i " aria-hidden="true"><use href="#filter"/></svg> an und zeigt nur Favoriten. Vielleicht liegt der Sender auch in einem Ordner.</span><span lang="en">The filter <svg class="i " aria-hidden="true"><use href="#filter"/></svg> may be on and show favorites only. Or the station is in a folder.</span></p></details>
+<details><summary><span lang="de">Es kommen keine Mitteilungen zu Lieblingssongs.</span><span lang="en">There are no notifications for favorite songs.</span></summary><p><span lang="de">Der Schalter ist auf jedem Gerät zunächst aus. Geht er von selbst wieder aus, erlaube Mitteilungen für die App in den Systemeinstellungen. Sie kommen nur, während die App spielt, und nur für den gewählten Sender.</span><span lang="en">The switch is off at first on every device. If it turns itself off again, allow notifications for the app in the system settings. They only come while the app is playing, and only for the selected station.</span></p></details>
+<details><summary><span lang="de">Nach einer Pause im Hintergrund fehlt ein Stück.</span><span lang="en">After a pause in the background, a piece is missing.</span></summary><p><span lang="de">Auf iPhone und iPad hört die App pausiert im Hintergrund nach etwa 30 Sekunden auf zu puffern. Beim Hören puffert sie weiter.</span><span lang="en">On iPhone and iPad, the app stops buffering about 30 seconds after you pause it in the background. While you listen, it goes on buffering.</span></p></details>
+<details><summary><span lang="de">Die App verbraucht zu viele Daten.</span><span lang="en">The app uses too much data.</span></summary><p><span lang="de">Halte das Puffern mit <svg class="i " aria-hidden="true"><use href="#rec"/></svg> an, wenn du nicht hörst, und schalte <b>Mehrere Sender puffern</b> aus.</span><span lang="en">Stop buffering with <svg class="i " aria-hidden="true"><use href="#rec"/></svg> when you aren’t listening, and turn off <b>Buffer Multiple Stations</b>.</span></p></details>
+<p lang="de">Noch eine Frage? Schreib an <a href="mailto:oliver@rummeyer.com">oliver@rummeyer.com</a>.</p><p lang="en">Another question? Write to <a href="mailto:oliver@rummeyer.com">oliver@rummeyer.com</a>.</p>
+</section>
+</div></div></div></main>
+<dialog><img alt=""></dialog>
+<footer><div class="wrap"><span>© 2026 Rummeyer Consulting GmbH · <a href="index.html">Smart Radio Player</a> · <a href="privacy.html"><span lang="de">Datenschutz</span><span lang="en">Privacy</span></a></span><br><span><span lang="de">Shazam, Apple Music, AirPlay, Spotify, Apple und macOS sind Marken ihrer Inhaber; kein Bezug zu ihnen.</span><span lang="en">Shazam, Apple Music, AirPlay, Spotify, Apple and macOS are trademarks of their owners; no affiliation.</span></span></div></footer>
+<script>
+  const root = document.documentElement;
+  const shots = [...document.querySelectorAll('img[data-en-alt]')].map((img) => [img, img.alt, img.getAttribute('src')]);
+  // manual/de/… und manual/en/…; die Bilder der Startseite liegen in de/ und auf Englisch direkt daneben.
+  const english = (src) => src.startsWith('manual/') ? src.replace('/de/', '/en/') : src.replace('de/', '');
+  function setLang(lang) {
+    root.dataset.lang = lang; root.lang = lang;
+    document.querySelectorAll('.langs button').forEach((b) => b.setAttribute('aria-pressed', String(b.dataset.set === lang)));
+    for (const [img, alt, src] of shots) {
+      img.alt = lang === 'en' ? img.dataset.enAlt : alt;
+      const wanted = lang === 'en' ? english(src) : src;
+      if (img.getAttribute('src') !== wanted) img.src = wanted;
+    }
+    document.title = (lang === 'en' ? 'Manual' : 'Anleitung') + ' – Smart Radio Player';
+  }
+  let saved = null;
+  try { saved = localStorage.getItem('srp-site-lang'); } catch (e) { /* private mode */ }
+  setLang(saved || ((navigator.language || 'de').toLowerCase().startsWith('de') ? 'de' : 'en'));
+  document.querySelectorAll('.langs button').forEach((b) => b.addEventListener('click', () => {
+    setLang(b.dataset.set);
+    try { localStorage.setItem('srp-site-lang', b.dataset.set); } catch (e) { /* private mode */ }
+  }));
+  // Ein Bild antippen zeigt es groß.
+  const zoom = document.querySelector('dialog');
+  document.querySelectorAll('figure img').forEach((img) => img.addEventListener('click', () => {
+    zoom.firstElementChild.src = img.src; zoom.firstElementChild.alt = img.alt; zoom.showModal();
+  }));
+  zoom.addEventListener('click', () => zoom.close());
+  // Im Inhaltsverzeichnis markieren, was gerade zu lesen ist.
+  const links = new Map([...document.querySelectorAll('.toc a')].map((a) => [a.hash.slice(1), a]));
+  const watcher = new IntersectionObserver((entries) => {
+    for (const e of entries) if (e.isIntersecting) {
+      links.forEach((a) => a.classList.remove('on'));
+      links.get(e.target.id)?.classList.add('on');
+    }
+  }, { rootMargin: '-20% 0px -75% 0px' });
+  document.querySelectorAll('section').forEach((el) => watcher.observe(el));
+</script>
+</body>
+</html>
