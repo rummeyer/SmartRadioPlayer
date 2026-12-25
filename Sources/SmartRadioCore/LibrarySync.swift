@@ -33,24 +33,24 @@ public final class LibrarySync {
     private static let cloudKey = "library"
     private static let modifiedKey = "libraryModified"
 
-    private let store = NSUbiquitousKeyValueStore.default
+    private let store: CloudStore
     private let defaults: UserDefaults
+    private let directory: URL
     private let onRemoteChange: (SyncedLibrary) -> Void
-    private var observer: NSObjectProtocol?
+    private var observer: CloudObserver?
 
     /// `onRemoteChange` bekommt eine Bibliothek, die die App übernehmen soll (lokal schon gespeichert).
-    public init(defaults: UserDefaults = .standard, onRemoteChange: @escaping (SyncedLibrary) -> Void) {
-        self.defaults = defaults
-        self.onRemoteChange = onRemoteChange
-        observer = NotificationCenter.default.addObserver(
-            forName: NSUbiquitousKeyValueStore.didChangeExternallyNotification, object: store, queue: .main
-        ) { [weak self] _ in
-            MainActor.assumeIsolated { self?.reconcile() }
-        }
+    public convenience init(onRemoteChange: @escaping (SyncedLibrary) -> Void) {
+        self.init(store: NSUbiquitousKeyValueStore.default, defaults: .standard, directory: StationProfile.supportDirectory,
+                  onRemoteChange: onRemoteChange)
     }
 
-    deinit {
-        if let observer { NotificationCenter.default.removeObserver(observer) }
+    init(store: CloudStore, defaults: UserDefaults, directory: URL, onRemoteChange: @escaping (SyncedLibrary) -> Void) {
+        self.directory = directory
+        self.store = store
+        self.defaults = defaults
+        self.onRemoteChange = onRemoteChange
+        observer = CloudObserver(store) { [weak self] in self?.reconcile() }
     }
 
     /// Beim Start: mit dem zuletzt bekannten Cloud-Stand abgleichen und neue Änderungen anfordern.
@@ -73,7 +73,7 @@ public final class LibrarySync {
     }
 
     private func reconcile() {
-        let local = StationProfile.loadLibrary()
+        let local = StationProfile.loadLibrary(from: directory)
         let decision = Self.decide(local: local, localModified: localModified, cloud: cloudLibrary, now: CloudJSON.now())
         switch decision {
         case .keep:
@@ -91,8 +91,8 @@ public final class LibrarySync {
 
     private func apply(_ remote: SyncedLibrary) {
         var library = remote
-        library.stations = remote.stations.keepingTitleDelays(from: StationProfile.loadLibrary().stations)
-        StationProfile.saveLibrary(stations: library.stations, folders: library.folders)
+        library.stations = remote.stations.keepingTitleDelays(from: StationProfile.loadLibrary(from: directory).stations)
+        StationProfile.saveLibrary(stations: library.stations, folders: library.folders, in: directory)
         defaults.set(library.modified, forKey: Self.modifiedKey)
         onRemoteChange(library)
     }

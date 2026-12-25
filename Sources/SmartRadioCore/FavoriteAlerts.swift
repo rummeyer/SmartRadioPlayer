@@ -39,9 +39,9 @@ public struct FavoriteAlerts: Sendable {
         }
     }
 
-    /// Ein Song, den man gerade selbst in der Liste gewählt hat, braucht keine Mitteilung.
-    public mutating func ignore(_ songs: [Song], session: UUID) {
-        for song in songs where isNew(song, session: session) { remember(song, session: session) }
+    /// Ein Song, den man gerade selbst in der Liste gewählt hat, braucht keine Mitteilung; die übrigen Lieblingssongs schon.
+    public mutating func ignore(_ name: SongName, in favorites: [Song], session: UUID) {
+        for song in favorites where song.name.isSameSong(as: name) && isNew(song, session: session) { remember(song, session: session) }
     }
 
     private func isNew(_ song: Song, session: UUID) -> Bool {

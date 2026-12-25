@@ -50,7 +50,7 @@ struct HistoryView: View {
                                 .contentShape(Rectangle())
                                 .onTapGesture { radio.jump(to: event.time) }
                                 .help("Hierhin springen")
-                                .contextMenu {
+                                .steadyContextMenu([event, radio.isFavorite(event), radio.skipsDisliked, radio.isDisliked(event)]) {
                                     Button("Hierhin springen") { radio.jump(to: event.time) }
                                     if !event.isAd {
                                         SongRatingMenuItems(liked: radio.isFavorite(event), dislikeEnabled: radio.skipsDisliked,
@@ -83,7 +83,7 @@ struct HistoryView: View {
             .scrollContentBackground(.hidden)
             .padding(.horizontal, 10)
             #if os(macOS)      // auf dem iPad höbe langes Drücken die ganze Liste an; dort steht es bei jedem Titel
-            .contextMenu {
+            .steadyContextMenu([songLink, export.running, PlaylistExport.songs(filtered).isEmpty]) {
                 exportMenuItem
                 Button("Verlauf leeren") { radio.clearHistory() }
             }
@@ -151,7 +151,8 @@ struct HistoryView: View {
                             .contentShape(Rectangle())
                             .onTapGesture { if radio.canJump(to: item) { radio.jump(to: item.eventTime) } }
                             .help(radio.canJump(to: item) ? Text("Hierhin springen") : Text("Nicht mehr im Puffer"))
-                            .contextMenu {
+                            .steadyContextMenu([item, radio.canJump(to: item), songLink, radio.isFavorite(item),
+                                                radio.skipsDisliked, radio.isDisliked(item), export.running, PlaylistExport.songs(filtered).isEmpty]) {
                                 Button("Hierhin springen") { radio.jump(to: item.eventTime) }
                                     .disabled(!radio.canJump(to: item))
                                 if let link = item.track.flatMap(songLink.link) {
@@ -296,7 +297,7 @@ private struct HistoryRow: View {
             DurationLabel(seconds: item.duration, running: item.duration == nil && current)
             Group {
                 if let link = item.track.flatMap(songLink.link) {
-                    Link(destination: link.url) { Image(systemName: "arrow.up.right.square") }
+                    Link(destination: link.url) { Image(systemName: "arrow.up.right.square").accessibilityLabel(Text(link.label)) }
                         .buttonStyle(.borderless)     // sonst löst auf dem iPad die ganze Zeile den Link aus
                         .help(link.label)
                 }

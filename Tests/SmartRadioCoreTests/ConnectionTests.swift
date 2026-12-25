@@ -1,0 +1,238 @@
+import XCTest
+@testable import SmartRadioCore
+
+/// Verbindung zum Sender, gegen einen Server auf diesem Gerät.
+final class ConnectionTests: XCTestCase {
+    /// MP3-Frames mit 192 kbit/s, 44,1 kHz, Stereo.
+    private static func mp3(_ frames: Int) -> Data {
+        let header = AudioFrameHeader(0xFF, 0xFB, 0xB0, 0x00)!
+        let frame = Data([0xFF, 0xFB, 0xB0, 0x00]) + Data(repeating: 0x55, count: header.frameLength - 4)
+        return (0 ..< frames).reduce(into: Data()) { data, _ in data += frame }
+    }
+
+    private final class Listener {
+        let names = Collected<String?>(), audio = Collected<Data>(), titles = Collected<String>(), states = Collected<StreamState>()
+        var bytes: Data { audio.values.reduce(Data(), +) }
+
+        init(_ stream: RadioStream) {
+            stream.onConnected = { [names] in names.add($0) }
+            stream.onAudio = { [audio] in audio.add($0) }
+            stream.onTitle = { [titles] in titles.add($0) }
+            stream.onStateChange = { [states] in states.add($0) }
+        }
+    }
+
+    private func text(_ text: String) -> TestServer.Response { .init(body: Data(text.utf8)) }
+
+    // MARK: Durchgehender Stream
+
+    func testICYStreamSeparatesAudioAndTitle() throws {
+        let audio = Self.mp3(4)
+        let meta = Data("StreamTitle='Dunbar - Sea';".utf8)
+        let blocks = (meta.count + 15) / 16
+        let body = audio + Data([UInt8(blocks)]) + meta + Data(count: blocks * 16 - meta.count) + audio
+        let server = try TestServer { _, _ in
+            .init(headers: ["icy-metaint": "\(audio.count)", "icy-name": "Test FM"], body: body, staysOpen: true)
+        }
+        let stream = StationStream(url: server.url("/live"))
+        let heard = Listener(stream)
+        stream.start()
+        stream.start()      // zweimal: Es bleibt bei einer Verbindung
+        waitUntil("alles Audio") { heard.bytes.count == 2 * audio.count }
+        XCTAssertEqual(heard.bytes, audio + audio)
+        XCTAssertEqual(heard.titles.values, ["Dunbar - Sea"])
+        XCTAssertEqual(heard.names.values, ["Test FM"])
+        XCTAssertEqual(heard.states.values, [.connecting, .streaming])
+        XCTAssertEqual(server.count("/live"), 1)
+        stream.stop()
+        waitUntil("angehalten") { heard.states.values.last == .idle }
+    }
+
+    func testReconnectsAfterErrorAndAfterTheStreamEnds() throws {
+        let audio = Self.mp3(4)
+        let server = try TestServer { _, count in
+            count == 1 ? .init(status: 503) : .init(headers: ["icy-metaint": "0"], body: audio, staysOpen: count > 2)
+        }
+        let stream = StationStream(url: server.url("/live"))
+        let heard = Listener(stream)
+        stream.start()
+        waitUntil("dritte Verbindung") { heard.names.values.count == 2 && heard.bytes.count == 2 * audio.count }
+        XCTAssertEqual(heard.states.values, [.connecting, .failed("HTTP 503"), .reconnecting(in: 1), .connecting, .streaming,
+                                             .reconnecting(in: 1), .connecting, .streaming])
+        stream.stop()
+    }
+
+    func testStopEndsTheRetries() throws {
+        let server = try TestServer { _, _ in .init(status: 500) }
+        let stream = StationStream(url: server.url("/live"))
+        let heard = Listener(stream)
+        stream.start()
+        waitUntil("erster Fehler") { heard.states.values.contains(.reconnecting(in: 1)) }
+        stream.stop()
+        waitUntil("angehalten") { heard.states.values.last == .idle }
+        RunLoop.current.run(until: Date().addingTimeInterval(1.3))
+        XCTAssertEqual(server.count("/live"), 1)
+    }
+
+    func testOnlyPlainAddressesAreTriedEncrypted() {
+        XCTAssertEqual(ICYStreamClient.secureVariant(of: URL(string: "http://radio.example/live?a=1")!)?.absoluteString,
+                       "https://radio.example/live?a=1")
+        XCTAssertNil(ICYStreamClient.secureVariant(of: URL(string: "http://radio.example:8000/live")!))
+        XCTAssertNil(ICYStreamClient.secureVariant(of: URL(string: "https://radio.example/live")!))
+    }
+
+    // MARK: Listen
+
+    func testFollowsAPlaylistToTheStream() throws {
+        let audio = Self.mp3(4)
+        let server = try TestServer { path, _ in
+            path == "/list.m3u" ? .init(body: Data("#EXTM3U\n#EXTINF:-1,Test\n/live\n".utf8)) : .init(body: audio, staysOpen: true)
+        }
+        let stream = StationStream(url: server.url("/list.m3u"))
+        let heard = Listener(stream)
+        stream.start()
+        waitUntil("Audio hinter der Liste") { heard.bytes == audio }
+        XCTAssertEqual(server.count("/live"), 1)
+        XCTAssertFalse(heard.states.values.contains(.idle))      // der Wechsel gehört nicht zum Sender
+        stream.stop()
+    }
+
+    func testPlaylistsPointingAtEachOtherEnd() throws {
+        let server = try TestServer { path, _ in .init(body: Data((path == "/a" ? "#EXTM3U\n/b\n" : "#EXTM3U\n/a\n").utf8)) }
+        let stream = StationStream(url: server.url("/a"))
+        let heard = Listener(stream)
+        stream.start()
+        waitUntil("aufgegeben") { heard.states.values.last == .unsupported("Liste ohne Stream") }
+        XCTAssertEqual(server.count("/a") + server.count("/b"), 5)
+        XCTAssertEqual(heard.names.values.count, 0)
+    }
+
+    // MARK: HLS
+
+    func testHLSPlaysTheBestAudioAndOnlyNewSegments() throws {
+        let audio = Self.mp3(2)
+        let server = try TestServer { path, count in
+            switch path {
+            case "/radio":      // erst am Inhalt als HLS zu erkennen
+                return .init(body: Data("""
+                #EXTM3U
+                #EXT-X-STREAM-INF:BANDWIDTH=64000,CODECS="mp4a.40.5"
+                low.m3u8
+                #EXT-X-STREAM-INF:BANDWIDTH=192000,CODECS="mp4a.40.2"
+                high.m3u8
+                #EXT-X-STREAM-INF:BANDWIDTH=900000,CODECS="avc1.4d401f,mp4a.40.2"
+                video.m3u8
+                """.utf8))
+            case "/high.m3u8":
+                // Der erste Abruf klärt nur, ob es noch eine Auswahl ist; danach kommt Abschnitt 5 dazu.
+                let last = count > 2 ? 5 : 4
+                let segments = (0 ... last).map { "#EXTINF:1,\n\($0).mp3\n" }.joined()
+                return .init(body: Data("#EXTM3U\n#EXT-X-TARGETDURATION:1\n#EXT-X-MEDIA-SEQUENCE:0\n\(segments)".utf8))
+            default:
+                return .init(body: StreamFormatTests.id3(artist: "Band", title: path) + audio)
+            }
+        }
+        let stream = StationStream(url: server.url("/radio"))
+        let heard = Listener(stream)
+        stream.start()
+        waitUntil("neuer Abschnitt") { heard.titles.values.count == 4 }
+        // Drei Abschnitte vor dem Live-Ende beginnen, danach nur das Neue.
+        XCTAssertEqual(heard.titles.values, ["/2.mp3", "/3.mp3", "/4.mp3", "/5.mp3"].map { "Band - \($0)" })
+        XCTAssertEqual(heard.bytes.count, 4 * audio.count)
+        XCTAssertEqual(heard.names.values.count, 1)
+        XCTAssertEqual(heard.states.values.last, .streaming)
+        XCTAssertEqual(server.count("/low.m3u8") + server.count("/video.m3u8"), 0)
+        stream.stop()
+        waitUntil("angehalten") { heard.states.values.last == .idle }
+    }
+
+    func testHLSReportsWhatItCannotPlay() throws {
+        let lists = ["/key.m3u8": ("#EXT-X-KEY:METHOD=AES-128,URI=\"k\"\n", "HLS (verschlüsselt)"),
+                     "/mp4.m3u8": ("#EXT-X-MAP:URI=\"init.mp4\"\n", "HLS (fMP4)")]
+        let server = try TestServer { path, _ in .init(body: Data("#EXTM3U\n#EXT-X-TARGETDURATION:1\n\(lists[path]!.0)#EXTINF:1,\na.ts\n".utf8)) }
+        for (path, list) in lists {
+            let stream = StationStream(url: server.url(path))
+            let heard = Listener(stream)
+            stream.start()
+            waitUntil(list.1) { heard.states.values.last == .unsupported(list.1) }
+            stream.stop()
+        }
+    }
+
+    func testHLSTriesAgainAfterAnError() throws {
+        let audio = Self.mp3(2)
+        let server = try TestServer { path, count in
+            if path == "/a.mp3" { return .init(body: audio) }
+            return count == 1 ? .init(status: 404) : .init(body: Data("#EXTM3U\n#EXT-X-TARGETDURATION:1\n#EXTINF:1,\na.mp3\n".utf8))
+        }
+        let client = HLSStreamClient(url: server.url("/live.m3u8"))
+        let heard = Listener(client)
+        client.start()
+        waitUntil("Audio nach dem Fehler") { heard.bytes == audio }
+        XCTAssertEqual(heard.states.values, [.connecting, .reconnecting(in: 1), .connecting, .streaming])
+        client.stop()
+    }
+
+    // MARK: Bis in den Puffer
+
+    func testBuffererFillsTheBufferAndMeasuresTheFormat() throws {
+        let audio = Self.mp3(400)
+        let meta = Data("StreamTitle='Dunbar - Sea';".utf8) + Data(count: 5)
+        let body = Data([UInt8(meta.count / 16)]) + meta
+        let server = try TestServer { _, _ in
+            .init(headers: ["icy-metaint": "\(audio.count)"], body: audio + body, staysOpen: true)
+        }
+        let engine = TimeShiftEngine(profile: StationProfile(id: "t", name: "Test", streamURL: server.url("/live")))
+        let bufferer = StationBufferer(engine: engine)
+        bufferer.start()
+        waitUntil("Titel im Puffer") { !engine.snapshot().titleEvents.isEmpty }
+        let seconds = 400 * 1152 / 44100.0
+        XCTAssertEqual(engine.snapshot().bufferedDuration, seconds, accuracy: 0.1)
+        XCTAssertEqual(engine.snapshot().titleEvents.first?.title, "Dunbar - Sea")
+        XCTAssertEqual(bufferer.streamFormat?.name, "MP3")
+        XCTAssertEqual(bufferer.streamFormat?.sampleRate, 44100)
+        bufferer.stop()
+    }
+
+    func testBuffererGivesUpOnOtherFormats() throws {
+        let server = try TestServer { _, _ in .init(body: Data(repeating: 0x20, count: StationBufferer.unsupportedAfter + 1000), staysOpen: true) }
+        let engine = TimeShiftEngine(profile: StationProfile(id: "t", name: "Test", streamURL: server.url("/video")))
+        let bufferer = StationBufferer(engine: engine)
+        let states = Collected<StreamState>()
+        bufferer.stream.onStateChange = { states.add($0) }
+        bufferer.start()
+        waitUntil("nicht unterstützt") { states.values.last == .unsupported("") }
+        XCTAssertEqual(engine.snapshot().bufferedDuration, 0)
+    }
+
+    // MARK: Lokaler Server für den Player
+
+    func testLoopbackServerKeepsItsLeadAndCountsWhatItServed() throws {
+        let frame = AudioFrame(header: AudioFrameHeader(0xFF, 0xFB, 0xB0, 0x00)!, data: Self.mp3(1))
+        let server = LoopbackStreamServer { _, _ in Array(repeating: frame, count: 20) }
+        server.lead = 1
+        let discarded = Collected<Double>()
+        server.onDiscardedServe = { discarded.add($0) }
+        let port = try server.start()
+        XCTAssertEqual(try server.start(), port)
+        let first = ICYStreamClient(url: URL(string: "http://127.0.0.1:\(port)/stream.mp3")!)
+        let heard = Listener(first)
+        first.start()
+        waitUntil("Audio") { heard.bytes.count >= frame.data.count * 40 }
+        XCTAssertEqual(heard.bytes.prefix(frame.data.count), frame.data)
+        let served = server.served
+        XCTAssertGreaterThanOrEqual(served, 1)
+        XCTAssertLessThan(served, 3)      // nicht so schnell, wie die Leitung hergibt
+        // Ein neuer Client ersetzt den alten und beginnt von vorn.
+        let second = ICYStreamClient(url: URL(string: "http://127.0.0.1:\(port)/again.mp3")!)
+        let again = Listener(second)
+        second.start()
+        waitUntil("zweiter Client") { !again.bytes.isEmpty }
+        XCTAssertGreaterThanOrEqual(discarded.values.first ?? 0, served)
+        first.stop()
+        second.stop()
+        XCTAssertGreaterThan(server.disconnect(), 0)
+        XCTAssertEqual(server.served, 0)
+        server.shutDown()
+    }
+}

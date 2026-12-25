@@ -3,7 +3,7 @@ import Foundation
 /// Ein Sender der Liste. Regeln für die Erkennung gibt es hier bewusst keine: Sie gelten für alle Sender gleich.
 /// Die Senderliste liegt in ~/Library/Application Support/SmartRadioPlayer/stations.json
 /// und kann dort ohne Neubau angepasst oder erweitert werden.
-public struct StationProfile: Codable, Equatable, Identifiable, Sendable {
+public struct StationProfile: Codable, Hashable, Identifiable, Sendable {
     public var id: String
     public var name: String
     public var streamURL: URL
@@ -84,30 +84,25 @@ extension StationProfile {
             .appendingPathComponent("SmartRadioPlayer")
     }
 
-    public static var stationsFileURL: URL {
-        supportDirectory.appendingPathComponent("stations.json")
-    }
-
-    public static var foldersFileURL: URL {
-        supportDirectory.appendingPathComponent("folders.json")
-    }
+    private static func stationsFile(in directory: URL) -> URL { directory.appendingPathComponent("stations.json") }
+    private static func foldersFile(in directory: URL) -> URL { directory.appendingPathComponent("folders.json") }
 
     /// Platzhalter, solange (z. B. in der iPhone-App) noch kein Sender angelegt ist.
     public static let none = StationProfile(id: "", name: "Smart Radio", streamURL: URL(string: "about:blank")!)
 
     /// Lädt Sender und Ordner. Ohne gespeicherte Dateien ist die Bibliothek leer.
-    public static func loadLibrary() -> (stations: [StationProfile], folders: [String]) {
+    public static func loadLibrary(from directory: URL = supportDirectory) -> (stations: [StationProfile], folders: [String]) {
         func load<T: Decodable>(_ url: URL) -> [T] {
             (try? Data(contentsOf: url)).flatMap { try? JSONDecoder().decode([T].self, from: $0) } ?? []
         }
-        return (load(stationsFileURL), load(foldersFileURL))
+        return (load(stationsFile(in: directory)), load(foldersFile(in: directory)))
     }
 
-    public static func saveLibrary(stations: [StationProfile], folders: [String]) {
-        try? FileManager.default.createDirectory(at: supportDirectory, withIntermediateDirectories: true)
+    public static func saveLibrary(stations: [StationProfile], folders: [String], in directory: URL = supportDirectory) {
+        try? FileManager.default.createDirectory(at: directory, withIntermediateDirectories: true)
         let encoder = JSONEncoder()
         encoder.outputFormatting = [.prettyPrinted, .sortedKeys, .withoutEscapingSlashes]
-        try? encoder.encode(stations).write(to: stationsFileURL, options: .atomic)
-        try? encoder.encode(folders).write(to: foldersFileURL, options: .atomic)
+        try? encoder.encode(stations).write(to: stationsFile(in: directory), options: .atomic)
+        try? encoder.encode(folders).write(to: foldersFile(in: directory), options: .atomic)
     }
 }

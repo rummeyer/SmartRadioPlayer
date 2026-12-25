@@ -96,7 +96,7 @@ struct StationsView: View {
                     ToolbarItem(placement: .topBarLeading) { EditButton() }
                 }
                 ToolbarItem(placement: .topBarTrailing) {
-                    Button { showSettings = true } label: { Image(systemName: "gearshape") }
+                    Button { showSettings = true } label: { Image(systemName: "gearshape").accessibilityLabel(Text("Einstellungen")) }
                 }
             }
             .sheet(isPresented: $showSettings) { SettingsView() }
@@ -152,7 +152,7 @@ struct StationsView: View {
         .swipeActions(edge: .trailing) {
             Button("Löschen", role: .destructive) { radio.deleteStation(station.id) }
         }
-        .contextMenu {
+        .steadyContextMenu([station, radio.folders]) {
             Button { radio.toggleFavorite(station.id) } label: {
                 Label(station.isFavorite ? "Aus Favoriten entfernen" : "Als Favorit markieren",
                       systemImage: station.isFavorite ? "star.slash" : "star")
@@ -266,7 +266,7 @@ struct SearchStationsView: View {
             .onSubmit(of: .search) { search() }
             .toolbar {
                 ToolbarItem(placement: .topBarTrailing) {
-                    Button { showManual = true } label: { Image(systemName: "plus") }
+                    Button { showManual = true } label: { Image(systemName: "plus").accessibilityLabel(Text("Manuell hinzufügen")) }
                 }
             }
             .sheet(isPresented: $showManual) { ManualAddView() }

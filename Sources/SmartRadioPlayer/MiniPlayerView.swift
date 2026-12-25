@@ -81,12 +81,7 @@ struct MiniPlayerView: View {
             }
             .lineLimit(1)
             // Der Stern gilt dem Sender, deshalb steht er bei dessen Namen.
-            Button { radio.toggleFavorite() } label: {
-                Image(systemName: radio.isCurrentFavorite ? "star.fill" : "star")
-                    .foregroundStyle(radio.isCurrentFavorite ? Color.yellow : Color.primary)
-                    .contentTransition(.symbolEffect(.replace))
-            }
-            .help(radio.isCurrentFavorite ? Text("Aus Favoriten entfernen") : Text("Als Favorit markieren"))
+            StationStarButton(emptyColor: .primary)
             .buttonStyle(TransportButtonStyle(inset: 4))
             .font(.system(size: 11))
         }
@@ -177,12 +172,8 @@ struct MiniPlayerView: View {
     /// Eigene Zeile über die ganze Breite, wie in Apple Music.
     private var volume: some View {
         HStack(spacing: 6) {
-            Button { radio.toggleMute() } label: {
-                Image(systemName: radio.isMuted || radio.volume == 0 ? "speaker.slash.fill" : "speaker.fill")
-                    .font(.system(size: 11))
-                    .frame(width: 14)
-            }
-            .help(radio.isMuted ? Text("Ton einschalten") : Text("Stummschalten"))
+            MuteButton(symbol: "speaker.fill", width: 14)
+                .font(.system(size: 11))
             Slider(value: $radio.volume, in: 0...1)
                 .controlSize(.mini)
                 .tint(.white)
@@ -227,9 +218,9 @@ struct MiniPlayerView: View {
 
     private var windowButtons: some View {
         HStack(spacing: 12) {
-            Button { onTop.toggle() } label: { Image(systemName: onTop ? "pin.fill" : "pin") }
+            Button { onTop.toggle() } label: { Image(systemName: onTop ? "pin.fill" : "pin").accessibilityLabel(Text("Immer im Vordergrund")) }
                 .help("Immer im Vordergrund")
-            Button { expand() } label: { Image(systemName: "arrow.up.left.and.arrow.down.right") }
+            Button { expand() } label: { Image(systemName: "arrow.up.left.and.arrow.down.right").accessibilityLabel(Text("Großes Fenster")) }
                 .help("Großes Fenster")
         }
         .buttonStyle(TransportButtonStyle(inset: 4))

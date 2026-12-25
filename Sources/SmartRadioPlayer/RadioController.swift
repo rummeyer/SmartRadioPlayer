@@ -8,7 +8,7 @@ import SmartRadioCore
 import SwiftUI
 
 /// Ein tatsächlich gehörter Titel (für den Wiedergabeverlauf).
-struct HistoryItem: Codable, Identifiable, Equatable {
+struct HistoryItem: Codable, Identifiable, Hashable {
     var id = UUID()
     var date: Date
     var stationID: String
@@ -709,7 +709,7 @@ final class RadioController: ObservableObject {
     private func toggleFavorite(_ song: SongName, track: RecognizedTrack?) {
         favoriteSongs.toggle(song, track: track, now: CloudJSON.now())
         if favoriteSongs.contains(song), isBlocked(song) { changeSkipList { $0.forget(song) } }
-        favoriteAlerts.ignore(bufferedFavorites, session: sessionID)
+        favoriteAlerts.ignore(song, in: bufferedFavorites, session: sessionID)
         favoritesChanged()
     }
 
@@ -851,8 +851,7 @@ final class RadioController: ObservableObject {
     private static let attemptOffsets = [3.0, 20, 45, 75, 110, 150]
 
     private func scheduleRecognition() {
-        guard shazamEnabled, !isRecognizing else { return }
-        if let retry = shazamRetryAfter, Date() < retry { return }
+        guard canAskShazam else { return }
         let s = snapshot
         let reference = s.referenceTime
         let events = s.titleEvents
@@ -873,39 +872,31 @@ final class RadioController: ObservableObject {
         let previous = events.last { $0.time < event.time && !$0.recognized }
         let previousTrack = events.last { $0.time < event.time }.flatMap { $0.recognized ? nil : recognized[$0.time] }
         let earliest = max(s.oldestTime, previous?.time ?? 0, event.announced - TitleDelay.maximum)
-        let engine = engine
-        isRecognizing = true
-        Task { [weak self] in
-            guard let self else { return }
-            do {
-                let found = try await shazam.locate(in: engine, from: c.start, to: c.start + ShazamRecognizer.pieceLength,
-                                                    earliest: earliest, clamp: false)
-                if let found, self.engine === engine { songPositions.add(found.match, window: c.start) }
-                // Inzwischen anderer Sender: Streamzeiten gelten dort nicht.
-                // Noch der vorige Song: Der Titel kam früher als der Song, später erneut versuchen.
-                // Ein einzelner Treffer, der nicht zum Sendertitel passt, kann falsch sein: `followMusic` klärt es.
-                // Wird darüber geredet, ist er nur das Musikbett.
-                var fits = found.map { Self.track($0.track, matches: event.title) } ?? false
-                // Passt der Treffer nicht zum Sendertitel, gilt er nur, wenn der Song auch dort beginnt, wo der Titel steht.
-                // Beginnt er viel später, ist es schon der nächste Song, dessen Titel der Sender noch nicht geschickt hat.
-                if let found, !fits, found.confirmed, found.isExact,
-                   let start = found.start, start <= event.time + 2 * ShazamRecognizer.pieceLength {
-                    fits = await !isTalk(engine.audio(from: c.start, to: c.start + ShazamRecognizer.pieceLength))
-                }
-                if let found, fits, self.engine === engine, previousTrack.map({ !$0.isSameSong(as: found.track) }) ?? true {
-                    store(found.track, for: event)
-                    if let start = found.start, start <= event.announced + ShazamRecognizer.pieceLength {
-                        if !event.postponed { addTitleDelay(event.announced - start) }
-                        skipGap(before: start)
-                        moveTitle(event, to: start, located: true)
-                    }
-                }
-                shazamSucceeded()
-            } catch {
-                attempts[event.time] = c.attempt   // Fehlversuch nicht mitzählen
-                shazamFailed(error)
+        askShazam { [self] engine in
+            let found = try await shazam.locate(in: engine, from: c.start, to: c.start + ShazamRecognizer.pieceLength,
+                                                earliest: earliest, clamp: false)
+            if let found, self.engine === engine { songPositions.add(found.match, window: c.start) }
+            // Inzwischen anderer Sender: Streamzeiten gelten dort nicht.
+            // Noch der vorige Song: Der Titel kam früher als der Song, später erneut versuchen.
+            // Ein einzelner Treffer, der nicht zum Sendertitel passt, kann falsch sein: `followMusic` klärt es.
+            // Wird darüber geredet, ist er nur das Musikbett.
+            var fits = found.map { Self.track($0.track, matches: event.title) } ?? false
+            // Passt der Treffer nicht zum Sendertitel, gilt er nur, wenn der Song auch dort beginnt, wo der Titel steht.
+            // Beginnt er viel später, ist es schon der nächste Song, dessen Titel der Sender noch nicht geschickt hat.
+            if let found, !fits, found.confirmed, found.isExact,
+               let start = found.start, start <= event.time + 2 * ShazamRecognizer.pieceLength {
+                fits = await !isTalk(engine.audio(from: c.start, to: c.start + ShazamRecognizer.pieceLength))
             }
-            isRecognizing = false
+            if let found, fits, self.engine === engine, previousTrack.map({ !$0.isSameSong(as: found.track) }) ?? true {
+                store(found.track, for: event)
+                if let start = found.start, start <= event.announced + ShazamRecognizer.pieceLength {
+                    if !event.postponed { addTitleDelay(event.announced - start) }
+                    skipGap(before: start)
+                    moveTitle(event, to: start, located: true)
+                }
+            }
+        } onError: { [self] _ in
+            attempts[event.time] = c.attempt   // Fehlversuch nicht mitzählen
         }
     }
 
@@ -913,62 +904,43 @@ final class RadioController: ObservableObject {
     /// schon lief: Sein Titel kam nie, und die übrige Erkennung beginnt erst bei den gemeldeten Titeln.
     /// Rückt der Startpunkt weiter (Puffer voll), wird nach 30 s erneut geprüft.
     private func recognizeStart() {
-        guard shazamEnabled, !isRecognizing, playWhenReady || isPreloading, let start = plannedStart else { return }
-        if let retry = shazamRetryAfter, Date() < retry { return }
+        guard canAskShazam, playWhenReady || isPreloading, let start = plannedStart else { return }
         let end = start + ShazamRecognizer.pieceLength
         guard snapshot.liveTime >= end else { return }
         if let last = checkedStart, abs(start - last) < 30 { return }
         let event = shownTitle
         if let event, event.recognized || recognized[event.time] != nil { return }   // hat schon einen Namen
         checkedStart = start
-        let engine = engine
-        isRecognizing = true
-        Task { [weak self] in
-            guard let self else { return }
-            do {
-                let frames = engine.audio(from: start, to: end)
-                if let found = try await shazam.match(frames: frames), found.isExact, await !isTalk(frames), self.engine === engine {
-                    songPositions.add(found, window: start)
-                    if let event, !event.isAd {
-                        if Self.track(found.track, matches: event.title) { store(found.track, for: event) }
-                    } else if event != nil || snapshot.titleEvents.isEmpty {
-                        storeMusic(found.track, at: start)
-                    }
+        askShazam { [self] engine in
+            let frames = engine.audio(from: start, to: end)
+            if let found = try await shazam.match(frames: frames), found.isExact, await !isTalk(frames), self.engine === engine {
+                songPositions.add(found, window: start)
+                if let event, !event.isAd {
+                    if Self.track(found.track, matches: event.title) { store(found.track, for: event) }
+                } else if event != nil || snapshot.titleEvents.isEmpty {
+                    storeMusic(found.track, at: start)
                 }
-                shazamSucceeded()
-            } catch {
-                checkedStart = nil      // nach einem Fehler noch einmal versuchen
-                shazamFailed(error)
             }
-            isRecognizing = false
+        } onError: { [self] _ in
+            checkedStart = nil      // nach einem Fehler noch einmal versuchen
         }
     }
 
     /// Song erkannt, aber die Laufzeitleiste fehlt: noch einmal hören, was gerade läuft, wie mit dem Shazam-Knopf.
     /// Nur ein Treffer genau dieses Songs zählt, und nur für die Stelle im Song, nicht für den Namen.
     private func recheckPosition() {
-        guard shazamEnabled, isPlaying, !isRecognizing, let heard = heardTime,
+        guard canAskShazam, isPlaying, let heard = heardTime,
               let event = snapshot.currentTitle, !event.isAd, let known = recognized[event.time], known.duration != nil else { return }
-        if let retry = shazamRetryAfter, Date() < retry { return }
         guard positionRecheck.isDue(song: event.time, heard: heard, missing: songProgress == nil) else { return }
         let start = max(event.time, snapshot.oldestTime, heard - ShazamRecognizer.pieceLength)
         guard heard - start >= 5 else { return }
-        let engine = engine
-        isRecognizing = true
-        Task { [weak self] in
-            guard let self else { return }
-            do {
-                let match = try await shazam.match(frames: engine.audio(from: start, to: heard))
-                if let match, self.engine === engine, match.track.isSameSong(as: known) {
-                    songPositions.add(match, window: start)
-                    engine.note(match.isExact ? String(localized: "Shazam: Stelle in \(known.title) nachgehört")
-                                         : String(localized: "Shazam: Stelle in \(known.title) nachgehört, Tempo weicht ab"))
-                }
-                shazamSucceeded()
-            } catch {
-                shazamFailed(error)
+        askShazam { [self] engine in
+            let match = try await shazam.match(frames: engine.audio(from: start, to: heard))
+            if let match, self.engine === engine, match.track.isSameSong(as: known) {
+                songPositions.add(match, window: start)
+                engine.note(match.isExact ? String(localized: "Shazam: Stelle in \(known.title) nachgehört")
+                                     : String(localized: "Shazam: Stelle in \(known.title) nachgehört, Tempo weicht ab"))
             }
-            isRecognizing = false
         }
     }
 
@@ -978,9 +950,8 @@ final class RadioController: ObservableObject {
     /// Der Anfang eines Titels kann falsch bestimmt sein: Dann läuft noch der vorige Song, obwohl schon der neue
     /// angezeigt wird. Deshalb hört Shazam nach 30 s nach, was wirklich zu hören ist.
     private func recheckSong() {
-        guard shazamEnabled, isPlaying, !isRecognizing, let heard = heardTime,
+        guard canAskShazam, isPlaying, let heard = heardTime,
               let event = snapshot.currentTitle, !event.isAd else { return }
-        if let retry = shazamRetryAfter, Date() < retry { return }
         let count = rechecks[event.time, default: 0]
         guard count < Self.recheckOffsets.count, heard - event.time >= Self.recheckOffsets[count] else { return }
         guard let known = previousSong(of: event) else {
@@ -988,28 +959,20 @@ final class RadioController: ObservableObject {
             return
         }
         rechecks[event.time] = count + 1
-        let engine = engine
         let start = heard - ShazamRecognizer.pieceLength
-        isRecognizing = true
-        Task { [weak self] in
-            guard let self else { return }
-            do {
-                let match = try await shazam.match(frames: engine.audio(from: start, to: heard))
-                if let match, self.engine === engine { songPositions.add(match, window: start) }
-                if let match, self.engine === engine, snapshot.titleEvents.contains(where: { $0.time == event.time }) {
-                    if match.track.isSameSong(as: known) {
-                        try await previousSongContinues(known, into: event, heardFrom: start)
-                    } else if match.isExact {
-                        rechecks[event.time] = Self.recheckOffsets.count
-                        if recognized[event.time].map({ $0.isSameSong(as: known) }) ?? true { store(match.track, for: event) }
-                    }
+        askShazam { [self] engine in
+            let match = try await shazam.match(frames: engine.audio(from: start, to: heard))
+            if let match, self.engine === engine { songPositions.add(match, window: start) }
+            if let match, self.engine === engine, snapshot.titleEvents.contains(where: { $0.time == event.time }) {
+                if match.track.isSameSong(as: known) {
+                    try await previousSongContinues(known, into: event, heardFrom: start)
+                } else if match.isExact {
+                    rechecks[event.time] = Self.recheckOffsets.count
+                    if recognized[event.time].map({ $0.isSameSong(as: known) }) ?? true { store(match.track, for: event) }
                 }
-                shazamSucceeded()
-            } catch {
-                if self.engine === engine { rechecks[event.time] = count }
-                shazamFailed(error)
             }
-            isRecognizing = false
+        } onError: { [self] engine in
+            if self.engine === engine { rechecks[event.time] = count }
         }
     }
 
@@ -1102,6 +1065,27 @@ final class RadioController: ObservableObject {
     private func shazamSucceeded() {
         shazamErrors = 0
         shazamStatus = nil
+    }
+
+    /// Shazam ist an und gerade nicht beschäftigt; nach einem Fehler erst wieder nach der Wartezeit.
+    private var canAskShazam: Bool { shazamEnabled && !isRecognizing && shazamRetryAfter.map { Date() >= $0 } ?? true }
+
+    /// Immer nur eine Anfrage auf einmal. `work` und `onError` bekommen die Engine von jetzt: Bis die Antwort da ist, kann
+    /// ein anderer Sender gewählt sein.
+    private func askShazam(_ work: @escaping @MainActor (TimeShiftEngine) async throws -> Void,
+                           onError: @escaping @MainActor (TimeShiftEngine) -> Void = { _ in }) {
+        let engine = engine
+        isRecognizing = true
+        Task {
+            do {
+                try await work(engine)
+                shazamSucceeded()
+            } catch {
+                onError(engine)
+                shazamFailed(error)
+            }
+            isRecognizing = false
+        }
     }
 
     /// Einzelne Fehler kommen immer wieder vor (Code 102) und sind beim nächsten Versuch weg;
@@ -1258,8 +1242,7 @@ final class RadioController: ObservableObject {
             follower.titleChanged()
             nextProbe = min(nextProbe, Date().addingTimeInterval(SongFollower.shortInterval))
         }
-        guard shazamEnabled, !isStreamingPaused, !isRecognizing, Date() >= nextProbe else { return }
-        if let retry = shazamRetryAfter, Date() < retry { return }
+        guard canAskShazam, !isStreamingPaused, Date() >= nextProbe else { return }
         let s = snapshot
         let window = s.liveTime - Self.probeLength - 1
         guard window >= max(s.oldestTime, 3) else { return }
@@ -1272,20 +1255,11 @@ final class RadioController: ObservableObject {
         // Nach einem Abschnitt ohne Musik zählt auch derselbe Song neu.
         if let heard = follower.current?.lastHeard, heard < boundary { follower.interrupted() }
         let earliest = max(s.oldestTime, boundary, follower.current?.lastHeard ?? 0)
-        let engine = engine
-        isRecognizing = true
-        Task { [weak self] in
-            guard let self else { return }
-            do {
-                try await checkMusic(in: engine, window: window, earliest: earliest)
-                if self.engine === engine, !waiting {
-                    nextProbe = started.addingTimeInterval(follower.interval(settled: isSongSettled && !open, windowLength: Self.probeLength))
-                }
-                shazamSucceeded()
-            } catch {
-                shazamFailed(error)
+        askShazam { [self] engine in
+            try await checkMusic(in: engine, window: window, earliest: earliest)
+            if self.engine === engine, !waiting {
+                nextProbe = started.addingTimeInterval(follower.interval(settled: isSongSettled && !open, windowLength: Self.probeLength))
             }
-            isRecognizing = false
         }
     }
 
@@ -1509,38 +1483,29 @@ final class RadioController: ObservableObject {
         let start = max(s.oldestTime, heard - ShazamRecognizer.pieceLength)
         guard heard - start >= 5 else { return }
         let event = planned != nil ? shownTitle : s.titleEvents.last(where: { $0.time <= heard })
-        let engine = engine
         let frames = engine.audio(from: start, to: heard)
-        isRecognizing = true
-        Task { [weak self] in
-            guard let self else { return }
-            do {
-                var match = try await shazam.match(frames: frames)
-                // Verstimmte Treffer tragen oft einen falschen Namen; gibt es einen Sendertitel, muss er dazu passen.
-                if let found = match, !found.isExact, let event, !event.isAd, !event.recognized,
-                   !Self.track(found.track, matches: event.title),
-                   previousSong(of: event)?.isSameSong(as: found.track) != true { match = nil }
-                let track = match?.track
-                if let match, self.engine === engine { songPositions.add(match, window: start) }
-                if self.engine !== engine {
-                    // Inzwischen anderer Sender: Ergebnis verwerfen.
-                } else if let track {
-                    if let event, !event.isAd, let known = previousSong(of: event), known.isSameSong(as: track) {
-                        // Noch der vorige Song: nicht den neuen Titel danach benennen.
-                        try await previousSongContinues(known, into: event, heardFrom: start)
-                    } else if let event, !event.isAd, !event.recognized {
-                        store(track, for: event)
-                    } else {
-                        storeMusic(track, at: max(start, event?.time ?? start))
-                    }
+        askShazam { [self] engine in
+            var match = try await shazam.match(frames: frames)
+            // Verstimmte Treffer tragen oft einen falschen Namen; gibt es einen Sendertitel, muss er dazu passen.
+            if let found = match, !found.isExact, let event, !event.isAd, !event.recognized,
+               !Self.track(found.track, matches: event.title),
+               previousSong(of: event)?.isSameSong(as: found.track) != true { match = nil }
+            let track = match?.track
+            if let match, self.engine === engine { songPositions.add(match, window: start) }
+            if self.engine !== engine {
+                // Inzwischen anderer Sender: Ergebnis verwerfen.
+            } else if let track {
+                if let event, !event.isAd, let known = previousSong(of: event), known.isSameSong(as: track) {
+                    // Noch der vorige Song: nicht den neuen Titel danach benennen.
+                    try await previousSongContinues(known, into: event, heardFrom: start)
+                } else if let event, !event.isAd, !event.recognized {
+                    store(track, for: event)
                 } else {
-                    engine.note(String(localized: "Shazam: kein Treffer für die letzten Sekunden"))
+                    storeMusic(track, at: max(start, event?.time ?? start))
                 }
-                shazamSucceeded()
-            } catch {
-                shazamFailed(error)
+            } else {
+                engine.note(String(localized: "Shazam: kein Treffer für die letzten Sekunden"))
             }
-            isRecognizing = false
         }
     }
 
@@ -1863,14 +1828,22 @@ final class RadioController: ObservableObject {
 
     func togglePlay() {
         guard hasStation else { return }
-        if isWaitingForMusic, !isPreloading { return reposition { $0.endWait() } }
-        isPlayingOrWaiting && !isLaunchWaiting ? pause() : play()
+        isPlayingOrWaiting && !isLaunchWaiting && !canEndWait ? pause() : play()
     }
+
+    /// Die Wiedergabe wartet auf Musik, und es liegt genug bereit, um schon weiterzugehen.
+    private var canEndWait: Bool { isWaitingForMusic && !isPreloading }
+
+    /// Für die eine Taste an Kopfhörer oder Tastatur: Sie kann nicht inaktiv sein wie der Knopf in der App.
+    var pausesOnToggle: Bool { isPlaying ? !canEndWait : showsPause }
 
     func play() {
         guard hasStation else { return }
         isAutostarting = false
         autostartsWhenOpened = false
+        if canEndWait { return reposition { $0.endWait() } }
+        // Spielt schon, und der Player setzt neu an: Zurück zur hörbaren Stelle, sonst fehlten die Sekunden dazwischen.
+        if isPlaying { player.pause() }
         // Erst mit genug Puffer beginnen; bis dahin versucht es `tick()` immer wieder.
         // Nach einer Pause geht es dagegen sofort an der alten Stelle weiter.
         guard let format = engine.format,
@@ -1884,6 +1857,10 @@ final class RadioController: ObservableObject {
             engine.startPlayback(delay: startDelay)
             snapshot = engine.snapshot()      // sonst käme der Song am Live-Ende in den Verlauf
         }
+        startPlayer(format)
+    }
+
+    private func startPlayer(_ format: AudioFrameHeader) {
         do {
             try player.start(format: format)
             isPlaying = true
@@ -1908,7 +1885,7 @@ final class RadioController: ObservableObject {
     func rebuildPlayer() {
         player.rebuild()
         parked?.player.rebuild()
-        if isPlaying { play() }
+        if isPlaying, let format = engine.format { startPlayer(format) }      // nicht `play()`: Das beendete ein Warten auf Musik
     }
 
     /// Beginnt mit dem, was da ist, statt weiter auf den Puffer zu warten. Falsch, wenn noch gar nichts da ist.

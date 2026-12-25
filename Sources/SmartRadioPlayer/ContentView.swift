@@ -346,6 +346,7 @@ struct PlayerBar: View {
         }
         #if os(macOS)
         .help("Mini-Player öffnen")
+        .accessibilityLabel(Text("Mini-Player öffnen"))
         #endif
 
         VStack(alignment: .leading, spacing: 2) {
@@ -389,15 +390,7 @@ struct PlayerBar: View {
     /// Reihenfolge wie im großen Player des iPhones.
     @ViewBuilder
     private func extras(_ now: NowPlaying) -> some View {
-        Button { radio.toggleFavorite() } label: {
-            Image(systemName: radio.isCurrentFavorite ? "star.fill" : "star")
-                .foregroundStyle(radio.isCurrentFavorite ? Color.yellow : Color.secondary)
-                .contentTransition(.symbolEffect(.replace))
-                .barTouchArea()
-        }
-        .help(radio.isCurrentFavorite ? Text("Aus Favoriten entfernen") : Text("Als Favorit markieren"))
-        .accessibilityLabel(Text("Sender ist Favorit"))
-        .accessibilityValue(radio.isCurrentFavorite ? Text("Ein") : Text("Aus"))
+        StationStarButton()
 
         SongRatingButtons()
 
@@ -442,13 +435,7 @@ struct PlayerBar: View {
 
         #if os(macOS)      // auf dem iPad regeln die Tasten am Gerät die Lautstärke
         HStack(spacing: 6) {
-            Button { radio.toggleMute() } label: {
-                Image(systemName: radio.isMuted || radio.volume == 0 ? "speaker.slash.fill" : "speaker.wave.2.fill")
-                    .foregroundStyle(radio.isMuted ? Color.accentColor : Color.secondary)
-                    .frame(width: 20)
-                    .contentTransition(.symbolEffect(.replace))
-            }
-            .help(radio.isMuted ? Text("Ton einschalten") : Text("Stummschalten"))
+            MuteButton(symbol: "speaker.wave.2.fill", mutedColor: .accentColor, width: 20)
             if !layoutWidth.isCompact {
                 Slider(value: $radio.volume, in: 0...1)
                     .controlSize(.mini)
@@ -464,6 +451,45 @@ struct PlayerBar: View {
         return now.recognized ? Color(red: 0.0, green: 0.53, blue: 1.0) : Color(red: 0.95, green: 0.33, blue: 0.4)
     }
 }
+
+/// Stern für den laufenden Sender.
+struct StationStarButton: View {
+    @EnvironmentObject private var radio: RadioController
+    var emptyColor = Color.secondary
+    /// Mindestbreite der Tippfläche auf iPhone und iPad.
+    var touchWidth = 40.0
+
+    var body: some View {
+        Button { radio.toggleFavorite() } label: {
+            Image(systemName: radio.isCurrentFavorite ? "star.fill" : "star")
+                .foregroundStyle(radio.isCurrentFavorite ? Color.yellow : emptyColor)
+                .contentTransition(.symbolEffect(.replace))
+                .barTouchArea(minWidth: touchWidth)
+        }
+        .help(radio.isCurrentFavorite ? Text("Aus Favoriten entfernen") : Text("Als Favorit markieren"))
+        .accessibilityLabel(Text("Sender ist Favorit"))
+        .accessibilityValue(radio.isCurrentFavorite ? Text("Ein") : Text("Aus"))
+    }
+}
+
+#if os(macOS)
+struct MuteButton: View {
+    @EnvironmentObject private var radio: RadioController
+    let symbol: String
+    var mutedColor = Color.secondary
+    let width: Double
+
+    var body: some View {
+        Button { radio.toggleMute() } label: {
+            Image(systemName: radio.isMuted || radio.volume == 0 ? "speaker.slash.fill" : symbol)
+                .foregroundStyle(radio.isMuted ? mutedColor : Color.secondary)
+                .frame(width: width)
+                .contentTransition(.symbolEffect(.replace))
+        }
+        .help(radio.isMuted ? Text("Ton einschalten") : Text("Stummschalten"))
+    }
+}
+#endif
 
 /// Zeigt, was geschieht, wenn keine Musik läuft, und schaltet beim Tippen weiter: überspringen, stumm, abspielen.
 struct NoMusicModeButton: View {
@@ -859,11 +885,11 @@ func pt(_ value: CGFloat) -> CGFloat {
 
 extension View {
     /// iPad: Tippfläche in Fingergröße um ein Symbol der Player-Leiste.
-    func barTouchArea() -> some View {
+    func barTouchArea(minWidth: Double = 40) -> some View {
         #if os(macOS)
         self
         #else
-        frame(minWidth: 40, minHeight: 44).contentShape(Rectangle())
+        frame(minWidth: minWidth, minHeight: 44).contentShape(Rectangle())
         #endif
     }
 

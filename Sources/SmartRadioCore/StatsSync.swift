@@ -16,32 +16,29 @@ public final class StatsSync {
     private static let deviceKey = "statsDevice"
     private static let appliedKey = "statsResetApplied"
 
-    private let store = NSUbiquitousKeyValueStore.default
+    private let store: CloudStore
     private let defaults: UserDefaults
     private let key: String
     private let onReset: () -> Void
     private let onChange: () -> Void
-    private var observer: NSObjectProtocol?
+    private var observer: CloudObserver?
     /// Die Statistik der anderen Geräte, wie zuletzt gelesen.
     public private(set) var others: [ListeningStats] = []
 
     /// `onReset`: Ein anderes Gerät hat gelöscht, die eigene Statistik leeren. `onChange`: `others` ist neu.
-    public init(defaults: UserDefaults = .standard, onReset: @escaping () -> Void, onChange: @escaping () -> Void) {
+    public convenience init(onReset: @escaping () -> Void, onChange: @escaping () -> Void) {
+        self.init(store: NSUbiquitousKeyValueStore.default, defaults: .standard, onReset: onReset, onChange: onChange)
+    }
+
+    init(store: CloudStore, defaults: UserDefaults, onReset: @escaping () -> Void, onChange: @escaping () -> Void) {
+        self.store = store
         self.defaults = defaults
         let device = defaults.string(forKey: Self.deviceKey) ?? UUID().uuidString
         defaults.set(device, forKey: Self.deviceKey)
         key = Self.prefix + device
         self.onReset = onReset
         self.onChange = onChange
-        observer = NotificationCenter.default.addObserver(
-            forName: NSUbiquitousKeyValueStore.didChangeExternallyNotification, object: store, queue: .main
-        ) { [weak self] _ in
-            MainActor.assumeIsolated { self?.reconcile() }
-        }
-    }
-
-    deinit {
-        if let observer { NotificationCenter.default.removeObserver(observer) }
+        observer = CloudObserver(store) { [weak self] in self?.reconcile() }
     }
 
     public func start() {

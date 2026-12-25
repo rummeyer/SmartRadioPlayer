@@ -123,7 +123,7 @@ final class NowPlayingCenter {
         center.pauseCommand.addTarget { [weak self] _ in self?.radio.pause(); return .success }
         center.togglePlayPauseCommand.addTarget { [weak self] _ in
             guard let self else { return .commandFailed }
-            if radio.showsPause { radio.pause() } else { play() }
+            if radio.pausesOnToggle { radio.pause() } else { play() }
             return .success
         }
         center.nextTrackCommand.addTarget { [weak self] _ in self?.radio.nextTrack(); return .success }

@@ -2011,8 +2011,10 @@ final class FavoriteAlertsTests: XCTestCase {
 
     func testIgnoresSongsJustLiked() {
         var alerts = FavoriteAlerts()
-        alerts.ignore([song("A", 300)], session: session)
-        XCTAssertEqual(alerts.update(favorites: [song("A", 300)], now: 100, session: session), [])
+        let favorites = [song("A", 300), song("B", 500)]
+        alerts.ignore(song("A", 0).name, in: favorites, session: session)
+        // Ein anderer Lieblingssong, der schon im Puffer liegt, wird trotzdem gemeldet.
+        XCTAssertEqual(alerts.update(favorites: favorites, now: 100, session: session), [song("B", 500)])
     }
 }
 

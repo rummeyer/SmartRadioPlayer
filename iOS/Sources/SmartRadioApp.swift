@@ -3,7 +3,9 @@ import SwiftUI
 
 @main
 struct SmartRadioApp: App {
-    @ObservedObject private var radio: RadioController
+    /// Nicht beobachten: Sonst baut iOS mit jedem Takt des Players offene Menüs neu auf, und Tippen in dem Moment
+    /// lässt die App abstürzen. Die Ansichten und das Menü „Wiedergabe“ beobachten ihn selbst.
+    private let radio: RadioController
 
     init() { radio = AppModel.shared.radio }
 

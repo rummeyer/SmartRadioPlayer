@@ -120,17 +120,10 @@ struct PlayerView: View {
                     }
                     .lineLimit(1)
                     // Der Stern gilt dem Sender, deshalb steht er bei dessen Namen.
-                    Button { radio.toggleFavorite() } label: {
-                        Image(systemName: radio.isCurrentFavorite ? "star.fill" : "star")
-                            .font(.subheadline)
-                            .foregroundStyle(radio.isCurrentFavorite ? Color.yellow : Color.secondary)
-                            .frame(minWidth: 44, minHeight: 44)
-                            .contentShape(Rectangle())
-                    }
-                    .buttonStyle(.plain)
-                    .padding(.horizontal, -12)
-                    .accessibilityLabel(Text("Sender ist Favorit"))
-                    .accessibilityValue(radio.isCurrentFavorite ? Text("Ein") : Text("Aus"))
+                    StationStarButton(touchWidth: 44)
+                        .font(.subheadline)
+                        .buttonStyle(.plain)
+                        .padding(.horizontal, -12)
                 }
                 Artwork(url: now.artworkURL ?? radio.station.artworkURL, size: Self.coverSize(in: geo.size),
                         placeholder: now.isAd ? "megaphone" : "music.note", corner: 14,

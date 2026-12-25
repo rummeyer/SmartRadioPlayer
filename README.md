@@ -209,7 +209,7 @@ The same radio also runs on the iPhone and iPad (iOS or iPadOS 17 or later), bui
 
 - **Stations.** A switch at the top shows **All** (folders first, then the stations on Home) or only **Favorites**, and the app remembers the choice. A tap plays a station, or pauses the one already playing. The selected station has a light red background, as on the Mac, also while it is paused or buffering; so does the folder it is in. *Edit* shows handles for changing the order of stations and folders. Swipe right to star a station, left to delete it. Its context menu has *Move to*, with *New Folder*. Swipe a folder to the left to delete it with all the stations in it; the app asks first. The gear opens Settings.
 - **Add.** Searches [radio-browser.info](https://www.radio-browser.info), the open station directory. ⊕ adds a station; formats the app cannot play (video streams) are marked *not supported*. The + at the top adds a station by hand: name, stream URL and an optional cover URL. The first station you add is selected right away and starts buffering.
-- **History.** *In the buffer* lists the songs already buffered ahead, with how soon they come. *Played* lists what you heard, with cover and Shazam details. The context menu jumps to a song while it is still in the buffer or opens it in the music app you chose. The chart button opens the [statistics](#history). The menu at the top right adds the songs to your [Apple Music playlist](#history); *Clear History* is there too and keeps the song playing now.
+- **History.** *In the buffer* lists the songs already buffered ahead, with how soon they come. *Played* lists what you heard, with cover and Shazam details. The context menu jumps to a song while it is still in the buffer or opens it in the music app you chose. The ••• menu at the top right adds the songs to your [Apple Music playlist](#history), opens the [statistics](#history) and has *Clear History*, which keeps the song playing now.
 - **No Music.** The sections without music found in the buffer, and the event log: titles, ads, talk found by the sound analysis, Shazam matches.
 
 ### Player
@@ -301,6 +301,7 @@ You need a Mac with **macOS 14** or later and **Xcode** (or the Swift toolchain,
 ```sh
 swift build                 # build
 swift test                  # unit tests
+scripts/click-tests.sh      # clicks through the iPhone and iPad app in the simulator
 swift run SmartRadioPlayer  # run from the terminal
 scripts/make-app.sh         # build/SmartRadioPlayer.app, signed, with icon and languages
 scripts/release.sh          # Developer ID signed, notarized zip in build/release

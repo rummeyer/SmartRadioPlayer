@@ -64,27 +64,24 @@ public final class FavoritesSync {
     private static let cloudKey = "favoriteSongs"
     private static let syncedKey = "favoriteSongsSynced"
 
-    private let store = NSUbiquitousKeyValueStore.default
+    private let store: CloudStore
     private let defaults: UserDefaults
     private let local: () -> FavoriteSongs
     private let onRemoteChange: (FavoriteSongs) -> Void
-    private var observer: NSObjectProtocol?
+    private var observer: CloudObserver?
 
     /// `local` liefert die aktuelle Liste des Geräts; `onRemoteChange` bekommt eine, die es übernehmen soll.
-    public init(defaults: UserDefaults = .standard, local: @escaping () -> FavoriteSongs,
-                onRemoteChange: @escaping (FavoriteSongs) -> Void) {
+    public convenience init(local: @escaping () -> FavoriteSongs, onRemoteChange: @escaping (FavoriteSongs) -> Void) {
+        self.init(store: NSUbiquitousKeyValueStore.default, defaults: .standard, local: local, onRemoteChange: onRemoteChange)
+    }
+
+    init(store: CloudStore, defaults: UserDefaults, local: @escaping () -> FavoriteSongs,
+         onRemoteChange: @escaping (FavoriteSongs) -> Void) {
+        self.store = store
         self.defaults = defaults
         self.local = local
         self.onRemoteChange = onRemoteChange
-        observer = NotificationCenter.default.addObserver(
-            forName: NSUbiquitousKeyValueStore.didChangeExternallyNotification, object: store, queue: .main
-        ) { [weak self] _ in
-            MainActor.assumeIsolated { self?.reconcile() }
-        }
-    }
-
-    deinit {
-        if let observer { NotificationCenter.default.removeObserver(observer) }
+        observer = CloudObserver(store) { [weak self] in self?.reconcile() }
     }
 
     public func start() {

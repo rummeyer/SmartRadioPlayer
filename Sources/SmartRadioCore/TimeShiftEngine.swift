@@ -57,7 +57,7 @@ public struct LoggedEvent: Identifiable, Sendable {
 }
 
 /// Ein Titelwechsel im Puffer, wie ihn die Oberfläche braucht.
-public struct TitleInfo: Equatable, Identifiable, Sendable {
+public struct TitleInfo: Hashable, Identifiable, Sendable {
     public let time: Double
     public let title: String
     public let isAd: Bool

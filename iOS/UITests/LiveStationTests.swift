@@ -1,0 +1,164 @@
+import Network
+import XCTest
+
+/// Ein echter Ablauf ohne erfundene Daten: Sender anlegen, puffern, abspielen, löschen.
+/// Den Sender spielt der Test selbst: Er schickt stille MP3-Frames und Titel, erst viel auf einmal, dann in Echtzeit.
+final class LiveStationTests: ClickTest {
+    private var station: SilentStation!
+
+    override func setUpWithError() throws { station = try SilentStation() }
+    override func tearDown() {
+        station.stop()
+        super.tearDown()
+    }
+
+    func testAddBufferPlayAndDelete() {
+        launch(demo: false, "-playOnLaunch", "<false/>")
+        if isPad {
+            tap(button("Sender hinzufügen"))
+            tap(button("Manuell hinzufügen"))
+            tap(app.textFields["Name des Senders"])
+            app.typeText("Teststation")
+            tap(app.textFields["Stream-URL (MP3, AAC, Ogg, FLAC)"])
+            app.typeText(station.url)
+            tap(button("Hinzufügen & abspielen"))
+            app.typeText("\n")
+            tap(button("Startseite"))
+        } else {
+            tap(app.tabBars.buttons["Hinzufügen"])
+            tap(button("plus"))
+            tap(app.textFields["Name"])
+            app.typeText("Teststation")
+            tap(app.textFields["Stream-URL"])
+            app.typeText(station.url)
+            tap(app.navigationBars["Manuell hinzufügen"].buttons["Hinzufügen"])
+            tap(app.tabBars.buttons["Sender"])
+            tap(button("Teststation"))
+        }
+        // Eine Minute ist sofort gepuffert: Die Wiedergabe beginnt von selbst, eine Minute hinter Live.
+        if !isPad {
+            wait("Titel im Mini-Player", timeout: 20) { button(startingWith: "Song ").exists }
+            button(startingWith: "Song ").coordinate(withNormalizedOffset: CGVector(dx: 0.5, dy: 0.5)).tap()
+        }
+        let pause = app.buttons.matching(identifier: "pause.fill").firstMatch
+        see(pause, timeout: 20)
+        let live = button("Zu Live springen")
+        wait("Vorlauf") { (live.value as? String)?.hasSuffix("hinter Live") == true }
+        see(app.staticTexts.matching(NSPredicate(format: "label BEGINSWITH 'Song '")).firstMatch)
+
+        // Angehalten wächst der Vorlauf weiter.
+        func delay() -> Int {
+            let parts = (live.value as? String ?? "").split(separator: " ").first?.split(separator: ":").compactMap { Int($0) } ?? []
+            return parts.reduce(0) { $0 * 60 + $1 }
+        }
+        pause.tap()
+        see(app.buttons["play.fill"].firstMatch)
+        let paused = delay()
+        wait("Vorlauf wächst", timeout: 15) { delay() >= paused + 3 }
+        app.buttons["play.fill"].firstMatch.tap()
+        see(pause)
+        let playing = delay()
+        sleep(4)
+        XCTAssertEqual(delay(), playing, accuracy: 2, "Während der Wiedergabe bleibt der Abstand gleich")
+        app.buttons["gobackward.30"].firstMatch.tap()
+        wait("30 s zurück") { delay() >= playing + 20 }
+
+        // Im Hintergrund spielt sie weiter.
+        XCUIDevice.shared.press(.home)
+        sleep(3)
+        app.activate()
+        see(pause)
+        sleep(1)
+
+        if isPad {
+            menu(button(startingWith: "Teststation"), "Löschen …")
+            tap(button("Löschen"))
+        } else {
+            swipeSheetAway()
+            let row = app.cells.buttons["Teststation"].firstMatch
+            see(row)
+            row.swipeLeft()
+            tap(button("Löschen"))
+        }
+        gone(isPad ? button(startingWith: "Teststation") : app.cells.buttons["Teststation"].firstMatch)
+    }
+
+    /// Kein Sender hinter der Adresse: Die App bleibt bedienbar und versucht es weiter.
+    func testUnreachableStation() {
+        station.stop()
+        launch(demo: false, "-playOnLaunch", "<false/>")
+        tap(isPad ? button("Sender hinzufügen") : app.tabBars.buttons["Hinzufügen"])
+        tap(button(isPad ? "Manuell hinzufügen" : "plus"))
+        tap(app.textFields[isPad ? "Name des Senders" : "Name"])
+        app.typeText("Tot")
+        tap(app.textFields[isPad ? "Stream-URL (MP3, AAC, Ogg, FLAC)" : "Stream-URL"])
+        app.typeText("http://127.0.0.1:9/tot")
+        tap(isPad ? button("Hinzufügen & abspielen") : app.navigationBars["Manuell hinzufügen"].buttons["Hinzufügen"])
+        if isPad { app.typeText("\n") }
+        tap(isPad ? button("Startseite") : app.tabBars.buttons["Sender"])
+        let tile = isPad ? button(startingWith: "Tot") : app.cells.buttons["Tot"].firstMatch     // nicht der Mini-Player
+        see(tile)
+        sleep(3)
+        XCTAssertEqual(app.state, .runningForeground)
+        if isPad {
+            menu(tile, "Löschen …")
+            tap(button("Löschen"))
+        } else {
+            tile.swipeLeft()
+            tap(button("Löschen"))
+        }
+        gone(tile)
+    }
+}
+
+/// Sender auf 127.0.0.1 mit stillen MP3-Frames (128 kbit/s, 44,1 kHz) und einem neuen Titel alle 40 s.
+private final class SilentStation: @unchecked Sendable {
+    private let listener: NWListener
+    private let queue = DispatchQueue(label: "SilentStation")
+    private var connections: [NWConnection] = []
+    private static let block = 417 * 38      // knapp 1 s Audio zwischen zwei Titelblöcken
+    private static let blockDuration = 38 * 1152 / 44100.0
+
+    var url: String { "http://127.0.0.1:\(listener.port!.rawValue)/live" }
+
+    init() throws {
+        listener = try NWListener(using: .tcp, on: .any)
+        let ready = DispatchSemaphore(value: 0)
+        listener.stateUpdateHandler = { if case .ready = $0 { ready.signal() } }
+        listener.newConnectionHandler = { [weak self] in self?.accept($0) }
+        listener.start(queue: queue)
+        guard ready.wait(timeout: .now() + 5) == .success else { throw URLError(.cannotConnectToHost) }
+    }
+
+    func stop() {
+        listener.cancel()
+        queue.async { [self] in connections.forEach { $0.cancel() } }
+    }
+
+    private func accept(_ connection: NWConnection) {
+        connections.append(connection)
+        connection.start(queue: queue)
+        connection.receive(minimumIncompleteLength: 1, maximumLength: 16384) { [weak self] _, _, _, _ in
+            let head = "HTTP/1.1 200 OK\r\nContent-Type: audio/mpeg\r\nicy-name: Teststation\r\nicy-metaint: \(Self.block)\r\n\r\n"
+            connection.send(content: Data(head.utf8), completion: .contentProcessed { _ in })
+            self?.send(on: connection, from: 0, start: Date())
+        }
+    }
+
+    private func send(on connection: NWConnection, from index: Int, start: Date) {
+        let frame = Data([0xFF, 0xFB, 0x90, 0x64]) + Data(count: 413)
+        let audio = (0 ..< 38).reduce(into: Data()) { data, _ in data += frame }
+        // 80 s Vorrat, dann Echtzeit.
+        let due = Int((Date().timeIntervalSince(start) + 80) / Self.blockDuration)
+        var data = Data()
+        for i in index ..< max(index, due) {
+            var title = Data("StreamTitle='Testband - Song \(i / 40 + 1)';".utf8)
+            title += Data(count: (16 - title.count % 16) % 16)
+            data += audio + Data([UInt8(title.count / 16)]) + title
+        }
+        connection.send(content: data, completion: .contentProcessed { [weak self] error in
+            guard error == nil else { return }
+            self?.queue.asyncAfter(deadline: .now() + 0.5) { self?.send(on: connection, from: max(index, due), start: start) }
+        })
+    }
+}

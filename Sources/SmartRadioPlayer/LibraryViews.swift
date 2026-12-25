@@ -287,7 +287,7 @@ struct StationTile: View {
             }
         }
         .onHover { hovering = $0 }
-        .contextMenu { StationContextMenu(station: station, actions: actions) }
+        .steadyContextMenu([station, radio.folders]) { StationContextMenu(radio: radio, station: station, actions: actions) }
         .gridCell()
         .modifier(LibraryDragDrop(item: .station(station.id), axis: .horizontal, gap: 0, canMakeFolder: actions.canMakeFolder,
                                   spot: $dropSpot, onDrop: { dragged, spot in
@@ -308,7 +308,12 @@ private extension View {
             .scaleEffect(targeted ? 1.06 : 1)
             .animation(.easeOut(duration: 0.15), value: targeted)
             .contentShape(Rectangle())
-            .onTapGesture(perform: action)
+            .tapButton(action)
+    }
+
+    /// Antippen, für VoiceOver als ein Knopf.
+    func tapButton(_ action: @escaping () -> Void) -> some View {
+        onTapGesture(perform: action)
             .accessibilityElement(children: .combine)
             .accessibilityAddTraits(.isButton)
             .accessibilityAction { action() }
@@ -368,7 +373,7 @@ struct FolderTile: View {
             }
         }
         .onHover { hovering = $0 }
-        .contextMenu { FolderContextMenu(open: open, rename: rename, delete: delete) }
+        .steadyContextMenu([name, stations]) { FolderContextMenu(open: open, rename: rename, delete: delete) }
         .gridCell()
         .modifier(LibraryDragDrop(item: .folder(name), axis: .horizontal, gap: 0, spot: $dropSpot, onDrop: drop) {
             FolderArtwork(stations: stations, size: pt(56))
@@ -425,7 +430,8 @@ struct CircleIconButton: View {
 }
 
 struct StationContextMenu: View {
-    @EnvironmentObject private var radio: RadioController
+    /// Nicht beobachtet: Sonst baute jeder Takt des Players das offene Menü neu auf (siehe `steadyContextMenu`).
+    let radio: RadioController
     let station: StationProfile
     let actions: StationActions
 
@@ -497,9 +503,9 @@ struct StationRow: View {
                       : hovering ? Color.primary.opacity(0.04) : .clear)
         )
         .contentShape(Rectangle())
-        .onTapGesture { radio.select(station) }
+        .tapButton { radio.select(station) }
         .onHover { hovering = $0 }
-        .contextMenu { StationContextMenu(station: station, actions: actions) }
+        .steadyContextMenu([station, radio.folders]) { StationContextMenu(radio: radio, station: station, actions: actions) }
         .modifier(LibraryDragDrop(item: .station(station.id), axis: .vertical, gap: 2, canMakeFolder: actions.canMakeFolder,
                                   spot: $dropSpot, onDrop: { dragged, spot in
             if case .station(let id) = dragged { actions.dropOnStation(id, station, spot) }
@@ -541,9 +547,9 @@ struct FolderRow: View {
                 .fill(targeted ? Color.accentColor.opacity(0.15) : hovering ? Color.primary.opacity(0.04) : .clear)
         )
         .contentShape(Rectangle())
-        .onTapGesture(perform: open)
+        .tapButton(open)
         .onHover { hovering = $0 }
-        .contextMenu { FolderContextMenu(open: open, rename: rename, delete: delete) }
+        .steadyContextMenu([name, stations]) { FolderContextMenu(open: open, rename: rename, delete: delete) }
         .modifier(LibraryDragDrop(item: .folder(name), axis: .vertical, gap: 2, spot: $dropSpot, onDrop: drop) {
             FolderArtwork(stations: stations, size: pt(40))
         })
@@ -664,7 +670,7 @@ struct AddStationView: View {
                 #if os(iOS)
                 Text("Einsortieren in").foregroundStyle(.secondary)
                 #endif
-                SteadyView(key: [targetFolder] + radio.folders) {
+                SteadyView(key: [targetFolder, radio.folders]) {
                     FolderPicker(folders: radio.folders, selection: $targetFolder)
                 }
                 #if os(macOS)
@@ -694,11 +700,7 @@ struct AddStationView: View {
                     }
                     #endif
             } else {
-                #if os(macOS)
-                ManualAddForm(folder: targetFolder)
-                #else
                 ScrollView { ManualAddForm(folder: targetFolder).frame(maxWidth: .infinity) }
-                #endif
             }
         }
     }
@@ -779,16 +781,32 @@ struct AddStationView: View {
 /// Zeichnet den Inhalt nur neu, wenn sich `key` ändert, nicht mit jedem Takt des Players: Der stört auf dem iPad
 /// das Antippen von Menüs.
 struct SteadyView<Content: View>: View {
-    let key: [String?]
+    let key: [AnyHashable?]
     @ViewBuilder let content: () -> Content
 
     var body: some View { Comparable(key: key, content: content).equatable() }
 
     private struct Comparable: View, Equatable {
-        let key: [String?]
+        let key: [AnyHashable?]
         let content: () -> Content
         var body: some View { content() }
         nonisolated static func == (a: Self, b: Self) -> Bool { a.key == b.key }
+    }
+}
+
+/// Wie `SteadyView`, für Kontextmenüs: Tauscht iOS ein offenes Menü aus, während man gerade tippt, stürzt die App ab.
+/// Der Modifier selbst muss ruhen, nicht nur der Inhalt; die Ansicht darunter zeichnet sich weiter neu.
+private struct SteadyContextMenu<Items: View>: ViewModifier, Equatable {
+    let key: [AnyHashable?]
+    let items: () -> Items
+
+    func body(content: Content) -> some View { content.contextMenu { items() } }
+    nonisolated static func == (a: Self, b: Self) -> Bool { a.key == b.key }
+}
+
+extension View {
+    func steadyContextMenu<Items: View>(_ key: [AnyHashable?], @ViewBuilder items: @escaping () -> Items) -> some View {
+        modifier(SteadyContextMenu(key: key, items: items))
     }
 }
 

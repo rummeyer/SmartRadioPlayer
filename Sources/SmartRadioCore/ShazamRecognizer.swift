@@ -3,7 +3,7 @@ import Foundation
 import MusicKit
 import ShazamKit
 
-public struct RecognizedTrack: Codable, Equatable, Sendable {
+public struct RecognizedTrack: Codable, Hashable, Sendable {
     public var title: String
     public var artist: String?
     public var artworkURL: URL?

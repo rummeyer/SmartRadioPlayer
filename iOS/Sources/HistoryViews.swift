@@ -43,7 +43,7 @@ struct PhoneHistoryView: View {
                                 .contentShape(Rectangle())
                             }
                             .buttonStyle(.plain)
-                            .contextMenu {
+                            .steadyContextMenu([event, radio.isFavorite(event), radio.skipsDisliked, radio.isDisliked(event)]) {
                                 SongRatingMenuItems(liked: radio.isFavorite(event), dislikeEnabled: radio.skipsDisliked,
                                                     disliked: radio.isDisliked(event),
                                                     like: { radio.toggleFavorite(event) }, dislike: { radio.toggleDislike(event) })
@@ -69,16 +69,18 @@ struct PhoneHistoryView: View {
             .sheet(isPresented: $showsStatistics) { StatisticsView() }
             .toolbar {
                 ToolbarItem(placement: .topBarTrailing) {
-                    Menu {
-                        if songLink == .appleMusic {
-                            Button { export.add(shown) } label: {
-                                Label("Songs zur Playlist hinzufügen", systemImage: "text.badge.plus")
+                    SteadyView(key: [songLink, export.running, PlaylistExport.songs(shown).isEmpty]) {
+                        Menu {
+                            if songLink == .appleMusic {
+                                Button { export.add(shown) } label: {
+                                    Label("Songs zur Playlist hinzufügen", systemImage: "text.badge.plus")
+                                }
+                                .disabled(export.running || PlaylistExport.songs(shown).isEmpty)
                             }
-                            .disabled(export.running || PlaylistExport.songs(shown).isEmpty)
-                        }
-                        Button { showsStatistics = true } label: { Label("Statistik", systemImage: "chart.bar") }
-                        Button("Verlauf leeren", role: .destructive) { radio.clearHistory() }
-                    } label: { Image(systemName: "ellipsis.circle") }
+                            Button { showsStatistics = true } label: { Label("Statistik", systemImage: "chart.bar") }
+                            Button("Verlauf leeren", role: .destructive) { radio.clearHistory() }
+                        } label: { Image(systemName: "ellipsis.circle") }
+                    }
                 }
             }
         }
@@ -113,7 +115,7 @@ struct PhoneHistoryView: View {
             .contentShape(Rectangle())
         }
         .buttonStyle(.plain)
-        .contextMenu {
+        .steadyContextMenu([item, jumpable, songLink, radio.isFavorite(item), radio.skipsDisliked, radio.isDisliked(item)]) {
             Button { radio.jump(to: item.eventTime) } label: { Label("Hierhin springen", systemImage: "play") }
                 .disabled(!jumpable)
             if let link = item.track.flatMap(songLink.link) {
