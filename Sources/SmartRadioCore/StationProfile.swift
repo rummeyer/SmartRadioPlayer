@@ -14,9 +14,11 @@ public struct StationProfile: Codable, Hashable, Identifiable, Sendable {
     public var isFavorite: Bool
     /// Gelernt: wie viele Sekunden nach dem Songanfang der Sender seine Titel meldet (jüngste Messungen zuletzt).
     public var titleDelays: [Double]?
+    /// Wann der Sender hinzugefügt wurde, auf die Sekunde.
+    public var added: Date?
 
     enum CodingKeys: String, CodingKey {
-        case id, name, streamURL, artworkURL, folder, isFavorite, titleDelays
+        case id, name, streamURL, artworkURL, folder, isFavorite, titleDelays, added
     }
 
     public init(id: String, name: String, streamURL: URL, artworkURL: URL? = nil, folder: String? = nil,
@@ -39,6 +41,20 @@ public struct StationProfile: Codable, Hashable, Identifiable, Sendable {
         folder = try c.decodeIfPresent(String.self, forKey: .folder)
         isFavorite = try c.decodeIfPresent(Bool.self, forKey: .isFavorite) ?? false
         titleDelays = try c.decodeIfPresent([Double].self, forKey: .titleDelays)
+        added = (try? c.decodeIfPresent(String.self, forKey: .added)).flatMap { try? Date($0, strategy: .iso8601) }
+    }
+
+    /// Das Datum als Text („2026-12-25T20:15:00Z“), gleich lesbar in Datei, Export und iCloud.
+    public func encode(to encoder: Encoder) throws {
+        var c = encoder.container(keyedBy: CodingKeys.self)
+        try c.encode(id, forKey: .id)
+        try c.encode(name, forKey: .name)
+        try c.encode(streamURL, forKey: .streamURL)
+        try c.encodeIfPresent(artworkURL, forKey: .artworkURL)
+        try c.encodeIfPresent(folder, forKey: .folder)
+        try c.encode(isFavorite, forKey: .isFavorite)
+        try c.encodeIfPresent(titleDelays, forKey: .titleDelays)
+        try c.encodeIfPresent(added?.formatted(.iso8601), forKey: .added)
     }
 }
 
@@ -51,6 +67,17 @@ extension Array where Element == StationProfile {
                   let old = known.first(where: { $0.id == station.id && $0.streamURL == station.streamURL }) else { return station }
             var station = station
             station.titleDelays = old.titleDelays
+            return station
+        }
+    }
+
+    /// Trägt fehlende Daten nach: aus `known` (eine ältere App-Version kennt sie nicht und lässt sie weg), sonst `now`.
+    public func datingAdded(from known: [StationProfile] = [], now: Date = Date()) -> [StationProfile] {
+        let second = Date(timeIntervalSince1970: now.timeIntervalSince1970.rounded(.down))      // wie im JSON
+        return map { station in
+            guard station.added == nil else { return station }
+            var station = station
+            station.added = known.first { $0.id == station.id }?.added ?? second
             return station
         }
     }

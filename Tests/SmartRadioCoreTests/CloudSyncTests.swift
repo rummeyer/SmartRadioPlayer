@@ -33,8 +33,10 @@ final class CloudSyncTests: XCTestCase {
         for folder in folders { try? FileManager.default.removeItem(at: folder) }
     }
 
-    private func station(_ id: String) -> StationProfile {
-        StationProfile(id: id, name: id, streamURL: URL(string: "http://example.com/\(id)")!)
+    private func station(_ id: String, added: Date? = Date(timeIntervalSince1970: 1_790_000_000)) -> StationProfile {
+        var station = StationProfile(id: id, name: id, streamURL: URL(string: "http://example.com/\(id)")!)
+        station.added = added
+        return station
     }
 
     func testLibraryReachesTheOtherDevice() {
@@ -60,7 +62,8 @@ final class CloudSyncTests: XCTestCase {
 
     func testFirstSyncKeepsTheStationsOfBothDevices() {
         let store = Store()
-        store.values["library"] = CloudJSON.encode(SyncedLibrary(stations: [station("a")], folders: [], modified: CloudJSON.now()))
+        // Von einer älteren App-Version hochgeladen, ohne „Hinzugefügt am“: Auch in der iCloud wird es nachgetragen.
+        store.values["library"] = CloudJSON.encode(SyncedLibrary(stations: [station("a", added: nil)], folders: [], modified: CloudJSON.now()))
         let folder = folder()
         StationProfile.saveLibrary(stations: [station("b")], folders: ["F"], in: folder)
         var received: SyncedLibrary?
@@ -69,6 +72,7 @@ final class CloudSyncTests: XCTestCase {
         XCTAssertEqual(received?.stations.map(\.id), ["a", "b"])
         let cloud = store.data(forKey: "library").flatMap { CloudJSON.decode(SyncedLibrary.self, from: $0) }
         XCTAssertEqual(cloud, received)
+        XCTAssertFalse(cloud?.stations.contains { $0.added == nil } ?? true)
     }
 
     /// Vor dem ersten Abgleich angelegte Sender lädt der erste Start hoch.

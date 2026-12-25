@@ -16,9 +16,11 @@ class ClickTest: XCTestCase {
     }
 
     /// Filter und Darstellung merkt sich die App: Wer sie ändert, stellt sie zurück.
-    func launch(demo: Bool = true, _ arguments: String...) {
+    /// Zuerst die ersten Sender der Vorführung, außer ein Test sortiert selbst (`sorts`).
+    func launch(demo: Bool = true, sorts: Bool = false, _ arguments: String...) {
         app.launchArguments = ["-AppleLanguages", "(de)", "-AppleLocale", "de_DE", "-mode", "skip",
                                "-shazamEnabled", "<false/>"]
+            + (sorts ? [] : ["-stationSort", "lastPlayed"])
             + (demo ? ["-demoArtwork", "/tmp/keine-bilder"] : []) + arguments
         app.launch()
     }

@@ -106,9 +106,17 @@ final class PhoneTests: ClickTest {
 
     /// Kacheln, nach Name sortiert und wieder zurück; über „+“ ein neuer Ordner.
     func testTilesSortAndNewFolder() {
-        launch()
+        launch(sorts: true)
+        let quiet = button("Zum Arbeiten, 2"), evening = button("Abends, 1")
+        choose("Darstellung", "Letztes Abspieldatum")
+        // „Zum Arbeiten“ enthält einen gespielten Sender, „Abends“ keinen.
+        wait("Ordner nach Abspieldatum") { quiet.frame.minY < evening.frame.minY }
+        wait("Sender nach Abspieldatum") { button("Kupferwelle").exists && button("Kupferwelle").frame.minY < button("Funkelfunk").frame.minY }
+        choose("Darstellung", "Hinzugefügt am")
+        wait("Ordner nach Datum") { evening.frame.minY < quiet.frame.minY }
+        wait("Sender nach Datum") { button("Honigwabe").exists && button("Honigwabe").frame.minY < button("Glühwürmchen").frame.minY }
         choose("Darstellung", "Name")
-        wait("nach Name") { button("Abends, 1").frame.minY < button("Zum Arbeiten, 2").frame.minY }
+        wait("nach Name") { button("Blaue Stunde").exists && button("Blaue Stunde").frame.minY < button("Discokugel").frame.minY }
         choose("Darstellung", "Kacheln")
         wait("nebeneinander") { button("Funkelfunk").frame.width < 200 }
         picture("Kacheln")
@@ -123,7 +131,6 @@ final class PhoneTests: ClickTest {
         field.typeText("Klavier")
         tap(app.alerts.buttons["Anlegen"])
         see(button("Klavier"))
-        choose("Darstellung", "Eigene Reihenfolge")
         choose("Darstellung", "Liste")
         see(button("Klavier, 0"))
         picture("Liste")

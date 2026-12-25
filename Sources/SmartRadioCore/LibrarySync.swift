@@ -84,17 +84,20 @@ public final class LibrarySync {
         case .adopt(let library):
             apply(library)
         case .merge(let library):
-            apply(library)
-            upload(library)
+            upload(apply(library))
         }
     }
 
-    private func apply(_ remote: SyncedLibrary) {
+    /// Gibt zurück, was jetzt auf diesem Gerät gilt (mit nachgetragenen Daten).
+    @discardableResult
+    private func apply(_ remote: SyncedLibrary) -> SyncedLibrary {
         var library = remote
-        library.stations = remote.stations.keepingTitleDelays(from: StationProfile.loadLibrary(from: directory).stations)
+        let known = StationProfile.loadLibrary(from: directory).stations
+        library.stations = remote.stations.keepingTitleDelays(from: known).datingAdded(from: known)
         StationProfile.saveLibrary(stations: library.stations, folders: library.folders, in: directory)
         defaults.set(library.modified, forKey: Self.modifiedKey)
         onRemoteChange(library)
+        return library
     }
 
     private func upload(_ library: SyncedLibrary) {

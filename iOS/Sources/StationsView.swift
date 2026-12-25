@@ -13,7 +13,7 @@ struct StationsView: View {
     @Environment(\.dynamicTypeSize) private var typeSize
     private var large: Bool { typeSize.isAccessibilitySize }
     @AppStorage("libraryFilter") private var filter: LibraryFilter = .all
-    @AppStorage("librarySort") private var sort: LibrarySort = .custom
+    @AppStorage("stationSort") private var sort: StationSort = .name
     @AppStorage("libraryLayout") private var layout: LibraryLayout = .list
     /// Wechselt zum Reiter „Hinzufügen“.
     var onAdd: () -> Void = {}
@@ -46,8 +46,8 @@ struct StationsView: View {
                         Button { showSettings = true } label: { Image(systemName: "gearshape").accessibilityLabel(Text("Einstellungen")) }
                     }
                     ToolbarItemGroup(placement: .topBarTrailing) {
-                        if !isEmpty { SteadyView(key: [filter.rawValue]) { filterMenu } }
                         SteadyView(key: []) { addMenu }
+                        if !isEmpty { SteadyView(key: [filter.rawValue]) { filterMenu } }
                         if !isEmpty { SteadyView(key: [layout.rawValue, sort.rawValue]) { viewMenu } }
                     }
                 }
@@ -98,8 +98,9 @@ struct StationsView: View {
             Toggle(isOn: chosen($layout, .grid)) { Label("Kacheln", systemImage: "square.grid.2x2") }
             Toggle(isOn: chosen($layout, .list)) { Label("Liste", systemImage: "list.bullet") }
             Divider()
-            Toggle("Eigene Reihenfolge", isOn: chosen($sort, .custom))
             Toggle("Name", isOn: chosen($sort, .name))
+            Toggle("Hinzugefügt am", isOn: chosen($sort, .added))
+            Toggle("Letztes Abspieldatum", isOn: chosen($sort, .lastPlayed))
         } label: { Image(systemName: "ellipsis").accessibilityLabel(Text("Darstellung")) }
     }
 
@@ -121,7 +122,7 @@ struct StationsView: View {
         if filter == .favorites {
             stationList(radio.favoriteStations)
         } else {
-            let folders = sort == .name ? radio.folders.sorted(by: byName) : radio.folders
+            let folders = sort.sorted(folders: radio.folders, stations: radio.stations, lastPlayed: radio.lastPlayed)
             let stations = radio.stations(in: nil)
             if layout == .grid {
                 grid {
@@ -152,10 +153,8 @@ struct StationsView: View {
         }
     }
 
-    private func byName(_ a: String, _ b: String) -> Bool { a.localizedStandardCompare(b) == .orderedAscending }
-
     private func sorted(_ stations: [StationProfile]) -> [StationProfile] {
-        sort == .name ? stations.sorted { byName($0.name, $1.name) } : stations
+        sort.sorted(stations, lastPlayed: radio.lastPlayed)
     }
 
     private func playsFrom(_ folder: String) -> Bool {

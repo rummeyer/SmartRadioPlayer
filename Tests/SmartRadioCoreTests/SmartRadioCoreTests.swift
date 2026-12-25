@@ -1628,6 +1628,38 @@ final class IdleStreamLimitTests: XCTestCase {
 }
 
 final class StationListTests: XCTestCase {
+    private func dated(_ id: String, folder: String? = nil, added: Double? = nil) -> StationProfile {
+        var s = StationProfile(id: id, name: id, streamURL: URL(string: "https://e.com/\(id)")!, folder: folder)
+        s.added = added.map { Date(timeIntervalSince1970: $0) }
+        return s
+    }
+
+    func testSortsStationsAndFolders() {
+        let all = [dated("c", added: 5), dated("a", folder: "X", added: 9), dated("b", added: 7), dated("d", folder: "Y", added: 1), dated("e", added: 5)]
+        let played = ["d": 3.0, "a": 2, "e": 4].mapValues { Date(timeIntervalSince1970: $0) }
+        func order(_ sort: StationSort) -> String { sort.sorted(all, lastPlayed: played).map(\.id).joined() }
+        XCTAssertEqual(order(.name), "abcde")
+        XCTAssertEqual(order(.added), "abced")            // gleiches Datum: nach Name
+        XCTAssertEqual(order(.lastPlayed), "edabc")       // nie gespielte zuletzt
+        func folders(_ sort: StationSort) -> [String] { sort.sorted(folders: ["Y", "Leer", "X"], stations: all, lastPlayed: played) }
+        XCTAssertEqual(folders(.name), ["Leer", "X", "Y"])
+        XCTAssertEqual(folders(.added), ["X", "Y", "Leer"])
+        XCTAssertEqual(folders(.lastPlayed), ["Y", "X", "Leer"])
+    }
+
+    func testAddedDateIsFilledInAndRoundTrips() throws {
+        let now = Date(timeIntervalSince1970: 1_790_000_000.7)
+        let filled = [dated("neu"), dated("alt", added: 100), dated("bekannt")].datingAdded(from: [dated("bekannt", added: 200)], now: now)
+        XCTAssertEqual(filled.map { $0.added?.timeIntervalSince1970 }, [1_790_000_000, 100, 200])
+        let list = StationList(stations: filled, folders: [])
+        XCTAssertEqual(try StationList(json: list.json()), list)
+        XCTAssertTrue(String(decoding: try list.json(), as: UTF8.self).contains(#""added" : "1970-01-01T00:01:40Z""#))
+        XCTAssertEqual(CloudJSON.encode(filled).flatMap { CloudJSON.decode([StationProfile].self, from: $0) }, filled)
+        // Ein unlesbares Datum kostet nicht die ganze Liste.
+        let odd = Data(#"[{"id":"x","name":"X","streamURL":"https://e.com","added":12}]"#.utf8)
+        XCTAssertNil(try StationList(json: odd).stations[0].added)
+    }
+
     func testReorderKeepsOtherStationsInPlace() {
         let all = ["a", "x", "b", "c"].map { StationProfile(id: $0, name: $0, streamURL: URL(string: "https://e.com")!) }
         XCTAssertEqual(all.reordered(["c", "a", "b"]).map(\.id), ["c", "x", "a", "b"])

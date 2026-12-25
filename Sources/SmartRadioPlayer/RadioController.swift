@@ -41,6 +41,8 @@ struct NowPlaying {
 final class RadioController: ObservableObject {
     @Published private(set) var stations: [StationProfile]
     @Published private(set) var folders: [String]
+    /// Wann jeder Sender auf diesem Gerät zuletzt gestartet wurde, nach ID.
+    @Published private(set) var lastPlayed: [String: Date] = [:]
     @Published private(set) var station: StationProfile
     @Published private(set) var snapshot = EngineSnapshot()
     @Published private(set) var connection: StreamState = .idle {
@@ -290,7 +292,9 @@ final class RadioController: ObservableObject {
         let defaults = UserDefaults.standard
         // Neue Installationen beginnen leer; Sender kommen über „Sender hinzufügen“.
         let library = StationProfile.loadLibrary()
-        let stations = library.stations
+        let stations = library.stations.datingAdded()
+        // Nur lokal: Es ist keine Änderung, die andere Geräte überschreiben dürfte.
+        if stations != library.stations { StationProfile.saveLibrary(stations: stations, folders: library.folders) }
         let station = stations.first { $0.id == defaults.string(forKey: "lastStationID") } ?? stations.first ?? .none
         let savedMode = SkipMode(rawValue: defaults.string(forKey: "mode") ?? "") ?? .skip
         self.stations = stations
@@ -340,6 +344,9 @@ final class RadioController: ObservableObject {
         } else {
             history = Self.loadHistory()
         }
+        // Beim ersten Mal aus dem Verlauf, soweit er zurückreicht.
+        lastPlayed = defaults.dictionary(forKey: Self.lastPlayedKey) as? [String: Date]
+            ?? Dictionary(history.map { ($0.stationID, $0.date) }, uniquingKeysWith: max)
         func load<T: Decodable>(_ url: URL) -> T? { (try? Data(contentsOf: url)).flatMap { try? JSONDecoder().decode(T.self, from: $0) } }
         skipList = SkipList(entries: load(Self.skipListURL) ?? [])
         stats = load(Self.statsURL) ?? ListeningStats()
@@ -368,6 +375,7 @@ final class RadioController: ObservableObject {
         }
     }
 
+    private static let lastPlayedKey = "stationsLastPlayed"
     private static let wasPlayingKey = "wasPlaying"
 
     /// Screenshots mit erfundenen Inhalten: ohne fremde Logos.
@@ -1976,10 +1984,17 @@ final class RadioController: ObservableObject {
             try player.start(format: format)
             isPlaying = true
             UserDefaults.standard.set(true, forKey: Self.wasPlayingKey)
+            notePlayed()
             errorMessage = nil
         } catch {
             errorMessage = String(localized: "Wiedergabe fehlgeschlagen: \(error.localizedDescription)")
         }
+    }
+
+    private func notePlayed() {
+        lastPlayed[station.id] = Date()
+        guard !Self.isDemo else { return }
+        UserDefaults.standard.set(lastPlayed.filter { id, _ in stations.contains { $0.id == id } }, forKey: Self.lastPlayedKey)
     }
 
     /// Pause hält die Wiedergabe an, das Puffern läuft weiter – der Vorlauf wächst.
@@ -2347,7 +2362,7 @@ final class RadioController: ObservableObject {
         let merged = current.adding(try StationList(json: json))
         guard merged != current else { return 0 }
         let count = merged.stations.count - stations.count
-        stations = merged.stations
+        stations = merged.stations.datingAdded()
         folders = merged.folders
         persistLibrary()
         if !hasStation, let first = stations.first {
@@ -2361,7 +2376,8 @@ final class RadioController: ObservableObject {
         var s = newStation
         if stations.contains(where: { $0.id == s.id }) { s.id = UUID().uuidString }
         if let f = s.folder, !folders.contains(f) { folders.append(f) }
-        stations.append(s)
+        s.added = nil
+        stations = (stations + [s]).datingAdded()
         persistLibrary()
         // Erster Sender: gleich auswählen, damit der Puffer schon läuft.
         if !hasStation {
@@ -2561,6 +2577,9 @@ extension RadioController {
                     demo("s27", german ? "Heißluftradio" : "Balloon Radio"), demo("s28", german ? "Walgesang" : "Whale Song"),
                     demo("s29", "Pixelpop"), demo("s30", german ? "Glühwürmchen" : "Firefly Radio"),
                     demo("s31", german ? "Honigwabe" : "Honeycomb")]
+        // Zuletzt gespielt: die ersten sechs, der erste zuletzt. Hinzugefügt: der letzte zuletzt.
+        for i in stations.indices { stations[i].added = Date(timeIntervalSince1970: 1_790_000_000 + Double(i) * 86_400) }
+        for (i, id) in ["s1", "s2", "s3", "s4", "s5", "s6"].enumerated() { lastPlayed[id] = Date(timeIntervalSinceNow: Double(-i) * 3600) }
         station = stations[0]
         (engine, bufferer, player) = Self.makePipeline(for: station, mode: .skip, bufferMinutes: stationBufferMinutes)
 
