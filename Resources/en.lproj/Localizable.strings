@@ -360,7 +360,8 @@
 "Gefällt mir nicht mehr" = "Remove Like";
 "Lieblingssongs" = "Favorite Songs";
 "Mitteilen, wenn einer kommt" = "Notify When One Is Coming Up";
-"Lieblingssong im Vorlauf: %@" = "Favorite song ahead: %@";
+"Mitteilung für Lieblingssong: %@" = "Notification for favorite song: %@";
+"Lieblingssong läuft jetzt auf %@" = "Favorite song playing now on %@";
 "Lieblingssong gleich auf %@" = "Favorite song coming up on %@";
 "Lieblingssong in etwa %lld min auf %@" = "Favorite song in about %lld min on %@";
 "Einstellungen öffnen" = "Open Settings";

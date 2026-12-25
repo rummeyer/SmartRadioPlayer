@@ -2,7 +2,7 @@ import SmartRadioCore
 import SwiftUI
 import UserNotifications
 
-/// Mitteilungen auf diesem Gerät, wenn ein Lieblingssong im Vorlauf liegt. Ein Tipp darauf springt hin.
+/// Mitteilungen auf diesem Gerät, wenn ein Lieblingssong im Vorlauf liegt oder schon läuft. Ein Tipp darauf springt hin.
 /// Ohne Ton, denn es läuft ja Musik.
 @MainActor
 final class FavoriteNotifier: NSObject, UNUserNotificationCenterDelegate {
@@ -34,17 +34,22 @@ final class FavoriteNotifier: NSObject, UNUserNotificationCenterDelegate {
         content.title = title
         content.subtitle = artist ?? ""
         let minutes = Int((lead / 60).rounded())
-        content.body = minutes < 1 ? String(localized: "Lieblingssong gleich auf \(station)")
-            : String(localized: "Lieblingssong in etwa \(minutes) min auf \(station)")
+        content.body = if lead < 5 {
+            String(localized: "Lieblingssong läuft jetzt auf \(station)")
+        } else if minutes < 1 {
+            String(localized: "Lieblingssong gleich auf \(station)")
+        } else {
+            String(localized: "Lieblingssong in etwa \(minutes) min auf \(station)")
+        }
         content.userInfo = ["session": session.uuidString, "time": time]
         let id = UUID().uuidString
         shown.append(Shown(id: id, session: session, time: time))
         Self.center?.add(UNNotificationRequest(identifier: id, content: content, trigger: nil))
     }
 
-    /// Räumt Mitteilungen weg, deren Song schon läuft oder deren Sender nicht mehr läuft.
-    func removePassed(now: Double, session: UUID) {
-        let passed = shown.filter { $0.session != session || $0.time <= now }
+    /// Räumt Mitteilungen weg, deren Song vorbei ist oder deren Sender nicht mehr läuft.
+    func removePassed(session: UUID, isOver: (Double) -> Bool) {
+        let passed = shown.filter { $0.session != session || isOver($0.time) }
         guard !passed.isEmpty else { return }
         shown.removeAll { song in passed.contains { $0.id == song.id } }
         Self.center?.removeDeliveredNotifications(withIdentifiers: passed.map(\.id))

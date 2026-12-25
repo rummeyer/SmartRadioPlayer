@@ -791,27 +791,36 @@ final class RadioController: ObservableObject {
     }
 
     private var bufferedFavorites: [FavoriteAlerts.Song] {
-        snapshot.titleEvents.compactMap { event in
-            guard let name = songName(event), favoriteSongs.contains(name), !isLateAnnouncement(event) else { return nil }
-            return FavoriteAlerts.Song(name: name, time: event.time)
+        let events = snapshot.titleEvents.filter { !isLateAnnouncement($0) }
+        return events.indices.compactMap { i in
+            guard let name = songName(events[i]), favoriteSongs.contains(name) else { return nil }
+            return FavoriteAlerts.Song(name: name, time: events[i].time, end: i + 1 < events.count ? events[i + 1].time : nil)
         }
     }
 
     private func announceFavorites() {
         guard notifiesFavorites, isPlaying, let now = audibleTime else { return }
-        favoriteNotifier.removePassed(now: now, session: sessionID)
-        for song in favoriteAlerts.update(favorites: bufferedFavorites, now: now, session: sessionID) {
-            engine.note(String(localized: "Lieblingssong im Vorlauf: \(song.name.title)"))
+        let favorites = bufferedFavorites
+        favoriteNotifier.removePassed(session: sessionID) { time in
+            guard let song = Self.favorite(near: time, in: favorites) else { return true }
+            return song.end.map { $0 <= now } ?? false
+        }
+        for song in favoriteAlerts.update(favorites: favorites, now: now, session: sessionID) {
+            engine.note(String(localized: "Mitteilung für Lieblingssong: \(song.name.title)"))
             favoriteNotifier.show(title: song.name.title, artist: song.name.artist, lead: song.time - now,
                                   station: station.name, session: sessionID, time: song.time)
         }
     }
 
-    /// Auf eine Mitteilung getippt: hinspringen, sofern der Song noch kommt. Sein Anfang kann inzwischen genauer bestimmt sein.
+    /// Der Song einer Mitteilung. Sein Anfang kann inzwischen genauer bestimmt sein.
+    private static func favorite(near time: Double, in favorites: [FavoriteAlerts.Song]) -> FavoriteAlerts.Song? {
+        favorites.min { abs($0.time - time) < abs($1.time - time) }.flatMap { abs($0.time - time) < 60 ? $0 : nil }
+    }
+
+    /// Auf eine Mitteilung getippt: hinspringen, sofern der Song noch kommt.
     private func openFavorite(session: UUID, time: Double) {
         guard session == sessionID, let now = snapshot.playTime,
-              let song = bufferedFavorites.min(by: { abs($0.time - time) < abs($1.time - time) }),
-              abs(song.time - time) < 60, song.time > now else { return }
+              let song = Self.favorite(near: time, in: bufferedFavorites), song.time > now else { return }
         jump(to: song.time)
     }
 

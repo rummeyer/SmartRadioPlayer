@@ -1,16 +1,19 @@
 import Foundation
 
-/// Findet Lieblingssongs, die im Vorlauf neu dazugekommen sind. Jeder wird nur einmal gemeldet, auch nach Sprüngen,
+/// Findet Lieblingssongs, die im Vorlauf neu dazugekommen sind oder, nahe an Live, schon laufen. Jeder wird nur einmal gemeldet, auch nach Sprüngen,
 /// einem Senderwechsel und zurück oder wenn sein Anfang nachträglich genauer bestimmt wird.
 public struct FavoriteAlerts: Sendable {
     public struct Song: Equatable, Sendable {
         public let name: SongName
         /// Anfang (Streamzeit).
         public let time: Double
+        /// Ende (Streamzeit); `nil`: Es ist noch nicht im Puffer.
+        public let end: Double?
 
-        public init(name: SongName, time: Double) {
+        public init(name: SongName, time: Double, end: Double? = nil) {
             self.name = name
             self.time = time
+            self.end = end
         }
     }
 
@@ -18,8 +21,6 @@ public struct FavoriteAlerts: Sendable {
 
     /// So weit liegen zwei Anfänge höchstens auseinander, wenn derselbe Song nicht zweimal läuft.
     private static let sameAiring = 600.0
-    /// Kommt der Song früher, lohnt keine Mitteilung mehr.
-    public static let minimumLead = 5.0
     private static let limit = 100
 
     private var known: [Known] = []
@@ -29,13 +30,13 @@ public struct FavoriteAlerts: Sendable {
     /// - Parameters:
     ///   - favorites: alle Lieblingssongs im Puffer, auch schon gehörte.
     ///   - now: hörbare Stelle (Streamzeit).
-    /// - Returns: die neuen, die noch kommen.
+    /// - Returns: die neuen, die noch kommen oder gerade laufen.
     public mutating func update(favorites: [Song], now: Double, session: UUID) -> [Song] {
         favorites.filter { song in
             guard isNew(song, session: session) else { return false }
-            // Fast da, aber noch nicht vorbei: Auch das gilt als bekannt, sonst meldete ihn ein Sprung zurück.
+            // Schon vorbei gilt auch als bekannt, sonst meldete ihn ein Sprung zurück.
             remember(song, session: session)
-            return song.time - now >= Self.minimumLead
+            return song.end.map { $0 > now } ?? true
         }
     }
 

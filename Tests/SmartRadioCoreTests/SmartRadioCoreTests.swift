@@ -2108,8 +2108,8 @@ final class StationExportTests: XCTestCase {
 
 final class FavoriteAlertsTests: XCTestCase {
     private let session = UUID()
-    private func song(_ title: String, _ time: Double) -> FavoriteAlerts.Song {
-        FavoriteAlerts.Song(name: SongName(title: title, artist: "Band"), time: time)
+    private func song(_ title: String, _ time: Double, end: Double? = nil) -> FavoriteAlerts.Song {
+        FavoriteAlerts.Song(name: SongName(title: title, artist: "Band"), time: time, end: end)
     }
 
     func testAnnouncesOnlyOnce() {
@@ -2129,11 +2129,14 @@ final class FavoriteAlertsTests: XCTestCase {
         XCTAssertEqual(alerts.update(favorites: [song("A", 300), song("A", 4000)], now: 3000, session: session), [song("A", 4000)])
     }
 
-    func testHeardAndImminentSongsStaySilent() {
+    /// Nahe an Live erkennt Shazam den Song erst, wenn er schon läuft.
+    func testAnnouncesPlayingSongsButNotHeardOnes() {
         var alerts = FavoriteAlerts()
-        XCTAssertEqual(alerts.update(favorites: [song("A", 50), song("B", 103)], now: 100, session: session), [])
-        // Zurückgesprungen: Beide liegen wieder vor der Wiedergabe.
-        XCTAssertEqual(alerts.update(favorites: [song("A", 50), song("B", 103)], now: 10, session: session), [])
+        let songs = [song("A", 50, end: 80), song("B", 80, end: 300), song("C", 300)]
+        XCTAssertEqual(alerts.update(favorites: songs, now: 100, session: session), [songs[1], songs[2]])
+        // Zurückgesprungen: Alle liegen wieder vor der Wiedergabe.
+        XCTAssertEqual(alerts.update(favorites: songs, now: 10, session: session), [])
+        XCTAssertEqual(alerts.update(favorites: [song("D", 500)], now: 510, session: session), [song("D", 500)])
     }
 
     func testIgnoresSongsJustLiked() {
