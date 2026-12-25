@@ -489,7 +489,8 @@ struct NoMusicModeButton: View {
                         .contentTransition(.symbolEffect(.replace))
                         .offset(x: badgeSize * 1.3, y: badgeSize * 0.4)
                 }
-                .padding(.trailing, badgeSize * 1.3)
+                // Nur halb mitzählen: Das Auge misst die Abstände an den großen Symbolen.
+                .padding(.trailing, badgeSize * 0.65)
                 .padding(.horizontal, touchPadding)
                 .frame(minHeight: touchPadding > 0 ? 44 : nil)
                 .contentShape(Rectangle())

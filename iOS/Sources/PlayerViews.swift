@@ -205,7 +205,6 @@ struct PlayerView: View {
                     Button { showSettings = true } label: { Image(systemName: "slider.horizontal.3") }
                         .accessibilityLabel("Einstellungen")
                 }
-                .padding(.horizontal, 20)
                 .font(.title2)
                 .foregroundStyle(.secondary)
                 .overlay(alignment: .bottom) {
