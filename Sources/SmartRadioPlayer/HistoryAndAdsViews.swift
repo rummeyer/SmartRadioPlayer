@@ -96,7 +96,7 @@ struct HistoryView: View {
         if export.running {
             ProgressView().controlSize(.small)
         } else {
-            Button { export.add(filtered, filter: filter, likedAt: radio.likedAt) } label: {
+            Button { export.add(filtered) } label: {
                 Label("Songs zur Playlist hinzufügen", systemImage: "text.badge.plus").font(.system(size: pt(11)))
             }
             .buttonStyle(.borderless)
@@ -132,7 +132,7 @@ struct HistoryView: View {
     @ViewBuilder
     private var exportMenuItem: some View {
         if songLink == .appleMusic {
-            Button("Songs zur Playlist hinzufügen") { export.add(filtered, filter: filter, likedAt: radio.likedAt) }
+            Button("Songs zur Playlist hinzufügen") { export.add(filtered) }
                 .disabled(export.running || !PlaylistExport.hasSongs(filtered))
         }
     }

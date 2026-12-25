@@ -226,34 +226,54 @@ struct StatisticsView: View {
                     Picker("Zeitraum", selection: $period) { ForEach(Period.allCases) { Text($0.label).tag($0) } }
                         .pickerStyle(.segmented)
                         .labelsHidden()
+                        .listRowSeparator(.hidden)
                     HStack {
                         tile("Gehört", listeningTime(total.seconds))
                         tile("Übersprungen", listeningTime(total.skipped))
                     }
+                    .listRowSeparator(.hidden)
                     if let days = period.days { chart(radio.allStats.recent(days)) }
                 }
                 if !stations.isEmpty {
                     Section("Sender") {
                         ForEach(stations, id: \.name) { station in
-                            HStack {
-                                Text(station.name).lineLimit(1)
-                                Spacer()
-                                Text(listeningTime(station.seconds)).foregroundStyle(.secondary).monospacedDigit()
+                            VStack(spacing: 6) {
+                                HStack {
+                                    Text(station.name).lineLimit(1)
+                                    Spacer()
+                                    Text(listeningTime(station.seconds)).foregroundStyle(.secondary).monospacedDigit()
+                                }
+                                ShareBar(share: station.seconds / max(1, stations.first?.seconds ?? 1))
                             }
+                            .padding(.vertical, 3)
+                            .listRowSeparator(.hidden)
                         }
                     }
                 }
             }
-            .navigationTitle("Statistik")
             #if os(iOS)
+            .listStyle(.insetGrouped)      // sonst erbt das Blatt auf dem iPad die Liste dahinter
+            .navigationTitle("Statistik")
             .navigationBarTitleDisplayMode(.inline)
-            #endif
             .toolbar {
-                ToolbarItem(placement: .confirmationAction) { Button("Fertig") { dismiss() } }
-                ToolbarItem(placement: .cancellationAction) {
-                    Button("Löschen", role: .destructive) { confirmReset = true }.disabled(radio.allStats.isEmpty)
-                }
+                ToolbarItem(placement: .cancellationAction) { closeButton }
+                ToolbarItem(placement: .primaryAction) { deleteButton }
             }
+            #else
+            // Die Symbolleiste eines Blatts läge auf dem Mac als Knopfreihe unten.
+            .safeAreaInset(edge: .top, spacing: 0) {
+                HStack {
+                    closeButton.keyboardShortcut(.cancelAction)
+                    Spacer()
+                    deleteButton
+                }
+                .buttonStyle(.borderless)
+                .font(.system(size: 14, weight: .semibold))
+                .overlay { Text("Statistik").font(.headline) }
+                .padding(.horizontal, 18).padding(.vertical, 12)
+                .background(.bar)
+            }
+            #endif
             .confirmation("Statistik löschen?", isPresented: $confirmReset, message: "Das lässt sich nicht rückgängig machen.") {
                 Button("Löschen", role: .destructive) { radio.resetStats() }
             }
@@ -263,10 +283,21 @@ struct StatisticsView: View {
         #endif
     }
 
+    private var closeButton: some View {
+        Button { dismiss() } label: { Image(systemName: "xmark").accessibilityLabel(Text("Schließen")) }
+    }
+
+    /// Fragt erst nach.
+    private var deleteButton: some View {
+        Button { confirmReset = true } label: { Image(systemName: "trash").accessibilityLabel(Text("Statistik löschen")) }
+            .disabled(radio.allStats.isEmpty)
+            .help("Statistik löschen")
+    }
+
     private func tile(_ label: LocalizedStringKey, _ value: String) -> some View {
         VStack(alignment: .leading, spacing: 2) {
             Text(label).font(.caption).foregroundStyle(.secondary).lineLimit(1)
-            Text(value).font(.headline).lineLimit(1).minimumScaleFactor(0.7)
+            Text(value).font(.title2.bold()).lineLimit(1).minimumScaleFactor(0.6)
         }
         .frame(maxWidth: .infinity, alignment: .leading)
     }
@@ -317,6 +348,20 @@ struct StatisticsView: View {
             .frame(height: 130)
         }
         .padding(.vertical, 4)
+    }
+}
+
+/// Schmaler Balken: Anteil am meistgehörten Sender.
+private struct ShareBar: View {
+    let share: Double
+
+    var body: some View {
+        GeometryReader { area in
+            Capsule().fill(Color.accentColor).frame(width: max(4, area.size.width * min(1, share)))
+        }
+        .frame(height: 4)
+        .background(Color.primary.opacity(0.08), in: Capsule())
+        .accessibilityHidden(true)
     }
 }
 

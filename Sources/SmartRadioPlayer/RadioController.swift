@@ -754,7 +754,6 @@ final class RadioController: ObservableObject {
 
     func isFavorite(_ event: TitleInfo) -> Bool { songName(event).map(favoriteSongs.contains) ?? false }
     func isFavorite(_ item: HistoryItem) -> Bool { favoriteSongs.contains(songName(item)) }
-    func likedAt(_ item: HistoryItem) -> Date? { favoriteSongs.added(songName(item)) }
 
     func toggleFavorite(_ event: TitleInfo) {
         if let song = songName(event) { toggleFavorite(song, track: recognized[event.time]) }

@@ -1862,15 +1862,29 @@ final class UpdatesTests: XCTestCase {
 }
 
 final class AppleMusicPlaylistTests: XCTestCase {
-    /// Ein einzeln hinzugefügter Song kommt beim nächsten Mal nicht noch einmal dazu, die übrigen fehlen nicht.
-    func testSingleSongDoesNotHideOrRepeatSongs() throws {
-        let songs = "1234".enumerated().map { AppleMusicPlaylist.Heard(id: String($1), date: Date(timeIntervalSince1970: Double($0))) }
-        var memory = AppleMusicPlaylist.Memory(id: "p", lastUsed: Date(timeIntervalSince1970: 0))
-        memory.addedSingle("3", now: Date(timeIntervalSince1970: 9))
-        memory.addedSingle("3", now: Date(timeIntervalSince1970: 10))
+    private func heard(_ ids: String) -> [AppleMusicPlaylist.Heard] {
+        ids.enumerated().map { .init(id: String($1), date: Date(timeIntervalSince1970: Double($0))) }
+    }
+
+    /// Was schon dazukam, auch einzeln, kommt nicht noch einmal; alles andere schon, egal wann es lief.
+    func testOnlySongsNotYetAdded() throws {
+        XCTAssertEqual(AppleMusicPlaylist.new(heard("121343").reversed(), memory: nil), ["1", "2", "3", "4"])
+        var memory = AppleMusicPlaylist.Memory(id: "p")
+        memory.add(["3"], now: Date(timeIntervalSince1970: 100))
+        memory.add(["3", "4"], now: Date(timeIntervalSince1970: 200))
         memory = try JSONDecoder().decode(AppleMusicPlaylist.Memory.self, from: JSONEncoder().encode(memory))
-        XCTAssertEqual(memory.singles, ["3"])
-        XCTAssertEqual(AppleMusicPlaylist.heard(songs, after: memory.lastUsed, except: memory.singles ?? []).map(\.id), ["2", "4"])
+        XCTAssertEqual(memory.done, ["3", "4"])
+        XCTAssertEqual(memory.lastUsed, Date(timeIntervalSince1970: 200))
+        // 1 und 2 liefen vor dem letzten Mal, etwa weil Shazam sie erst danach erkannt hat.
+        XCTAssertEqual(AppleMusicPlaylist.new(heard("121343"), memory: memory), ["1", "2"])
+    }
+
+    /// Derselbe Song steht unter anderer Nummer in der Playlist, oder zweimal im Verlauf.
+    func testMissingComparesNumberAndName() {
+        func entry(_ id: String, _ title: String?) -> AppleMusicPlaylist.Entry { .init(id: id, title: title, artist: "A") }
+        let there = [entry("1", nil), entry("", "Waterloo")]
+        let songs = [entry("1", "Eins"), entry("2", "waterloo"), entry("3", "Drei"), entry("4", "Drei"), entry("5", nil), entry("6", nil)]
+        XCTAssertEqual(AppleMusicPlaylist.missing(songs, in: there), ["3", "5", "6"])
     }
 
     func testSongIDs() {
@@ -1882,60 +1896,14 @@ final class AppleMusicPlaylistTests: XCTestCase {
         XCTAssertEqual(urls.compactMap(AppleMusicPlaylist.songID), ["1", "2", "1"])
     }
 
-    /// Es zählt nur, wann zuletzt hinzugefügt wurde.
-    func testOnlySongsSinceLastUse() {
-        let songs = "121343".enumerated().map { AppleMusicPlaylist.Heard(id: String($1), date: Date(timeIntervalSince1970: Double($0))) }
-        func ids(_ last: Double?) -> [String] {
-            AppleMusicPlaylist.heard(songs, after: last.map(Date.init(timeIntervalSince1970:))).map(\.id)
-        }
-        XCTAssertEqual(ids(nil), ["1", "2", "3", "4"])      // noch nie benutzt: der ganze Verlauf
-        XCTAssertEqual(ids(1), ["1", "3", "4"])             // 1 lief danach noch einmal
-        XCTAssertEqual(ids(5), [])
-    }
-
-    /// Erst nur die Lieblingssongs, danach alle: Die übrigen fehlen nicht, die Lieblingssongs kommen nicht noch einmal.
-    func testLikedAndAllAreRememberedSeparately() throws {
-        func at(_ t: Double) -> Date { Date(timeIntervalSince1970: t) }
-        let liked = [AppleMusicPlaylist.Heard(id: "L", date: at(2), liked: at(3)), .init(id: "später gemerkt", date: at(1), liked: at(20))]
-        let all = liked + [.init(id: "A", date: at(4)), .init(id: "B", date: at(12))]
-        func new(_ songs: [AppleMusicPlaylist.Heard], _ onlyLiked: Bool, _ memory: AppleMusicPlaylist.Memory) -> [String] {
-            AppleMusicPlaylist.new(songs, onlyLiked: onlyLiked, memory: memory).map(\.id)
-        }
-        var memory = AppleMusicPlaylist.Memory(id: "p", lastUsed: nil)
-        memory.addedSingle("B", now: at(9))
-        memory.added(until: at(10), onlyLiked: true, complete: true)
-        XCTAssertEqual(try JSONDecoder().decode(AppleMusicPlaylist.Memory.self, from: JSONEncoder().encode(memory)), memory)
-        XCTAssertEqual(new(liked, true, memory), ["später gemerkt"])
-        XCTAssertEqual(new(all, false, memory), ["A", "später gemerkt"])         // B kam einzeln dazu
-        memory.added(until: at(15), onlyLiked: false, complete: true)
-        XCTAssertNil(memory.singles)
-        XCTAssertEqual(new(all, false, memory), ["später gemerkt"])
-        XCTAssertEqual(new(liked, true, memory), ["später gemerkt"])
-        memory.added(until: at(25), onlyLiked: true, complete: true)
-        XCTAssertEqual(new(all, false, memory), [])
-    }
-
-    /// Lange gehört, aber erst nach dem letzten Mal zum Lieblingssong geworden: kommt noch dazu.
-    func testOldSongLikedLater() {
-        func at(_ t: Double) -> Date { Date(timeIntervalSince1970: t) }
-        let songs = [AppleMusicPlaylist.Heard(id: "alt, neu gemerkt", date: at(1), liked: at(30)),
-                     .init(id: "alt, schon gemerkt", date: at(2), liked: at(3)),
-                     .init(id: "neu gehört", date: at(20), liked: at(4)),
-                     .init(id: "alt", date: at(5))]
-        XCTAssertEqual(AppleMusicPlaylist.heard(songs, after: at(10)).map(\.id), ["neu gehört", "alt, neu gemerkt"])
-        var favorites = FavoriteSongs()
-        let song = SongName(streamTitle: "ABBA - Waterloo")
-        XCTAssertNil(favorites.added(song))
-        favorites.toggle(song, track: nil, now: at(30))
-        XCTAssertEqual(favorites.added(song), at(30))
-    }
-
     /// Gespeichertes aus 1.2.28 gilt weiter.
     func testOldMemory() throws {
         let old = Data(#"{"id":"p.1","created":0,"added":["1"],"mark":5}"#.utf8)
         let memory = try JSONDecoder().decode(AppleMusicPlaylist.Memory.self, from: old)
         XCTAssertEqual(memory, .init(id: "p.1", lastUsed: Date(timeIntervalSinceReferenceDate: 5)))
         XCTAssertEqual(try JSONDecoder().decode(AppleMusicPlaylist.Memory.self, from: JSONEncoder().encode(memory)), memory)
+        // Damals zählte die Zeit: einmal alles prüfen, was schon in der Playlist steht, bleibt weg.
+        XCTAssertEqual(AppleMusicPlaylist.new(heard("12"), memory: memory), ["1", "2"])
     }
 
     func testBatches() {

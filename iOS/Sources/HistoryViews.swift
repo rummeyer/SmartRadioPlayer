@@ -88,13 +88,13 @@ struct PhoneHistoryView: View {
     private var moreMenu: some View {
         Menu {
             if songLink == .appleMusic {
-                Button { export.add(filtered, filter: filter, likedAt: radio.likedAt) } label: {
+                Button { export.add(filtered) } label: {
                     Label("Songs zur Playlist hinzufügen", systemImage: "text.badge.plus")
                 }
                 .disabled(export.running || !PlaylistExport.hasSongs(filtered))
             }
             Button { showsStatistics = true } label: { Label("Statistik", systemImage: "chart.bar") }
-            Button(role: .destructive) { radio.clearHistory() } label: { Label("Verlauf leeren", systemImage: "trash") }
+            Button { radio.clearHistory() } label: { Label("Verlauf leeren", systemImage: "trash") }
             Divider()
             Toggle("Zuletzt gespielt", isOn: $sort.chosen(.time))
             Toggle("Titel", isOn: $sort.chosen(.title))

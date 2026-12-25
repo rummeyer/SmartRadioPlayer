@@ -279,7 +279,7 @@
 "Songs hinzugefügt" = "Songs Added";
 "Keine neuen Songs" = "No New Songs";
 "Das hat nicht geklappt" = "That Didn’t Work";
-"Seit dem letzten Mal ist kein neuer Song dazugekommen." = "No new songs since the last time.";
+"Alle erkannten Songs sind schon dazugekommen. Songs ohne Shazam-Treffer lassen sich nicht hinzufügen." = "All recognized songs have already been added. Songs Shazam didn’t recognize can’t be added.";
 "Nicht in deinem Apple Music verfügbar: %lld." = "Not available in your Apple Music: %lld.";
 "Danach hat Apple Music nicht mehr geantwortet. Versuche es später noch einmal, dann kommen die übrigen dazu." = "After that, Apple Music stopped responding. Try again later to add the rest.";
 "Die App darf nicht auf Apple Music zugreifen. Erlaube es in den Systemeinstellungen unter Datenschutz & Sicherheit → Medien & Apple Music." = "The app may not access Apple Music. Allow it in the system settings under Privacy & Security → Media & Apple Music.";
@@ -312,6 +312,8 @@
 "2 Stunden brauchen je nach Sender rund 200 bis 450 MB Speicher." = "2 hours take about 200 to 450 MB of memory, depending on the station.";
 "Statistik" = "Statistics";
 "Statistik löschen?" = "Delete statistics?";
+"Statistik löschen" = "Delete Statistics";
+"Schließen" = "Close";
 "Das lässt sich nicht rückgängig machen." = "This cannot be undone.";
 "Zeitraum" = "Period";
 "7 Tage" = "7 Days";

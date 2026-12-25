@@ -27,9 +27,6 @@ public struct FavoriteSongs: Codable, Equatable, Sendable {
 
     public func contains(_ song: SongName) -> Bool { songs.contains { $0.song.isSameSong(as: song) } }
 
-    /// Seit wann der Song einer ist.
-    public func added(_ song: SongName) -> Date? { songs.first { $0.song.isSameSong(as: song) }?.added }
-
     /// Hinzufügen oder, wenn schon da, entfernen. Ein später erkannter Song bekommt Cover und Links dazu.
     public mutating func toggle(_ song: SongName, track: RecognizedTrack?, now: Date) {
         if contains(song) { remove(song, now: now) } else { songs.insert(FavoriteSong(song: song, track: track, added: now), at: 0) }

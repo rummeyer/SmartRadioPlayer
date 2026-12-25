@@ -138,7 +138,11 @@ final class PadTests: ClickTest {
         tap(button("Statistik"))
         see(app.navigationBars["Statistik"])
         tap(button("30 Tage"))
-        tap(button("Fertig"))
+        let shot = XCTAttachment(screenshot: app.screenshot())
+        shot.name = "Statistik"
+        shot.lifetime = .keepAlways
+        add(shot)
+        tap(app.navigationBars["Statistik"].buttons["Schließen"])
         gone(app.navigationBars["Statistik"])
     }
 

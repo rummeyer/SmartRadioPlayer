@@ -207,11 +207,12 @@ final class PhoneTests: ClickTest {
             wait(period) { button(period).isSelected }
         }
         see(text("Kupferwelle"))
-        tap(button("Löschen"))
+        picture("Statistik")
+        tap(button("Statistik löschen"))
         see(text("Das lässt sich nicht rückgängig machen."))
         tap(app.alerts.buttons["Löschen"])
         gone(text("Kupferwelle"))
-        tap(button("Fertig"))
+        tap(app.navigationBars["Statistik"].buttons["Schließen"])
         gone(app.navigationBars["Statistik"])
     }
 
