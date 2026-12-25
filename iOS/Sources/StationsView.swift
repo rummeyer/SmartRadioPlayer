@@ -86,8 +86,8 @@ struct StationsView: View {
 
     private var addMenu: some View {
         Menu {
-            Button(action: onAdd) { Label("Sender hinzufügen", systemImage: "radio") }
             Button { askForFolder(with: nil) } label: { Label("Neuer Ordner", systemImage: "folder.badge.plus") }
+            Button(action: onAdd) { Label("Sender hinzufügen", systemImage: "radio") }
         } label: { Image(systemName: "plus").accessibilityLabel(Text("Hinzufügen")) }
     }
 
