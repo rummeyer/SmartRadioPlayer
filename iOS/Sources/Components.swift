@@ -194,5 +194,3 @@ private struct AirPlayPicker: UIViewRepresentable {
 
     func updateUIView(_ uiView: AVRoutePickerView, context: Context) {}
 }
-
-let shazamBlue = Color(red: 0.0, green: 0.53, blue: 1.0)

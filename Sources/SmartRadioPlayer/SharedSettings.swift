@@ -118,8 +118,7 @@ struct BufferButton: View {
 /// Auswahl der Pufferzeit vor dem Start.
 struct InitialBufferOptions: View {
     var body: some View {
-        Text(verbatim: "30 s").tag(RadioController.minimumBuffer / 60)
-        ForEach([1.0, 2, 5, 10, 15, 20, 30], id: \.self) { Text("\(Int($0)) min").tag($0) }
+        ForEach([RadioController.shortestInitialBuffer, 5, 10, 15, 20, 30], id: \.self) { Text("\(Int($0)) min").tag($0) }
     }
 }
 
@@ -134,7 +133,7 @@ struct MaxBufferOptions: View {
 
 struct MaxBufferHint: View {
     var body: some View {
-        Text("So weit kannst du zurück. 2 Stunden brauchen rund 170 MB Speicher je Sender.")
+        Text("So weit kannst du zurück. 2 Stunden brauchen je nach Sender rund 200 bis 450 MB Speicher.")
             .font(.caption).foregroundStyle(.secondary)
     }
 }

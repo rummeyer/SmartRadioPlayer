@@ -25,6 +25,11 @@ struct RootView: View {
     @State private var showPlayer = LaunchOption.value("screenshotPlayer") == "1"
 
     var body: some View {
+        content.modifier(StationSwitchQuestion())
+    }
+
+    @ViewBuilder
+    private var content: some View {
         if UIDevice.current.userInterfaceIdiom == .pad && sizeClass == .regular {
             ContentView()
                 .statusBarHidden()

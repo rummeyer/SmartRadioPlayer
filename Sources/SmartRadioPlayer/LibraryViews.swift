@@ -276,7 +276,7 @@ struct StationTile: View {
             .font(.system(size: pt(9)))
             .foregroundStyle(.secondary)
         }
-        .tile(ring: isCurrent ? .red.opacity(0.65) : .clear, targeted: targeted) { radio.select(station) }
+        .tile(ring: isCurrent ? .red.opacity(0.65) : .clear, targeted: targeted) { radio.choose(station) }
         .overlay(alignment: .topTrailing) {
             if hovering && !targeted {
                 HStack(spacing: 4) {
@@ -436,7 +436,7 @@ struct StationContextMenu: View {
     let actions: StationActions
 
     var body: some View {
-        Button("Abspielen") { radio.select(station) }
+        Button("Abspielen") { radio.choose(station) }
         Button(station.isFavorite ? LocalizedStringKey("Aus Favoriten entfernen") : LocalizedStringKey("Als Favorit markieren")) {
             radio.toggleFavorite(station.id)
         }
@@ -503,7 +503,7 @@ struct StationRow: View {
                       : hovering ? Color.primary.opacity(0.04) : .clear)
         )
         .contentShape(Rectangle())
-        .tapButton { radio.select(station) }
+        .tapButton { radio.choose(station) }
         .onHover { hovering = $0 }
         .steadyContextMenu([station, radio.folders]) { StationContextMenu(radio: radio, station: station, actions: actions) }
         .modifier(LibraryDragDrop(item: .station(station.id), axis: .vertical, gap: 2, canMakeFolder: actions.canMakeFolder,
@@ -885,7 +885,7 @@ struct ManualAddForm: View {
                                              streamURL: url, artworkURL: art.isEmpty ? nil : URL(string: art),
                                              folder: folder)
                 radio.addStation(station)
-                if let added = radio.stations.last { radio.select(added) }
+                if let added = radio.stations.last { radio.choose(added) }
                 name = ""; urlText = ""; artworkText = ""
             } label: {
                 Text("Hinzufügen & abspielen")

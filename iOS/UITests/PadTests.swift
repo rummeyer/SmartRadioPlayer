@@ -2,6 +2,22 @@ import XCTest
 
 /// Oberfläche des iPads (wie auf dem Mac).
 final class PadTests: ClickTest {
+    /// Wie auf dem iPhone; hier stehen Sender und Song in der Player-Leiste.
+    func testAsksBeforeSwitchingStations() {
+        launch()
+        let new = button(startingWith: "Funkelfunk")
+        tap(new)
+        see(app.alerts.staticTexts["Zu „Funkelfunk“ wechseln?"])
+        see(app.alerts.buttons["Beide puffern"])
+        tap(app.alerts.buttons["Abbrechen"])
+        gone(app.alerts.firstMatch)
+        see(text("Papierflieger"))
+        tap(new)
+        tap(app.alerts.buttons["Wechseln"])
+        gone(text("Papierflieger"))
+        XCTAssertFalse(app.alerts.firstMatch.exists)
+    }
+
     override func setUpWithError() throws {
         try XCTSkipUnless(UIDevice.current.userInterfaceIdiom == .pad, "nur iPad")
     }

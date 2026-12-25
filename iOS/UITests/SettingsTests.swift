@@ -25,7 +25,7 @@ final class SettingsTests: ClickTest {
         flip("Letzten Sender beim Start abspielen")
         flip("Mehrere Sender puffern")
         flip("Format und Bitrate anzeigen")
-        pick("Puffern beim Start", "5 min", back: "1 min")
+        pick("Puffern beim Start", "5 min", back: "2 min")
         pick("Maximaler Puffer", "1 Stunde", back: "2 Stunden")
         close()
     }

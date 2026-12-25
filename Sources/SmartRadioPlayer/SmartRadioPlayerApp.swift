@@ -18,6 +18,7 @@ struct SmartRadioPlayerApp: App {
     var body: some Scene {
         Window("Smart Radio Player", id: "main") {
             ContentView()
+                .modifier(StationSwitchQuestion())
                 .environmentObject(radio)
                 #if DEBUG
                 .modifier(ScreenshotWindow())

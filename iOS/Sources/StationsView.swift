@@ -120,7 +120,7 @@ struct StationsView: View {
     @ViewBuilder
     private func row(_ station: StationProfile) -> some View {
         let isCurrent = station.id == radio.station.id
-        Button { radio.select(station) } label: {
+        Button { radio.choose(station) } label: {
             HStack(spacing: 12) {
                 Artwork(url: station.artworkURL, size: 44, placeholder: "radio", corner: 8, isLogo: true)
                 VStack(alignment: .leading, spacing: 2) {

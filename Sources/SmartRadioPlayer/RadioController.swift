@@ -46,7 +46,9 @@ final class RadioController: ObservableObject {
     @Published private(set) var connection: StreamState = .idle
     @Published private(set) var isPlaying = false
     /// Der Stream ist angehalten: keine Verbindung, kein Puffern. Der Puffer bleibt erhalten.
-    @Published private(set) var isStreamingPaused = false
+    @Published private(set) var isStreamingPaused = false {
+        didSet { engine.refillsAtBreaks = !isStreamingPaused }
+    }
     @Published private(set) var recentEvents: [LoggedEvent] = []
     @Published private(set) var history: [HistoryItem] = []
     @Published private(set) var recognized: [Double: RecognizedTrack] = [:]
@@ -145,6 +147,15 @@ final class RadioController: ObservableObject {
             if !buffersPrevious { dropParked() }
         }
     }
+
+    /// Offene Frage vor dem Senderwechsel: Der Puffer des laufenden Senders ginge dabei verloren.
+    struct StationSwitch {
+        let target: StationProfile
+        let buffered: Double
+        /// Bei angehaltenem Puffern kann der laufende Sender nicht weiterpuffern.
+        let canKeepBoth: Bool
+    }
+    @Published var pendingSwitch: StationSwitch?
 
     private var effectiveVolume: Float { isMuted ? 0 : Float(volume * sleepVolume) }
 
@@ -258,7 +269,7 @@ final class RadioController: ObservableObject {
         let songEnd = defaults.object(forKey: "cutMargin") as? Double ?? 1
         cutMargin = CutMargin(songEnd: songEnd, songStart: defaults.object(forKey: "cutMarginStart") as? Double ?? songEnd)
         // Neuer Schlüssel: „startDelayMinutes“ früherer Versionen ließ nicht warten, meist stand es auf 30 min.
-        initialBufferMinutes = max(Self.minimumBuffer / 60, defaults.object(forKey: "initialBufferMinutes") as? Double ?? 1)
+        initialBufferMinutes = max(Self.shortestInitialBuffer, defaults.double(forKey: "initialBufferMinutes"))
         let maxBuffer = defaults.object(forKey: "maxBufferMinutes") as? Double ?? 120
         maxBufferMinutes = maxBuffer
         shazamEnabled = defaults.object(forKey: "shazamEnabled") as? Bool ?? true
@@ -278,6 +289,7 @@ final class RadioController: ObservableObject {
         (engine, bufferer, player) = Self.makePipeline(for: station, mode: savedMode, maxBufferMinutes: maxBuffer)
         engine.cutMargin = cutMargin
         engine.waitTarget = startDelay
+        engine.refillsAtBreaks = true
         titleDelay = TitleDelay(samples: station.titleDelays ?? [])
         player.setVolume(effectiveVolume)
         #if DEBUG
@@ -470,7 +482,10 @@ final class RadioController: ObservableObject {
     /// So viel Musik muss im Puffer liegen, bevor „Abspielen“ geht. Im Hintergrund lässt iOS die App auch nicht länger puffern.
     static let minimumBuffer = 30.0
 
-    /// Abstand zu Live beim Start: die eingestellte Pufferzeit (mindestens `minimumBuffer`).
+    /// Kleinste einstellbare Pufferzeit in Minuten, zugleich die übliche: Mit weniger Vorlauf lassen sich viele Pausen nicht überspringen.
+    static let shortestInitialBuffer = 2.0
+
+    /// Abstand zu Live beim Start: die eingestellte Pufferzeit.
     private var startDelay: Double { initialBufferMinutes * 60 }
 
     /// Die eingestellte Zeit ist gepuffert. Mit etwas Toleranz: Genau an der Grenze kann die Rechnung knapp darunter liegen.
@@ -764,9 +779,15 @@ final class RadioController: ObservableObject {
         favoritesSync?.didChange(favoriteSongs)
     }
 
-    /// Der laufende Song, sofern er sich merken lässt.
-    /// Der Song, den der Player zeigt: Daumen, Favorit und Siri meinen ihn, auch schon beim Puffern.
-    var currentSong: TitleInfo? { shownTitle.flatMap { songName($0) == nil ? nil : $0 } }
+    /// Der Song, den der Player zeigt, sofern er sich bewerten lässt: Daumen und Siri meinen ihn, auch schon beim Puffern.
+    var currentSong: TitleInfo? { shownTitle.flatMap { canRate($0) ? $0 : nil } }
+
+    /// Daumen gibt es nur, wenn der Song feststeht: von Shazam erkannt oder schon bewertet. Ohne Shazam also nicht.
+    func canRate(_ event: TitleInfo) -> Bool {
+        (shazamEnabled || Self.isDemo) && songName(event) != nil
+            && (recognized[event.time] != nil || isFavorite(event) || isDisliked(event))
+    }
+    func canRate(_ item: HistoryItem) -> Bool { item.track != nil || isFavorite(item) || isDisliked(item) }
 
     /// „Weiter“ kurz vor dem Ende sagt nichts über den Song.
     private static let skipCountsBefore = 20.0
@@ -1511,13 +1532,16 @@ final class RadioController: ObservableObject {
 
     private func store(_ found: RecognizedTrack, for event: TitleInfo) {
         let track = found.readable(for: event.title)
+        let previous = recognized[event.time].map { SongName($0) }
         recognized[event.time] = track
         for i in history.indices where history[i].eventTime == event.time && history[i].session == sessionID {
             history[i].track = track
         }
         mergeRepeatedSong()
         saveHistory()
-        if favoriteSongs.learn(track) { favoritesChanged() }
+        if favoriteSongs.learn(track, streamTitle: SongName(streamTitle: event.title), previous: previous, now: CloudJSON.now()) {
+            favoritesChanged()
+        }
         engine.note(String(localized: "Shazam: \(track.title) – \(track.artist ?? "?") (\(event.title))"))
     }
 
@@ -1621,6 +1645,27 @@ final class RadioController: ObservableObject {
     }
 
     // MARK: Steuerung
+
+    /// Vom Nutzer angetippt: Geht dabei mindestens eine Minute Puffer verloren, fragt die App erst nach –
+    /// nicht, wenn schon ein zweiter Sender puffert.
+    func choose(_ newStation: StationProfile) {
+        let buffered = snapshot.bufferedDuration
+        let keepsBuffer = buffersPrevious && !isStreamingPaused || parkedStationID != nil
+        if hasStation, newStation.id != station.id, !keepsBuffer, buffered >= 60 {
+            pendingSwitch = StationSwitch(target: newStation, buffered: buffered, canKeepBoth: !isStreamingPaused)
+        } else {
+            select(newStation)
+        }
+    }
+
+    /// Antwort auf die Frage. „Beide puffern“ schaltet „Mehrere Sender puffern“ ein.
+    func confirmSwitch(_ question: StationSwitch, keepBoth: Bool = false) {
+        pendingSwitch = nil
+        // Inzwischen geändert oder gelöscht?
+        guard let target = stations.first(where: { $0.id == question.target.id }) else { return }
+        if keepBoth { buffersPrevious = true }
+        select(target)
+    }
 
     func select(_ newStation: StationProfile) {
         guard newStation != station else {

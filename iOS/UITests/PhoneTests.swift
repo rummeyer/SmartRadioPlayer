@@ -2,6 +2,36 @@ import XCTest
 
 /// Reiter des iPhones: Sender, Hinzufügen, Verlauf, Keine Musik.
 final class PhoneTests: ClickTest {
+    /// Ein anderer Sender kostet den Puffer: Die App fragt erst. „Beide puffern“ schaltet die Einstellung ein.
+    func testAsksBeforeSwitchingStations() {
+        launch()
+        let old = app.cells.buttons["Kupferwelle"].firstMatch, new = app.cells.buttons["Funkelfunk"].firstMatch
+        tap(new)
+        see(app.alerts.staticTexts["Zu „Funkelfunk“ wechseln?"])
+        tap(app.alerts.buttons["Abbrechen"])
+        gone(app.alerts.firstMatch)
+        XCTAssertTrue(old.isSelected)
+        tap(new)
+        tap(app.alerts.buttons["Wechseln"])
+        wait("gewechselt") { new.isSelected }
+
+        launch()
+        tap(new)
+        tap(app.alerts.buttons["Beide puffern"])
+        wait("gewechselt") { new.isSelected }
+        wait("puffert weiter") { (old.value as? String)?.contains("Puffert weiter") == true }
+        tap(old)        // zurück ohne Frage, der Puffer ist noch da
+        wait("zurück") { old.isSelected }
+        XCTAssertFalse(app.alerts.firstMatch.exists)
+
+        tap(button("gearshape"))
+        tap(button("Wiedergabe"))
+        let toggle = app.switches["Mehrere Sender puffern"].firstMatch
+        waitValue(toggle, "1")
+        toggle.coordinate(withNormalizedOffset: CGVector(dx: 1, dy: 0.5)).withOffset(CGVector(dx: -30, dy: 0)).tap()
+        waitValue(toggle, "0")
+    }
+
     override func setUpWithError() throws {
         try XCTSkipIf(UIDevice.current.userInterfaceIdiom == .pad, "nur iPhone")
     }

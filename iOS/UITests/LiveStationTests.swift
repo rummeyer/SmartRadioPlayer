@@ -35,14 +35,18 @@ final class LiveStationTests: ClickTest {
             tap(app.tabBars.buttons["Sender"])
             tap(button("Teststation"))
         }
-        // Eine Minute ist sofort gepuffert: Die Wiedergabe beginnt von selbst, eine Minute hinter Live.
+        // Zwei Minuten sind sofort gepuffert: Die Wiedergabe beginnt von selbst, zwei Minuten hinter Live.
         if !isPad {
             wait("Titel im Mini-Player", timeout: 20) { button(startingWith: "Song ").exists }
+            // Genau im Moment, in dem die Wiedergabe beginnt, ginge ein Tippen verloren.
+            see(app.buttons.matching(identifier: "pause.fill").firstMatch, timeout: 20)
+            sleep(1)
             button(startingWith: "Song ").coordinate(withNormalizedOffset: CGVector(dx: 0.5, dy: 0.5)).tap()
         }
         let pause = app.buttons.matching(identifier: "pause.fill").firstMatch
         see(pause, timeout: 20)
         let live = button("Zu Live springen")
+        see(live)      // die Pause-Taste hat schon der Mini-Player, der große Player öffnet sich erst
         wait("Vorlauf") { (live.value as? String)?.hasSuffix("hinter Live") == true }
         see(app.staticTexts.matching(NSPredicate(format: "label BEGINSWITH 'Song '")).firstMatch)
 
@@ -148,8 +152,8 @@ private final class SilentStation: @unchecked Sendable {
     private func send(on connection: NWConnection, from index: Int, start: Date) {
         let frame = Data([0xFF, 0xFB, 0x90, 0x64]) + Data(count: 413)
         let audio = (0 ..< 38).reduce(into: Data()) { data, _ in data += frame }
-        // 80 s Vorrat, dann Echtzeit.
-        let due = Int((Date().timeIntervalSince(start) + 80) / Self.blockDuration)
+        // 140 s Vorrat, dann Echtzeit: mehr als die kürzeste Pufferzeit.
+        let due = Int((Date().timeIntervalSince(start) + 140) / Self.blockDuration)
         var data = Data()
         for i in index ..< max(index, due) {
             var title = Data("StreamTitle='Testband - Song \(i / 40 + 1)';".utf8)

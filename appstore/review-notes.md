@@ -9,7 +9,7 @@ Smart Radio plays internet radio stations the user adds: from the open directory
 ## How to test
 
 1. Open **Add** (iPad: **Add Station**), search for any station (for example "jazz") and tap ⊕.
-2. Open **Stations** (iPad: **Home**) and tap it. Playback starts after about 30 seconds of music are buffered.
+2. Open **Stations** (iPad: **Home**) and tap it. Playback starts after about two minutes of music are buffered; press play after 30 seconds to start sooner.
 3. Sections without music appear red in the buffer bar of the full player (iPad: also in the bar at the bottom). The app skips them when playback reaches them. This can be changed in Settings (Off, Mute, Skip).
 
 No account is needed.

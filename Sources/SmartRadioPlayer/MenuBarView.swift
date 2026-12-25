@@ -36,7 +36,10 @@ struct MenuBarView: View {
         SleepTimerMenu(radio: radio)
         Menu("Sender") {
             ForEach(radio.stations) { station in
-                Button((station.id == radio.station.id ? "✓ " : "") + station.name) { radio.select(station) }
+                Button((station.id == radio.station.id ? "✓ " : "") + station.name) {
+                    radio.choose(station)
+                    if radio.pendingSwitch != nil { AppControl.showMainWindow() }      // dort steht die Frage
+                }
             }
         }
         Picker("Wenn keine Musik läuft", selection: $radio.mode) {

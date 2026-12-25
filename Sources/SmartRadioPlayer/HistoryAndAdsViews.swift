@@ -50,9 +50,9 @@ struct HistoryView: View {
                                 .contentShape(Rectangle())
                                 .onTapGesture { radio.jump(to: event.time) }
                                 .help("Hierhin springen")
-                                .steadyContextMenu([event, radio.isFavorite(event), radio.skipsDisliked, radio.isDisliked(event)]) {
+                                .steadyContextMenu([event, radio.canRate(event), radio.isFavorite(event), radio.skipsDisliked, radio.isDisliked(event)]) {
                                     Button("Hierhin springen") { radio.jump(to: event.time) }
-                                    if !event.isAd {
+                                    if radio.canRate(event) {
                                         SongRatingMenuItems(liked: radio.isFavorite(event), dislikeEnabled: radio.skipsDisliked,
                                                             disliked: radio.isDisliked(event),
                                                             like: { radio.toggleFavorite(event) }, dislike: { radio.toggleDislike(event) })
@@ -151,16 +151,18 @@ struct HistoryView: View {
                             .contentShape(Rectangle())
                             .onTapGesture { if radio.canJump(to: item) { radio.jump(to: item.eventTime) } }
                             .help(radio.canJump(to: item) ? Text("Hierhin springen") : Text("Nicht mehr im Puffer"))
-                            .steadyContextMenu([item, radio.canJump(to: item), songLink, radio.isFavorite(item),
+                            .steadyContextMenu([item, radio.canJump(to: item), songLink, radio.canRate(item), radio.isFavorite(item),
                                                 radio.skipsDisliked, radio.isDisliked(item), export.running, PlaylistExport.songs(filtered).isEmpty]) {
                                 Button("Hierhin springen") { radio.jump(to: item.eventTime) }
                                     .disabled(!radio.canJump(to: item))
                                 if let link = item.track.flatMap(songLink.link) {
                                     Link(link.label, destination: link.url)
                                 }
-                                SongRatingMenuItems(liked: radio.isFavorite(item), dislikeEnabled: radio.skipsDisliked,
-                                                    disliked: radio.isDisliked(item),
-                                                    like: { radio.toggleFavorite(item) }, dislike: { radio.toggleDislike(item) })
+                                if radio.canRate(item) {
+                                    SongRatingMenuItems(liked: radio.isFavorite(item), dislikeEnabled: radio.skipsDisliked,
+                                                        disliked: radio.isDisliked(item),
+                                                        like: { radio.toggleFavorite(item) }, dislike: { radio.toggleDislike(item) })
+                                }
                                 Divider()
                                 exportMenuItem
                                 Button("Verlauf leeren") { radio.clearHistory() }

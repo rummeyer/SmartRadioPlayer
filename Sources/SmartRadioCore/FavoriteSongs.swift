@@ -38,11 +38,23 @@ public struct FavoriteSongs: Codable, Equatable, Sendable {
         modified = now
     }
 
-    /// Cover und Links nachtragen, sobald Shazam einen gemerkten Song erkennt.
-    public mutating func learn(_ track: RecognizedTrack) -> Bool {
+    /// Shazam hat einen Song erkannt: Wer ihn vorher gemerkt hat, behält ihn unter seinem richtigen Namen, mit Cover und Links.
+    /// Sender nennen Songs oft anders. `streamTitle`: So hieß er beim Sender. `previous`: Dafür hielt Shazam ihn bis eben –
+    /// das zählt nur, wenn er gerade erst gemerkt wurde, sonst ist wirklich der andere Song gemeint.
+    public mutating func learn(_ track: RecognizedTrack, streamTitle: SongName? = nil, previous: SongName? = nil, now: Date) -> Bool {
         let name = SongName(track)
-        guard let i = songs.firstIndex(where: { $0.track == nil && $0.song.isSameSong(as: name) }) else { return false }
-        songs[i].track = track
+        guard let i = songs.firstIndex(where: { entry in
+            if entry.track == nil { return [name, streamTitle].contains { $0.map(entry.song.isSameSong) ?? false } }
+            guard let previous, !previous.isSameSong(as: name) else { return false }
+            return entry.song.isSameSong(as: previous) && now.timeIntervalSince(entry.added) < 3600
+        }) else { return false }
+        if songs.indices.contains(where: { $0 != i && songs[$0].song.isSameSong(as: name) }) {
+            songs.remove(at: i)
+        } else {
+            songs[i].song = name
+            songs[i].track = track
+        }
+        modified = now
         return true
     }
 

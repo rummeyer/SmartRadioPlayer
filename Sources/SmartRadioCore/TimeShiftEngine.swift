@@ -173,6 +173,9 @@ public final class TimeShiftEngine: @unchecked Sendable {
     private var modeValue: SkipMode
     private var wait: Wait?
     private var waitTargetValue = 60.0
+    private var refillsValue = false
+    /// Ab dieser Streamzeit darf aufgefüllt werden: nicht gleich nach dem Start, einem Sprung oder „Abspielen“.
+    private var refillsFrom = 0.0
     private var cutMarginValue = CutMargin()
     private var blockedValue: [BlockedSong] = []
     private var announcedBlocks: Set<Double> = []
@@ -184,7 +187,7 @@ public final class TimeShiftEngine: @unchecked Sendable {
     private var jumps = 0
     private var pendingEvents: [LoggedEvent] = []
 
-    /// `maxBuffer`: So viele Sekunden hält der Puffer (2 h: ≈ 170 MB RAM bei 192 kbit/s).
+    /// `maxBuffer`: So viele Sekunden hält der Puffer (2 h: gemessen ≈ 200 MB RAM bei 128 kbit/s, 255 bei 192, 450 bei 320).
     public init(profile: StationProfile, mode: SkipMode = .skip, maxBuffer: TimeInterval = 7200) {
         self.profile = profile
         self.modeValue = mode
@@ -204,6 +207,13 @@ public final class TimeShiftEngine: @unchecked Sendable {
     public var mode: SkipMode {
         get { lock.withLock { modeValue } }
         set { lock.withLock { modeValue = newValue } }
+    }
+
+    /// Bei einer übersprungenen Pause den Vorlauf auffüllen, wenn dahinter weniger als die Hälfte bleibt.
+    /// Aus, solange nichts nachkommt.
+    public var refillsAtBreaks: Bool {
+        get { lock.withLock { refillsValue } }
+        set { lock.withLock { refillsValue = newValue } }
     }
 
     /// So viel Musik muss nach einer Pause gepuffert sein, bevor es weitergeht (siehe `Wait`).
@@ -378,15 +388,20 @@ public final class TimeShiftEngine: @unchecked Sendable {
         lock.withLock {
             guard cursor != nil else { return }
             let target = min(max(buffer.oldestTime, time), buffer.liveTime)
-            cursor = buffer.index(containing: target)
-            wait = nil
+            place(at: target)
         }
+    }
+
+    /// Setzt die Wiedergabe an eine Stelle, die jemand gewählt hat.
+    private func place(at time: Double) {
+        wait = nil
+        cursor = buffer.index(containing: time)
+        refillsFrom = time + 10
     }
 
     public func startPlayback(delay: TimeInterval) {
         lock.withLock {
-            wait = nil
-            cursor = buffer.index(containing: max(buffer.oldestTime, buffer.liveTime - delay))
+            place(at: max(buffer.oldestTime, buffer.liveTime - delay))
         }
     }
 
@@ -434,7 +449,10 @@ public final class TimeShiftEngine: @unchecked Sendable {
 
     /// Nicht länger auf den Vorlauf warten: weiter mit der Musik, die schon da ist.
     public func endWait() {
-        lock.withLock { wait?.isCutShort = true }
+        lock.withLock {
+            wait?.isCutShort = true
+            if let t = cursor.flatMap(buffer.time(at:)) { refillsFrom = t + 60 }
+        }
     }
 
     public func stopPlayback() {
@@ -478,8 +496,7 @@ public final class TimeShiftEngine: @unchecked Sendable {
     private func move(by delta: TimeInterval, leavingOut isLeftOut: (AdSegment) -> Bool) {
         lock.withLock {
             guard let target = target(by: delta, leavingOut: isLeftOut) else { return }
-            cursor = buffer.index(containing: target)
-            wait = nil
+            place(at: target)
         }
     }
 
@@ -506,8 +523,7 @@ public final class TimeShiftEngine: @unchecked Sendable {
     public func goLive(margin: TimeInterval = 2) {
         lock.withLock {
             guard cursor != nil else { return }
-            wait = nil
-            cursor = buffer.index(containing: max(buffer.oldestTime, buffer.liveTime - margin))
+            place(at: max(buffer.oldestTime, buffer.liveTime - margin))
         }
     }
 
@@ -550,6 +566,11 @@ public final class TimeShiftEngine: @unchecked Sendable {
                 if case .jump(let target) = decision, tries < 8 {
                     let next = buffer.index(atOrAfter: target)
                     if next > c, next < buffer.endIndex {
+                        if needsRefill(at: t) {
+                            wait = Wait(start: t)
+                            muted = false
+                            break
+                        }
                         tries += 1
                         countSkip(from: t, to: buffer.time(at: next) ?? target)
                         c = next
@@ -571,6 +592,12 @@ public final class TimeShiftEngine: @unchecked Sendable {
             cursor = c
             return out
         }
+    }
+
+    /// Die Pause ließe sich überspringen, danach bliebe aber weniger als der halbe Vorlauf. Besser jetzt auffüllen
+    /// als mitten in der nächsten Pause stehen, die dann nicht mehr ganz im Puffer liegt.
+    private func needsRefill(at time: Double) -> Bool {
+        refillsValue && (wait == nil || wait?.end != nil) && time >= refillsFrom && playable(from: time) < waitTargetValue / 2
     }
 
     /// Es geht weiter, sobald hinter der Pause genug Musik liegt – oder wenn sich herausstellt, dass es keine war.

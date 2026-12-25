@@ -72,42 +72,43 @@ struct SleepTimerButton: View {
     }
 }
 
-/// Daumen hoch und runter für den laufenden Song. Runter nur, wenn solche Songs übersprungen werden.
+extension RadioController {
+    /// Shazam-Symbol in allen Playern: blau, wenn der Song erkannt ist, sonst rot; grau, solange Shazam gestört ist.
+    var shazamColor: Color {
+        guard shazamStatus == nil else { return .secondary }
+        return nowPlaying.recognized ? Color(red: 0.0, green: 0.53, blue: 1.0) : Color(red: 0.95, green: 0.33, blue: 0.4)
+    }
+}
+
+/// Daumen hoch und runter für den laufenden Song, sobald er feststeht. Runter nur, wenn solche Songs übersprungen werden.
 struct SongRatingButtons: View {
     @EnvironmentObject private var radio: RadioController
 
     var body: some View {
-        let song = radio.currentSong
-        let liked = song.map(radio.isFavorite) ?? false
-        Button {
-            if let song { radio.toggleFavorite(song) }
-        } label: {
-            Image(systemName: liked ? "hand.thumbsup.fill" : "hand.thumbsup")
-                .foregroundStyle(liked ? Color.accentColor : Color.secondary)
-                .contentTransition(.symbolEffect(.replace))
-                .barTouchArea()
-        }
-        .disabled(song == nil)
-        .help(liked ? Text("Gefällt mir nicht mehr") : Text("Gefällt mir"))
-        .accessibilityLabel(Text("Gefällt mir"))
-        .accessibilityValue(liked ? Text("Ein") : Text("Aus"))
-        if radio.skipsDisliked {
-            let disliked = song.map(radio.isDisliked) ?? false
-            Button {
-                guard let song else { return }
-                radio.toggleDislike(song)
-                if !disliked { radio.nextTrack() }
-            } label: {
-                Image(systemName: disliked ? "hand.thumbsdown.fill" : "hand.thumbsdown")
-                    .foregroundStyle(disliked ? Color.accentColor : Color.secondary)
-                    .contentTransition(.symbolEffect(.replace))
-                    .barTouchArea()
+        if let song = radio.currentSong {
+            let liked = radio.isFavorite(song)
+            Button { radio.toggleFavorite(song) } label: { icon("hand.thumbsup", on: liked) }
+                .help(liked ? Text("Gefällt mir nicht mehr") : Text("Gefällt mir"))
+                .accessibilityLabel(Text("Gefällt mir"))
+                .accessibilityValue(liked ? Text("Ein") : Text("Aus"))
+            if radio.skipsDisliked {
+                let disliked = radio.isDisliked(song)
+                Button {
+                    radio.toggleDislike(song)
+                    if !disliked { radio.nextTrack() }
+                } label: { icon("hand.thumbsdown", on: disliked) }
+                    .help("Gefällt mir nicht")
+                    .accessibilityLabel(Text("Gefällt mir nicht"))
+                    .accessibilityValue(disliked ? Text("Ein") : Text("Aus"))
             }
-            .disabled(song == nil)
-            .help("Gefällt mir nicht")
-            .accessibilityLabel(Text("Gefällt mir nicht"))
-            .accessibilityValue(disliked ? Text("Ein") : Text("Aus"))
         }
+    }
+
+    private func icon(_ name: String, on: Bool) -> some View {
+        Image(systemName: on ? name + ".fill" : name)
+            .foregroundStyle(on ? Color.accentColor : Color.secondary)
+            .contentTransition(.symbolEffect(.replace))
+            .barTouchArea()
     }
 }
 

@@ -188,13 +188,16 @@ struct MiniPlayerView: View {
     /// Reihenfolge wie in der Player-Leiste, gleichmäßig verteilt.
     private func extras(_ now: NowPlaying) -> some View {
         HStack(spacing: 0) {
-            Button { radio.recognizeNow() } label: {
-                Image(systemName: "shazam.logo.fill")
-                    .symbolEffect(.pulse, isActive: radio.isRecognizing)
+            if radio.shazamEnabled {
+                Button { radio.recognizeNow() } label: {
+                    Image(systemName: "shazam.logo.fill")
+                        .foregroundStyle(radio.shazamColor)
+                        .symbolEffect(.pulse, isActive: radio.isRecognizing)
+                }
+                .help("Mit Shazam erkennen")
+                .accessibilityLabel(Text("Mit Shazam erkennen"))
+                Spacer(minLength: 0)
             }
-            .help("Mit Shazam erkennen")
-            .accessibilityLabel(Text("Mit Shazam erkennen"))
-            Spacer(minLength: 0)
             NoMusicModeButton()
             if let link = now.link {
                 Spacer(minLength: 0)

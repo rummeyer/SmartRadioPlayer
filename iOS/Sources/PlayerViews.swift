@@ -174,10 +174,10 @@ struct PlayerView: View {
 
                 // Gleiche Abstände statt gleich breiter Felder: Das Megafon ist breiter als die anderen.
                 HStack(spacing: 0) {
-                    if !RadioController.isDemo {
+                    if radio.shazamEnabled, !RadioController.isDemo {
                         Button { radio.recognizeNow() } label: {
                             Image(systemName: "shazam.logo.fill")
-                                .foregroundStyle(now.recognized ? shazamBlue : Color.secondary)
+                                .foregroundStyle(radio.shazamColor)
                                 .symbolEffect(.pulse, isActive: radio.isRecognizing)
                         }
                         .accessibilityLabel(Text("Mit Shazam erkennen"))
@@ -198,7 +198,7 @@ struct PlayerView: View {
                 .foregroundStyle(.secondary)
                 .overlay(alignment: .bottom) {
                     if modeHint != nil {
-                        Text("Keine Musik: \(String(localized: String.LocalizationValue(radio.mode.label)))")
+                        Text("Sprache: \(String(localized: String.LocalizationValue(radio.mode.label)))")
                             .font(.footnote.weight(.medium))
                             .foregroundStyle(.primary)
                             .padding(.horizontal, 12)

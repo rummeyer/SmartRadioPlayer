@@ -43,10 +43,12 @@ struct PhoneHistoryView: View {
                                 .contentShape(Rectangle())
                             }
                             .buttonStyle(.plain)
-                            .steadyContextMenu([event, radio.isFavorite(event), radio.skipsDisliked, radio.isDisliked(event)]) {
-                                SongRatingMenuItems(liked: radio.isFavorite(event), dislikeEnabled: radio.skipsDisliked,
-                                                    disliked: radio.isDisliked(event),
-                                                    like: { radio.toggleFavorite(event) }, dislike: { radio.toggleDislike(event) })
+                            .steadyContextMenu([event, radio.canRate(event), radio.isFavorite(event), radio.skipsDisliked, radio.isDisliked(event)]) {
+                                if radio.canRate(event) {
+                                    SongRatingMenuItems(liked: radio.isFavorite(event), dislikeEnabled: radio.skipsDisliked,
+                                                        disliked: radio.isDisliked(event),
+                                                        like: { radio.toggleFavorite(event) }, dislike: { radio.toggleDislike(event) })
+                                }
                             }
                         }
                     }
@@ -115,14 +117,16 @@ struct PhoneHistoryView: View {
             .contentShape(Rectangle())
         }
         .buttonStyle(.plain)
-        .steadyContextMenu([item, jumpable, songLink, radio.isFavorite(item), radio.skipsDisliked, radio.isDisliked(item)]) {
+        .steadyContextMenu([item, jumpable, songLink, radio.canRate(item), radio.isFavorite(item), radio.skipsDisliked, radio.isDisliked(item)]) {
             Button { radio.jump(to: item.eventTime) } label: { Label("Hierhin springen", systemImage: "play") }
                 .disabled(!jumpable)
             if let link = item.track.flatMap(songLink.link) {
                 Link(destination: link.url) { Label(link.label, systemImage: "music.note") }
             }
-            SongRatingMenuItems(liked: radio.isFavorite(item), dislikeEnabled: radio.skipsDisliked, disliked: radio.isDisliked(item),
-                                like: { radio.toggleFavorite(item) }, dislike: { radio.toggleDislike(item) })
+            if radio.canRate(item) {
+                SongRatingMenuItems(liked: radio.isFavorite(item), dislikeEnabled: radio.skipsDisliked, disliked: radio.isDisliked(item),
+                                    like: { radio.toggleFavorite(item) }, dislike: { radio.toggleDislike(item) })
+            }
         }
     }
 

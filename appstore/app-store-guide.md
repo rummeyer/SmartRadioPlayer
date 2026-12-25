@@ -1,15 +1,15 @@
 # App Store release, step by step
 
-For **Smart Radio Player on iPhone and iPad**, version 1.3.0 (102), as a paid app, one-time purchase. Checked against Apple's help pages on December 18, 2026.
+For **Smart Radio Player on iPhone and iPad**, version 1.3.0 (103), as a paid app, one-time purchase. Checked against Apple's help pages on December 18, 2026.
 
 ## Updating from 1.2.47 to 1.3.0
 
-1. Try build **102 (1.3.0)** from TestFlight on a real iPhone first, also with the screen locked.
+1. Try build **103 (1.3.0)** from TestFlight on a real iPhone first, also with the screen locked.
 2. In App Store Connect, click the **+** next to *iOS App* in the sidebar and enter `1.3.0`. Texts, pictures and review details are carried over from 1.2.47.
 3. **What's New**: paste the texts below, one per language.
 4. **Screenshots**: replace the pictures in both languages and for both devices (step 9). All of them are new.
 5. **Description** in both languages: paste again from step 9. New are the lines about Favorite Songs, Ogg, FLAC and HLS, Siri, the sleep timer, statistics and VoiceOver.
-6. **Build**: add **102 (1.3.0)**.
+6. **Build**: add **103 (1.3.0)**.
 7. **App Review Information → Notes**: paste again from step 10. Only the name of one setting changed (*Play* instead of *Off*).
 8. **App Store Version Release**: *Automatically release this version* puts the update out as soon as it is approved. Then **Save → Add for Review → Draft Submissions → Submit for Review**.
 
@@ -229,7 +229,7 @@ Smart Radio Player puffert deinen Radiosender voraus und spielt ihn ein Stück h
 
 SO GEHT'S
 • Sender suchen oder Stream-Adresse eintragen und antippen
-• Nach rund einer Minute geht es los
+• Nach rund zwei Minuten geht es los, auf Wunsch schon nach 30 Sekunden
 • Je mehr Vorlauf du hast, desto mehr lässt sich überspringen. Auch in einer Pause wächst er weiter, solange die App geöffnet ist
 
 KEINE MUSIK? DU ENTSCHEIDEST
@@ -287,7 +287,7 @@ Smart Radio Player buffers your radio station ahead and plays it a little behind
 
 HOW IT WORKS
 • Search for a station or enter a stream address, then tap it
-• It starts after about a minute
+• It starts after about two minutes, or after 30 seconds if you like
 • The more head start you have, the more can be skipped. It keeps growing while you pause, as long as the app is open
 
 NO MUSIC? YOU DECIDE
@@ -352,7 +352,7 @@ https://rummeyer.github.io/SmartRadioPlayer/
 
 ### Build
 
-**Build → Add Build → 102 (1.3.0)**. If Apple asks about encryption: the app only uses the standard encryption built into iOS (HTTPS). The build already declares this, so the question normally does not appear.
+**Build → Add Build → 103 (1.3.0)**. If Apple asks about encryption: the app only uses the standard encryption built into iOS (HTTPS). The build already declares this, so the question normally does not appear.
 
 ## Step 10: App Review Information
 
@@ -370,7 +370,7 @@ The buffer is limited to 2 hours, is never written to a file, and is gone when t
 
 HOW TO TEST
 1. Open Add (iPad: Add Station), search for any station, for example "jazz", and tap the plus button.
-2. Open Stations (iPad: Home) and tap the station. Playback starts after about one minute of music is buffered; press play after 30 seconds to start sooner.
+2. Open Stations (iPad: Home) and tap the station. Playback starts after about two minutes of music are buffered; press play after 30 seconds to start sooner.
 3. Sections without music appear red in the buffer bar of the full player (iPad: also in the bar at the bottom). The app skips them when playback reaches them. This can be changed in Settings (Play, Mute, Skip).
 4. The song time with its slider appears once Shazam has recognized the song.
 

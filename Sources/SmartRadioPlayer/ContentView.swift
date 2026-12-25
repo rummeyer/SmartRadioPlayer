@@ -394,10 +394,10 @@ struct PlayerBar: View {
 
         SongRatingButtons()
 
-        if !RadioController.isDemo {
+        if radio.shazamEnabled, !RadioController.isDemo {
             Button { radio.recognizeNow() } label: {
                 Image(systemName: "shazam.logo.fill")
-                    .foregroundStyle(shazamColor(now))
+                    .foregroundStyle(radio.shazamColor)
                     .symbolEffect(.pulse, isActive: radio.isRecognizing)
                     .barTouchArea()
             }
@@ -444,11 +444,6 @@ struct PlayerBar: View {
             }
         }
         #endif
-    }
-
-    private func shazamColor(_ now: NowPlaying) -> Color {
-        guard radio.shazamEnabled, radio.shazamStatus == nil else { return .secondary }
-        return now.recognized ? Color(red: 0.0, green: 0.53, blue: 1.0) : Color(red: 0.95, green: 0.33, blue: 0.4)
     }
 }
 
@@ -521,7 +516,7 @@ struct NoMusicModeButton: View {
                 .frame(minHeight: touchPadding > 0 ? 44 : nil)
                 .contentShape(Rectangle())
         }
-        .help(Text("Keine Musik: \(String(localized: String.LocalizationValue(radio.mode.label)))"))
+        .help(Text("Sprache: \(String(localized: String.LocalizationValue(radio.mode.label)))"))
         .accessibilityLabel(Text("Wenn keine Musik läuft"))
         .accessibilityValue(Text(LocalizedStringKey(radio.mode.label)))
     }
@@ -923,6 +918,23 @@ extension View {
             Button("Abbrechen", role: .cancel) {}
         } message: { Text(message) }
         #endif
+    }
+}
+
+/// Fragt vor einem Senderwechsel nach, der den Puffer kosten würde.
+struct StationSwitchQuestion: ViewModifier {
+    @EnvironmentObject private var radio: RadioController
+
+    func body(content: Content) -> some View {
+        let question = radio.pendingSwitch
+        content.confirmation("Zu „\(question?.target.name ?? "")“ wechseln?", isPresented: Binding(
+            get: { radio.pendingSwitch != nil }, set: { if !$0 { radio.pendingSwitch = nil } }),
+                             message: "Der Puffer von „\(radio.station.name)“ (\(formatDuration(question?.buffered ?? 0))) geht dabei verloren.") {
+            if let question {
+                if question.canKeepBoth { Button("Beide puffern") { radio.confirmSwitch(question, keepBoth: true) } }
+                Button("Wechseln", role: .destructive) { radio.confirmSwitch(question) }
+            }
+        }
     }
 }
 

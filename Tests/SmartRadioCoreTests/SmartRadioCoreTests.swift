@@ -1307,6 +1307,69 @@ final class EngineTests: XCTestCase {
         XCTAssertLessThan(try XCTUnwrap(engine.snapshot().playTime), start)
     }
 
+    /// 25 s hinter Live, 12 s später eine Pause von 4 s: Bei 60 s Vorlauf bleibt danach weniger als die Hälfte.
+    private func engineAtShortBreak(target: Double = 60) -> (engine: TimeShiftEngine, play: (Int) -> [Bool]) {
+        let second = Int(44100 / 1152.0)
+        let engine = TimeShiftEngine(profile: StationProfile(id: "t", name: "T", streamURL: URL(string: "http://t")!), mode: .skip)
+        engine.waitTarget = target
+        engine.refillsAtBreaks = true
+        engine.ingest(frames: Array(repeating: loudFrame(), count: 25 * second))
+        engine.startPlayback(delay: 25)
+        engine.addSpeechSegment(start: 12, end: 16)
+        let silent = loudFrame().silenced().data
+        return (engine, { seconds in
+            engine.ingest(frames: Array(repeating: loudFrame(), count: seconds * second))
+            return engine.nextFrames(maxBytes: .max, maxPackets: seconds * second).map { $0.data != silent }
+        })
+    }
+
+    /// Weniger als der halbe Vorlauf übrig: An der Pause auffüllen, bis er wieder ganz da ist, dann mit dem Song weiter.
+    func testRefillsAtABreakBelowHalfTheHeadStart() throws {
+        let (engine, play) = engineAtShortBreak()
+        XCTAssertTrue(play(11).allSatisfy { $0 })                // nie mitten in der Musik
+        XCTAssertFalse(engine.snapshot().isWaiting)
+        _ = play(2)
+        XCTAssertTrue(engine.snapshot().isWaiting)
+        XCTAssertEqual(try XCTUnwrap(engine.snapshot().playTime), 11.5, accuracy: 1)
+        XCTAssertTrue(play(38).allSatisfy { !$0 })
+        XCTAssertGreaterThan(engine.playableAhead, 55)
+        XCTAssertTrue(engine.snapshot().isWaiting)
+        XCTAssertTrue(play(4).allSatisfy { $0 })                 // über 60 s Musik gepuffert
+        let after = engine.snapshot()
+        XCTAssertFalse(after.isWaiting)
+        XCTAssertGreaterThan(try XCTUnwrap(after.playTime), 16)
+        XCTAssertEqual(after.skippedCount, 1)
+    }
+
+    func testNoRefillWithEnoughHeadStart() {
+        let (engine, play) = engineAtShortBreak(target: 30)      // 21 s bleiben, die Hälfte wären 15
+        XCTAssertTrue(play(20).allSatisfy { $0 })
+        XCTAssertEqual(engine.snapshot().skippedCount, 1)
+    }
+
+    /// Nichts kommt nach, oder jemand ist gerade erst hierher gesprungen: gleich weiter.
+    func testNoRefillWhileStreamingIsPausedOrRightAfterAJump() {
+        let (paused, playPaused) = engineAtShortBreak()
+        paused.refillsAtBreaks = false
+        XCTAssertTrue(playPaused(20).allSatisfy { $0 })
+        let (jumped, playJumped) = engineAtShortBreak()
+        jumped.seek(to: 8)
+        XCTAssertTrue(playJumped(10).allSatisfy { $0 })
+        XCTAssertFalse(jumped.snapshot().isWaiting)
+    }
+
+    /// „Abspielen“ geht gleich weiter, und die nächste Ansage kurz danach hält nicht wieder an.
+    func testRefillCanBeCutShort() {
+        let (engine, play) = engineAtShortBreak()
+        _ = play(15)
+        XCTAssertTrue(engine.snapshot().isWaiting)
+        engine.addSpeechSegment(start: 25, end: 28)
+        engine.endWait()
+        XCTAssertTrue(play(15).allSatisfy { $0 })
+        XCTAssertFalse(engine.snapshot().isWaiting)
+        XCTAssertEqual(engine.snapshot().skippedCount, 2)
+    }
+
     /// Wer selbst springt, beendet das Warten.
     func testSeekingEndsWait() throws {
         let (engine, play) = engineAtOpenBreak()
