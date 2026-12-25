@@ -1,8 +1,8 @@
 import XCTest
 
-/// Reiter des iPhones: Sender, Hinzufügen, Verlauf, Keine Musik.
+/// Reiter des iPhones: Sender, Hinzufügen, Verlauf, Sprache.
 final class PhoneTests: ClickTest {
-    /// Ein anderer Sender kostet den Puffer: Die App fragt erst. „Beide puffern“ schaltet die Einstellung ein.
+    /// Ein anderer Sender kostet den Puffer: Die App fragt erst.
     func testAsksBeforeSwitchingStations() {
         launch()
         let old = app.cells.buttons["Kupferwelle"].firstMatch, new = app.cells.buttons["Funkelfunk"].firstMatch
@@ -15,21 +15,24 @@ final class PhoneTests: ClickTest {
         tap(app.alerts.buttons["Wechseln"])
         wait("gewechselt") { new.isSelected }
 
+        // Mit „Mehrere Sender puffern“ geht nichts verloren: Die App fragt nicht.
         launch()
+        switchSeveralStations()
         tap(new)
-        tap(app.alerts.buttons["Beide puffern"])
         wait("gewechselt") { new.isSelected }
         wait("puffert weiter") { (old.value as? String)?.contains("Puffert weiter") == true }
-        tap(old)        // zurück ohne Frage, der Puffer ist noch da
+        tap(old)        // zurück, der Puffer ist noch da
         wait("zurück") { old.isSelected }
         XCTAssertFalse(app.alerts.firstMatch.exists)
+        switchSeveralStations()
+    }
 
+    private func switchSeveralStations() {
         tap(button("gearshape"))
         tap(button("Wiedergabe"))
-        let toggle = app.switches["Mehrere Sender puffern"].firstMatch
-        waitValue(toggle, "1")
-        toggle.coordinate(withNormalizedOffset: CGVector(dx: 1, dy: 0.5)).withOffset(CGVector(dx: -30, dy: 0)).tap()
-        waitValue(toggle, "0")
+        toggle("Mehrere Sender puffern")
+        tap(button("Fertig"))
+        gone(button("Fertig"))
     }
 
     override func setUpWithError() throws {
@@ -38,7 +41,7 @@ final class PhoneTests: ClickTest {
 
     func testTabs() {
         launch()
-        for (tab, title) in [("Hinzufügen", "Hinzufügen"), ("Verlauf", "Verlauf"), ("Keine Musik", "Keine Musik"), ("Sender", "Sender")] {
+        for (tab, title) in [("Hinzufügen", "Hinzufügen"), ("Verlauf", "Verlauf"), ("Sprache", "Sprache"), ("Sender", "Sender")] {
             tap(app.tabBars.buttons[tab])
             see(app.navigationBars[title])
         }
@@ -56,10 +59,10 @@ final class PhoneTests: ClickTest {
 
     func testFavoritesFilterAndSwipe() {
         launch()
-        tap(button("Favoriten"))
+        choose("Filter", "Favoriten")
         gone(button("Funkelfunk"))
         see(button("Kupferwelle"))
-        tap(button("Alle"))
+        choose("Filter", "Alle Sender")
         see(button("Funkelfunk"))
         button("Funkelfunk").swipeRight()
         tap(button("star"))
@@ -101,31 +104,46 @@ final class PhoneTests: ClickTest {
         gone(button("Funkelfunk"))
     }
 
-    func testEditMode() {
+    /// Kacheln, nach Name sortiert und wieder zurück; über „+“ ein neuer Ordner.
+    func testTilesSortAndNewFolder() {
         launch()
-        tap(button("Bearbeiten"))
-        // Rotes Minus wie in Apples Apps; ein Ordner fragt nach, weil seine Sender mitgelöscht werden.
-        func minus(_ row: XCUIElement) {
-            see(row)
-            row.coordinate(withNormalizedOffset: CGVector(dx: 0, dy: 0.5)).withOffset(CGVector(dx: 28, dy: 0)).tap()
-        }
-        // iOS 26 stellt den Namen „Entfernen, “ voran.
-        func row(_ name: String) -> XCUIElement {
-            app.buttons.matching(NSPredicate(format: "label == %@ OR label == %@", name, "Entfernen, " + name)).firstMatch
-        }
-        // Erst wenn die Zeilen eingerückt sind: Ein zu früher Tipp träfe den Sender statt des Minus.
-        see(button("Fertig"))
-        see(app.images["minus.circle.fill"].firstMatch)
-        sleep(1)
-        minus(row("Funkelfunk"))
-        tap(button("Löschen"))
-        gone(row("Funkelfunk"))
-        minus(row("Abends, 1"))
-        tap(button("Ordner löschen"))
-        tap(app.alerts.buttons["Ordner löschen"])
-        gone(row("Abends, 1"))
-        tap(button("Fertig"))
-        see(button("Bearbeiten"))
+        choose("Darstellung", "Name")
+        wait("nach Name") { button("Abends, 1").frame.minY < button("Zum Arbeiten, 2").frame.minY }
+        choose("Darstellung", "Kacheln")
+        wait("nebeneinander") { button("Funkelfunk").frame.width < 200 }
+        picture("Kacheln")
+        menu(button("Funkelfunk"), "Als Favorit markieren")
+        waitValue(button("Funkelfunk"), "Favorit")
+        tap(button("Zum Arbeiten"))
+        see(button("Station 6"))
+        app.navigationBars.buttons.firstMatch.tap()
+        choose("Hinzufügen", "Neuer Ordner")
+        let field = app.alerts.textFields.firstMatch
+        see(field)
+        field.typeText("Klavier")
+        tap(app.alerts.buttons["Anlegen"])
+        see(button("Klavier"))
+        choose("Darstellung", "Eigene Reihenfolge")
+        choose("Darstellung", "Liste")
+        see(button("Klavier, 0"))
+        picture("Liste")
+        choose("Hinzufügen", "Sender hinzufügen")
+        see(app.navigationBars["Hinzufügen"])
+    }
+
+    /// Menü oben in der Leiste öffnen und einen Eintrag wählen.
+    private func choose(_ name: String, _ entry: String) {
+        tap(app.navigationBars.buttons[name].firstMatch)
+        picture(name)
+        tap(button(entry))
+    }
+
+    /// Zum Ansehen im Ergebnis des Laufs.
+    private func picture(_ name: String) {
+        let picture = XCTAttachment(screenshot: app.screenshot())
+        picture.name = name
+        picture.lifetime = .keepAlways
+        add(picture)
     }
 
     func testAddByHand() {

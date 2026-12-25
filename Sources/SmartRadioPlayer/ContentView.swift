@@ -6,7 +6,7 @@ enum MainTab: String, CaseIterable, Identifiable {
     case home = "Startseite"
     case add = "Sender hinzufügen"
     case history = "Wiedergabeverlauf"
-    case ads = "Keine Musik"
+    case ads = "Sprache"
 
     var id: String { rawValue }
 
@@ -777,7 +777,7 @@ struct BufferTimeline: View {
                 if let segment {
                     HStack(spacing: 4) {
                         Circle().fill(segment.end == nil ? Color.orange : Color.red).frame(width: pt(7), height: pt(7))
-                        Text("Keine Musik").fontWeight(.semibold)
+                        Text("Sprache").fontWeight(.semibold)
                         Text(verbatim: "· \(formatDuration(segment.duration(liveTime: snapshot.liveTime)))")
                     }
                 } else if let song = radio.song(at: time) {
@@ -931,7 +931,6 @@ struct StationSwitchQuestion: ViewModifier {
             get: { radio.pendingSwitch != nil }, set: { if !$0 { radio.pendingSwitch = nil } }),
                              message: "Der Puffer von „\(radio.station.name)“ (\(formatDuration(question?.buffered ?? 0))) geht dabei verloren.") {
             if let question {
-                if question.canKeepBoth { Button("Beide puffern") { radio.confirmSwitch(question, keepBoth: true) } }
                 Button("Wechseln", role: .destructive) { radio.confirmSwitch(question) }
             }
         }
@@ -985,7 +984,7 @@ func bufferAccessibilityValue(_ snapshot: EngineSnapshot) -> Text {
     let behind = snapshot.delay.map { $0 < 2 ? String(localized: "Live") : String(localized: "\(formatDuration($0)) hinter Live") }
         ?? String(localized: "Angehalten")
     let skips = snapshot.skips
-    let noMusic = skips.isEmpty ? "" : ", " + String(localized: "\(skips.count)× keine Musik")
+    let noMusic = skips.isEmpty ? "" : ", " + String(localized: "\(skips.count)× Sprache")
     return Text("\(buffered) gepuffert, \(behind)\(noMusic)")
 }
 

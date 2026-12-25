@@ -128,7 +128,7 @@
 "Automatisch" = "Automatic";
 "Hell" = "Light";
 "Dunkel" = "Dark";
-"Sprache" = "Language";
+"settings.language" = "Language";
 "Systemsprache" = "System Language";
 "Deutsch" = "Deutsch";
 "English" = "English";
@@ -170,6 +170,7 @@
 "Favoriten" = "Favorites";
 "Keine Favoriten" = "No Favorites";
 "Markiere den laufenden Sender mit dem Stern in der Player-Leiste." = "Mark the playing station with the star in the player bar.";
+"Filter" = "Filter";
 "Alle Sender" = "All Stations";
 "Nur Favoriten" = "Favorites Only";
 "Sortieroptionen" = "Sort Options";
@@ -198,7 +199,7 @@
 "Nicht mehr im Puffer" = "No longer buffered";
 "in %@" = "in %@";
 "ausgelassen" = "passed over";
-"Keine Musik" = "No Music";
+"Sprache" = "Speech";
 "Sprache: %@" = "Speech: %@";
 "Puffer zu Ende – angehalten, weil das Puffern aus ist" = "End of the buffer – paused because buffering is off";
 "Wird gerade gepuffert" = "Being buffered right now";
@@ -292,8 +293,6 @@
 
 /* Sleep-Timer, ungeliebte Songs, Statistik */
 "Sleep-Timer" = "Sleep Timer";
-"Ende des Songs" = "End of Song";
-"Songende" = "Song End";
 "Ausschalten" = "Turn Off";
 "Sleep-Timer: Wiedergabe angehalten" = "Sleep timer: playback paused";
 "Wieder spielen" = "Play Again";
@@ -304,7 +303,6 @@
 "Gleichmäßige Lautstärke" = "Even volume";
 "Zu „%@“ wechseln?" = "Switch to “%@”?";
 "Der Puffer von „%@“ (%@) geht dabei verloren." = "The buffer of “%@” (%@) will be lost.";
-"Beide puffern" = "Buffer Both";
 "Wechseln" = "Switch";
 "Mehrere Sender puffern" = "Buffer Multiple Stations";
 "Anzahl der Sender" = "Number of Stations";
@@ -342,10 +340,13 @@
 "Nennt Titel und Interpret." = "Tells the title and the artist.";
 "Gerade läuft nichts." = "Nothing is playing.";
 "Dauer" = "Duration";
+"5 Minuten" = "5 Minutes";
+"10 Minuten" = "10 Minutes";
 "15 Minuten" = "15 Minutes";
 "30 Minuten" = "30 Minutes";
+"45 Minuten" = "45 Minutes";
 "60 Minuten" = "60 Minutes";
-"Hält die Wiedergabe nach einer Zeit oder am Ende des Songs an." = "Pauses playback after a while or at the end of the song.";
+"Hält die Wiedergabe nach einer Zeit an." = "Pauses playback after a while.";
 "Sleep-Timer: ${duration}" = "Sleep timer: ${duration}";
 "Puffern geht weiter – davor fehlt ein Stück" = "Buffering resumed – a piece is missing before this";
 "Übersprungen (%lld)" = "Skipped (%lld)";
@@ -368,7 +369,7 @@
 "Sender ist Favorit" = "Station Is Favorite";
 "Puffer" = "Buffer";
 "%@ gepuffert, %@%@" = "%1$@ buffered, %2$@%3$@";
-"%lld× keine Musik" = "%lld× no music";
+"%lld× Sprache" = "%lld× speech";
 "Favorit" = "Favorite";
 "Läuft" = "Playing";
 "Puffert weiter" = "Still buffering";

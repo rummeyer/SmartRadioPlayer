@@ -196,7 +196,7 @@ struct NoMusicView: View {
                     }
                 }
             }
-            .navigationTitle("Keine Musik")
+            .navigationTitle("Sprache")
         }
     }
 

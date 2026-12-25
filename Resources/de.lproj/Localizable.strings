@@ -13,13 +13,15 @@
 "Nennt Titel und Interpret." = "Nennt Titel und Interpret.";
 "Gerade läuft nichts." = "Gerade läuft nichts.";
 "Dauer" = "Dauer";
+"5 Minuten" = "5 Minuten";
+"10 Minuten" = "10 Minuten";
 "15 Minuten" = "15 Minuten";
 "30 Minuten" = "30 Minuten";
+"45 Minuten" = "45 Minuten";
 "60 Minuten" = "60 Minuten";
-"Hält die Wiedergabe nach einer Zeit oder am Ende des Songs an." = "Hält die Wiedergabe nach einer Zeit oder am Ende des Songs an.";
+"Hält die Wiedergabe nach einer Zeit an." = "Hält die Wiedergabe nach einer Zeit an.";
 "Sleep-Timer: ${duration}" = "Sleep-Timer: ${duration}";
 "Sender in der App hinzufügen" = "Sender in der App hinzufügen";
 "Sleep-Timer" = "Sleep-Timer";
-"Ende des Songs" = "Ende des Songs";
 "Aus" = "Aus";
 "Nächster Titel" = "Nächster Titel";

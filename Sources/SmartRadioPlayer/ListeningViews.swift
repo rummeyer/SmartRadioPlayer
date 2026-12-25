@@ -4,17 +4,6 @@ import SwiftUI
 
 // Sleep-Timer, „Gefällt mir nicht“ und Statistik, auf Mac, iPhone und iPad.
 
-extension SleepTimer.Goal {
-    static let choices: [SleepTimer.Goal] = [.minutes(15), .minutes(30), .minutes(60), .endOfSong]
-
-    var label: LocalizedStringKey {
-        switch self {
-        case .minutes(let minutes): "\(minutes) min"
-        case .endOfSong: "Ende des Songs"
-        }
-    }
-}
-
 /// Einträge für Menüs.
 struct SleepTimerMenu: View {
     @ObservedObject var radio: RadioController
@@ -28,10 +17,10 @@ struct SleepTimerChoices: View {
     @ObservedObject var radio: RadioController
 
     var body: some View {
-        ForEach(SleepTimer.Goal.choices, id: \.self) { goal in
-            Button(goal.label) { radio.setSleepTimer(goal) }
+        ForEach(SleepTimer.choices, id: \.self) { minutes in
+            Button("\(minutes) min") { radio.setSleepTimer(minutes: minutes) }
         }
-        if radio.sleepTimer != nil { Button("Ausschalten", role: .destructive) { radio.setSleepTimer(nil) } }
+        if radio.sleepTimer != nil { Button("Ausschalten", role: .destructive) { radio.setSleepTimer(minutes: nil) } }
     }
 }
 
@@ -57,13 +46,11 @@ struct SleepTimerButton: View {
     private var label: some View {
         HStack(spacing: 4) {
             Image(systemName: radio.sleepTimer == nil ? "moon" : "moon.fill")
-            if let timer = radio.sleepTimer {
-                Group {
-                    if let left = radio.sleepRemaining { Text(formatDuration(left)) } else if timer.goal == .endOfSong { Text("Songende") }
-                }
-                .font(.caption.monospacedDigit())
-                .lineLimit(1)
-                .fixedSize()
+            if let left = radio.sleepRemaining {
+                Text(SleepTimer.text(remaining: left))
+                    .font(.caption.monospacedDigit())
+                    .lineLimit(1)
+                    .fixedSize()
             }
         }
         .foregroundStyle(radio.sleepTimer == nil ? Color.secondary : Color.accentColor)

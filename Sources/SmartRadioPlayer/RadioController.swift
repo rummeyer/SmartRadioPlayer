@@ -186,8 +186,6 @@ final class RadioController: ObservableObject {
     struct StationSwitch {
         let target: StationProfile
         let buffered: Double
-        /// Bei angehaltenem Puffern kann der laufende Sender nicht weiterpuffern.
-        let canKeepBoth: Bool
     }
     @Published var pendingSwitch: StationSwitch?
 
@@ -260,7 +258,7 @@ final class RadioController: ObservableObject {
     private var countedSkips: Set<Double> = []
 
     @Published private(set) var sleepTimer: SleepTimer?
-    /// Sekunden bis zum Anhalten; `nil`, solange das Ende des Songs noch nicht gepuffert ist.
+    /// Sekunden bis zum Anhalten, solange der Timer läuft.
     @Published private(set) var sleepRemaining: Double?
     private var sleepVolume = 1.0
 
@@ -419,7 +417,7 @@ final class RadioController: ObservableObject {
         var now = currentNowPlaying
         if playWhenReady || isPreloading || isFilling, engine.format != nil { now.subtitle = bufferingText }
         if isWaitingForMusic {
-            now = NowPlaying(title: String(localized: "Keine Musik"), subtitle: bufferingText,
+            now = NowPlaying(title: String(localized: "Sprache"), subtitle: bufferingText,
                              artworkURL: nil, link: nil, isAd: true, recognized: false)
         }
         return now
@@ -649,22 +647,21 @@ final class RadioController: ObservableObject {
 
     // MARK: Sleep-Timer
 
-    func setSleepTimer(_ goal: SleepTimer.Goal?) {
-        sleepTimer = goal.map { SleepTimer(goal: $0) }
+    func setSleepTimer(minutes: Int?) {
+        sleepTimer = minutes.map { SleepTimer(minutes: $0) }
         updateSleepTimer()
     }
 
     private func updateSleepTimer() {
-        guard sleepTimer != nil else {
+        guard let remaining = sleepTimer?.remaining() else {
             if sleepRemaining != nil { sleepRemaining = nil }
             fade(to: 1)
             return
         }
-        let remaining = sleepTimer?.remaining(heard: audibleTime, in: snapshot)
         sleepRemaining = remaining
-        guard let remaining, remaining <= 0 else {
+        guard remaining <= 0 else {
             // Über AirPlay steckt die Lautstärke im Strom und ist erst später zu hören.
-            fade(to: sleepTimer?.volume(remaining: remaining.map { $0 - player.volumeLag }) ?? 1)
+            fade(to: SleepTimer.volume(remaining: remaining - player.volumeLag))
             return
         }
         sleepTimer = nil
@@ -1709,18 +1706,17 @@ final class RadioController: ObservableObject {
         let buffered = snapshot.bufferedDuration
         let keepsBuffer = buffersPrevious && !isStreamingPaused || parked.contains { !$0.isStopped }
         if hasStation, newStation.id != station.id, !keepsBuffer, buffered >= 60 {
-            pendingSwitch = StationSwitch(target: newStation, buffered: buffered, canKeepBoth: !isStreamingPaused)
+            pendingSwitch = StationSwitch(target: newStation, buffered: buffered)
         } else {
             select(newStation)
         }
     }
 
-    /// Antwort auf die Frage. „Beide puffern“ schaltet „Mehrere Sender puffern“ ein.
-    func confirmSwitch(_ question: StationSwitch, keepBoth: Bool = false) {
+    /// Antwort „Wechseln“ auf die Frage.
+    func confirmSwitch(_ question: StationSwitch) {
         pendingSwitch = nil
         // Inzwischen geändert oder gelöscht?
         guard let target = stations.first(where: { $0.id == question.target.id }) else { return }
-        if keepBoth { buffersPrevious = true }
         select(target)
     }
 
@@ -1881,7 +1877,6 @@ final class RadioController: ObservableObject {
         engine.blockedSongs = []
         allowedTimes = []
         countedSkips = []
-        sleepTimer?.jumped()
         recognized.removeAll()
         attempts.removeAll()
         rechecks.removeAll()
@@ -2291,7 +2286,6 @@ final class RadioController: ObservableObject {
         let engine = engine
         let before = engine.snapshot().playTime
         delayJumped = true
-        sleepTimer?.jumped()
         if isPlaying { player.reposition { change(engine) } } else { change(engine) }
         songClock = SteadyDelay()
         snapshot = engine.snapshot()      // nicht erst beim nächsten Takt: Der Regler bliebe sonst kurz stehen
@@ -2497,11 +2491,6 @@ final class RadioController: ObservableObject {
     func reorderFolders(_ names: [String]) {
         guard names != folders, names.sorted() == folders.sorted() else { return }
         folders = names
-        persistLibrary()
-    }
-
-    func moveFolders(from source: IndexSet, to destination: Int) {
-        folders.move(fromOffsets: source, toOffset: destination)
         persistLibrary()
     }
 

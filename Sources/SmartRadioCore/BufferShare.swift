@@ -2,8 +2,8 @@ import Foundation
 
 /// Mehrere Sender teilen sich den Puffer: Zusammen brauchen sie nicht mehr Speicher als einer allein.
 public enum BufferShare {
-    /// Mehr lohnt nicht: Schon bei fünf bleiben von 2 Stunden nur 20 Minuten für jeden.
-    public static let stationCounts = 2...5
+    /// Mehr lohnt nicht: Schon bei vier bleiben von 2 Stunden nur 30 Minuten für jeden.
+    public static let stationCounts = 2...4
 
     /// Minuten für jeden Sender, abgerundet auf volle 10.
     public static func minutes(of total: Double, stations: Int) -> Double {

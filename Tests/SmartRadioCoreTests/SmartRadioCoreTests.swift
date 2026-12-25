@@ -1916,10 +1916,10 @@ final class AppleMusicPlaylistTests: XCTestCase {
 
 final class BufferShareTests: XCTestCase {
     func testSharedInTenMinuteSteps() {
-        func shares(_ total: Double) -> [Double] { (1...5).map { BufferShare.minutes(of: total, stations: $0) } }
-        XCTAssertEqual(shares(120), [120, 60, 40, 30, 20])
-        XCTAssertEqual(shares(90), [90, 40, 30, 20, 10])
-        XCTAssertEqual(shares(60), [60, 30, 20, 10, 10])
+        func shares(_ total: Double) -> [Double] { ([1] + BufferShare.stationCounts).map { BufferShare.minutes(of: total, stations: $0) } }
+        XCTAssertEqual(shares(120), [120, 60, 40, 30])
+        XCTAssertEqual(shares(90), [90, 40, 30, 20])
+        XCTAssertEqual(shares(60), [60, 30, 20, 10])
     }
 
     /// Ein längerer Vorlauf als der Puffer würde nie voll.
@@ -2146,50 +2146,21 @@ final class FavoriteAlertsTests: XCTestCase {
 }
 
 final class SleepTimerTests: XCTestCase {
-    private func snapshot(_ titles: [(Double, Bool)], segments: [AdSegment] = []) -> EngineSnapshot {
-        var s = EngineSnapshot()
-        s.titleEvents = titles.map { TitleInfo(time: $0.0, title: "\($0.0)", isAd: $0.1) }
-        s.segments = segments
-        return s
-    }
-
-    func testMinutes() {
+    func testStopsAfterTheMinutes() {
         let now = Date()
-        var timer = SleepTimer(goal: .minutes(15), now: now)
-        XCTAssertEqual(timer.remaining(heard: nil, in: snapshot([]), now: now.addingTimeInterval(600)), 300)
-        XCTAssertEqual(timer.remaining(heard: 5, in: snapshot([]), now: now.addingTimeInterval(1000)), 0)
-        XCTAssertEqual(timer.volume(remaining: 300), 1)
-        XCTAssertEqual(timer.volume(remaining: 10), 0.5)
-        XCTAssertGreaterThan(timer.volume(remaining: 0), 0)
+        let timer = SleepTimer(minutes: 15, now: now)
+        XCTAssertEqual(timer.remaining(now: now.addingTimeInterval(600)), 300)
+        XCTAssertEqual(timer.remaining(now: now.addingTimeInterval(1000)), 0)
     }
 
-    func testEndOfSong() {
-        let songs = snapshot([(0, false), (200, false), (400, true), (450, false), (600, false)])
-        var timer = SleepTimer(goal: .endOfSong)
-        XCTAssertNil(timer.remaining(heard: 100, in: snapshot([(0, false)])))
-        XCTAssertNil(timer.remaining(heard: 110, in: snapshot([(0, false)])))       // Ende noch nicht gepuffert
-        XCTAssertEqual(timer.remaining(heard: 190, in: songs), 10)
-        XCTAssertEqual(timer.remaining(heard: 200.1, in: songs), 0)
-
-        // Sprung an den Anfang des nächsten Songs: Dessen Ende zählt, und der Ansatz knapp davor beendet nichts.
-        timer.jumped()
-        XCTAssertNil(timer.remaining(heard: 199.5, in: songs))
-        XCTAssertEqual(timer.remaining(heard: 205, in: songs), 195)
-
-        // Während der Werbung gewählt: erst nach dem nächsten Song.
-        timer.jumped()
-        XCTAssertNil(timer.remaining(heard: 410, in: songs))
-        XCTAssertNil(timer.remaining(heard: 451, in: songs))
-        XCTAssertEqual(timer.remaining(heard: 590, in: songs), 10)
-        XCTAssertEqual(timer.remaining(heard: 601, in: songs), 0)
+    func testFadesOutButNeverToSilence() {
+        XCTAssertEqual(SleepTimer.volume(remaining: 300), 1)
+        XCTAssertEqual(SleepTimer.volume(remaining: 10), 0.5)
+        XCTAssertGreaterThan(SleepTimer.volume(remaining: 0), 0)
     }
 
-    func testTalkEndsTheSongToo() {
-        let s = snapshot([(0, false)], segments: [AdSegment(id: 1, start: 180, end: 220, title: "Sprache", detectedAt: 180)])
-        var timer = SleepTimer(goal: .endOfSong)
-        _ = timer.remaining(heard: 100, in: s)
-        XCTAssertEqual(timer.remaining(heard: 178, in: s), 2)
-        XCTAssertEqual(timer.remaining(heard: 221, in: s), 0)
+    func testTextKeepsItsWidth() {
+        XCTAssertEqual([3600, 3599, 545, 9, 0].map { SleepTimer.text(remaining: $0) }, ["60:00", "59:59", "09:05", "00:09", "00:00"])
     }
 }
 

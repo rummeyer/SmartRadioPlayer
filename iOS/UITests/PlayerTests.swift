@@ -85,7 +85,7 @@ final class PlayerTests: ClickTest {
         tap(button("Ausschalten"))
         gone(button("Ausschalten"))
         tap(top("Sleep-Timer"))
-        see(button("Ende des Songs"))
+        see(button("5 min"))
         XCTAssertFalse(button("Ausschalten").exists)
     }
 

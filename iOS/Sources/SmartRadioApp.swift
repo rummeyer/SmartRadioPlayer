@@ -95,7 +95,7 @@ private struct PhoneTabs: View {
                 .tag(Tab.history)
             NoMusicView()
                 .miniPlayer(show: $showPlayer, enabled: inset)
-                .tabItem { Label("Keine Musik", systemImage: "megaphone") }
+                .tabItem { Label("Sprache", systemImage: "megaphone") }
                 .tag(Tab.noMusic)
         }
     }

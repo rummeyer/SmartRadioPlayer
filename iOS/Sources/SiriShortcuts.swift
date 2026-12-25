@@ -127,19 +127,22 @@ struct DislikeSongIntent: AppIntent {
 }
 
 enum SleepDuration: String, AppEnum {
-    case quarter, half, hour, endOfSong, off
+    case five, ten, quarter, half, threeQuarters, hour, off
 
     static let typeDisplayRepresentation: TypeDisplayRepresentation = "Dauer"
     static let caseDisplayRepresentations: [SleepDuration: DisplayRepresentation] = [
-        .quarter: "15 Minuten", .half: "30 Minuten", .hour: "60 Minuten", .endOfSong: "Ende des Songs", .off: "Aus",
+        .five: "5 Minuten", .ten: "10 Minuten", .quarter: "15 Minuten", .half: "30 Minuten", .threeQuarters: "45 Minuten",
+        .hour: "60 Minuten", .off: "Aus",
     ]
 
-    var goal: SleepTimer.Goal? {
+    var minutes: Int? {
         switch self {
-        case .quarter: .minutes(15)
-        case .half: .minutes(30)
-        case .hour: .minutes(60)
-        case .endOfSong: .endOfSong
+        case .five: 5
+        case .ten: 10
+        case .quarter: 15
+        case .half: 30
+        case .threeQuarters: 45
+        case .hour: 60
         case .off: nil
         }
     }
@@ -147,7 +150,7 @@ enum SleepDuration: String, AppEnum {
 
 struct SleepTimerIntent: AppIntent {
     static let title: LocalizedStringResource = "Sleep-Timer"
-    static let description = IntentDescription("Hält die Wiedergabe nach einer Zeit oder am Ende des Songs an.")
+    static let description = IntentDescription("Hält die Wiedergabe nach einer Zeit an.")
     static var parameterSummary: some ParameterSummary { Summary("Sleep-Timer: \(\.$duration)") }
 
     @Parameter(title: "Dauer") var duration: SleepDuration
@@ -156,7 +159,7 @@ struct SleepTimerIntent: AppIntent {
     func perform() async throws -> some IntentResult {
         let radio = AppModel.shared.radio
         guard duration == .off || radio.isPlayingOrWaiting else { throw SiriError.notPlaying }
-        radio.setSleepTimer(duration.goal)
+        radio.setSleepTimer(minutes: duration.minutes)
         return .result()
     }
 }

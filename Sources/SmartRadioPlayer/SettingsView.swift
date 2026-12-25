@@ -70,7 +70,7 @@ private struct GeneralSettings: View {
                 Picker(selection: $language) {
                     ForEach(LanguageChoice.allCases) { Text($0.label).tag($0) }
                 } label: {
-                    Label("Sprache", systemImage: "globe")
+                    Label(String(localized: "settings.language", defaultValue: "Sprache"), systemImage: "globe")
                 }
                 .onChange(of: language) { _, choice in
                     choice.apply()

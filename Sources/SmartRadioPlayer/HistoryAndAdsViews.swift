@@ -174,7 +174,7 @@ struct HistoryView: View {
     }
 }
 
-/// Cover in „Im Vorlauf“ und „Gespielt“; das Symbol für „Keine Musik“ ist gleich breit, damit die Titel bündig stehen.
+/// Cover in „Im Vorlauf“ und „Gespielt“; das Symbol für „Sprache“ ist gleich breit, damit die Titel bündig stehen.
 private let historyCoverSize: CGFloat = pt(60)
 
 /// Wann der Titel drankommt; liegt er hinter der Wiedergabe, wurde er beim Springen ausgelassen.
@@ -209,7 +209,7 @@ private struct UpcomingRow: View {
             VStack(alignment: .leading, spacing: 2) {
                 HStack(spacing: 6) {
                     if buffering { BufferingDot() }
-                    Text(song?.title ?? String(localized: "Keine Musik")).font(.system(size: pt(13), weight: .medium)).lineLimit(1)
+                    Text(song?.title ?? String(localized: "Sprache")).font(.system(size: pt(13), weight: .medium)).lineLimit(1)
                     SongRatingMark(rating: rating).font(.system(size: pt(10)))
                 }
                 Text(song?.subtitle ?? event.title).font(.system(size: pt(11))).foregroundStyle(.secondary).lineLimit(1)
@@ -405,12 +405,12 @@ private struct SkipRow: View {
     }
 }
 
-/// „Sprache erkannt“, der Titel des Abschnitts oder allgemein „Keine Musik“.
+/// „Sprache erkannt“, der Titel des Abschnitts oder allgemein „Sprache“.
 func skipLabel(_ skip: ClosedRange<Double>, _ snapshot: EngineSnapshot) -> String {
     switch snapshot.label(of: skip) {
     case "Sprache": String(localized: "Sprache erkannt")
     case let title?: title
-    case nil: String(localized: "Keine Musik")
+    case nil: String(localized: "Sprache")
     }
 }
 
@@ -451,7 +451,7 @@ extension EngineEvent {
         case .title: String(localized: "Titel")
         case .station: String(localized: "event.station", defaultValue: "Sender")
         case .skipped: String(localized: "Übersprungen")
-        case .segment(.opened): String(localized: "Keine Musik")
+        case .segment(.opened): String(localized: "Sprache")
         case .segment(.closed): String(localized: "Musik")
         }
     }
