@@ -76,13 +76,11 @@ struct StationsView: View {
 
     private var filterMenu: some View {
         Menu {
-            Toggle(isOn: chosen($filter, .all)) { Label("Alle Sender", systemImage: "radio") }
+            Toggle(isOn: $filter.chosen(.all)) { Label("Alle Sender", systemImage: "radio") }
             Divider()
-            Toggle(isOn: chosen($filter, .favorites)) { Label("Favoriten", systemImage: "star") }
+            Toggle(isOn: $filter.chosen(.favorites)) { Label("Favoriten", systemImage: "star") }
         } label: {
-            Image(systemName: "line.3.horizontal.decrease")
-                .foregroundStyle(filter == .all ? Color.primary : Color.accentColor)
-                .accessibilityLabel(Text("Filter"))
+            FilterIcon(active: filter != .all)
         }
     }
 
@@ -95,18 +93,13 @@ struct StationsView: View {
 
     private var viewMenu: some View {
         Menu {
-            Toggle(isOn: chosen($layout, .grid)) { Label("Kacheln", systemImage: "square.grid.2x2") }
-            Toggle(isOn: chosen($layout, .list)) { Label("Liste", systemImage: "list.bullet") }
+            Toggle(isOn: $layout.chosen(.grid)) { Label("Kacheln", systemImage: "square.grid.2x2") }
+            Toggle(isOn: $layout.chosen(.list)) { Label("Liste", systemImage: "list.bullet") }
             Divider()
-            Toggle("Name", isOn: chosen($sort, .name))
-            Toggle("Hinzugefügt am", isOn: chosen($sort, .added))
-            Toggle("Letztes Abspieldatum", isOn: chosen($sort, .lastPlayed))
+            Toggle("Name", isOn: $sort.chosen(.name))
+            Toggle("Hinzugefügt am", isOn: $sort.chosen(.added))
+            Toggle("Letztes Abspieldatum", isOn: $sort.chosen(.lastPlayed))
         } label: { Image(systemName: "ellipsis").accessibilityLabel(Text("Darstellung")) }
-    }
-
-    /// Ein Menüeintrag mit Haken, solange `value` gewählt ist.
-    private func chosen<Value: Equatable>(_ selection: Binding<Value>, _ value: Value) -> Binding<Bool> {
-        Binding(get: { selection.wrappedValue == value }, set: { _ in selection.wrappedValue = value })
     }
 
     private func askForFolder(with station: StationProfile?) {

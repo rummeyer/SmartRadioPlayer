@@ -218,3 +218,21 @@ private struct AirPlayPicker: UIViewRepresentable {
         }
     }
 }
+
+extension Binding where Value: Equatable {
+    /// Für einen Menüeintrag mit Haken, solange `value` gewählt ist.
+    func chosen(_ value: Value) -> Binding<Bool> {
+        Binding<Bool>(get: { wrappedValue == value }, set: { _ in wrappedValue = value })
+    }
+}
+
+/// Filter-Knopf oben in der Leiste, farbig, solange er etwas ausblendet.
+struct FilterIcon: View {
+    let active: Bool
+
+    var body: some View {
+        Image(systemName: "line.3.horizontal.decrease")
+            .foregroundStyle(active ? Color.accentColor : Color.primary)
+            .accessibilityLabel(Text("Filter"))
+    }
+}

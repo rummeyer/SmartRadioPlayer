@@ -174,10 +174,21 @@ final class PhoneTests: ClickTest {
         launch("-screenshotTab", "history")
         see(text("Im Vorlauf"))
         menu(button(startingWith: "Kaffee um drei"), "Gefällt mir")
-        tap(app.segmentedControls.buttons["Lieblingssongs"])
+        choose("Filter", "Lieblingssongs")
         gone(text("Im Vorlauf"))
         see(text("Noch keine Lieblingssongs"))      // gemerkt, aber noch nicht gespielt
-        tap(app.segmentedControls.buttons["Alle"])
+        choose("Filter", "Alle Songs")
+        // In der Liste, nicht im Mini-Player.
+        func played(_ name: String) -> XCUIElement {
+            app.cells.buttons.matching(NSPredicate(format: "label BEGINSWITH %@", name)).firstMatch
+        }
+        let first = played("Papierflieger"), later = played("Nachtzug nach Irgendwo")
+        see(later)
+        wait("jüngste zuerst") { first.frame.minY < later.frame.minY }
+        choose("Weitere", "Titel")
+        wait("nach Titel") { later.frame.minY < first.frame.minY }
+        choose("Weitere", "Zuletzt gespielt")
+        wait("wieder nach Zeit") { first.frame.minY < later.frame.minY }
         tap(button(startingWith: "Zwischen den Wellen"))
         wait("springt hin") { button("Zwischen den Wellen, Arvid Moosgrün").exists }
         tap(button("Weitere"))

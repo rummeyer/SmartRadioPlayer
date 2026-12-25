@@ -142,21 +142,15 @@ struct SongRatingMenuItems: View {
     }
 }
 
-/// Verlauf: alle gespielten Songs oder nur die mit Daumen hoch – wie „Alle“ und „Favoriten“ bei den Sendern.
+/// Verlauf: alle gespielten Songs oder nur die mit Daumen hoch.
 enum HistoryFilter: String { case all, liked }
 
 /// Reihenfolge im Verlauf: zuletzt gespielt zuerst oder nach Titel.
-enum HistorySort: String { case time, title }
+enum HistorySort: String {
+    case time, title
 
-struct HistoryFilterPicker: View {
-    @Binding var filter: HistoryFilter
-
-    var body: some View {
-        Picker("Anzeigen", selection: $filter) {
-            Text("Alle").tag(HistoryFilter.all)
-            Text("Lieblingssongs").tag(HistoryFilter.liked)
-        }
-        .pickerStyle(.segmented)
+    func sorted(_ items: [HistoryItem]) -> [HistoryItem] {
+        self == .time ? items : items.sorted { $0.title.localizedStandardCompare($1.title) == .orderedAscending }
     }
 }
 

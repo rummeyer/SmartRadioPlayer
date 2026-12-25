@@ -13,10 +13,7 @@ struct HistoryView: View {
     private var filtered: [HistoryItem] { radio.history(filter) }
 
     /// Wie die Liste sie zeigt.
-    private var shown: [HistoryItem] {
-        sort == .time ? filtered
-            : filtered.sorted { $0.title.localizedStandardCompare($1.title) == .orderedAscending }
-    }
+    private var shown: [HistoryItem] { sort.sorted(filtered) }
 
     /// Titel im Vorlauf; läuft am Live-Ende gerade keine Musik, trotzdem zeigen, wo gepuffert wird.
     private var upcomingWithBuffering: [TitleInfo] {
