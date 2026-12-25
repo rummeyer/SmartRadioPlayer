@@ -283,9 +283,7 @@ struct StatisticsView: View {
         #endif
     }
 
-    private var closeButton: some View {
-        Button { dismiss() } label: { Image(systemName: "xmark").accessibilityLabel(Text("Schließen")) }
-    }
+    private var closeButton: some View { CloseButton { dismiss() } }
 
     /// Fragt erst nach.
     private var deleteButton: some View {
@@ -381,5 +379,14 @@ struct StatisticsButton: View {
     var body: some View {
         Button { shown = true } label: { Label("Statistik", systemImage: "chart.bar") }
             .sheet(isPresented: $shown) { StatisticsView() }
+    }
+}
+
+/// Das X, das ein Blatt schließt.
+struct CloseButton: View {
+    let action: () -> Void
+
+    var body: some View {
+        Button(action: action) { Image(systemName: "xmark").accessibilityLabel(Text("Schließen")) }
     }
 }

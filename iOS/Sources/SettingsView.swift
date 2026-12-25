@@ -25,7 +25,7 @@ struct SettingsView: View {
     private func close() { dismiss() }
 }
 
-/// Eine Seite der Einstellungen. „Fertig“ schließt von jeder Seite aus alles; `dismiss` ginge dort nur eine Seite zurück.
+/// Eine Seite der Einstellungen. Das X schließt von jeder Seite aus alles; `dismiss` ginge dort nur eine Seite zurück.
 private struct SettingsPage<Content: View>: View {
     let title: LocalizedStringKey
     let close: () -> Void
@@ -41,7 +41,7 @@ private struct SettingsPage<Content: View>: View {
         Form(content: content)
             .navigationTitle(title)
             .navigationBarTitleDisplayMode(.inline)
-            .toolbar { ToolbarItem(placement: .confirmationAction) { Button("Fertig", action: close) } }
+            .toolbar { ToolbarItem(placement: .primaryAction) { CloseButton(action: close) } }
     }
 }
 

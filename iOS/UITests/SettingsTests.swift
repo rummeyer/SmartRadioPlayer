@@ -16,8 +16,8 @@ final class SettingsTests: ClickTest {
     }
 
     private func close() {
-        tap(button("Fertig"))
-        gone(button("Fertig"))
+        tap(button("Schließen"))
+        gone(button("Schließen"))
     }
 
     func testPlayback() {

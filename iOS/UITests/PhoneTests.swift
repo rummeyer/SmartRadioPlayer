@@ -31,8 +31,8 @@ final class PhoneTests: ClickTest {
         tap(button("gearshape"))
         tap(button("Wiedergabe"))
         toggle("Mehrere Sender puffern")
-        tap(button("Fertig"))
-        gone(button("Fertig"))
+        tap(button("Schließen"))
+        gone(button("Schließen"))
     }
 
     override func setUpWithError() throws {
