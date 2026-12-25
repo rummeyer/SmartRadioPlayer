@@ -44,6 +44,7 @@ public struct FavoriteSongs: Codable, Equatable, Sendable {
     /// Shazam hat einen Song erkannt: Wer ihn vorher gemerkt hat, behält ihn unter seinem richtigen Namen, mit Cover und Links.
     /// Sender nennen Songs oft anders. `streamTitle`: So hieß er beim Sender. `previous`: Dafür hielt Shazam ihn bis eben –
     /// das zählt nur, wenn er gerade erst gemerkt wurde, sonst ist wirklich der andere Song gemeint.
+    /// `modified` bleibt: Das hat niemand gewählt, und als neuere Liste verdrängte sie, was auf einem anderen Gerät dazukam.
     public mutating func learn(_ track: RecognizedTrack, streamTitle: SongName? = nil, previous: SongName? = nil, now: Date) -> Bool {
         let name = SongName(track)
         guard let i = songs.firstIndex(where: { entry in
@@ -57,7 +58,6 @@ public struct FavoriteSongs: Codable, Equatable, Sendable {
             songs[i].song = name
             songs[i].track = track
         }
-        modified = now
         return true
     }
 

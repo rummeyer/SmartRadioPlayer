@@ -24,7 +24,17 @@ final class FavoriteSongsTests: XCTestCase {
         XCTAssertTrue(f.learn(track, now: t(2)))
         XCTAssertEqual(f.songs.first?.track, track)
         XCTAssertFalse(f.learn(track, now: t(3)))
-        XCTAssertEqual(f.modified, t(2))      // damit es die anderen Geräte übernehmen
+        XCTAssertEqual(f.modified, t(1))
+    }
+
+    /// Shazam benennt hier einen alten Lieblingssong, während ein neuer vom anderen Gerät noch unterwegs ist: Der bleibt.
+    func testLearnedNameDoesNotReplaceANewerListFromAnotherDevice() {
+        var here = FavoriteSongs()
+        here.toggle(a, track: nil, now: t(1))
+        var cloud = here
+        cloud.toggle(b, track: nil, now: t(2))
+        XCTAssertTrue(here.learn(track(a.title, a.artist ?? "", "1"), now: t(3)))
+        XCTAssertEqual(FavoritesSync.decide(local: here, hasSynced: true, cloud: cloud, now: t(4)), .adopt(cloud))
     }
 
     private func track(_ title: String, _ artist: String, _ id: String) -> RecognizedTrack {

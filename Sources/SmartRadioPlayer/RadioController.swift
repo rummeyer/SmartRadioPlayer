@@ -43,15 +43,19 @@ final class RadioController: ObservableObject {
     @Published private(set) var folders: [String]
     @Published private(set) var station: StationProfile
     @Published private(set) var snapshot = EngineSnapshot()
-    @Published private(set) var connection: StreamState = .idle
+    @Published private(set) var connection: StreamState = .idle {
+        didSet { updateRefills() }
+    }
     @Published private(set) var isPlaying = false
     /// Der Stream ist angehalten: keine Verbindung, kein Puffern. Der Puffer bleibt erhalten.
     @Published private(set) var isStreamingPaused = false {
         didSet {
-            engine.refillsAtBreaks = !isStreamingPaused
+            updateRefills()
             if !isStreamingPaused { staysStopped = false }
         }
     }
+    /// An einer Pause auffüllen hilft nur, solange auch etwas ankommt.
+    private func updateRefills() { engine.refillsAtBreaks = !isStreamingPaused && connection == .streaming }
     /// Von Hand angehalten: Dann geht das Puffern nicht von selbst wieder an, sondern erst mit dem Knopf, „Abspielen“ am Ende oder „Live“.
     private var staysStopped = false
     /// Dann ist auch der letzte Ton im Puffer zu hören gewesen.
@@ -1525,6 +1529,7 @@ final class RadioController: ObservableObject {
     var isSearchingSong: Bool {
         guard shazamEnabled, shazamStatus == nil, hasStation, !nowPlaying.recognized else { return false }
         if isRecognizingHeard { return true }
+        guard connection == .streaming, !isStreamingPaused else { return false }      // es kommt nichts Neues zum Hören
         guard let event = shownTitle else { return true }      // ohne Titel hört Shazam laufend mit
         guard !event.isAd, let next = Self.attemptOffsets.dropFirst(attempts[event.time, default: 0]).first else { return false }
         return !endsBefore(event.time + next + ShazamRecognizer.pieceLength, event)
@@ -1590,8 +1595,9 @@ final class RadioController: ObservableObject {
         }
         mergeRepeatedSong()
         saveHistory()
+        // Nicht gleich in die iCloud: Dort kann schon ein neuer Lieblingssong eines anderen Geräts liegen, der noch nicht hier ist.
         if favoriteSongs.learn(track, streamTitle: SongName(streamTitle: event.title), previous: previous, now: CloudJSON.now()) {
-            favoritesChanged()
+            save(favoriteSongs, to: Self.favoritesURL)
         }
         engine.note(String(localized: "Shazam: \(track.title) – \(track.artist ?? "?") (\(event.title))"))
     }
@@ -1779,7 +1785,8 @@ final class RadioController: ObservableObject {
     private func park() {
         // Das Puffern ist angehalten: Auch den anderen fehlt inzwischen etwas.
         if isStreamingPaused { dropParked { _ in true } }
-        guard buffersPrevious, hasStation, !isStreamingPaused, stations.contains(where: { $0.id == station.id }) else {
+        guard buffersPrevious, hasStation, !isStreamingPaused,
+              stations.contains(where: { $0.id == station.id && $0.streamURL == station.streamURL }) else {
             player.stop()
             bufferer.stop()
             return
