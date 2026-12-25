@@ -47,7 +47,7 @@ shoot() {
   local name=$1 width=$2 pid try; shift 2
   for try in 1 2 3 4 5; do
     CFFIXED_USER_HOME="$OUT/home" "$APP/Contents/MacOS/SmartRadioPlayer" -ApplePersistenceIgnoreState YES -AppleLanguages "($LANGUAGE)" -AppleLocale $LOCALE -volume 0 \
-      -appearance light -language $LANGUAGE -demoArtwork "$ART" "$@" >/dev/null 2>&1 &
+      -appearance light -libraryLayout grid -libraryFilter all -librarySort custom -language $LANGUAGE -demoArtwork "$ART" "$@" >/dev/null 2>&1 &
     pid=$!
     sleep 4
     screencapture -x -o -l"$("$OUT/window" $pid)" "$OUT/$name.png" || true
@@ -66,7 +66,7 @@ shoot history 1840 -screenshotSize 920x520 -screenshotTab history
 shoot no-music 1840 -screenshotSize 920x520 -screenshotTab noMusic
 shoot compact 1080 -screenshotSize 540x234
 shoot mini-player 640 -screenshotWindow mini
-# mini-player-controls entsteht von Hand: Ohne Mauszeiger über dem Fenster blendet die App die Steuerung wieder aus.
+shoot mini-player-controls 640 -screenshotWindow mini -screenshotHover 1 -shazamEnabled "<true/>"
 if [[ $LANGUAGE == en ]]; then # nur im README
   shoot add-station 1840 -screenshotSize 920x520 -screenshotTab add
   shoot settings 1080 -screenshotWindow settings -settingsTab playback

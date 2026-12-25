@@ -31,7 +31,7 @@ shoot() {
 }
 for lang in de en; do
   shoot $lang 1-player -screenshotPlayer 1
-  shoot $lang 2-stations -screenshotTab stations
+  shoot $lang 2-stations -screenshotTab stations -stationSort lastPlayed      # laufender Sender oben
   shoot $lang 3-history -screenshotTab history
   shoot $lang 4-no-music -screenshotTab noMusic
 done

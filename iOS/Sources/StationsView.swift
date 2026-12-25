@@ -126,7 +126,7 @@ struct StationsView: View {
                 List {
                     // Ordner zuerst, wie auf dem Mac.
                     if !folders.isEmpty {
-                        Section("Ordner") { ForEach(folders, id: \.self) { folderRow($0) } }
+                        Section(String(localized: "stations.folders", defaultValue: "Ordner")) { ForEach(folders, id: \.self) { folderRow($0) } }
                     }
                     if !stations.isEmpty {
                         Section("Meine Sender") { ForEach(sorted(stations)) { row($0) } }

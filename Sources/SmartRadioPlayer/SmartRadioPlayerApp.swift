@@ -112,6 +112,7 @@ private struct ScreenshotWindow: ViewModifier {
             if let size = LaunchOption.value("screenshotSize")?.split(separator: "x").compactMap({ Double($0) }), size.count == 2,
                let window = MainWindowTracker.shared.window {
                 window.setFrame(NSRect(x: 100, y: 200, width: size[0], height: size[1]), display: true)
+                window.ignoresMouseEvents = true      // sonst zeigt das Bild Hinweise für den Mauszeiger, der zufällig dort steht
             }
             switch LaunchOption.value("screenshotWindow") {
             case "mini": MiniPlayer.show(openWindow)

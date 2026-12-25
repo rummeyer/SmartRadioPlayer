@@ -201,9 +201,9 @@ You can skip at most as much as you are behind live. With about ten minutes of n
 The same radio also runs on the iPhone and iPad (iOS or iPadOS 17 or later), built from the same core: buffering ahead, skipping what isn't music, sound analysis, Shazam and the station search. Like the Mac app it starts empty; the stations sync with the Mac through iCloud (see [Stations](#stations)).
 
 <p align="center">
-  <img src="docs/screenshot-iphone-stations.png" alt="iPhone, Stations: the All/Favorites switch, two folders, and My Stations with the playing one on light red; the mini player and the tab bar at the bottom" width="200">
-  <img src="docs/screenshot-iphone-player.png" alt="iPhone, full player: the station with format, bitrate and favorite star, the song cover, title and artist with the thumb up, song time, buffer bar, the red buffering button, the badge with the distance to live, previous, 30 seconds back, pause, 30 seconds forward, next; below the no-music button, the link to the music app, AirPlay and sleep timer" width="200">
-  <img src="docs/screenshot-iphone-history.png" alt="iPhone, History: the songs buffered ahead, and below them the songs played with cover, title, artist, time and length" width="200">
+  <img src="docs/screenshot-iphone-stations.png" alt="iPhone, Stations: the buttons for settings, adding, filtering and more at the top, two folders, and My Stations with the playing one on light red; the mini player and the tab bar at the bottom" width="200">
+  <img src="docs/screenshot-iphone-player.png" alt="iPhone, full player: the station with format, bitrate and favorite star, the song cover, title and artist with the thumb up, song time, buffer bar, the red buffering button, the badge with the distance to live, previous, 30 seconds back, pause, 30 seconds forward, next; below the megaphone, the link to the music app, AirPlay and sleep timer" width="200">
+  <img src="docs/screenshot-iphone-history.png" alt="iPhone, History: the filter and more buttons at the top, the songs buffered ahead, and below them the songs played with cover, title, artist, time and length" width="200">
   <img src="docs/screenshot-iphone-no-music.png" alt="iPhone, Speech: behind live, buffered and skipped, the sections without music found, and the event log with titles and skips" width="200">
   <img src="docs/screenshot-iphone-widgets.png" alt="iPhone Home Screen with the widgets: Radio in medium size with cover, thumbs up, pause and next and the stations below, Stations in medium and small size, and Radio in small size" width="200">
 </p>
