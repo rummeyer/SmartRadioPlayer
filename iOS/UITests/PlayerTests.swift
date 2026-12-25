@@ -99,7 +99,7 @@ final class PlayerTests: ClickTest {
     /// Nichts darf sich überdecken oder aus dem Bild ragen.
     func testIconsAreSpreadOverTheWidth() {
         openPlayer()
-        let row = ["Wenn keine Musik läuft", "music.note.list", "AirPlay", "Sleep-Timer", "slider.horizontal.3"].map { top($0).frame }
+        let row = ["Wenn keine Musik läuft", "music.note.list", "AirPlay", "Sleep-Timer"].map { top($0).frame }
         for (left, right) in zip(row, row.dropFirst()) {
             XCTAssertLessThan(left.maxX, right.minX)
             XCTAssertEqual(left.midY, right.midY, accuracy: 6)

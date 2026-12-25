@@ -96,8 +96,13 @@ final class SettingsTests: ClickTest {
         if !isPad { tap(button(startingWith: "Papierflieger")) }
         tap(app.buttons["hand.thumbsdown"].firstMatch)
         see(text("Kaffee um drei"))      // springt gleich weiter
-        tap(app.buttons.matching(identifier: "slider.horizontal.3").allElementsBoundByIndex.last!)
-        if isPad { tap(button("Einstellungen …")) }
+        if isPad {
+            tap(button("slider.horizontal.3"))
+            tap(button("Einstellungen …"))
+        } else {
+            swipeSheetAway()
+            tap(button("gearshape"))
+        }
         tap(button("Überspringen"))
         tap(button(startingWith: "Unbeliebte Songs, 1"))
         see(text("Papierflieger"))

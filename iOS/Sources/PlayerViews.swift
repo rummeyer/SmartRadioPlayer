@@ -100,7 +100,6 @@ struct PlayerView: View {
     @EnvironmentObject private var radio: RadioController
     @ScaledMetric(relativeTo: .title2) private var megaphoneSize = 19.0
     @ScaledMetric(relativeTo: .title2) private var airPlaySize = 22.0
-    @State private var showSettings = false
     /// Nach dem Umschalten steht kurz da, was jetzt gilt.
     @State private var modeHint: Task<Void, Never>?
 
@@ -194,9 +193,6 @@ struct PlayerView: View {
                     AirPlayButton(size: airPlaySize)
                     Spacer(minLength: 0)
                     SleepTimerButton()
-                    Spacer(minLength: 0)
-                    Button { showSettings = true } label: { Image(systemName: "slider.horizontal.3") }
-                        .accessibilityLabel("Einstellungen")
                 }
                 .font(.title2)
                 .foregroundStyle(.secondary)
@@ -233,7 +229,6 @@ struct PlayerView: View {
         }
         // Alles muss auf einen Bildschirm passen: größer geht die Schrift hier nicht, sonst fielen die Knöpfe unten heraus.
         .dynamicTypeSize(...DynamicTypeSize.xxxLarge)
-        .sheet(isPresented: $showSettings) { SettingsView() }
     }
 
     private func showModeHint() {
