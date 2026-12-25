@@ -412,7 +412,13 @@ struct PlayerBar: View {
             .accessibilityLabel(Text("Mit Shazam erkennen"))
         }
 
-        if !layoutWidth.isNarrow { NoMusicModeButton() }
+        if !layoutWidth.isNarrow {
+            #if os(macOS)
+            NoMusicModeButton()
+            #else
+            NoMusicModeButton(touchPadding: 8)
+            #endif
+        }
 
         if let link = now.link, !layoutWidth.isNarrow {
             Link(destination: link.url) { Image(systemName: "music.note.list").barTouchArea() }
@@ -422,7 +428,6 @@ struct PlayerBar: View {
 
         if audioOutput == PlaybackOutput.Kind.airplay.rawValue {
             AirPlayButton()
-                .frame(width: pt(22), height: pt(22))
                 .barTouchArea()
                 .help("AirPlay und Audioausgabe")
         }
@@ -463,8 +468,9 @@ struct PlayerBar: View {
 /// Zeigt, was geschieht, wenn keine Musik läuft, und schaltet beim Tippen weiter: überspringen, stumm, abspielen.
 struct NoMusicModeButton: View {
     @EnvironmentObject private var radio: RadioController
-    /// Für das größere Megafon im iPhone-Player.
-    var badgeSize = pt(10)
+    /// Etwas kleiner als die Symbole daneben: Mit dem kleinen Symbol wirkt es sonst größer.
+    var size = pt(12)
+    var touchPadding: CGFloat = 0
     var changed: () -> Void = {}
 
     var body: some View {
@@ -473,7 +479,9 @@ struct NoMusicModeButton: View {
             radio.mode = all[((all.firstIndex(of: radio.mode) ?? 0) + 1) % all.count]
             changed()
         } label: {
+            let badgeSize = size * 0.7
             Image(systemName: "megaphone")
+                .font(.system(size: size))
                 .overlay(alignment: .bottomTrailing) {
                     Image(systemName: badge)
                         .font(.system(size: badgeSize, weight: .heavy))
@@ -481,9 +489,10 @@ struct NoMusicModeButton: View {
                         .contentTransition(.symbolEffect(.replace))
                         .offset(x: badgeSize * 1.3, y: badgeSize * 0.4)
                 }
-                .padding(.trailing, badgeSize * 1.1)
-                .scaleEffect(0.85)      // mit dem kleinen Symbol wirkt es sonst größer als die anderen
-                .barTouchArea()
+                .padding(.trailing, badgeSize * 1.3)
+                .padding(.horizontal, touchPadding)
+                .frame(minHeight: touchPadding > 0 ? 44 : nil)
+                .contentShape(Rectangle())
         }
         .help(Text("Keine Musik: \(String(localized: String.LocalizationValue(radio.mode.label)))"))
         .accessibilityLabel(Text("Wenn keine Musik läuft"))
@@ -544,6 +553,7 @@ struct SettingsMenu: View {
         .menuStyle(.borderlessButton)
         .menuIndicator(.hidden)
         .fixedSize()
+        .padding(.leading, -2)      // das Menü bringt eigenen Rand mit
         .help("Einstellungen")
     }
 }
@@ -890,10 +900,23 @@ extension View {
 }
 
 #if os(macOS)
-/// AirPlay-/Ausgabe-Auswahl wie bei Eter (Apples Routen-Picker).
-struct AirPlayButton: NSViewRepresentable {
+/// AirPlay-/Ausgabe-Auswahl wie bei Eter. Apples Knopf zeichnet sein Symbol fest mit 16,5 pt, größer als die daneben.
+struct AirPlayButton: View {
     /// Meldet, wenn das Menü auf- und wieder zugeht.
     var onMenu: (Bool) -> Void = { _ in }
+    private let size = 14.5
+
+    var body: some View {
+        AirPlayPicker(onMenu: onMenu)
+            .frame(width: 22, height: 22)
+            .scaleEffect(size / 16.5)
+            .frame(width: size, height: size)
+    }
+}
+
+/// Apples Routen-Picker.
+private struct AirPlayPicker: NSViewRepresentable {
+    let onMenu: (Bool) -> Void
 
     final class Coordinator: NSObject, AVRoutePickerViewDelegate {
         var onMenu: (Bool) -> Void = { _ in }

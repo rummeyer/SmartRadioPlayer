@@ -98,6 +98,8 @@ private struct MiniPlayerChrome: ViewModifier {
 /// Großer Player: Cover, Titel, Puffer, Steuerung – wie „Jetzt läuft“ in Apple Music.
 struct PlayerView: View {
     @EnvironmentObject private var radio: RadioController
+    @ScaledMetric(relativeTo: .title2) private var megaphoneSize = 19.0
+    @ScaledMetric(relativeTo: .title2) private var airPlaySize = 22.0
     @State private var showSettings = false
     /// Nach dem Umschalten steht kurz da, was jetzt gilt.
     @State private var modeHint: Task<Void, Never>?
@@ -178,6 +180,7 @@ struct PlayerView: View {
                     control("forward.fill", size: 28, disabled: radio.nextTrackStart == nil) { radio.nextTrack() }
                 }
 
+                // Gleiche Abstände statt gleich breiter Felder: Das Megafon ist breiter als die anderen.
                 HStack(spacing: 0) {
                     if !RadioController.isDemo {
                         Button { radio.recognizeNow() } label: {
@@ -186,24 +189,23 @@ struct PlayerView: View {
                                 .symbolEffect(.pulse, isActive: radio.isRecognizing)
                         }
                         .accessibilityLabel(Text("Mit Shazam erkennen"))
-                        .frame(maxWidth: .infinity)
+                        Spacer(minLength: 0)
                     }
-                    NoMusicModeButton(badgeSize: 14) { showModeHint() }
-                        .frame(maxWidth: .infinity)
+                    NoMusicModeButton(size: megaphoneSize) { showModeHint() }
+                    Spacer(minLength: 0)
                     if let link = now.link {
                         Link(destination: link.url) { Image(systemName: "music.note.list") }
                             .accessibilityLabel(link.label)
-                            .frame(maxWidth: .infinity)
+                        Spacer(minLength: 0)
                     }
-                    AirPlayButton()
-                        .frame(width: 30, height: 30)
-                        .frame(maxWidth: .infinity)
+                    AirPlayButton(size: airPlaySize)
+                    Spacer(minLength: 0)
                     SleepTimerButton()
-                        .frame(maxWidth: .infinity)
+                    Spacer(minLength: 0)
                     Button { showSettings = true } label: { Image(systemName: "slider.horizontal.3") }
                         .accessibilityLabel("Einstellungen")
-                        .frame(maxWidth: .infinity)
                 }
+                .padding(.horizontal, 20)
                 .font(.title2)
                 .foregroundStyle(.secondary)
                 .overlay(alignment: .bottom) {

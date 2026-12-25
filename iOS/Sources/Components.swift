@@ -171,8 +171,19 @@ struct BufferBar: View {
     }
 }
 
-/// AirPlay-Auswahl wie in Apple Music.
-struct AirPlayButton: UIViewRepresentable {
+/// AirPlay-Auswahl wie in Apple Music. `size`: Breite des Symbols; Apples Knopf zeichnet es fest mit 18 pt.
+struct AirPlayButton: View {
+    var size: CGFloat = 18
+
+    var body: some View {
+        AirPlayPicker()
+            .frame(width: 30, height: 30)
+            .scaleEffect(size / 18)
+            .frame(width: size, height: size)
+    }
+}
+
+private struct AirPlayPicker: UIViewRepresentable {
     func makeUIView(context: Context) -> AVRoutePickerView {
         let view = AVRoutePickerView()
         view.tintColor = .secondaryLabel

@@ -218,7 +218,6 @@ struct MiniPlayerView: View {
                     // Der Zeiger kann das Fenster verlassen haben, während das Menü offen war.
                     if !open, let window { showControls(window.frame.contains(NSEvent.mouseLocation)) }
                 }
-                    .frame(width: 18, height: 18)
                     .help("AirPlay und Audioausgabe")
             }
         }
