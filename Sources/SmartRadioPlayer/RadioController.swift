@@ -61,6 +61,8 @@ final class RadioController: ObservableObject {
     @Published private(set) var recognized: [Double: RecognizedTrack] = [:]
     @Published private(set) var shazamStatus: String?
     @Published private(set) var isRecognizing = false
+    /// Gerade von Hand angestoßen, für das, was zu hören ist.
+    @Published private var isRecognizingHeard = false
     @Published var errorMessage: String?
 
     @Published var mode: SkipMode {
@@ -86,8 +88,7 @@ final class RadioController: ObservableObject {
     @Published var initialBufferMinutes: Double {
         didSet {
             UserDefaults.standard.set(initialBufferMinutes, forKey: "initialBufferMinutes")
-            engine.waitTarget = startDelay
-            parked?.engine.waitTarget = startDelay
+            applyBufferSize()
         }
     }
 
@@ -96,12 +97,24 @@ final class RadioController: ObservableObject {
         didSet { UserDefaults.standard.set(showsStreamFormat, forKey: SettingsKey.showsStreamFormat) }
     }
 
-    /// So viel hält der Puffer insgesamt höchstens (zurück und voraus) – er liegt im Arbeitsspeicher.
+    /// So viel hält der Puffer insgesamt höchstens (zurück und voraus, alle Sender zusammen) – er liegt im Arbeitsspeicher.
     @Published var maxBufferMinutes: Double {
         didSet {
             UserDefaults.standard.set(maxBufferMinutes, forKey: "maxBufferMinutes")
-            engine.setMaxBuffer(maxBufferMinutes * 60)
-            parked?.engine.setMaxBuffer(maxBufferMinutes * 60)
+            applyBufferSize()
+        }
+    }
+
+    /// So viel bekommt jeder Sender davon.
+    var stationBufferMinutes: Double { BufferShare.minutes(of: maxBufferMinutes, stations: buffersPrevious ? bufferedStations : 1) }
+
+    /// „Puffern beim Start“, soweit der Puffer des Senders dafür reicht.
+    var startDelayMinutes: Double { BufferShare.startDelay(initialBufferMinutes, buffer: stationBufferMinutes) }
+
+    private func applyBufferSize() {
+        for e in [engine] + parked.map(\.engine) {
+            e.setMaxBuffer(stationBufferMinutes * 60)
+            e.waitTarget = startDelay
         }
     }
 
@@ -147,11 +160,21 @@ final class RadioController: ObservableObject {
         didSet { UserDefaults.standard.set(notifiesFavorites, forKey: SettingsKey.notifiesFavorites) }
     }
 
-    /// Den zuletzt gehörten Sender weiter puffern, um ohne Wartezeit zurückzuwechseln.
+    /// Die zuletzt gehörten Sender weiter puffern, um ohne Wartezeit zurückzuwechseln.
     @Published var buffersPrevious: Bool {
         didSet {
             UserDefaults.standard.set(buffersPrevious, forKey: SettingsKey.buffersPrevious)
-            if !buffersPrevious { dropParked() }
+            trimParked()
+            applyBufferSize()
+        }
+    }
+
+    /// Wie viele Sender dann gleichzeitig puffern, der laufende mitgezählt.
+    @Published var bufferedStations: Int {
+        didSet {
+            UserDefaults.standard.set(bufferedStations, forKey: SettingsKey.bufferedStations)
+            trimParked()
+            applyBufferSize()
         }
     }
 
@@ -221,8 +244,8 @@ final class RadioController: ObservableObject {
     /// Zählt Senderwechsel: Ergebnisse einer Klanganalyse von davor gelten nicht mehr.
     private var analysisRun = 0
 
-    /// Der vorige Sender, der im Hintergrund weiter puffert.
-    @Published private var parked: ParkedStation?
+    /// Die vorigen Sender, die im Hintergrund weiter puffern, der zuletzt gehörte am Ende.
+    @Published private var parked: [ParkedStation] = []
 
     @Published private(set) var skipList = SkipList()
     private(set) var blockedSongs: [BlockedSong] = []
@@ -289,11 +312,16 @@ final class RadioController: ObservableObject {
         volume = defaults.object(forKey: "volume") as? Double ?? 1
         evenVolume = defaults.bool(forKey: SettingsKey.evenVolume)
         skipsDisliked = defaults.bool(forKey: SettingsKey.skipsDisliked)
-        buffersPrevious = defaults.bool(forKey: SettingsKey.buffersPrevious)
+        let severalStations = defaults.bool(forKey: SettingsKey.buffersPrevious)
+        buffersPrevious = severalStations
+        let counts = BufferShare.stationCounts
+        let stationCount = min(max(defaults.integer(forKey: SettingsKey.bufferedStations), counts.lowerBound), counts.upperBound)
+        bufferedStations = stationCount
         showsStreamFormat = defaults.object(forKey: SettingsKey.showsStreamFormat) as? Bool ?? true
         notifiesFavorites = defaults.bool(forKey: SettingsKey.notifiesFavorites)
 
-        (engine, bufferer, player) = Self.makePipeline(for: station, mode: savedMode, maxBufferMinutes: maxBuffer)
+        (engine, bufferer, player) = Self.makePipeline(for: station, mode: savedMode,
+                                                        bufferMinutes: BufferShare.minutes(of: maxBuffer, stations: severalStations ? stationCount : 1))
         engine.cutMargin = cutMargin
         engine.waitTarget = startDelay
         engine.refillsAtBreaks = true
@@ -350,9 +378,9 @@ final class RadioController: ObservableObject {
     }
 
 
-    private static func makePipeline(for station: StationProfile, mode: SkipMode, maxBufferMinutes: Double)
+    private static func makePipeline(for station: StationProfile, mode: SkipMode, bufferMinutes: Double)
         -> (TimeShiftEngine, StationBufferer, PlaybackOutput) {
-        let engine = TimeShiftEngine(profile: station, mode: mode, maxBuffer: maxBufferMinutes * 60)
+        let engine = TimeShiftEngine(profile: station, mode: mode, maxBuffer: bufferMinutes * 60)
         let bufferer = StationBufferer(engine: engine)
         let player = PlaybackOutput(engine: engine)
         return (engine, bufferer, player)
@@ -362,7 +390,7 @@ final class RadioController: ObservableObject {
         bufferer.stream.onStateChange = { [weak self, weak bufferer] state in
             Task { @MainActor in
                 guard let bufferer, self?.bufferer === bufferer else {
-                    if let bufferer, self?.parked?.bufferer === bufferer { self?.parked?.connection = state }
+                    if let bufferer, let i = self?.parked.firstIndex(where: { $0.bufferer === bufferer }) { self?.parked[i].connection = state }
                     return
                 }
                 // Neu verbunden: Im Strom kann etwas fehlen, also gleich wieder prüfen.
@@ -493,7 +521,7 @@ final class RadioController: ObservableObject {
     static let shortestInitialBuffer = 2.0
 
     /// Abstand zu Live beim Start: die eingestellte Pufferzeit.
-    private var startDelay: Double { initialBufferMinutes * 60 }
+    private var startDelay: Double { startDelayMinutes * 60 }
 
     /// Die eingestellte Zeit ist gepuffert. Mit etwas Toleranz: Genau an der Grenze kann die Rechnung knapp darunter liegen.
     private var hasBufferedStartDelay: Bool { engine.snapshot().bufferedDuration >= startDelay - 0.1 }
@@ -717,6 +745,7 @@ final class RadioController: ObservableObject {
 
     func isFavorite(_ event: TitleInfo) -> Bool { songName(event).map(favoriteSongs.contains) ?? false }
     func isFavorite(_ item: HistoryItem) -> Bool { favoriteSongs.contains(songName(item)) }
+    func likedAt(_ item: HistoryItem) -> Date? { favoriteSongs.added(songName(item)) }
 
     func toggleFavorite(_ event: TitleInfo) {
         if let song = songName(event) { toggleFavorite(song, track: recognized[event.time]) }
@@ -806,7 +835,7 @@ final class RadioController: ObservableObject {
 
     private func updateEvenVolume() {
         player.updateFormat()
-        parked?.player.updateFormat()
+        parked.forEach { $0.player.updateFormat() }
         guard evenVolume else {
             if level.measuredUntil > 0 { level = EvenVolume() }
             engine.setGains([], usual: 1)
@@ -884,8 +913,7 @@ final class RadioController: ObservableObject {
             let attempt = attempts[e.time, default: 0]
             guard attempt < Self.attemptOffsets.count else { return nil }
             let start = e.time + Self.attemptOffsets[attempt]
-            guard s.liveTime >= start + ShazamRecognizer.pieceLength else { return nil }
-            if let next = events.first(where: { $0.time > e.time }), next.time < start + ShazamRecognizer.pieceLength { return nil }
+            guard s.liveTime >= start + ShazamRecognizer.pieceLength, !endsBefore(start + ShazamRecognizer.pieceLength, e) else { return nil }
             return (start, attempt)
         }
         let current = s.currentTitle
@@ -1492,6 +1520,24 @@ final class RadioController: ObservableObject {
         return start
     }
 
+    /// Der gezeigte Song ist noch nicht erkannt, und Shazam versucht es noch: gerade jetzt oder gleich wieder.
+    /// Nicht einfach `isRecognizing`: Das gilt auch für spätere Songs im Puffer, das Symbol wechselte ständig die Farbe.
+    var isSearchingSong: Bool {
+        guard shazamEnabled, shazamStatus == nil, hasStation, !nowPlaying.recognized else { return false }
+        if isRecognizingHeard { return true }
+        guard let event = shownTitle else { return true }      // ohne Titel hört Shazam laufend mit
+        guard !event.isAd, let next = Self.attemptOffsets.dropFirst(attempts[event.time, default: 0]).first else { return false }
+        return !endsBefore(event.time + next + ShazamRecognizer.pieceLength, event)
+    }
+
+    /// Shazam arbeitet: am gezeigten Song oder schon an späteren im Puffer.
+    var isShazamBusy: Bool { isSearchingSong || isRecognizing }
+
+    /// Beginnt der nächste Titel schon vor `time`?
+    private func endsBefore(_ time: Double, _ event: TitleInfo) -> Bool {
+        snapshot.titleEvents.first { $0.time > event.time }.map { $0.time < time } ?? false
+    }
+
     /// Manuelle Erkennung: nimmt die letzten 12 s, die tatsächlich zu hören waren –
     /// nicht den Anfang des Titels (der kann Moderation oder ein Jingle sein).
     func recognizeNow() {
@@ -1508,7 +1554,9 @@ final class RadioController: ObservableObject {
         guard heard - start >= 5 else { return }
         let event = planned != nil ? shownTitle : s.titleEvents.last(where: { $0.time <= heard })
         let frames = engine.audio(from: start, to: heard)
+        isRecognizingHeard = true
         askShazam { [self] engine in
+            defer { isRecognizingHeard = false }
             var match = try await shazam.match(frames: frames)
             // Verstimmte Treffer tragen oft einen falschen Namen; gibt es einen Sendertitel, muss er dazu passen.
             if let found = match, !found.isExact, let event, !event.isAd, !event.recognized,
@@ -1650,10 +1698,10 @@ final class RadioController: ObservableObject {
     // MARK: Steuerung
 
     /// Vom Nutzer angetippt: Geht dabei mindestens eine Minute Puffer verloren, fragt die App erst nach –
-    /// nicht, wenn schon ein zweiter Sender puffert.
+    /// nicht, wenn schon andere Sender weiter puffern.
     func choose(_ newStation: StationProfile) {
         let buffered = snapshot.bufferedDuration
-        let keepsBuffer = buffersPrevious && !isStreamingPaused || parkedStationID != nil
+        let keepsBuffer = buffersPrevious && !isStreamingPaused || parked.contains { !$0.isStopped }
         if hasStation, newStation.id != station.id, !keepsBuffer, buffered >= 60 {
             pendingSwitch = StationSwitch(target: newStation, buffered: buffered, canKeepBoth: !isStreamingPaused)
         } else {
@@ -1678,11 +1726,10 @@ final class RadioController: ObservableObject {
         }
         // Auch ein neuer Sender beginnt erst mit der eingestellten Pufferzeit; „Abspielen“ kürzt sie ab.
         let waiting = takeParked(for: newStation)
-        let leaving = park()
+        park()
         station = newStation
         UserDefaults.standard.set(newStation.id, forKey: "lastStationID")
         if let waiting { resume(waiting) } else { replacePipeline() }
-        parked = leaving
         waitForInitialBuffer()
     }
 
@@ -1696,7 +1743,7 @@ final class RadioController: ObservableObject {
         resumeStreaming()      // ohne Puffern füllt sich der Puffer nicht
     }
 
-    // MARK: Voriger Sender puffert weiter
+    // MARK: Vorige Sender puffern weiter
 
     /// Alles, was zu einem Sender und seinem Puffer gehört.
     fileprivate struct ParkedStation {
@@ -1726,41 +1773,51 @@ final class RadioController: ObservableObject {
         let countedSkips: Set<Double>
     }
 
-    var parkedStationID: String? { parked?.isStopped == false ? parked?.station.id : nil }
+    func isBufferingInBackground(_ station: StationProfile) -> Bool { parked.contains { !$0.isStopped && $0.station.id == station.id } }
 
-    /// Hält die Wiedergabe an und lässt den aktuellen Sender im Hintergrund weiter puffern.
-    private func park() -> ParkedStation? {
-        dropParked()
+    /// Hält die Wiedergabe an und lässt den aktuellen Sender im Hintergrund weiter puffern, sofern so eingestellt.
+    private func park() {
+        // Das Puffern ist angehalten: Auch den anderen fehlt inzwischen etwas.
+        if isStreamingPaused { dropParked { _ in true } }
         guard buffersPrevious, hasStation, !isStreamingPaused, stations.contains(where: { $0.id == station.id }) else {
             player.stop()
             bufferer.stop()
-            return nil
+            return
         }
         player.pause()
-        return ParkedStation(station: station, engine: engine, bufferer: bufferer, player: player, sessionID: sessionID, connection: connection,
+        parked.append(ParkedStation(station: station, engine: engine, bufferer: bufferer, player: player, sessionID: sessionID, connection: connection,
                              recognized: recognized, attempts: attempts, rechecks: rechecks, songPositions: songPositions, titleDelay: titleDelay,
                              follower: follower, passedOver: passedOver, heldSong: heldSong, locatedSongs: locatedSongs,
                              lastHistoryEventTime: lastHistoryEventTime, seenTitle: seenTitle, speech: speech, recheck: recheck, assumedStarts: assumedStarts,
-                             level: level, allowedTimes: allowedTimes, countedSkips: countedSkips)
+                             level: level, allowedTimes: allowedTimes, countedSkips: countedSkips))
+        trimParked()
     }
 
     /// Der wartende Sender, sofern er gemeint ist und noch lückenlos puffert.
     private func takeParked(for new: StationProfile) -> ParkedStation? {
-        guard let waiting = parked, !waiting.isStopped, waiting.matches(new) else { return nil }
-        parked = nil
-        return waiting
+        guard let i = parked.firstIndex(where: { !$0.isStopped && $0.matches(new) }) else { return nil }
+        return parked.remove(at: i)
     }
 
-    private func dropParked() {
-        guard let old = parked else { return }
-        old.player.stop()
-        old.bufferer.stop()
-        parked = nil
+    private func dropParked(where isUnwanted: (ParkedStation) -> Bool) {
+        let old = parked.filter(isUnwanted)
+        guard !old.isEmpty else { return }
+        for p in old {
+            p.player.stop()
+            p.bufferer.stop()
+        }
+        parked.removeAll { p in old.contains { $0.bufferer === p.bufferer } }
+    }
+
+    /// Mehr als eingestellt: Am längsten nicht gehörte hören auf zu puffern.
+    private func trimParked() {
+        let kept = parked.suffix(buffersPrevious ? bufferedStations - 1 : 0)
+        dropParked { p in !kept.contains { $0.bufferer === p.bufferer } }
     }
 
     /// Sender inzwischen gelöscht oder geändert.
     private func dropStaleParked() {
-        if let parked, !stations.contains(where: parked.matches) { dropParked() }
+        dropParked { p in !stations.contains(where: p.matches) }
     }
 
     private func resume(_ p: ParkedStation) {
@@ -1797,7 +1854,7 @@ final class RadioController: ObservableObject {
     }
 
     private func replacePipeline() {
-        (engine, bufferer, player) = Self.makePipeline(for: station, mode: mode, maxBufferMinutes: maxBufferMinutes)
+        (engine, bufferer, player) = Self.makePipeline(for: station, mode: mode, bufferMinutes: stationBufferMinutes)
         resetSession()
         attachBufferer()
         if hasStation { bufferer.start() }
@@ -1936,7 +1993,7 @@ final class RadioController: ObservableObject {
     /// Neuer Player an derselben Stelle: nach einem Ausfall oder wenn iOS seinen Audiodienst neu gestartet hat.
     func rebuildPlayer() {
         player.rebuild()
-        parked?.player.rebuild()
+        parked.forEach { $0.player.rebuild() }
         if isPlaying, let format = engine.format { startPlayer(format) }      // nicht `play()`: Das beendete ein Warten auf Musik
     }
 
@@ -1953,14 +2010,17 @@ final class RadioController: ObservableObject {
         guard hasStation, !isStreamingPaused else { return }
         isStreamingPaused = true
         bufferer.stop()
-        parked?.bufferer.stop()
-        parked?.isStopped = true
+        for i in parked.indices {
+            parked[i].bufferer.stop()
+            parked[i].isStopped = true
+        }
     }
 
     private func startParked() {
-        guard parked?.isStopped == true else { return }
-        parked?.isStopped = false
-        parked?.bufferer.start()
+        for i in parked.indices where parked[i].isStopped {
+            parked[i].isStopped = false
+            parked[i].bufferer.start()
+        }
     }
 
     /// Verbindet wieder und nimmt weiter auf; die Wiedergabe bleibt, wie sie ist.
@@ -2506,7 +2566,7 @@ extension RadioController {
                     demo("s29", "Pixelpop"), demo("s30", german ? "Glühwürmchen" : "Firefly Radio"),
                     demo("s31", german ? "Honigwabe" : "Honeycomb")]
         station = stations[0]
-        (engine, bufferer, player) = Self.makePipeline(for: station, mode: .skip, maxBufferMinutes: maxBufferMinutes)
+        (engine, bufferer, player) = Self.makePipeline(for: station, mode: .skip, bufferMinutes: stationBufferMinutes)
 
         let ads = german ? "Werbung" : "Commercials"
         let songs: [(title: String, artist: String, length: Double)] = german

@@ -398,7 +398,7 @@ struct PlayerBar: View {
             Button { radio.recognizeNow() } label: {
                 Image(systemName: "shazam.logo.fill")
                     .foregroundStyle(radio.shazamColor)
-                    .symbolEffect(.pulse, isActive: radio.isRecognizing)
+                    .symbolEffect(.pulse, isActive: radio.isShazamBusy)
                     .barTouchArea()
             }
             .help(radio.shazamStatus.map { Text($0) } ?? (now.recognized ? Text("Von Shazam erkannt") : Text("Mit Shazam erkennen")))

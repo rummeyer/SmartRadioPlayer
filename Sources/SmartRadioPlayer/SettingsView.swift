@@ -141,6 +141,13 @@ private struct PlaybackSettings: View {
                 Toggle(isOn: $radio.buffersPrevious) {
                     Label("Mehrere Sender puffern", systemImage: "arrow.left.arrow.right")
                 }
+                if radio.buffersPrevious {
+                    Picker(selection: $radio.bufferedStations) {
+                        BufferedStationsOptions()
+                    } label: {
+                        Label("Anzahl der Sender", systemImage: "number")
+                    }
+                }
                 Picker(selection: $radio.maxBufferMinutes) {
                     MaxBufferOptions()
                 } label: {

@@ -192,7 +192,7 @@ struct MiniPlayerView: View {
                 Button { radio.recognizeNow() } label: {
                     Image(systemName: "shazam.logo.fill")
                         .foregroundStyle(radio.shazamColor)
-                        .symbolEffect(.pulse, isActive: radio.isRecognizing)
+                        .symbolEffect(.pulse, isActive: radio.isShazamBusy)
                 }
                 .help("Mit Shazam erkennen")
                 .accessibilityLabel(Text("Mit Shazam erkennen"))

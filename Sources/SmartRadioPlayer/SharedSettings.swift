@@ -84,6 +84,7 @@ enum SettingsKey {
     static let evenVolume = "evenVolume"
     static let skipsDisliked = "skipsDisliked"
     static let buffersPrevious = "buffersPrevious"
+    static let bufferedStations = "bufferedStations"
     static let notifiesFavorites = "notifiesFavorites"
     static let showsStreamFormat = "showsStreamFormat"
 }
@@ -131,10 +132,29 @@ struct MaxBufferOptions: View {
     }
 }
 
-struct MaxBufferHint: View {
+/// Wie viele Sender sich den Puffer teilen.
+struct BufferedStationsOptions: View {
     var body: some View {
-        Text("So weit kannst du zurück. 2 Stunden brauchen je nach Sender rund 200 bis 450 MB Speicher.")
-            .font(.caption).foregroundStyle(.secondary)
+        ForEach(BufferShare.stationCounts, id: \.self) { Text(verbatim: "\($0)").tag($0) }
+    }
+}
+
+struct MaxBufferHint: View {
+    @EnvironmentObject private var radio: RadioController
+
+    var body: some View {
+        VStack(alignment: .leading, spacing: 4) {
+            if radio.buffersPrevious {
+                Text("Die Sender teilen sich den Puffer: \(Int(radio.stationBufferMinutes)) min für jeden.")
+                if radio.startDelayMinutes < radio.initialBufferMinutes {
+                    Text("Beim Start puffern sie deshalb nur \(Int(radio.startDelayMinutes)) min.")
+                }
+                Text("2 Stunden brauchen je nach Sender rund 200 bis 450 MB Speicher.")
+            } else {
+                Text("So weit kannst du zurück. 2 Stunden brauchen je nach Sender rund 200 bis 450 MB Speicher.")
+            }
+        }
+        .font(.caption).foregroundStyle(.secondary)
     }
 }
 

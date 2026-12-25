@@ -178,7 +178,7 @@ struct PlayerView: View {
                         Button { radio.recognizeNow() } label: {
                             Image(systemName: "shazam.logo.fill")
                                 .foregroundStyle(radio.shazamColor)
-                                .symbolEffect(.pulse, isActive: radio.isRecognizing)
+                                .symbolEffect(.pulse, isActive: radio.isShazamBusy)
                         }
                         .accessibilityLabel(Text("Mit Shazam erkennen"))
                         Spacer(minLength: 0)

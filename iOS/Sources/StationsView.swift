@@ -136,13 +136,13 @@ struct StationsView: View {
                     }
                 }
                 Spacer()
-                if isCurrent && radio.isPlaying { PlayingMark() } else if radio.parkedStationID == station.id { BufferingDot() }
+                if isCurrent && radio.isPlaying { PlayingMark() } else if radio.isBufferingInBackground(station) { BufferingDot() }
             }
             .contentShape(Rectangle())
             .accessibilityElement(children: .ignore)
             .accessibilityLabel(Text(station.name))
             .accessibilityValue(stationAccessibilityValue(favorite: station.isFavorite, playing: isCurrent && radio.isPlaying,
-                                                          buffering: radio.parkedStationID == station.id))
+                                                          buffering: radio.isBufferingInBackground(station)))
         }
         .buttonStyle(.plain)
         .accessibilityAddTraits(isCurrent ? .isSelected : [])

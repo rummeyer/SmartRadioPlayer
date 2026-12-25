@@ -23,7 +23,10 @@ final class SettingsTests: ClickTest {
     func testPlayback() {
         open("Wiedergabe")
         flip("Letzten Sender beim Start abspielen")
-        flip("Mehrere Sender puffern")
+        toggle("Mehrere Sender puffern")
+        pick("Anzahl der Sender", "3", back: "2")
+        toggle("Mehrere Sender puffern")
+        gone(button(startingWith: "Anzahl der Sender"))
         flip("Format und Bitrate anzeigen")
         pick("Puffern beim Start", "5 min", back: "2 min")
         pick("Maximaler Puffer", "1 Stunde", back: "2 Stunden")

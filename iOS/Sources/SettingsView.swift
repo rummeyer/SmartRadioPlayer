@@ -59,6 +59,9 @@ private struct PlaybackSettings: View {
             }
             Section("Puffer") {
                 Toggle(isOn: $radio.buffersPrevious) { SettingLabel("Mehrere Sender puffern", "arrow.left.arrow.right") }
+                if radio.buffersPrevious {
+                    SettingPicker("Anzahl der Sender", "number", selection: $radio.bufferedStations) { BufferedStationsOptions() }
+                }
                 SettingPicker("Maximaler Puffer", "memorychip", selection: $radio.maxBufferMinutes) { MaxBufferOptions() }
                 MaxBufferHint()
                 Text("Pausiert puffert die App im Hintergrund nicht weiter.")

@@ -60,14 +60,16 @@ class ClickTest: XCTestCase {
 
     /// Schaltet um und wieder zurück.
     func flip(_ name: String, file: StaticString = #filePath, line: UInt = #line) {
+        for _ in 1...2 { toggle(name, file: file, line: line) }
+    }
+
+    func toggle(_ name: String, file: StaticString = #filePath, line: UInt = #line) {
         let toggle = app.switches[name].firstMatch
         see(toggle, file: file, line: line)
-        let before = toggle.value as? String ?? ""
-        for expected in [before == "1" ? "0" : "1", before] {
-            // Nur der Schalter selbst reagiert, nicht die ganze Zeile.
-            toggle.coordinate(withNormalizedOffset: CGVector(dx: 1, dy: 0.5)).withOffset(CGVector(dx: -30, dy: 0)).tap()
-            waitValue(toggle, expected, file: file, line: line)
-        }
+        let expected = toggle.value as? String == "1" ? "0" : "1"
+        // Nur der Schalter selbst reagiert, nicht die ganze Zeile.
+        toggle.coordinate(withNormalizedOffset: CGVector(dx: 1, dy: 0.5)).withOffset(CGVector(dx: -30, dy: 0)).tap()
+        waitValue(toggle, expected, file: file, line: line)
     }
 
     /// Wählt im Menü einer Einstellung `option` und danach wieder `original`.

@@ -73,9 +73,10 @@ struct SleepTimerButton: View {
 }
 
 extension RadioController {
-    /// Shazam-Symbol in allen Playern: blau, wenn der Song erkannt ist, sonst rot; grau, solange Shazam gestört ist.
+    /// Shazam-Symbol in allen Playern: blau, wenn der Song erkannt ist, grau, solange Shazam es noch versucht oder
+    /// gestört ist, sonst rot. Es pulsiert, solange Shazam arbeitet – blau also an späteren Songs.
     var shazamColor: Color {
-        guard shazamStatus == nil else { return .secondary }
+        guard shazamStatus == nil, !isSearchingSong else { return .secondary }
         return nowPlaying.recognized ? Color(red: 0.0, green: 0.53, blue: 1.0) : Color(red: 0.95, green: 0.33, blue: 0.4)
     }
 }

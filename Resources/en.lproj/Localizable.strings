@@ -307,6 +307,10 @@
 "Beide puffern" = "Buffer Both";
 "Wechseln" = "Switch";
 "Mehrere Sender puffern" = "Buffer Multiple Stations";
+"Anzahl der Sender" = "Number of Stations";
+"Die Sender teilen sich den Puffer: %lld min für jeden." = "The stations share the buffer: %lld min each.";
+"Beim Start puffern sie deshalb nur %lld min." = "On launch they therefore buffer only %lld min.";
+"2 Stunden brauchen je nach Sender rund 200 bis 450 MB Speicher." = "2 hours take about 200 to 450 MB of memory, depending on the station.";
 "Statistik" = "Statistics";
 "Statistik löschen?" = "Delete statistics?";
 "Das lässt sich nicht rückgängig machen." = "This cannot be undone.";

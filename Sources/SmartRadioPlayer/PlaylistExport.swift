@@ -2,7 +2,8 @@ import SmartRadioCore
 import SwiftUI
 
 /// Fügt die gehörten Songs der Playlist „Meine Radio-Titel“ in Apple Music hinzu, wie Shazam seine eigene führt –
-/// so, wie der Verlauf sie gerade zeigt (alle oder nur Lieblingssongs). Nur, was seit dem letzten Mal dazukam.
+/// so, wie der Verlauf sie gerade zeigt (alle oder nur Lieblingssongs). Nur, was seit dem letzten Mal dazukam
+/// (gehört oder zum Lieblingssong geworden).
 @MainActor
 final class PlaylistExport: ObservableObject {
     @Published var showsResult = false
@@ -33,14 +34,15 @@ final class PlaylistExport: ObservableObject {
                description: String(localized: "Im Radio gehört mit Smart Radio Player"))
     }
 
-    /// Songs mit Apple-Music-Link, in der Reihenfolge, in der sie liefen.
-    static func songs(_ history: [HistoryItem]) -> [AppleMusicPlaylist.Heard] {
-        history.reversed().compactMap { item in
-            item.track?.appleMusicURL.flatMap(AppleMusicPlaylist.songID).map { .init(id: $0, date: item.date) }
-        }
-    }
+    /// Steht im Verlauf ein Song mit Apple-Music-Link?
+    static func hasSongs(_ history: [HistoryItem]) -> Bool { history.contains { canAdd($0.track) } }
 
-    func add(_ history: [HistoryItem]) { add(Self.songs(history), to: Self.heard) }
+    /// `likedAt`: seit wann der Song ein Lieblingssong ist.
+    func add(_ history: [HistoryItem], filter: HistoryFilter, likedAt: (HistoryItem) -> Date?) {
+        add(history.compactMap { item in
+            item.track?.appleMusicURL.flatMap(AppleMusicPlaylist.songID).map { .init(id: $0, date: item.date, liked: likedAt(item)) }
+        }, onlyLiked: filter == .liked, to: Self.heard)
+    }
 
     /// Ob sich der Song einzeln hinzufügen lässt.
     static func canAdd(_ track: RecognizedTrack?) -> Bool { track?.appleMusicURL.flatMap(AppleMusicPlaylist.songID) != nil }
@@ -60,9 +62,9 @@ final class PlaylistExport: ObservableObject {
         }
     }
 
-    private func add(_ songs: [AppleMusicPlaylist.Heard], to target: Target) {
+    private func add(_ songs: [AppleMusicPlaylist.Heard], onlyLiked: Bool, to target: Target) {
         run(onNoSongs: String(localized: "Keiner der Songs ist in deinem Apple Music verfügbar.")) { [self] in
-            let outcome = try await AppleMusicPlaylist.add(songs: songs, names: target.allNames,
+            let outcome = try await AppleMusicPlaylist.add(songs: songs, onlyLiked: onlyLiked, names: target.allNames,
                                                            description: target.description, memory: target.memory)
             if let memory = outcome.memory { target.remember(memory) }
             heading = outcome.added == 0 ? "Keine neuen Songs" : "Songs hinzugefügt"

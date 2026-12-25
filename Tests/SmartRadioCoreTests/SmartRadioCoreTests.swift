@@ -1861,6 +1861,43 @@ final class AppleMusicPlaylistTests: XCTestCase {
         XCTAssertEqual(ids(5), [])
     }
 
+    /// Erst nur die Lieblingssongs, danach alle: Die übrigen fehlen nicht, die Lieblingssongs kommen nicht noch einmal.
+    func testLikedAndAllAreRememberedSeparately() throws {
+        func at(_ t: Double) -> Date { Date(timeIntervalSince1970: t) }
+        let liked = [AppleMusicPlaylist.Heard(id: "L", date: at(2), liked: at(3)), .init(id: "später gemerkt", date: at(1), liked: at(20))]
+        let all = liked + [.init(id: "A", date: at(4)), .init(id: "B", date: at(12))]
+        func new(_ songs: [AppleMusicPlaylist.Heard], _ onlyLiked: Bool, _ memory: AppleMusicPlaylist.Memory) -> [String] {
+            AppleMusicPlaylist.new(songs, onlyLiked: onlyLiked, memory: memory).map(\.id)
+        }
+        var memory = AppleMusicPlaylist.Memory(id: "p", lastUsed: nil)
+        memory.addedSingle("B", now: at(9))
+        memory.added(until: at(10), onlyLiked: true, complete: true)
+        XCTAssertEqual(try JSONDecoder().decode(AppleMusicPlaylist.Memory.self, from: JSONEncoder().encode(memory)), memory)
+        XCTAssertEqual(new(liked, true, memory), ["später gemerkt"])
+        XCTAssertEqual(new(all, false, memory), ["A", "später gemerkt"])         // B kam einzeln dazu
+        memory.added(until: at(15), onlyLiked: false, complete: true)
+        XCTAssertNil(memory.singles)
+        XCTAssertEqual(new(all, false, memory), ["später gemerkt"])
+        XCTAssertEqual(new(liked, true, memory), ["später gemerkt"])
+        memory.added(until: at(25), onlyLiked: true, complete: true)
+        XCTAssertEqual(new(all, false, memory), [])
+    }
+
+    /// Lange gehört, aber erst nach dem letzten Mal zum Lieblingssong geworden: kommt noch dazu.
+    func testOldSongLikedLater() {
+        func at(_ t: Double) -> Date { Date(timeIntervalSince1970: t) }
+        let songs = [AppleMusicPlaylist.Heard(id: "alt, neu gemerkt", date: at(1), liked: at(30)),
+                     .init(id: "alt, schon gemerkt", date: at(2), liked: at(3)),
+                     .init(id: "neu gehört", date: at(20), liked: at(4)),
+                     .init(id: "alt", date: at(5))]
+        XCTAssertEqual(AppleMusicPlaylist.heard(songs, after: at(10)).map(\.id), ["neu gehört", "alt, neu gemerkt"])
+        var favorites = FavoriteSongs()
+        let song = SongName(streamTitle: "ABBA - Waterloo")
+        XCTAssertNil(favorites.added(song))
+        favorites.toggle(song, track: nil, now: at(30))
+        XCTAssertEqual(favorites.added(song), at(30))
+    }
+
     /// Gespeichertes aus 1.2.28 gilt weiter.
     func testOldMemory() throws {
         let old = Data(#"{"id":"p.1","created":0,"added":["1"],"mark":5}"#.utf8)
@@ -1874,6 +1911,22 @@ final class AppleMusicPlaylistTests: XCTestCase {
         let groups = AppleMusicPlaylist.batches((0..<250).map(String.init))
         XCTAssertEqual(groups.map(\.count), [100, 100, 50])
         XCTAssertEqual(groups.flatMap { $0 }, (0..<250).map(String.init))
+    }
+}
+
+final class BufferShareTests: XCTestCase {
+    func testSharedInTenMinuteSteps() {
+        func shares(_ total: Double) -> [Double] { (1...5).map { BufferShare.minutes(of: total, stations: $0) } }
+        XCTAssertEqual(shares(120), [120, 60, 40, 30, 20])
+        XCTAssertEqual(shares(90), [90, 40, 30, 20, 10])
+        XCTAssertEqual(shares(60), [60, 30, 20, 10, 10])
+    }
+
+    /// Ein längerer Vorlauf als der Puffer würde nie voll.
+    func testStartDelayFitsIntoShare() {
+        XCTAssertEqual(BufferShare.startDelay(30, buffer: 120), 30)
+        XCTAssertEqual(BufferShare.startDelay(30, buffer: 20), 10)
+        XCTAssertEqual(BufferShare.startDelay(2, buffer: 10), 2)
     }
 }
 

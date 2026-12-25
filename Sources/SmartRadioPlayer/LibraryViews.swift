@@ -271,7 +271,7 @@ struct StationTile: View {
             HStack(spacing: 3) {
                 Image(systemName: isCurrent && radio.isPlaying ? "waveform" : RadioController.isDemo ? "radio" : "shazam.logo.fill")
                 Text(verbatim: RadioController.isDemo ? "Radio" : "Shazam").lineLimit(1)
-                if radio.parkedStationID == station.id { BufferingDot() }
+                if radio.isBufferingInBackground(station) { BufferingDot() }
             }
             .font(.system(size: pt(9)))
             .foregroundStyle(.secondary)
@@ -486,7 +486,7 @@ struct StationRow: View {
             Spacer()
             if isCurrent && radio.isPlaying {
                 Image(systemName: "waveform").foregroundStyle(.red)
-            } else if radio.parkedStationID == station.id {
+            } else if radio.isBufferingInBackground(station) {
                 BufferingDot()
             }
             if hovering {

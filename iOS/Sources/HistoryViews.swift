@@ -73,13 +73,13 @@ struct PhoneHistoryView: View {
             .sheet(isPresented: $showsStatistics) { StatisticsView() }
             .toolbar {
                 ToolbarItem(placement: .topBarTrailing) {
-                    SteadyView(key: [songLink, export.running, PlaylistExport.songs(shown).isEmpty]) {
+                    SteadyView(key: [songLink, export.running, !PlaylistExport.hasSongs(shown)]) {
                         Menu {
                             if songLink == .appleMusic {
-                                Button { export.add(shown) } label: {
+                                Button { export.add(shown, filter: filter, likedAt: radio.likedAt) } label: {
                                     Label("Songs zur Playlist hinzufügen", systemImage: "text.badge.plus")
                                 }
-                                .disabled(export.running || PlaylistExport.songs(shown).isEmpty)
+                                .disabled(export.running || !PlaylistExport.hasSongs(shown))
                             }
                             Button { showsStatistics = true } label: { Label("Statistik", systemImage: "chart.bar") }
                             Button("Verlauf leeren", role: .destructive) { radio.clearHistory() }

@@ -85,7 +85,7 @@ struct HistoryView: View {
             .scrollContentBackground(.hidden)
             .padding(.horizontal, 10)
             #if os(macOS)      // auf dem iPad höbe langes Drücken die ganze Liste an; dort steht es bei jedem Titel
-            .steadyContextMenu([songLink, export.running, PlaylistExport.songs(filtered).isEmpty]) {
+            .steadyContextMenu([songLink, export.running, !PlaylistExport.hasSongs(filtered)]) {
                 exportMenuItem
                 Button("Verlauf leeren") { radio.clearHistory() }
             }
@@ -99,11 +99,11 @@ struct HistoryView: View {
         if export.running {
             ProgressView().controlSize(.small)
         } else {
-            Button { export.add(filtered) } label: {
+            Button { export.add(filtered, filter: filter, likedAt: radio.likedAt) } label: {
                 Label("Songs zur Playlist hinzufügen", systemImage: "text.badge.plus").font(.system(size: pt(11)))
             }
             .buttonStyle(.borderless)
-            .disabled(PlaylistExport.songs(filtered).isEmpty)
+            .disabled(!PlaylistExport.hasSongs(filtered))
             .help("Neue Songs zu „Meine Radio-Titel“ hinzufügen")
         }
     }
@@ -135,8 +135,8 @@ struct HistoryView: View {
     @ViewBuilder
     private var exportMenuItem: some View {
         if songLink == .appleMusic {
-            Button("Songs zur Playlist hinzufügen") { export.add(filtered) }
-                .disabled(export.running || PlaylistExport.songs(filtered).isEmpty)
+            Button("Songs zur Playlist hinzufügen") { export.add(filtered, filter: filter, likedAt: radio.likedAt) }
+                .disabled(export.running || !PlaylistExport.hasSongs(filtered))
         }
     }
 
@@ -154,7 +154,7 @@ struct HistoryView: View {
                             .onTapGesture { if radio.canJump(to: item) { radio.jump(to: item.eventTime) } }
                             .help(radio.canJump(to: item) ? Text("Hierhin springen") : Text("Nicht mehr im Puffer"))
                             .steadyContextMenu([item, radio.canJump(to: item), songLink, radio.canRate(item), radio.isFavorite(item),
-                                                radio.skipsDisliked, radio.isDisliked(item), export.running, PlaylistExport.songs(filtered).isEmpty]) {
+                                                radio.skipsDisliked, radio.isDisliked(item), export.running, !PlaylistExport.hasSongs(filtered)]) {
                                 Button("Hierhin springen") { radio.jump(to: item.eventTime) }
                                     .disabled(!radio.canJump(to: item))
                                 if let link = item.track.flatMap(songLink.link) {

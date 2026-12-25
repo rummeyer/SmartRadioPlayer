@@ -111,6 +111,47 @@ final class LiveStationTests: ClickTest {
         deleteTestStation()
     }
 
+    /// Drei Sender dürfen puffern: Beim vierten hört der auf, der am längsten nicht lief. Zurück geht es ohne neue Verbindung.
+    func testBuffersThreeStations() throws {
+        try XCTSkipIf(isPad, "nur iPhone")
+        launch(demo: false, "-playOnLaunch", "<false/>", "-buffersPrevious", "<true/>", "-bufferedStations", "3")
+        let names = ["Eins", "Zwei", "Drei", "Vier"]
+        tap(app.tabBars.buttons["Hinzufügen"])
+        for name in names {
+            tap(button("plus"))
+            tap(app.textFields["Name"])
+            app.typeText(name)
+            tap(app.textFields["Stream-URL"])
+            app.typeText(station.url + name)
+            tap(app.navigationBars["Manuell hinzufügen"].buttons["Hinzufügen"])
+            gone(app.navigationBars["Manuell hinzufügen"])
+        }
+        tap(app.tabBars.buttons["Sender"])
+        func row(_ name: String) -> XCUIElement { app.cells.buttons[name].firstMatch }
+        func choose(_ name: String, buffering others: [String], connected: Int) {
+            tap(row(name))
+            wait("\(name) gewählt") { row(name).isSelected }
+            XCTAssertFalse(app.alerts.firstMatch.exists)
+            wait("\(others) puffern weiter") {
+                names.allSatisfy { ((row($0).value as? String)?.contains("Puffert weiter") == true) == others.contains($0) }
+            }
+            wait("Verbindungen: \(station.connected), offen \(station.open)", timeout: 15) {
+                station.open.sorted() == ([name] + others).map { "/live" + $0 }.sorted() && station.connected.count == connected
+            }
+        }
+        choose("Eins", buffering: [], connected: 1)
+        choose("Zwei", buffering: ["Eins"], connected: 2)
+        choose("Drei", buffering: ["Eins", "Zwei"], connected: 3)
+        choose("Vier", buffering: ["Zwei", "Drei"], connected: 4)
+        choose("Zwei", buffering: ["Drei", "Vier"], connected: 4)
+        choose("Eins", buffering: ["Vier", "Zwei"], connected: 5)
+        for name in names {
+            row(name).swipeLeft()
+            tap(button("Löschen"))
+            gone(row(name))
+        }
+    }
+
     /// Kein Sender hinter der Adresse: Die App bleibt bedienbar und versucht es weiter.
     func testUnreachableStation() {
         station.stop()
@@ -144,10 +185,18 @@ private final class SilentStation: @unchecked Sendable {
     private let listener: NWListener
     private let queue = DispatchQueue(label: "SilentStation")
     private var connections: [NWConnection] = []
+    private var requested: [String] = []
+    private var closed: [String] = []
     private static let block = 417 * 38      // knapp 1 s Audio zwischen zwei Titelblöcken
     private static let blockDuration = 38 * 1152 / 44100.0
 
     var url: String { "http://127.0.0.1:\(listener.port!.rawValue)/live" }
+
+    /// Alle bisher abgerufenen Pfade, und die davon noch laufenden.
+    var connected: [String] { queue.sync { requested } }
+    var open: [String] {
+        queue.sync { closed.reduce(into: requested) { left, path in left.firstIndex(of: path).map { _ = left.remove(at: $0) } } }
+    }
 
     init() throws {
         listener = try NWListener(using: .tcp, on: .any)
@@ -166,14 +215,17 @@ private final class SilentStation: @unchecked Sendable {
     private func accept(_ connection: NWConnection) {
         connections.append(connection)
         connection.start(queue: queue)
-        connection.receive(minimumIncompleteLength: 1, maximumLength: 16384) { [weak self] _, _, _, _ in
+        connection.receive(minimumIncompleteLength: 1, maximumLength: 16384) { [weak self] request, _, _, _ in
+            let words = String(decoding: request ?? Data(), as: UTF8.self).split(separator: " ")
+            let path = words.first == "GET" ? String(words[1]) : nil
+            if let path { self?.requested.append(path) }
             let head = "HTTP/1.1 200 OK\r\nContent-Type: audio/mpeg\r\nicy-name: Teststation\r\nicy-metaint: \(Self.block)\r\n\r\n"
             connection.send(content: Data(head.utf8), completion: .contentProcessed { _ in })
-            self?.send(on: connection, from: 0, start: Date())
+            self?.send(on: connection, path: path, from: 0, start: Date())
         }
     }
 
-    private func send(on connection: NWConnection, from index: Int, start: Date) {
+    private func send(on connection: NWConnection, path: String?, from index: Int, start: Date) {
         let frame = Data([0xFF, 0xFB, 0x90, 0x64]) + Data(count: 413)
         let audio = (0 ..< 38).reduce(into: Data()) { data, _ in data += frame }
         // 140 s Vorrat, dann Echtzeit: mehr als die kürzeste Pufferzeit.
@@ -185,8 +237,11 @@ private final class SilentStation: @unchecked Sendable {
             data += audio + Data([UInt8(title.count / 16)]) + title
         }
         connection.send(content: data, completion: .contentProcessed { [weak self] error in
-            guard error == nil else { return }
-            self?.queue.asyncAfter(deadline: .now() + 0.5) { self?.send(on: connection, from: max(index, due), start: start) }
+            guard error == nil else {
+                if let path { self?.closed.append(path) }
+                return
+            }
+            self?.queue.asyncAfter(deadline: .now() + 0.5) { self?.send(on: connection, path: path, from: max(index, due), start: start) }
         })
     }
 }
