@@ -657,7 +657,7 @@ struct AddStationView: View {
     @State private var mode: Mode = .search
     @State private var query = ""
     @State private var results: [RadioBrowserStation] = []
-    @State private var searching = false
+    @State private var running: Task<Void, Never>?
     @State private var errorText: String?
     @State private var targetFolder: String?
     @AppStorage("recentSearches") private var recentRaw = ""
@@ -716,8 +716,15 @@ struct AddStationView: View {
                     .submitLabel(.search)
                     .autocorrectionDisabled()
                     #endif
-                if searching { ProgressView().controlSize(.small) }
+                if running != nil { ProgressView().controlSize(.small) }
+                if !query.isEmpty {
+                    Button { query = "" } label: { Image(systemName: "xmark.circle.fill").foregroundStyle(.secondary) }
+                        .buttonStyle(.plain)
+                        .help("Suche leeren")
+                        .accessibilityLabel(Text("Suche leeren"))
+                }
             }
+            .onChange(of: query) { if query.isEmpty { clear() } }
             .padding(.horizontal, 14)
             .padding(.vertical, 9)
             .background(Capsule().fill(Color.barSurface))
@@ -748,12 +755,15 @@ struct AddStationView: View {
                 .padding(.top, 10)
             }
 
-            List(results) { result in
-                SearchResultRow(result: result, folder: targetFolder)
+            if results.isEmpty {
+                Spacer(minLength: 0)
+            } else {
+                List(results) { result in
+                    SearchResultRow(result: result, folder: targetFolder)
+                }
+                .libraryListStyle()
+                .scrollContentBackground(.hidden)
             }
-            .libraryListStyle()
-            .scrollContentBackground(.hidden)
-            .opacity(results.isEmpty ? 0 : 1)
         }
         .padding(.horizontal, 12)
     }
@@ -761,20 +771,31 @@ struct AddStationView: View {
     private func search() {
         let term = query.trimmingCharacters(in: .whitespaces)
         guard !term.isEmpty else { return }
-        searching = true
+        running?.cancel()
         errorText = nil
         var terms = recent.filter { $0.caseInsensitiveCompare(term) != .orderedSame }
         terms.insert(term, at: 0)
         recentRaw = terms.prefix(7).joined(separator: "\n")
-        Task {
-            do {
-                results = try await RadioBrowser.search(term)
-                if results.isEmpty { errorText = String(localized: "Keine Sender gefunden.") }
-            } catch {
+        running = Task {
+            let found = await Result { try await RadioBrowser.search(term) }
+            guard !Task.isCancelled else { return }
+            running = nil
+            switch found {
+            case .success(let stations):
+                results = stations
+                if stations.isEmpty { errorText = String(localized: "Keine Sender gefunden.") }
+            case .failure(let error):
                 errorText = String(localized: "Suche fehlgeschlagen: \(error.localizedDescription)")
             }
-            searching = false
         }
+    }
+
+    /// Nach dem X im Suchfeld: Auch eine noch laufende Suche zeigt nichts mehr.
+    private func clear() {
+        running?.cancel()
+        running = nil
+        results = []
+        errorText = nil
     }
 }
 
@@ -1003,4 +1024,10 @@ struct FilterMenuButton<Items: View>: View {
 /// „1 Sender“ / „3 Sender“: Im Englischen braucht die Eins die Einzahl.
 func stationCount(_ count: Int) -> Text {
     count == 1 ? Text("1 Sender") : Text("\(count) Sender")
+}
+
+extension Result where Failure == Error {
+    init(_ work: () async throws -> Success) async {
+        do { self = .success(try await work()) } catch { self = .failure(error) }
+    }
 }

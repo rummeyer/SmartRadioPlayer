@@ -153,6 +153,14 @@ final class PhoneTests: ClickTest {
         add(picture)
     }
 
+    func testClearingTheSearchEmptiesTheResults() {
+        launch("-screenshotTab", "add")
+        see(text("Slow Piano Kettle"))
+        tap(app.searchFields.firstMatch.buttons.firstMatch)      // das X
+        gone(text("Slow Piano Kettle"))
+        see(text("Durchsucht radio-browser.info, das freie Senderverzeichnis."))
+    }
+
     func testAddByHand() {
         launch("-screenshotTab", "add")
         tap(button("plus"))

@@ -315,7 +315,7 @@ struct SearchStationsView: View {
     @EnvironmentObject private var radio: RadioController
     @State private var query = ""
     @State private var results: [RadioBrowserStation] = []
-    @State private var searching = false
+    @State private var search: Task<Void, Never>?
     @State private var error: String?
     @State private var showManual = false
 
@@ -346,7 +346,7 @@ struct SearchStationsView: View {
                 }
             }
             .overlay {
-                if searching { ProgressView() }
+                if search != nil { ProgressView() }
                 else if results.isEmpty && error == nil {
                     ContentUnavailableView("Sender suchen", systemImage: "magnifyingglass",
                                            description: Text("Durchsucht radio-browser.info, das freie Senderverzeichnis."))
@@ -354,7 +354,11 @@ struct SearchStationsView: View {
             }
             .navigationTitle("Hinzufügen")
             .searchable(text: $query, prompt: Text("Sender suchen"))
-            .onSubmit(of: .search) { search() }
+            .onSubmit(of: .search, startSearch)
+            .onChange(of: query) { if query.isEmpty { clear() } }
+            #if DEBUG
+            .onAppear { if RadioController.isDemo { query = "piano"; results = RadioController.demoSearchResults } }
+            #endif
             .toolbar {
                 ToolbarItem(placement: .topBarTrailing) {
                     Button { showManual = true } label: { Image(systemName: "plus").accessibilityLabel(Text("Manuell hinzufügen")) }
@@ -364,20 +368,30 @@ struct SearchStationsView: View {
         }
     }
 
-    private func search() {
+    private func startSearch() {
         let q = query.trimmingCharacters(in: .whitespaces)
         guard !q.isEmpty else { return }
-        searching = true
+        search?.cancel()
         error = nil
-        Task {
-            do {
-                results = try await RadioBrowser.search(q)
-                if results.isEmpty { error = String(localized: "Keine Treffer") }
-            } catch {
-                self.error = error.localizedDescription
+        search = Task {
+            let found = await Result { try await RadioBrowser.search(q) }
+            guard !Task.isCancelled else { return }
+            search = nil
+            switch found {
+            case .success(let stations):
+                results = stations
+                if stations.isEmpty { error = String(localized: "Keine Treffer") }
+            case .failure(let failure): error = failure.localizedDescription
             }
-            searching = false
         }
+    }
+
+    /// Nach dem X im Suchfeld: Auch eine noch laufende Suche zeigt nichts mehr.
+    private func clear() {
+        search?.cancel()
+        search = nil
+        results = []
+        error = nil
     }
 }
 

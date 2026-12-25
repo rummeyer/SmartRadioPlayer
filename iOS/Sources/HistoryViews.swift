@@ -94,7 +94,7 @@ struct PhoneHistoryView: View {
                 .disabled(export.running || !PlaylistExport.hasSongs(filtered))
             }
             Button { showsStatistics = true } label: { Label("Statistik", systemImage: "chart.bar") }
-            Button { radio.clearHistory() } label: { Label("Verlauf leeren", systemImage: "trash") }
+            Button(role: .destructive) { radio.clearHistory() } label: { Label("Verlauf leeren", systemImage: "trash") }
             Divider()
             Toggle("Zuletzt gespielt", isOn: $sort.chosen(.time))
             Toggle("Titel", isOn: $sort.chosen(.title))

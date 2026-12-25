@@ -130,6 +130,13 @@ final class PadTests: ClickTest {
         let before = plus.count
         plus.firstMatch.tap()
         wait("hinzugefügt") { plus.count == before - 1 }
+        tap(button("Suche leeren"))
+        gone(text("Slow Piano Kettle"))
+        let shot = XCTAttachment(screenshot: app.screenshot())
+        shot.name = "Suche leer"
+        shot.lifetime = .keepAlways
+        add(shot)
+        XCTAssertFalse(button("Suche leeren").exists)
     }
 
     func testHistoryAndStatistics() {
