@@ -54,6 +54,7 @@ final class PlayerTests: ClickTest {
 
     func testStarThumbAndMode() {
         openPlayer()
+        picture("Player")
         for (name, first, second) in [("Sender ist Favorit", "Aus", "Ein"), ("Gefällt mir", "Ein", "Aus")] {
             tap(top(name))
             wait("\(name) \(first)") { top(name).value as? String == first }

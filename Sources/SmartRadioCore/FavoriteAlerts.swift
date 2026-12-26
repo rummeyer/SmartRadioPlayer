@@ -15,6 +15,12 @@ public struct FavoriteAlerts: Sendable {
             self.time = time
             self.end = end
         }
+
+        public func isPlaying(at now: Double) -> Bool { time <= now && end.map { $0 > now } ?? true }
+
+        /// Braucht es die Mitteilung noch? Bis der Song läuft; kam sie erst, als er schon lief, bis er vorbei ist.
+        /// Ein ausgelassener Song behält sie.
+        public func needsNotice(at now: Double, shownWhilePlaying: Bool) -> Bool { isPlaying(at: now) == shownWhilePlaying }
     }
 
     private struct Known { let session: UUID; let song: Song }

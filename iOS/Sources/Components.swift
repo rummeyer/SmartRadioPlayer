@@ -48,18 +48,6 @@ struct Artwork: View {
             if url == self.url, loaded?.url != url { loaded = (url, image) }
         }
     }
-
-    /// Größere Varianten bekannter Bildquellen (Apple-Music-Cover, TuneIn-Logos).
-    static func large(_ url: URL) -> URL {
-        var s = url.absoluteString
-        if s.contains("mzstatic.com"),
-           let r = s.range(of: #"/\d+x\d+[a-z]*\.(jpg|png|webp)$"#, options: .regularExpression) {
-            s.replaceSubrange(r, with: "/1200x1200bb.jpg")
-        } else if s.contains("radiotime-logos"), let r = s.range(of: #"q\.png$"#, options: .regularExpression) {
-            s.replaceSubrange(r, with: "g.png")
-        }
-        return URL(string: s) ?? url
-    }
 }
 
 /// Lädt und merkt sich Cover; versucht erst die große Variante, dann die Original-URL.
@@ -92,7 +80,7 @@ enum ArtworkLoader {
     }
 
     private static func fetch(_ url: URL) async -> UIImage? {
-        let large = Artwork.large(url)
+        let large = url.largeArtwork
         let candidates = large == url ? [url] : [large, url]
         for attempt in 0..<3 {
             for candidate in candidates {

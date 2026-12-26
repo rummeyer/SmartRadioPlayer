@@ -43,11 +43,7 @@ struct PhoneHistoryView: View {
                             .steadyContextMenu([event, radio.recognized[event.time]?.appleMusicURL, songLink, export.running,
                                                 radio.canRate(event), radio.isFavorite(event), radio.skipsDisliked, radio.isDisliked(event)]) {
                                 AddToPlaylistItem(track: radio.recognized[event.time], songLink: songLink, export: export)
-                                if radio.canRate(event) {
-                                    SongRatingMenuItems(liked: radio.isFavorite(event), dislikeEnabled: radio.skipsDisliked,
-                                                        disliked: radio.isDisliked(event),
-                                                        like: { radio.toggleFavorite(event) }, dislike: { radio.toggleDislike(event) })
-                                }
+                                radio.ratingItems(event)
                             }
                         }
                     }
@@ -56,7 +52,7 @@ struct PhoneHistoryView: View {
                     if radio.history.isEmpty {
                         Text("Gespielte Titel erscheinen hier – mit Shazam-Infos, sobald erkannt.")
                             .foregroundStyle(.secondary)
-                    } else if filter == .liked && filtered.isEmpty {
+                    } else if filtered.isEmpty {
                         Text("Noch keine Lieblingssongs").foregroundStyle(.secondary)
                     }
                     ForEach(sort.sorted(filtered)) { item in
@@ -140,10 +136,7 @@ struct PhoneHistoryView: View {
                 Link(destination: link.url) { Label(link.label, systemImage: "music.note") }
             }
             AddToPlaylistItem(track: item.track, songLink: songLink, export: export)
-            if radio.canRate(item) {
-                SongRatingMenuItems(liked: radio.isFavorite(item), dislikeEnabled: radio.skipsDisliked, disliked: radio.isDisliked(item),
-                                    like: { radio.toggleFavorite(item) }, dislike: { radio.toggleDislike(item) })
-            }
+            radio.ratingItems(item)
         }
     }
 
@@ -194,10 +187,10 @@ struct NoMusicView: View {
                     ForEach(radio.snapshot.skips.reversed(), id: \.lowerBound) { skip in
                         AdaptiveRow(large: large, spacing: 8) {
                             HStack {
-                                Image(systemName: radio.snapshot.label(of: skip) == "Sprache" ? "waveform" : "megaphone")
+                                Image(systemName: "waveform")
                                     .foregroundStyle(.red)
                                     .accessibilityHidden(true)
-                                Text(skipLabel(skip, radio.snapshot)).lineLimit(large ? 3 : 1)
+                                Text("Sprache erkannt").lineLimit(large ? 3 : 1)
                             }
                             Spacer()
                             Text(formatDuration(skip.upperBound - skip.lowerBound))

@@ -78,6 +78,14 @@ enum AppInfo {
 }
 
 enum SettingsKey {
+    static let cutMargin = "cutMargin"
+    static let cutMarginStart = "cutMarginStart"
+    static let initialBufferMinutes = "initialBufferMinutes"
+    static let maxBufferMinutes = "maxBufferMinutes"
+    static let shazamEnabled = "shazamEnabled"
+    static let volume = "volume"
+    static let lastStationID = "lastStationID"
+    static let demoArtwork = "demoArtwork"
     static let historyFilter = "historyFilter"
     static let historySort = "historySort"
     static let appearance = "appearance"

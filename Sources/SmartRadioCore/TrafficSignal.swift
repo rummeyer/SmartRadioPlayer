@@ -85,13 +85,17 @@ public struct TrafficSignal: Equatable, Sendable {
 extension [AudioFrame] {
     /// Apples Klangerkennung und Decoder lesen hier nur Dateien.
     func withTemporaryFile<Result>(_ body: (URL) throws -> Result) throws -> Result {
-        let url = FileManager.default.temporaryDirectory
-            .appendingPathComponent("smartradio-sa-\(UUID().uuidString).\(self[0].header.codec.fileExtension)")
-        var data = Data()
-        for frame in self { data.append(frame.data) }
-        try data.write(to: url)
+        let url = try writeTemporaryFile()
         defer { try? FileManager.default.removeItem(at: url) }
         return try body(url)
+    }
+
+    /// Wer sie anlegt, löscht sie auch.
+    func writeTemporaryFile() throws -> URL {
+        let url = FileManager.default.temporaryDirectory
+            .appendingPathComponent("smartradio-\(UUID().uuidString).\(self[0].header.codec.fileExtension)")
+        try reduce(into: Data()) { $0.append($1.data) }.write(to: url)
+        return url
     }
 
     /// Alle Abtastwerte, die Kanäle zusammengezählt.

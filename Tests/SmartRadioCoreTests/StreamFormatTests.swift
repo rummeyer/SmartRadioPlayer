@@ -84,12 +84,28 @@ final class StreamFormatTests: XCTestCase {
         """
         guard case .media(let m) = try HLSPlaylist.parse(media, base: base) else { return XCTFail() }
         XCTAssertEqual(m.segments.map(\.sequence), [100, 101])
-        XCTAssertEqual(m.segments.map(\.discontinuity), [false, true])
         XCTAssertEqual(m.segments[0].url.absoluteString, "https://example.com/radio/a.aac")
         XCTAssertFalse(m.encrypted || m.fragmentedMP4 || m.ended)
         guard case .media(let locked) = try HLSPlaylist.parse("#EXTM3U\n#EXT-X-KEY:METHOD=AES-128,URI=\"k\"\n#EXTINF:6,\na.ts\n", base: base)
         else { return XCTFail() }
         XCTAssertTrue(locked.encrypted)
+    }
+
+    func testOddNumbersInAnHLSListDoNoHarm() throws {
+        let base = URL(string: "https://example.com/a.m3u8")!
+        guard case .media(let odd) = try HLSPlaylist.parse("""
+        #EXTM3U
+        #EXT-X-TARGETDURATION:1e30
+        #EXT-X-MEDIA-SEQUENCE:9223372036854775807
+        #EXTINF:inf,
+        a.ts
+        b.ts
+        """, base: base) else { return XCTFail() }
+        XCTAssertEqual(odd.segments.count, 2)
+        guard case .media(let list) = try HLSPlaylist.parse("#EXTM3U\n#EXT-X-MEDIA-SEQUENCE:10\na.ts\nb.ts\n", base: base) else { return XCTFail() }
+        XCTAssertFalse(list.isRestarted(expecting: 12))      // alles geladen
+        XCTAssertFalse(list.isRestarted(expecting: 14))      // Server hinkt hinterher
+        XCTAssertTrue(list.isRestarted(expecting: 5000))
     }
 
     func testPackedAudioWithTitle() throws {

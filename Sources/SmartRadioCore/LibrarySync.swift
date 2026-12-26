@@ -50,7 +50,11 @@ public final class LibrarySync {
         self.store = store
         self.defaults = defaults
         self.onRemoteChange = onRemoteChange
-        observer = CloudObserver(store) { [weak self] in self?.reconcile() }
+        observer = CloudObserver(store) { [weak self] isFirstContact in
+            // Was hier vorher schon angelegt wurde, darf die Liste der anderen Geräte nicht ersetzen: vereinigen.
+            if isFirstContact { self?.defaults.removeObject(forKey: Self.modifiedKey) }
+            self?.reconcile()
+        }
     }
 
     /// Beim Start: mit dem zuletzt bekannten Cloud-Stand abgleichen und neue Änderungen anfordern.
@@ -132,14 +136,8 @@ public final class LibrarySync {
 
     /// Cloud-Bibliothek plus lokale Sender und Ordner, die es dort noch nicht gibt (Abgleich über die Stream-URL bzw. ID).
     static func merge(cloud: SyncedLibrary, local: (stations: [StationProfile], folders: [String]), modified: Date) -> SyncedLibrary {
-        var stations = cloud.stations
-        for s in local.stations where !stations.contains(where: { $0.id == s.id || $0.streamURL == s.streamURL }) {
-            stations.append(s)
-        }
-        var folders = cloud.folders
-        for f in local.folders + stations.compactMap(\.folder) where !folders.contains(f) {
-            folders.append(f)
-        }
-        return SyncedLibrary(stations: stations, folders: folders, modified: modified)
+        let all = StationList(stations: cloud.stations, folders: cloud.folders)
+            .adding(StationList(stations: local.stations, folders: local.folders))
+        return SyncedLibrary(stations: all.stations, folders: all.folders, modified: modified)
     }
 }

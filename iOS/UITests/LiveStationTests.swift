@@ -14,24 +14,18 @@ final class LiveStationTests: ClickTest {
 
     /// Legt den Sender an und öffnet den großen Player, sobald er spielt. Ergebnis: die Taste „Zu Live springen“ und „Pause“.
     private func playTestStation() -> (live: XCUIElement, pause: XCUIElement) {
-        launch(demo: false, "-playOnLaunch", "<false/>")
+        launch(demo: false, "-clearHistoryOnLaunch", "<true/>", "-playOnLaunch", "<false/>")
         if isPad {
             tap(button("Sender hinzufügen"))
             tap(button("Manuell hinzufügen"))
-            tap(app.textFields["Name des Senders"])
-            app.typeText("Teststation")
-            tap(app.textFields["Stream-URL (MP3, AAC, Ogg, FLAC)"])
-            app.typeText(station.url)
+            enterStation("Teststation", url: station.url)
             tap(button("Hinzufügen & abspielen"))
             app.typeText("\n")
             tap(button("Startseite"))
         } else {
             tap(app.tabBars.buttons["Hinzufügen"])
             tap(button("plus"))
-            tap(app.textFields["Name"])
-            app.typeText("Teststation")
-            tap(app.textFields["Stream-URL"])
-            app.typeText(station.url)
+            enterStation("Teststation", url: station.url)
             tap(app.navigationBars["Manuell hinzufügen"].buttons["Hinzufügen"])
             tap(app.tabBars.buttons["Sender"])
             tap(button("Teststation"))
@@ -131,12 +125,6 @@ final class LiveStationTests: ClickTest {
         func jump(_ song: Int) {
             app.cells.containing(NSPredicate(format: "label BEGINSWITH 'Song \(song)'")).firstMatch.tap()
         }
-        func picture(_ name: String) {
-            let shot = XCTAttachment(screenshot: app.screenshot())
-            shot.name = name
-            shot.lifetime = .keepAlways
-            add(shot)
-        }
         wait("erster Song", timeout: 15) { songs().played.count == 1 && songs().ahead.count >= 2 }
         let first = songs().played[0]
         jump(first + 2)
@@ -152,25 +140,24 @@ final class LiveStationTests: ClickTest {
         }
         see(buffering)
         // Was läuft und noch gepuffert wird, steht in beiden Listen, alles andere Gespielte nur unter „Gespielt“.
-        wait("in beiden Listen") {
+        wait("in beiden Listen", timeout: 25) {      // beginnt gerade ein neuer Song, dauert es bis Live
             let (ahead, played) = songs()
             return ahead.last == played.first && played == played.sorted(by: >) && Set(ahead).intersection(played).count == 1
         }
         picture("In beiden Listen")
+        tap(isPad ? button("Startseite") : app.tabBars.buttons["Sender"])
+        deleteTestStation()      // sonst fände der nächste Test zwei
     }
 
     /// Drei Sender dürfen puffern: Beim vierten hört der auf, der am längsten nicht lief. Zurück geht es ohne neue Verbindung.
     func testBuffersThreeStations() throws {
         try XCTSkipIf(isPad, "nur iPhone")
-        launch(demo: false, "-playOnLaunch", "<false/>", "-buffersPrevious", "<true/>", "-bufferedStations", "3")
+        launch(demo: false, "-clearHistoryOnLaunch", "<true/>", "-playOnLaunch", "<false/>", "-buffersPrevious", "<true/>", "-bufferedStations", "3")
         let names = ["Eins", "Zwei", "Drei", "Vier"]
         tap(app.tabBars.buttons["Hinzufügen"])
         for name in names {
             tap(button("plus"))
-            tap(app.textFields["Name"])
-            app.typeText(name)
-            tap(app.textFields["Stream-URL"])
-            app.typeText(station.url + name)
+            enterStation(name, url: station.url + name)
             tap(app.navigationBars["Manuell hinzufügen"].buttons["Hinzufügen"])
             gone(app.navigationBars["Manuell hinzufügen"])
         }
@@ -203,13 +190,10 @@ final class LiveStationTests: ClickTest {
     /// Kein Sender hinter der Adresse: Die App bleibt bedienbar und versucht es weiter.
     func testUnreachableStation() {
         station.stop()
-        launch(demo: false, "-playOnLaunch", "<false/>")
+        launch(demo: false, "-clearHistoryOnLaunch", "<true/>", "-playOnLaunch", "<false/>")
         tap(isPad ? button("Sender hinzufügen") : app.tabBars.buttons["Hinzufügen"])
         tap(button(isPad ? "Manuell hinzufügen" : "plus"))
-        tap(app.textFields[isPad ? "Name des Senders" : "Name"])
-        app.typeText("Tot")
-        tap(app.textFields[isPad ? "Stream-URL (MP3, AAC, Ogg, FLAC)" : "Stream-URL"])
-        app.typeText("http://127.0.0.1:9/tot")
+        enterStation("Tot", url: "http://127.0.0.1:9/tot")
         tap(isPad ? button("Hinzufügen & abspielen") : app.navigationBars["Manuell hinzufügen"].buttons["Hinzufügen"])
         if isPad { app.typeText("\n") }
         tap(isPad ? button("Startseite") : app.tabBars.buttons["Sender"])

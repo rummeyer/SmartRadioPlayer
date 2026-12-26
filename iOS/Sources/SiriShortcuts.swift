@@ -36,7 +36,7 @@ struct StationQuery: EntityStringQuery {
     /// Favoriten zuerst: Siri lernt nur eine begrenzte Zahl von Namen.
     @MainActor
     func suggestedEntities() async throws -> [StationEntity] {
-        (stations.filter(\.isFavorite) + stations.filter { !$0.isFavorite }).map(StationEntity.init)
+        stations.favoritesFirst.map(StationEntity.init)
     }
 }
 

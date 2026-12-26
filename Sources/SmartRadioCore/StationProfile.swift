@@ -31,6 +31,18 @@ public struct StationProfile: Codable, Hashable, Identifiable, Sendable {
         self.isFavorite = isFavorite
     }
 
+    /// Von Hand eingegeben; `nil`, solange der Name fehlt oder die Stream-URL nicht mit http(s) beginnt.
+    public init?(id: String = UUID().uuidString, name: String, stream: String, artwork: String, folder: String? = nil) {
+        func url(_ text: String) -> URL? {
+            guard let url = URL(string: text.trimmingCharacters(in: .whitespacesAndNewlines)), url.host?.isEmpty == false,
+                  ["http", "https"].contains(url.scheme?.lowercased() ?? "") else { return nil }
+            return url
+        }
+        let name = name.trimmingCharacters(in: .whitespacesAndNewlines)
+        guard !name.isEmpty, let stream = url(stream) else { return nil }
+        self.init(id: id, name: name, streamURL: stream, artworkURL: url(artwork), folder: folder)
+    }
+
     /// Fehlende Felder bekommen Standardwerte – so bleiben ältere JSON-Dateien lesbar.
     public init(from decoder: Decoder) throws {
         let c = try decoder.container(keyedBy: CodingKeys.self)
@@ -59,6 +71,9 @@ public struct StationProfile: Codable, Hashable, Identifiable, Sendable {
 }
 
 extension Array where Element == StationProfile {
+    /// Für Widgets und Siri, wo nur wenige Platz haben.
+    public var favoritesFirst: [StationProfile] { filter(\.isFavorite) + filter { !$0.isFavorite } }
+
     /// Übernimmt gelernte Verspätungen aus `known` für Sender, die keine mitbringen (z. B. von einer älteren
     /// App-Version abgeglichen oder gerade bearbeitet) – nur bei unverändertem Stream.
     public func keepingTitleDelays(from known: [StationProfile]) -> [StationProfile] {

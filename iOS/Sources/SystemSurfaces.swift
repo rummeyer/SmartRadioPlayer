@@ -61,7 +61,10 @@ final class SystemSurfaces {
             .sink { [weak self] _ in DispatchQueue.main.async { self?.update() } }
             .store(in: &cancellables)
         NotificationCenter.default.publisher(for: UIApplication.didBecomeActiveNotification)
-            .sink { [weak self] _ in self?.update() }
+            .sink { [weak self] _ in
+                self?.failed.removeAll()        // vielleicht war nur das Netz weg
+                self?.update()
+            }
             .store(in: &cancellables)
         NotificationCenter.default.publisher(for: UIApplication.willTerminateNotification)
             .sink { [weak self] _ in self?.terminate() }
@@ -96,7 +99,7 @@ final class SystemSurfaces {
 
     /// Favoriten zuerst.
     private var tiles: [StationProfile] {
-        Array((radio.stations.filter(\.isFavorite) + radio.stations.filter { !$0.isFavorite }).prefix(8))
+        Array(radio.stations.favoritesFirst.prefix(8))
     }
 
     /// „Klassik Radio - Movie“ → „Movie“: Auf der Kachel ist nur Platz für wenige Zeichen, und den Rest zeigt das Logo.

@@ -19,6 +19,7 @@ public final class LoopbackStreamServer: @unchecked Sendable {
     private var servedDuration = 0.0
     private var gain: Float = 1
     private var codec = AudioCodec.mp3
+    private var sample: [AudioFrame] = []
     private var aacVolume: AACVolume?
     /// AAC umrechnen, damit sich die Lautstärke im Strom ändern lässt. Auf dem Mac immer (AirPlay), sonst nur für
     /// gleichmäßige Lautstärke. Gilt ab der nächsten Verbindung: Das Format darf mitten im Strom nicht wechseln.
@@ -31,7 +32,6 @@ public final class LoopbackStreamServer: @unchecked Sendable {
 
     /// Sekunden, die der Client höchstens vor der Echtzeit bekommt.
     public var lead: Double = 3
-    public var onLog: ((String) -> Void)?
     /// Wird aufgerufen, wenn eine Verbindung durch eine neue ersetzt wird (AVPlayer prüft oft erst
     /// mit einer Probe-Verbindung): so viele Sekunden waren schon ausgeliefert und müssen zurück.
     public var onDiscardedServe: ((Double) -> Void)?
@@ -77,9 +77,13 @@ public final class LoopbackStreamServer: @unchecked Sendable {
         queue.async { self.gain = value }
     }
 
-    /// Format des Stroms für die nächste Verbindung.
-    public func setCodec(_ value: AudioCodec) {
-        queue.sync { codec = value }
+    /// Format des Stroms für die nächste Verbindung. `sample`: Frames des Senders. Beginnt die Wiedergabe mit Stille,
+    /// wäre daran nicht zu erkennen, dass er HE-AAC sendet.
+    public func setFormat(_ value: AudioCodec, sample: [AudioFrame]) {
+        queue.sync {
+            codec = value
+            self.sample = sample
+        }
     }
 
     /// So viele Sekunden Audio hat der aktuelle Client bekommen.
@@ -96,6 +100,12 @@ public final class LoopbackStreamServer: @unchecked Sendable {
     }
 
     private func resetLocked() {
+        closeLocked()
+        servedDuration = 0
+    }
+
+    /// Verbindung abgerissen: `servedDuration` bleibt, damit `disconnect` noch weiß, was der Player nicht mehr gespielt hat.
+    private func closeLocked() {
         timer?.cancel()
         timer = nil
         connection?.cancel()
@@ -103,7 +113,6 @@ public final class LoopbackStreamServer: @unchecked Sendable {
         streaming = false
         sendInFlight = false
         startDate = nil
-        servedDuration = 0
         aacVolume = nil
     }
 
@@ -114,13 +123,11 @@ public final class LoopbackStreamServer: @unchecked Sendable {
         connection = c
         c.stateUpdateHandler = { [weak self, weak c] state in
             guard let self, let c else { return }
-            if case .failed = state, c === self.connection { self.resetLocked() }
+            if case .failed = state, c === self.connection { self.closeLocked() }
         }
         c.start(queue: queue)
-        c.receive(minimumIncompleteLength: 1, maximumLength: 8192) { [weak self] data, _, _, _ in
+        c.receive(minimumIncompleteLength: 1, maximumLength: 8192) { [weak self] _, _, _, _ in
             guard let self, c === self.connection else { return }
-            let request = data.flatMap { String(data: $0, encoding: .utf8) } ?? ""
-            self.onLog?("Lokaler Player verbunden: \(request.split(separator: "\r\n").first ?? "")")
             let header = "HTTP/1.1 200 OK\r\nContent-Type: \(self.codec.contentType)\r\nCache-Control: no-cache, no-store\r\n"
                 + "Accept-Ranges: none\r\nConnection: close\r\n\r\n"
             c.send(content: Data(header.utf8), completion: .contentProcessed { _ in })
@@ -151,14 +158,14 @@ public final class LoopbackStreamServer: @unchecked Sendable {
         c.send(content: data, completion: .contentProcessed { [weak self] error in
             guard let self else { return }
             self.sendInFlight = false
-            if error != nil, c === self.connection { self.resetLocked() }
+            if error != nil, c === self.connection { self.closeLocked() }
         })
     }
 
     private func encoded(_ frames: [AudioFrame]) -> Data {
         // AAC auch bei voller Lautstärke umrechnen.
         if codec == .aac, convertsAAC || aacVolume != nil {
-            if aacVolume == nil { aacVolume = AACVolume(sample: frames) }
+            if aacVolume == nil { aacVolume = AACVolume(sample: sample.isEmpty ? frames : sample) }
             if let aacVolume {
                 var data = Data()
                 var rest = frames[...]
@@ -246,10 +253,10 @@ public final class AVPlayerOutput: @unchecked Sendable {
         endObservers = []
     }
 
-    public func start(codec: AudioCodec) throws {
+    public func start(codec: AudioCodec, sample: [AudioFrame]) throws {
         if port == 0 { port = try server.start() }
         _ = server.disconnect()
-        server.setCodec(codec)
+        server.setFormat(codec, sample: sample)
         // Neue URL je Start, damit nichts aus einem Cache kommt.
         let url = URL(string: "http://127.0.0.1:\(port)/stream/\(UUID().uuidString).\(codec.fileExtension)")!
         let item = AVPlayerItem(url: url)

@@ -1,3 +1,4 @@
+import Accelerate
 import AVFoundation
 import XCTest
 @testable import SmartRadioCore
@@ -165,16 +166,46 @@ final class SoundTests: XCTestCase {
         XCTAssertNil(SpeechDetector(appleIsBlocked: true).appleGrids(frames: talk, startTime: 0))
     }
 
-    /// Leise, ohne Knacken am Anfang und Ende, und von Apple lesbar.
-    func testBufferToneIsShortAndQuiet() throws {
-        let player = try AVAudioPlayer(data: BufferTone.wave)
-        XCTAssertEqual(player.duration, BufferTone.duration, accuracy: 0.01)
-        let samples = BufferTone.wave.dropFirst(44).withUnsafeBytes { raw in
-            (0..<raw.count / 2).map { Int(raw.loadUnaligned(fromByteOffset: $0 * 2, as: Int16.self)) }
+    /// Der Ton klingt in jedem Format der Sender gleich: 0,4 s, leise, ein klarer Ton um 600 Hz.
+    func testBufferToneInEveryFormat() throws {
+        let mp3: [[UInt8]] = [[0xFF, 0xFB, 0x90, 0x64], [0xFF, 0xFB, 0x94, 0x04], [0xFF, 0xFB, 0x98, 0xC4], [0xFF, 0xFA, 0x90, 0xC4],
+                              [0xFF, 0xF3, 0x80, 0x64], [0xFF, 0xF3, 0x84, 0xC4], [0xFF, 0xF3, 0x88, 0x04]]
+        var samples = mp3.compactMap(AudioFrame.silent(header:))
+        for (rate, channels) in [(44100, 2), (48000, 1), (22050, 2), (24000, 1)] {
+            let bytes = AudioFrame.adtsHeader(sampleRate: rate, channels: channels, payload: 9) + [UInt8](repeating: 0, count: 9)
+            samples.append(AudioFrame(header: try XCTUnwrap(AudioFrameHeader(adts: bytes[...])), data: Data(bytes)))
         }
-        XCTAssertEqual(Double(samples.map(abs).max() ?? 0) / 32767, BufferTone.peak, accuracy: 0.005)
-        XCTAssertLessThan(abs(samples[1]), 5)
-        XCTAssertLessThan(abs(samples[samples.count - 2]), 5)
+        XCTAssertEqual(samples.count, 11)
+        for sample in samples {
+            let name = "\(sample.header.codec) \(sample.header.sampleRate) Hz, \(sample.header.channels) Kanäle"
+            let tone = BufferTone.frames(like: sample)
+            XCTAssertEqual(tone.reduce(0) { $0 + $1.duration }, BufferTone.duration, accuracy: 0.13, name)
+            let quiet = Array(repeating: sample.silenced(), count: 10)
+            let url = FileManager.default.temporaryDirectory.appendingPathComponent("\(UUID().uuidString).\(sample.header.codec.fileExtension)")
+            defer { try? FileManager.default.removeItem(at: url) }
+            try (quiet + tone + quiet).reduce(into: Data()) { $0 += $1.data }.write(to: url)
+            let file = try AVAudioFile(forReading: url)
+            let audio = try XCTUnwrap(AVAudioPCMBuffer(pcmFormat: file.processingFormat, frameCapacity: AVAudioFrameCount(file.length + 8192)))
+            try file.read(into: audio)
+            let rate = file.processingFormat.sampleRate
+            for channel in 0..<Int(file.processingFormat.channelCount) {
+                let x = (0..<Int(audio.frameLength)).map { Double(audio.floatChannelData![channel][$0]) }
+                let peak = x.map(abs).max() ?? 0
+                let size = 65536
+                let setup = try XCTUnwrap(vDSP_DFT_zop_CreateSetupD(nil, vDSP_Length(size), .FORWARD))
+                defer { vDSP_DFT_DestroySetupD(setup) }
+                let none = [Double](repeating: 0, count: size)
+                var re = none, im = none
+                vDSP_DFT_ExecuteD(setup, Array((x + none).prefix(size)), none, &re, &im)
+                let spectrum = (1..<size / 2).map { (f: Double($0) * rate / Double(size), p: re[$0] * re[$0] + im[$0] * im[$0]) }
+                let best = spectrum.max { $0.p < $1.p }!
+                let near = spectrum.filter { abs($0.f - best.f) <= 50 }.reduce(0) { $0 + $1.p }
+                let purity = near / spectrum.reduce(0) { $0 + $1.p }
+                XCTAssertEqual(peak, BufferTone.peak, accuracy: 0.05, name)
+                XCTAssertEqual(best.f, BufferTone.frequency, accuracy: 130, name)
+                XCTAssertGreaterThan(purity, 0.95, name)
+            }
+        }
     }
 
     /// Ein- und Ausblenden: Jeder Frame hat eine andere Lautstärke, auch einzeln umgerechnet geht nichts verloren.

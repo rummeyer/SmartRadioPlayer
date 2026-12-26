@@ -16,9 +16,9 @@ struct MiniPlayerBar: View {
                     isLogo: now.artworkURL == nil)
                 .accessibilityHidden(true)
             VStack(alignment: .leading, spacing: 2) {
-                ScrollingText(text: now.title).font(.subheadline.weight(.semibold))
+                ScrollingText(text: now.title, style: .subheadline, semibold: true)
                 // Wie weit der Song ist, zeigt der Ring um Play; die Zeiten stehen im großen Player.
-                ScrollingText(text: subtitle(now)).font(.caption).foregroundStyle(.secondary)
+                ScrollingText(text: subtitle(now), style: .caption, secondary: true)
             }
             .frame(maxWidth: .infinity, alignment: .leading)
             // Getippt wird die ganze Leiste; VoiceOver braucht dafür einen Knopf.
@@ -35,6 +35,7 @@ struct MiniPlayerBar: View {
             .disabled(radio.isPreloading)
             Button { radio.nextTrack() } label: {
                 Image(systemName: "forward.fill")
+                    .accessibilityLabel(Text("Nächster Titel"))
                     .font(.title3)
                     .frame(width: 36, height: 40)
             }
@@ -68,14 +69,6 @@ struct MiniPlayerBar: View {
     }
 }
 
-/// Mini-Player als Zubehör der Tab-Leiste: breit darüber oder schmal neben der eingeklappten Leiste.
-@available(iOS 26.1, *)
-struct AccessoryMiniPlayer: View {
-    let open: () -> Void
-
-    var body: some View { MiniPlayerBar(inAccessory: true, open: open) }
-}
-
 /// Eigene Kapsel mit Schatten für die Leiste vor iOS 26.1.
 private struct MiniPlayerChrome: ViewModifier {
     let enabled: Bool
@@ -91,73 +84,6 @@ private struct MiniPlayerChrome: ViewModifier {
                 .padding(.bottom, 6)
         } else {
             content.padding(.horizontal, 14)
-        }
-    }
-}
-
-/// Einzeiliger Text, der durchläuft, wenn er nicht passt: kurz stehen, einmal durch, von vorn.
-/// Mit „Bewegung reduzieren“ bleibt er stehen und wird gekürzt.
-private struct ScrollingText: View {
-    let text: String
-    @Environment(\.accessibilityReduceMotion) private var reduceMotion
-    @State private var textWidth: CGFloat = 0
-    @State private var width: CGFloat = 0
-    @State private var offset: CGFloat = 0
-    @State private var moving = false
-
-    private let gap: CGFloat = 48
-    private var scrolls: Bool { !reduceMotion && width > 0 && textWidth > width + 0.5 }
-    private struct Run: Equatable { let text: String, distance: CGFloat, scrolls: Bool }
-
-    var body: some View {
-        Text(text)
-            .lineLimit(1)
-            .opacity(scrolls ? 0 : 1)
-            .frame(maxWidth: .infinity, alignment: .leading)
-            .background {
-                Text(text).lineLimit(1).fixedSize().hidden()
-                    .onGeometryChange(for: CGFloat.self) { $0.size.width } action: { textWidth = $0 }
-            }
-            .onGeometryChange(for: CGFloat.self) { $0.size.width } action: { width = $0 }
-            .overlay(alignment: .leading) {
-                if scrolls {
-                    // Zweimal hintereinander: Am Ende steht der zweite da, wo der erste anfing; das Zurücksetzen sieht man nicht.
-                    HStack(spacing: gap) {
-                        Text(text)
-                        Text(text)
-                    }
-                    .lineLimit(1)
-                    .fixedSize()
-                    .offset(x: offset)
-                    .frame(width: width, alignment: .leading)
-                    .mask { fade }
-                }
-            }
-            .accessibilityElement(children: .ignore)
-            .accessibilityLabel(Text(verbatim: text))
-            .accessibilityAddTraits(.isStaticText)
-            .task(id: Run(text: text, distance: textWidth + gap, scrolls: scrolls)) {
-                offset = 0
-                moving = false
-                guard scrolls else { return }
-                let distance = textWidth + gap, duration = distance / 30
-                while !Task.isCancelled {
-                    guard (try? await Task.sleep(for: .seconds(3))) != nil else { return }
-                    moving = true
-                    withAnimation(.linear(duration: duration)) { offset = -distance }
-                    guard (try? await Task.sleep(for: .seconds(duration))) != nil else { return }
-                    offset = 0
-                    moving = false
-                }
-            }
-    }
-
-    /// Weiche Ränder; links nur unterwegs, damit der Anfang im Stehen ganz zu lesen ist.
-    private var fade: some View {
-        HStack(spacing: 0) {
-            LinearGradient(colors: [.black.opacity(moving ? 0 : 1), .black], startPoint: .leading, endPoint: .trailing).frame(width: 14)
-            Color.black
-            LinearGradient(colors: [.black, .clear], startPoint: .leading, endPoint: .trailing).frame(width: 14)
         }
     }
 }
@@ -201,8 +127,8 @@ struct PlayerView: View {
 
                 HStack(alignment: .center) {
                     VStack(alignment: .leading, spacing: 4) {
-                        ScrollingText(text: now.title).font(.title3.weight(.semibold))
-                        ScrollingText(text: now.subtitle).font(.body).foregroundStyle(.secondary)
+                        ScrollingText(text: now.title, style: .title3, semibold: true)
+                        ScrollingText(text: now.subtitle, style: .body, secondary: true)
                     }
                     .accessibilityElement(children: .combine)
                     SongRatingButtons().font(.title2)
@@ -231,22 +157,17 @@ struct PlayerView: View {
                 }
 
                 HStack {
-                    control("backward.fill", size: 28, disabled: radio.previousTrackStart == nil) { radio.previousTrack() }
-                    control("gobackward.30", size: 26) { radio.seek(-30) }
-                    control(radio.showsPause ? "pause.fill" : "play.fill", size: 46, disabled: radio.isPreloading) { radio.togglePlay() }
-                    control("goforward.30", size: 26) { radio.seek(30) }
-                    control("forward.fill", size: 28, disabled: radio.nextTrackStart == nil) { radio.nextTrack() }
+                    control("backward.fill", "Vorheriger Titel", size: 28, disabled: radio.previousTrackStart == nil) { radio.previousTrack() }
+                    control("gobackward.30", "30 s zurück", size: 26) { radio.seek(-30) }
+                    control(radio.showsPause ? "pause.fill" : "play.fill", radio.showsPause ? "Pause" : "Abspielen", size: 46, disabled: radio.isPreloading) { radio.togglePlay() }
+                    control("goforward.30", "30 s vor", size: 26) { radio.seek(30) }
+                    control("forward.fill", "Nächster Titel", size: 28, disabled: radio.nextTrackStart == nil) { radio.nextTrack() }
                 }
 
                 // Gleiche Abstände statt gleich breiter Felder: Das Megafon ist breiter als die anderen.
                 HStack(spacing: 0) {
-                    if radio.shazamEnabled, !RadioController.isDemo {
-                        Button { radio.recognizeNow() } label: {
-                            Image(systemName: "shazam.logo.fill")
-                                .foregroundStyle(radio.shazamColor)
-                                .symbolEffect(.pulse, isActive: radio.isShazamBusy)
-                        }
-                        .accessibilityLabel(Text("Mit Shazam erkennen"))
+                    if radio.showsShazamButton {
+                        ShazamButton()
                         Spacer(minLength: 0)
                     }
                     NoMusicModeButton(size: megaphoneSize) { showModeHint() }
@@ -314,7 +235,7 @@ struct PlayerView: View {
         return max(120, min(size.width - 56, limit, size.height - 490))
     }
 
-    private func control(_ symbol: String, size: CGFloat, disabled: Bool = false,
+    private func control(_ symbol: String, _ label: LocalizedStringKey, size: CGFloat, disabled: Bool = false,
                          action: @escaping () -> Void) -> some View {
         Button(action: action) {
             Image(systemName: symbol)
@@ -325,6 +246,7 @@ struct PlayerView: View {
         .buttonStyle(TransportButtonStyle(inset: 4))
         .frame(maxWidth: .infinity)
         .disabled(disabled)
+        .accessibilityLabel(Text(label))
     }
 }
 

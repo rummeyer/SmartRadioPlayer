@@ -336,7 +336,7 @@ struct SearchStationsView: View {
                         } else if result.isSupported {
                             Button {
                                 if let profile = result.makeProfile(folder: nil) { radio.addStation(profile) }
-                            } label: { Image(systemName: "plus.circle.fill").font(.title2) }
+                            } label: { Image(systemName: "plus.circle.fill").font(.title2).accessibilityLabel(Text("Hinzufügen")) }
                             .buttonStyle(.plain)
                             .foregroundStyle(.tint)
                         } else {
@@ -403,13 +403,12 @@ private struct ManualAddView: View {
     @State private var artwork = ""
 
     var body: some View {
+        let input = StationProfile(name: name, stream: url, artwork: artwork)
         NavigationStack {
             Form {
                 TextField("Name", text: $name)
-                TextField("Stream-URL", text: $url)
-                    .keyboardType(.URL).textInputAutocapitalization(.never).autocorrectionDisabled()
-                TextField("Cover-URL (optional)", text: $artwork)
-                    .keyboardType(.URL).textInputAutocapitalization(.never).autocorrectionDisabled()
+                TextField("Stream-URL", text: $url).urlInput()
+                TextField("Cover-URL (optional)", text: $artwork).urlInput()
             }
             .navigationTitle("Manuell hinzufügen")
             .navigationBarTitleDisplayMode(.inline)
@@ -417,16 +416,10 @@ private struct ManualAddView: View {
                 ToolbarItem(placement: .cancellationAction) { Button("Abbrechen") { dismiss() } }
                 ToolbarItem(placement: .confirmationAction) {
                     Button("Hinzufügen") {
-                        if let stream = URL(string: url.trimmingCharacters(in: .whitespaces)) {
-                            radio.addStation(StationProfile(
-                                id: "custom-\(UUID().uuidString)",
-                                name: name.trimmingCharacters(in: .whitespaces),
-                                streamURL: stream,
-                                artworkURL: URL(string: artwork.trimmingCharacters(in: .whitespaces))))
-                        }
+                        if let input { radio.addStation(input) }
                         dismiss()
                     }
-                    .disabled(name.trimmingCharacters(in: .whitespaces).isEmpty || URL(string: url) == nil)
+                    .disabled(input == nil)
                 }
             }
         }

@@ -27,6 +27,8 @@ public final class HLSStreamClient: RadioStream, @unchecked Sendable {
         session = URLSession(configuration: config)
     }
 
+    deinit { session.invalidateAndCancel() }
+
     /// Schon an der Adresse erkennbar; sonst merkt es `ICYStreamClient` am Inhalt.
     public static func looksLikeHLS(_ url: URL) -> Bool { url.pathExtension.lowercased() == "m3u8" }
 
@@ -43,7 +45,7 @@ public final class HLSStreamClient: RadioStream, @unchecked Sendable {
             return task
         }
         running?.cancel()
-        queue.async { [weak self] in self?.onStateChange?(.idle) }
+        queue.async { self.onStateChange?(.idle) }      // hält sich fest, bis das gemeldet ist
     }
 
     private func emit(_ body: @escaping () -> Void) {
@@ -77,20 +79,23 @@ public final class HLSStreamClient: RadioStream, @unchecked Sendable {
         var next: Int?
         var announced = false
         while !Task.isCancelled {
-            guard case .media(let media) = try HLSPlaylist.parse(try await text(mediaURL), base: mediaURL) else {
+            guard case .media(let media) = try await playlist(mediaURL) else {
                 throw URLError(.cannotParseResponse)
             }
             if media.encrypted { throw HLSSegmentReader.Failure.unsupported("HLS (verschlüsselt)") }
             if media.fragmentedMP4 { throw HLSSegmentReader.Failure.unsupported("HLS (fMP4)") }
             let first = media.segments.first?.sequence ?? 0
-            // Zu weit zurückgefallen (oder Neustart): beim ältesten noch vorhandenen weitermachen.
-            if next == nil || next! < first {
-                next = media.segments.suffix(Self.startSegments).first?.sequence ?? first
+            let start: Int
+            if let next, !media.isRestarted(expecting: next) {
+                start = max(next, first)      // zu weit zurückgefallen: beim ältesten noch vorhandenen weitermachen
+            } else {
+                start = media.segments.suffix(Self.startSegments).first?.sequence ?? first
             }
-            let fresh = media.segments.filter { $0.sequence >= next! }
+            let fresh = media.segments.filter { $0.sequence >= start }
+            next = start
             for segment in fresh {
                 try Task.checkCancellation()
-                let output = try reader.read(try await data(segment.url))
+                let output = try reader.read(try await load(segment.url).data)
                 if !announced {
                     announced = true
                     emit { self.onConnected?(nil); self.onStateChange?(.streaming) }
@@ -100,38 +105,38 @@ public final class HLSStreamClient: RadioStream, @unchecked Sendable {
                     if !output.audio.isEmpty { self.onAudio?(output.audio) }
                     for title in output.titles { self.onTitle?(title) }
                 }
-                next = segment.sequence + 1
+                next = segment.sequence &+ 1
             }
             if media.ended && fresh.isEmpty { throw URLError(.networkConnectionLost) }   // Liste ist zu Ende: neu laden
             // Neue Abschnitte kommen etwa im Takt ihrer Länge; ohne Neues früher nachsehen.
             let wait = fresh.isEmpty ? media.targetDuration / 2 : (media.segments.last?.duration ?? media.targetDuration)
-            try await Task.sleep(for: .seconds(max(1, wait)))
+            try await Task.sleep(for: .seconds(min(60, max(1, wait))))
         }
     }
 
     /// Aus einer Auswahl die Fassung nur mit Ton und der besten Qualität, sonst die kleinste.
     private func chooseMedia(_ url: URL, depth: Int = 0) async throws -> URL {
-        let playlist = try HLSPlaylist.parse(try await text(url), base: url)
-        guard case .master(let variants) = playlist else { return url }
+        guard case .master(let variants) = try await playlist(url) else { return url }
         let audio = variants.filter(\.isAudioOnly)
         guard depth < 3, let pick = audio.max(by: { $0.bandwidth < $1.bandwidth })
                 ?? variants.min(by: { $0.bandwidth < $1.bandwidth }) else { throw URLError(.cannotParseResponse) }
         return try await chooseMedia(pick.url, depth: depth + 1)
     }
 
-    private func data(_ url: URL) async throws -> Data {
+    private func load(_ url: URL) async throws -> (data: Data, url: URL) {
         var request = URLRequest(url: url)
         request.setValue("SmartRadioPlayer/0.1", forHTTPHeaderField: "User-Agent")
         let (data, response) = try await session.data(for: request)
         if let http = response as? HTTPURLResponse, !(200..<300).contains(http.statusCode) { throw URLError(.badServerResponse) }
-        return data
+        return (data, response.url ?? url)
     }
 
-    private func text(_ url: URL) async throws -> String {
-        let d = try await data(url)
+    /// Adressen darin gelten ab der Stelle, zu der der Sender weitergeleitet hat.
+    private func playlist(_ url: URL) async throws -> HLSPlaylist {
+        let (d, base) = try await load(url)
         guard let text = String(data: d, encoding: .utf8) ?? String(data: d, encoding: .isoLatin1) else {
             throw URLError(.cannotDecodeContentData)
         }
-        return text
+        return try HLSPlaylist.parse(text, base: base)
     }
 }

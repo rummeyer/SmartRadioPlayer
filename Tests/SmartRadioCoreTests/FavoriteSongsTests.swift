@@ -136,4 +136,14 @@ final class FavoriteSongsTests: XCTestCase {
         XCTAssertEqual(CloudJSON.decode(FavoriteSongs.self, from: Data(old.utf8))?.modified, Date(timeIntervalSince1970: 1_700_000_000.123))
         XCTAssertNil(CloudJSON.encode(String(repeating: "x", count: 1_000_001)))        // mehr nimmt iCloud nicht an
     }
+
+    func testNoticeGoesOnceTheSongWasPlayed() {
+        let song = FavoriteAlerts.Song(name: SongName(title: "A", artist: "B"), time: 100, end: 300)
+        XCTAssertTrue(song.needsNotice(at: 50, shownWhilePlaying: false))
+        XCTAssertFalse(song.needsNotice(at: 100, shownWhilePlaying: false))      // läuft
+        XCTAssertTrue(song.needsNotice(at: 310, shownWhilePlaying: false))       // ausgelassen
+        XCTAssertTrue(song.needsNotice(at: 200, shownWhilePlaying: true))
+        XCTAssertFalse(song.needsNotice(at: 310, shownWhilePlaying: true))       // vorbei
+        XCTAssertTrue(FavoriteAlerts.Song(name: song.name, time: 100).isPlaying(at: 9999))
+    }
 }

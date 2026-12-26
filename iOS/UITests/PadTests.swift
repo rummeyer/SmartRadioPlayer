@@ -116,10 +116,7 @@ final class PadTests: ClickTest {
         let add = button("Hinzufügen & abspielen")
         see(add)
         XCTAssertFalse(add.isEnabled)
-        tap(app.textFields["Name des Senders"])
-        app.typeText("Mein Test")
-        tap(app.textFields["Stream-URL (MP3, AAC, Ogg, FLAC)"])
-        app.typeText("ohne-http")
+        enterStation("Mein Test", url: "ohne-http")
         XCTAssertFalse(add.isEnabled)
     }
 
@@ -132,10 +129,7 @@ final class PadTests: ClickTest {
         wait("hinzugefügt") { plus.count == before - 1 }
         tap(button("Suche leeren"))
         gone(text("Slow Piano Kettle"))
-        let shot = XCTAttachment(screenshot: app.screenshot())
-        shot.name = "Suche leer"
-        shot.lifetime = .keepAlways
-        add(shot)
+        picture("Suche leer")
         XCTAssertFalse(button("Suche leeren").exists)
     }
 
@@ -145,10 +139,7 @@ final class PadTests: ClickTest {
         tap(button("Statistik"))
         see(app.navigationBars["Statistik"])
         tap(button("30 Tage"))
-        let shot = XCTAttachment(screenshot: app.screenshot())
-        shot.name = "Statistik"
-        shot.lifetime = .keepAlways
-        add(shot)
+        picture("Statistik")
         tap(app.navigationBars["Statistik"].buttons["Schließen"])
         gone(app.navigationBars["Statistik"])
     }

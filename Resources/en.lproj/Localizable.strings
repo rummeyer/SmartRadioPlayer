@@ -98,7 +98,6 @@
 "Einstellungen …" = "Settings…";
 
 /* Verlauf & Werbung */
-"Noch nichts gehört" = "Nothing played yet";
 "Gespielte Titel erscheinen hier – mit Shazam-Infos, sobald erkannt." = "Played tracks appear here – with Shazam info once recognized.";
 "Verlauf leeren" = "Clear History";
 "Hinter Live" = "Behind Live";
@@ -135,7 +134,6 @@
 "English" = "English";
 "Die Sprache wird nach einem Neustart der App übernommen." = "The language takes effect after restarting the app.";
 "Jetzt neu starten" = "Restart Now";
-"Verhalten" = "Behavior";
 "App-Symbol im Dock ausblenden" = "Hide Dock Icon";
 "Die App bleibt über das Radio-Symbol in der Menüleiste erreichbar." = "The app stays available via the radio icon in the menu bar.";
 "Beim Start zuletzt gehörten Sender abspielen" = "Play last station on launch";

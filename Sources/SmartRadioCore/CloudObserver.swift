@@ -16,11 +16,14 @@ extension NSUbiquitousKeyValueStore: CloudStore {}
 final class CloudObserver {
     private let token: NSObjectProtocol
 
-    init(_ store: CloudStore, onChange: @escaping @MainActor () -> Void) {
+    /// `isFirstContact`: Die Daten kommen zum ersten Mal auf dieses Gerät (neu installiert, anderes Konto).
+    init(_ store: CloudStore, onChange: @escaping @MainActor (_ isFirstContact: Bool) -> Void) {
         token = NotificationCenter.default.addObserver(
             forName: NSUbiquitousKeyValueStore.didChangeExternallyNotification, object: store, queue: .main
-        ) { _ in
-            MainActor.assumeIsolated { onChange() }
+        ) { note in
+            let reason = note.userInfo?[NSUbiquitousKeyValueStoreChangeReasonKey] as? Int
+            let isFirst = reason == NSUbiquitousKeyValueStoreInitialSyncChange || reason == NSUbiquitousKeyValueStoreAccountChange
+            MainActor.assumeIsolated { onChange(isFirst) }
         }
     }
 

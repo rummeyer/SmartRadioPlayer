@@ -15,8 +15,6 @@ SRPVorbis *srp_vorbis_open(const unsigned char *pages, int length) {
 
 int srp_vorbis_channels(const SRPVorbis *vorbis) { return ((const stb_vorbis *)vorbis)->channels; }
 
-unsigned int srp_vorbis_rate(const SRPVorbis *vorbis) { return ((const stb_vorbis *)vorbis)->sample_rate; }
-
 int srp_vorbis_decode(SRPVorbis *vorbis, const unsigned char *pages, int length,
                       float *output, int capacity, int *frames) {
     int channels = 0, samples = 0;

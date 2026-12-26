@@ -38,7 +38,7 @@ public final class StatsSync {
         key = Self.prefix + device
         self.onReset = onReset
         self.onChange = onChange
-        observer = CloudObserver(store) { [weak self] in self?.reconcile() }
+        observer = CloudObserver(store) { [weak self] _ in self?.reconcile() }
     }
 
     public func start() {

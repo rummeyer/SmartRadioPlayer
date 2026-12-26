@@ -15,7 +15,7 @@ final class ManualPictures: ClickTest {
         sleep(3)        // Cover laden
     }
 
-    private func picture(_ name: String) {
+    override func picture(_ name: String) {
         usleep(900_000)     // Animationen zu Ende
         let picture = XCTAttachment(screenshot: XCUIScreen.main.screenshot())
         picture.name = "\(german ? "de" : "en")--\(name)--"

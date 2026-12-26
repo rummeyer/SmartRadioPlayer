@@ -145,14 +145,6 @@ final class PhoneTests: ClickTest {
         tap(button(entry))
     }
 
-    /// Zum Ansehen im Ergebnis des Laufs.
-    private func picture(_ name: String) {
-        let picture = XCTAttachment(screenshot: app.screenshot())
-        picture.name = name
-        picture.lifetime = .keepAlways
-        add(picture)
-    }
-
     func testClearingTheSearchEmptiesTheResults() {
         launch("-screenshotTab", "add")
         see(text("Slow Piano Kettle"))
@@ -167,10 +159,7 @@ final class PhoneTests: ClickTest {
         let add = app.navigationBars["Manuell hinzufügen"].buttons["Hinzufügen"]
         see(add)
         XCTAssertFalse(add.isEnabled)
-        tap(app.textFields["Name"])
-        app.typeText("Mein Test")
-        tap(app.textFields["Stream-URL"])
-        app.typeText("https://example.com/test")
+        enterStation("Mein Test", url: "https://example.com/test")
         tap(add)
         gone(add)
         tap(app.tabBars.buttons["Sender"])
@@ -186,6 +175,7 @@ final class PhoneTests: ClickTest {
         gone(text("Im Vorlauf"))
         see(text("Noch keine Lieblingssongs"))      // gemerkt, aber noch nicht gespielt
         choose("Filter", "Alle Songs")
+        picture("Verlauf")
         // In der Liste, nicht im Mini-Player.
         func played(_ name: String) -> XCUIElement {
             app.cells.buttons.matching(NSPredicate(format: "label BEGINSWITH %@", name)).firstMatch

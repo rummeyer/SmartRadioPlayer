@@ -32,7 +32,6 @@ enum MainTab: String, CaseIterable, Identifiable {
 
 /// Aufbau angelehnt an Eter: Pillen-Leisten oben, Inhalt, schwebende Player-Leiste unten.
 struct ContentView: View {
-    @EnvironmentObject private var radio: RadioController
     #if os(macOS)
     @Environment(\.openWindow) private var openWindow
     #endif
@@ -160,7 +159,6 @@ extension EnvironmentValues {
 // MARK: - Obere Leiste
 
 struct TopBar: View {
-    @EnvironmentObject private var radio: RadioController
     @Environment(\.layoutWidth) private var layoutWidth
     @Binding var tab: MainTab
 
@@ -214,6 +212,7 @@ struct PillButton: View {
             .contentShape(Capsule())
         }
         .buttonStyle(.plain)
+        .accessibilityAddTraits(selected ? .isSelected : [])
     }
 }
 
@@ -394,16 +393,7 @@ struct PlayerBar: View {
 
         SongRatingButtons()
 
-        if radio.shazamEnabled, !RadioController.isDemo {
-            Button { radio.recognizeNow() } label: {
-                Image(systemName: "shazam.logo.fill")
-                    .foregroundStyle(radio.shazamColor)
-                    .symbolEffect(.pulse, isActive: radio.isShazamBusy)
-                    .barTouchArea()
-            }
-            .help(radio.shazamStatus.map { Text($0) } ?? (now.recognized ? Text("Von Shazam erkannt") : Text("Mit Shazam erkennen")))
-            .accessibilityLabel(Text("Mit Shazam erkennen"))
-        }
+        if radio.showsShazamButton { ShazamButton() }
 
         if !layoutWidth.isNarrow {
             #if os(macOS)

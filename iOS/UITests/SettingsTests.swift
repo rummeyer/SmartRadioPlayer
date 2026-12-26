@@ -4,12 +4,7 @@ import XCTest
 final class SettingsTests: ClickTest {
     private func open(_ page: String) {
         launch()
-        if isPad {
-            tap(button("slider.horizontal.3"))
-            tap(button("Einstellungen …"))
-        } else {
-            tap(button("gearshape"))
-        }
+        openSettings()
         see(app.navigationBars["Einstellungen"])
         tap(button(page))
         see(app.navigationBars[page])
@@ -94,20 +89,13 @@ final class SettingsTests: ClickTest {
     /// Der Daumen runter erscheint erst mit der Einstellung; der Song lässt sich dort zurückholen.
     func testDislikedSongComesBack() {
         open("Überspringen")
-        let toggle = app.switches["Unbeliebte Songs überspringen"].firstMatch
-        toggle.coordinate(withNormalizedOffset: CGVector(dx: 1, dy: 0.5)).withOffset(CGVector(dx: -30, dy: 0)).tap()
-        waitValue(toggle, "1")
+        toggle("Unbeliebte Songs überspringen")
         close()
         if !isPad { tap(button(startingWith: "Papierflieger")) }
         tap(app.buttons["hand.thumbsdown"].firstMatch)
         see(text("Kaffee um drei"))      // springt gleich weiter
-        if isPad {
-            tap(button("slider.horizontal.3"))
-            tap(button("Einstellungen …"))
-        } else {
-            swipeSheetAway()
-            tap(button("gearshape"))
-        }
+        if !isPad { swipeSheetAway() }
+        openSettings()
         tap(button("Überspringen"))
         tap(button(startingWith: "Unbeliebte Songs, 1"))
         see(text("Papierflieger"))

@@ -20,7 +20,7 @@ struct MiniPlayerView: View {
         let now = radio.nowPlaying
         // Titel und Steuerelemente liegen als Overlay über dem Cover und beeinflussen damit
         // die Mindestgröße des Fensters nicht – die bestimmt allein das quadratische Cover.
-        MiniArtwork(url: (now.artworkURL ?? radio.station.artworkURL).map(Self.largeArtwork),
+        MiniArtwork(url: (now.artworkURL ?? radio.station.artworkURL).map(\.largeArtwork),
                     placeholder: now.isAd ? "megaphone" : "music.note",
                     isCover: now.artworkURL != nil)
         // SwiftUI rechnet die (unsichtbare) Titelleiste zur Mindesthöhe hinzu – hier abziehen,
@@ -188,14 +188,8 @@ struct MiniPlayerView: View {
     /// Reihenfolge wie in der Player-Leiste, gleichmäßig verteilt.
     private func extras(_ now: NowPlaying) -> some View {
         HStack(spacing: 0) {
-            if radio.shazamEnabled {
-                Button { radio.recognizeNow() } label: {
-                    Image(systemName: "shazam.logo.fill")
-                        .foregroundStyle(radio.shazamColor)
-                        .symbolEffect(.pulse, isActive: radio.isShazamBusy)
-                }
-                .help("Mit Shazam erkennen")
-                .accessibilityLabel(Text("Mit Shazam erkennen"))
+            if radio.showsShazamButton {
+                ShazamButton()
                 Spacer(minLength: 0)
             }
             NoMusicModeButton()
@@ -262,19 +256,6 @@ struct MiniPlayerView: View {
     private func expand() {
         AppControl.showMainWindow()
         dismissWindow(id: "mini")
-    }
-
-    /// Größere Varianten der bekannten Bildquellen (Apple-Music-Cover, TuneIn-Logos).
-    static func largeArtwork(_ url: URL) -> URL {
-        var s = url.absoluteString
-        if s.contains("mzstatic.com"),
-           let r = s.range(of: #"/\d+x\d+[a-z]*\.(jpg|png|webp)$"#, options: .regularExpression) {
-            s.replaceSubrange(r, with: "/1200x1200bb.jpg")
-        } else if s.contains("radiotime-logos"),
-                  let r = s.range(of: #"q\.png$"#, options: .regularExpression) {
-            s.replaceSubrange(r, with: "g.png")
-        }
-        return URL(string: s) ?? url
     }
 }
 

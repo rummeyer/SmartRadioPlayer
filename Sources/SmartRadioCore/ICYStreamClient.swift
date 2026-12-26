@@ -4,8 +4,6 @@ import Foundation
 /// bei Abbrüchen mit exponentiellem Backoff neu. Alle Callbacks laufen auf einer seriellen Queue.
 /// Ist die Adresse statt eines Streams eine Liste (.m3u, .pls, HLS), meldet er das über `onPlaylist` und hört auf.
 public final class ICYStreamClient: NSObject, URLSessionDataDelegate, RadioStream, @unchecked Sendable {
-    public typealias State = StreamState
-
     public var onConnected: ((String?) -> Void)?
     public var onAudio: ((Data) -> Void)?
     public var onTitle: ((String) -> Void)?
@@ -43,6 +41,11 @@ public final class ICYStreamClient: NSObject, URLSessionDataDelegate, RadioStrea
               var parts = URLComponents(url: url, resolvingAgainstBaseURL: false) else { return nil }
         parts.scheme = "https"
         return parts.url
+    }
+
+    /// Unter https liegt bei manchen Sendern nur eine Webseite; der Strom läuft dann über http.
+    static func isWebPage(_ response: HTTPURLResponse) -> Bool {
+        response.value(forHTTPHeaderField: "Content-Type")?.lowercased().hasPrefix("text/html") == true
     }
 
     public func start() {
@@ -89,7 +92,8 @@ public final class ICYStreamClient: NSObject, URLSessionDataDelegate, RadioStrea
             completionHandler(.cancel)
             return
         }
-        guard let http = response as? HTTPURLResponse, (200..<300).contains(http.statusCode) else {
+        guard let http = response as? HTTPURLResponse, (200..<300).contains(http.statusCode),
+              secureURL == nil || !Self.isWebPage(http) else {
             if secureURL == nil { onStateChange?(.failed("HTTP \((response as? HTTPURLResponse)?.statusCode ?? -1)")) }
             completionHandler(.cancel)
             return

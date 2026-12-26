@@ -22,8 +22,6 @@ enum HLSPlaylist: Equatable {
             let sequence: Int
             let url: URL
             let duration: Double
-            /// Davor ist der Strom unterbrochen (anderer Encoder, Werbung des Netzes …).
-            let discontinuity: Bool
         }
         var targetDuration: Double
         var segments: [Segment]
@@ -33,6 +31,13 @@ enum HLSPlaylist: Equatable {
         var fragmentedMP4: Bool
         /// Verschlüsselt (`#EXT-X-KEY` mit Methode außer NONE): nicht unterstützt.
         var encrypted: Bool
+
+        /// Der Sender zählt wieder von vorn: Seine Liste liegt weit vor dem nächsten erwarteten Abschnitt. Ein, zwei fehlende
+        /// Abschnitte zählen nicht: Manche Server hinken kurz hinterher.
+        func isRestarted(expecting next: Int) -> Bool {
+            guard let last = segments.last else { return false }
+            return last.sequence &+ segments.count &+ 1 < next
+        }
     }
 
     enum ParseError: Error { case notHLS }
@@ -69,7 +74,7 @@ enum HLSPlaylist: Equatable {
     }
 
     private static func media(_ lines: [String], base: URL) -> Media {
-        var target = 10.0, sequence = 0, duration = 0.0, discontinuity = false
+        var target = 10.0, sequence = 0, duration = 0.0
         var media = Media(targetDuration: target, segments: [], ended: false, fragmentedMP4: false, encrypted: false)
         for line in lines {
             if line.hasPrefix("#EXT-X-TARGETDURATION:") {
@@ -78,8 +83,6 @@ enum HLSPlaylist: Equatable {
                 sequence = Int(line.dropFirst("#EXT-X-MEDIA-SEQUENCE:".count)) ?? 0
             } else if line.hasPrefix("#EXTINF:") {
                 duration = Double(line.dropFirst("#EXTINF:".count).split(separator: ",").first ?? "") ?? 0
-            } else if line.hasPrefix("#EXT-X-DISCONTINUITY") && !line.hasPrefix("#EXT-X-DISCONTINUITY-SEQUENCE") {
-                discontinuity = true
             } else if line.hasPrefix("#EXT-X-ENDLIST") {
                 media.ended = true
             } else if line.hasPrefix("#EXT-X-MAP") {
@@ -88,9 +91,8 @@ enum HLSPlaylist: Equatable {
                 let method = attributeList(String(line.dropFirst("#EXT-X-KEY:".count)))["METHOD"] ?? "NONE"
                 if method != "NONE" { media.encrypted = true }
             } else if !line.hasPrefix("#"), let url = URL(string: line, relativeTo: base)?.absoluteURL {
-                media.segments.append(.init(sequence: sequence, url: url, duration: duration, discontinuity: discontinuity))
-                sequence += 1
-                discontinuity = false
+                media.segments.append(.init(sequence: sequence, url: url, duration: duration))
+                sequence &+= 1
             }
         }
         media.targetDuration = target

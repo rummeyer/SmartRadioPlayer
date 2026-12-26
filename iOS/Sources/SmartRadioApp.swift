@@ -69,7 +69,7 @@ private struct PhoneTabs: View {
             // korrekt ein, so dass nichts (z. B. die Ordner) unter dem Player verschwindet.
             tabs(inset: false)
                 .tabViewBottomAccessory(isEnabled: hasStation) {
-                    AccessoryMiniPlayer { showPlayer = true }
+                    MiniPlayerBar(inAccessory: true) { showPlayer = true }
                 }
                 .tabBarMinimizeBehavior(.onScrollDown)
                 .sheet(isPresented: $showPlayer) { PlayerSheet() }

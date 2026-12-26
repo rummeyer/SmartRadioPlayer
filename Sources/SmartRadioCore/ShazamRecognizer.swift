@@ -97,16 +97,11 @@ public final class ShazamRecognizer: @unchecked Sendable {
 
     public func match(frames: [AudioFrame]) async throws -> ShazamMatch? {
         guard !frames.isEmpty else { return nil }
-        let url = FileManager.default.temporaryDirectory
-            .appendingPathComponent("smartradio-\(UUID().uuidString).\(frames[0].header.codec.fileExtension)")
-        var data = Data()
         var duration = 0.0
-        for frame in frames {
+        let url = try Array(frames.prefix { frame in
             duration += frame.duration
-            guard duration <= Self.maximumLength else { break }
-            data.append(frame.data)
-        }
-        try data.write(to: url)
+            return duration <= Self.maximumLength
+        }).writeTemporaryFile()
         defer { try? FileManager.default.removeItem(at: url) }
 
         let signature = try await SHSignatureGenerator.signature(from: AVURLAsset(url: url))

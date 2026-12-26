@@ -138,7 +138,6 @@ public struct AudioFrame: Sendable {
 public struct AudioFrameParser {
     private var pending: [UInt8] = []
     private var codec: AudioCodec?
-    public private(set) var skippedBytes = 0
 
     public init() {}
 
@@ -160,12 +159,12 @@ public struct AudioFrameParser {
         let n = pending.count
         while n - i >= 7 {
             guard let h = header(at: i) else {
-                i += 1; skippedBytes += 1; continue
+                i += 1; continue
             }
             let len = h.frameLength
             if n - i < len + 7 { break }
             guard let next = header(at: i + len), next.codec == h.codec, next.sampleRate == h.sampleRate else {
-                i += 1; skippedBytes += 1; continue
+                i += 1; continue
             }
             codec = h.codec
             frames.append(AudioFrame(header: h, data: Data(pending[i..<i + len])))
@@ -173,7 +172,6 @@ public struct AudioFrameParser {
         }
         if i > 0 { pending.removeFirst(i) }
         if pending.count > 1 << 20 {            // Notbremse bei kaputtem Strom
-            skippedBytes += pending.count
             pending.removeAll()
             codec = nil
         }

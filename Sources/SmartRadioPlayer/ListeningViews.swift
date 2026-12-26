@@ -56,14 +56,39 @@ struct SleepTimerButton: View {
         .foregroundStyle(radio.sleepTimer == nil ? Color.secondary : Color.accentColor)
         .accessibilityElement(children: .combine)
         .accessibilityLabel(Text("Sleep-Timer"))
+        .accessibilityValue(radio.sleepRemaining.map { Text(SleepTimer.text(remaining: $0)) } ?? Text("Aus"))
     }
 }
 
 extension RadioController {
+    var showsShazamButton: Bool { shazamEnabled && !Self.isDemo }
+
     /// Shazam-Symbol in allen Playern: blau, wenn der Song erkannt ist, sonst grau. Es pulsiert, solange Shazam arbeitet –
     /// grau am gezeigten Song, blau schon an späteren.
     var shazamColor: Color {
-        shazamStatus == nil && nowPlaying.recognized ? Color(red: 0.0, green: 0.53, blue: 1.0) : .secondary
+        shazamStatus == nil && nowPlaying.recognized ? .shazam : .secondary
+    }
+}
+
+extension Color {
+    static let shazam = Color(red: 0.0, green: 0.53, blue: 1.0)
+    /// Daumen hoch: Blau heißt schon „von Shazam erkannt“, Rot Aufnahme und Live.
+    static let liked = Color.green
+}
+
+/// Shazam-Symbol aller Player; nur zeigen, wenn `radio.showsShazamButton`.
+struct ShazamButton: View {
+    @EnvironmentObject private var radio: RadioController
+
+    var body: some View {
+        Button { radio.recognizeNow() } label: {
+            Image(systemName: "shazam.logo.fill")
+                .foregroundStyle(radio.shazamColor)
+                .symbolEffect(.pulse, isActive: radio.isShazamBusy)
+                .barTouchArea()
+        }
+        .help(radio.shazamStatus.map { Text($0) } ?? (radio.nowPlaying.recognized ? Text("Von Shazam erkannt") : Text("Mit Shazam erkennen")))
+        .accessibilityLabel(Text("Mit Shazam erkennen"))
     }
 }
 
@@ -93,13 +118,12 @@ struct SongRatingButtons: View {
 
     private func icon(_ name: String, on: Bool) -> some View {
         Image(systemName: on ? name + ".fill" : name)
-            .foregroundStyle(on ? Color.accentColor : Color.secondary)
+            .foregroundStyle(on && name == "hand.thumbsup" ? Color.liked : Color.secondary)
             .contentTransition(.symbolEffect(.replace))
             .barTouchArea()
     }
 }
 
-/// Einträge im Kontextmenü eines Songs.
 /// Wie du einen Song bewertet hast.
 enum SongRating { case none, liked, disliked }
 
@@ -111,7 +135,7 @@ struct SongRatingMark: View {
         switch rating {
         case .none: EmptyView()
         case .liked:
-            Image(systemName: "hand.thumbsup.fill").foregroundStyle(.secondary)
+            Image(systemName: "hand.thumbsup.fill").foregroundStyle(Color.liked)
                 .accessibilityLabel(Text("Gefällt mir"))
         case .disliked:
             Image(systemName: "hand.thumbsdown.fill").foregroundStyle(.secondary)
@@ -120,6 +144,7 @@ struct SongRatingMark: View {
     }
 }
 
+/// Einträge im Kontextmenü eines Songs.
 struct SongRatingMenuItems: View {
     let liked: Bool
     let dislikeEnabled: Bool
@@ -138,6 +163,25 @@ struct SongRatingMenuItems: View {
             Button(action: dislike) {
                 Label(disliked ? "Wieder spielen" : "Gefällt mir nicht", systemImage: disliked ? "arrow.uturn.backward" : "hand.thumbsdown")
             }
+        }
+    }
+}
+
+extension RadioController {
+    /// Bewerten im Kontextmenü, sofern Shazam den Song kennt.
+    @ViewBuilder
+    func ratingItems(_ event: TitleInfo, shortcut: Bool = false) -> some View {
+        if canRate(event) {
+            SongRatingMenuItems(liked: isFavorite(event), dislikeEnabled: skipsDisliked, disliked: isDisliked(event),
+                                like: { self.toggleFavorite(event) }, dislike: { self.toggleDislike(event) }, shortcut: shortcut)
+        }
+    }
+
+    @ViewBuilder
+    func ratingItems(_ item: HistoryItem) -> some View {
+        if canRate(item) {
+            SongRatingMenuItems(liked: isFavorite(item), dislikeEnabled: skipsDisliked, disliked: isDisliked(item),
+                                like: { self.toggleFavorite(item) }, dislike: { self.toggleDislike(item) })
         }
     }
 }

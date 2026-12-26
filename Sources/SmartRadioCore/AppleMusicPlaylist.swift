@@ -15,6 +15,23 @@ public enum AppleMusicPlaylist {
         case rejected(status: Int)
     }
 
+    /// Die Verbindung zu Apple Music; Tests setzen eine eigene ein.
+    struct Server: Sendable {
+        var checkAccess: @Sendable () async throws -> Void
+        var country: @Sendable () async throws -> String
+        var respond: @Sendable (URLRequest) async throws -> (data: Data, status: Int)
+
+        static let apple = Server(checkAccess: {
+            guard await MusicAuthorization.request() == .authorized else { throw Failure.notAuthorized }
+            guard try await MusicSubscription.current.hasCloudLibraryEnabled else { throw Failure.noLibrary }
+        }, country: { try await MusicDataRequest.currentCountryCode }, respond: { request in
+            let response = try await MusicDataRequest(urlRequest: request).response()
+            return (response.data, response.urlResponse.statusCode)
+        })
+    }
+
+    @TaskLocal static var server = Server.apple
+
     /// So viele Songs nimmt eine Anfrage auf.
     static let batch = 100
 
@@ -76,7 +93,7 @@ public enum AppleMusicPlaylist {
     /// - Parameter songs: der Verlauf, in beliebiger Reihenfolge.
     /// - Parameter names: Der erste Name gilt beim Anlegen, gefunden wird sie unter jedem (z. B. vom iPhone in anderer Sprache).
     public static func add(songs: [Heard], names: [String], description: String, memory: Memory?) async throws -> Outcome {
-        try await checkAccess()
+        try await server.checkAccess()
         let existing = try await playlist(names, memory: memory)
         // Eine neue oder gelöschte Playlist fängt von vorn an.
         var updated = existing.map { id in
@@ -118,7 +135,7 @@ public enum AppleMusicPlaylist {
     /// Fügt einen einzelnen Song hinzu, auch wenn er schon einmal dazukam.
     /// - Returns: was sich das Gerät merkt; `added` ist falsch, wenn der Song schon in der Playlist steht.
     public static func add(song: String, names: [String], description: String, memory: Memory?) async throws -> (memory: Memory, added: Bool) {
-        try await checkAccess()
+        try await server.checkAccess()
         let known = try await available([song])
         guard !known.isEmpty else { throw Failure.noSongs }
         var updated: Memory
@@ -133,11 +150,6 @@ public enum AppleMusicPlaylist {
         }
         updated.add([song], now: Date())
         return (updated, added)
-    }
-
-    private static func checkAccess() async throws {
-        guard await MusicAuthorization.request() == .authorized else { throw Failure.notAuthorized }
-        guard try await MusicSubscription.current.hasCloudLibraryEnabled else { throw Failure.noLibrary }
     }
 
     /// Ein Song im Katalog oder in der Playlist. Dort kann er eine andere Nummer haben, etwa von einem anderen Album.
@@ -164,7 +176,7 @@ public enum AppleMusicPlaylist {
 
     /// Welche der Songs es im eigenen Land gibt.
     private static func available(_ ids: [String]) async throws -> [Entry] {
-        let country = try await MusicDataRequest.currentCountryCode
+        let country = try await server.country()
         return try await items("catalog/\(country)/songs?ids=\(ids.joined(separator: ","))")
             .map { Entry(id: $0.id, title: $0.attributes?.name, artist: $0.attributes?.artistName) }
     }
@@ -236,10 +248,9 @@ public enum AppleMusicPlaylist {
             request.httpBody = try JSONEncoder().encode(body)
         }
         // Eine Ablehnung kommt als leere Antwort ohne Fehler.
-        let response = try await MusicDataRequest(urlRequest: request).response()
-        let status = response.urlResponse.statusCode
+        let (data, status) = try await server.respond(request)
         guard (200..<300).contains(status) else { throw Failure.rejected(status: status) }
-        return response.data
+        return data
     }
 
     private struct Items: Decodable {

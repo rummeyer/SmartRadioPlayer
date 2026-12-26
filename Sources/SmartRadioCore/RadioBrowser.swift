@@ -47,7 +47,7 @@ public struct RadioBrowserStation: Decodable, Identifiable, Hashable, Sendable {
 }
 
 public enum RadioBrowser {
-    public static func search(_ query: String, limit: Int = 60) async throws -> [RadioBrowserStation] {
+    public static func search(_ query: String, limit: Int = 60, session: URLSession = .shared) async throws -> [RadioBrowserStation] {
         var components = URLComponents(string: "https://de1.api.radio-browser.info/json/stations/search")!
         components.queryItems = [
             URLQueryItem(name: "name", value: query),
@@ -58,7 +58,7 @@ public enum RadioBrowser {
         ]
         var request = URLRequest(url: components.url!)
         request.setValue("SmartRadioPlayer/0.3", forHTTPHeaderField: "User-Agent")
-        let (data, _) = try await URLSession.shared.data(for: request)
+        let (data, _) = try await session.data(for: request)
         return try JSONDecoder().decode([RadioBrowserStation].self, from: data)
     }
 }

@@ -19,15 +19,13 @@ public struct AdSegment: Identifiable, Equatable, Sendable {
     public let id: Int
     public var start: Double
     public var end: Double?
-    public let title: String
     /// Streamzeit, zu der der Titelwechsel tatsächlich erkannt wurde (ohne Padding).
     public let detectedAt: Double
 
-    public init(id: Int, start: Double, end: Double?, title: String, detectedAt: Double) {
+    public init(id: Int, start: Double, end: Double?, detectedAt: Double) {
         self.id = id
         self.start = start
         self.end = end
-        self.title = title
         self.detectedAt = detectedAt
     }
 
@@ -123,10 +121,10 @@ public struct AdSegmentTracker {
     /// `ongoing`: Sie geht noch weiter; der Abschnitt bleibt offen (stumm), bis das Ende bekannt ist.
     /// `certain`: eindeutig Sprache, auch wenn Shazam darunter Musik erkennt.
     /// `songs`: Anfänge der schon bekannten Songs, siehe `bridgeBreak`.
-    public mutating func addDetected(start: Double, end: Double, title: String, titleChanges: [Double] = [], songs: [Double] = [],
+    public mutating func addDetected(start: Double, end: Double, titleChanges: [Double] = [], songs: [Double] = [],
                                      ongoing: Bool = false, certain isCertain: Bool = false) -> [TrackerChange] {
         let range = start...max(start, end)
-        defer { if title == Self.speechTitle { bridgeBreak(before: range, songs: songs) } }
+        defer { bridgeBreak(before: range, songs: songs) }
         if isCertain {
             certain.removeAll { $0.lowerBound == start && $0.upperBound <= end }
             certain.append(range)
@@ -134,7 +132,7 @@ public struct AdSegmentTracker {
         }
         return Self.subtract(confirmedMusic, from: range).flatMap {
             // Endlos lange nicht stumm bleiben (Wortsendung): Dann gilt nur, was schon geprüft ist.
-            addSpeech(start: $0.lowerBound, end: $0.upperBound, title: title, titleChanges: titleChanges,
+            addSpeech(start: $0.lowerBound, end: $0.upperBound, titleChanges: titleChanges,
                       ongoing: ongoing && $0.upperBound == range.upperBound && end - start < Self.maxDuration)
         }
     }
@@ -147,7 +145,7 @@ public struct AdSegmentTracker {
         let last = lastDetectedID
         defer { lastDetectedID = last }
         guard let i = segments.firstIndex(where: { $0.start < end && ($0.end ?? .infinity) > start }) else {
-            return addDetected(start: start, end: end, title: Self.speechTitle, titleChanges: titleChanges, songs: songs, certain: isCertain)
+            return addDetected(start: start, end: end, titleChanges: titleChanges, songs: songs, certain: isCertain)
         }
         guard let known = segments[i].end else { return [] }
         if isCertain {
@@ -193,7 +191,6 @@ public struct AdSegmentTracker {
         }
         detected = detected.flatMap { Self.subtract(confirmedMusic, from: $0) }
         segments = segments.flatMap { segment -> [AdSegment] in
-            guard segment.title == Self.speechTitle else { return [segment] }
             // Beim offenen Abschnitt zählt nur, was schon geprüft ist.
             let end = segment.end ?? max(openUntil, segment.start)
             if segment.end == nil, !confirmedMusic.contains(where: { $0.lowerBound < end && $0.upperBound > segment.start }) {
@@ -201,13 +198,10 @@ public struct AdSegmentTracker {
             }
             return Self.subtract(confirmedMusic, from: segment.start...end).enumerated().map { i, rest in
                 if i > 0 { nextID += 1 }
-                return AdSegment(id: i == 0 ? segment.id : nextID - 1, start: rest.lowerBound, end: rest.upperBound,
-                                 title: segment.title, detectedAt: rest.lowerBound)
+                return AdSegment(id: i == 0 ? segment.id : nextID - 1, start: rest.lowerBound, end: rest.upperBound, detectedAt: rest.lowerBound)
             }
         }
     }
-
-    static let speechTitle = "Sprache"
 
     /// Was von `range` außerhalb von `music` übrig bleibt; Reste unter 2 s sind nur Ungenauigkeit.
     static func subtract(_ music: [ClosedRange<Double>], from range: ClosedRange<Double>) -> [ClosedRange<Double>] {
@@ -233,8 +227,8 @@ public struct AdSegmentTracker {
     /// gehört hat noch einer beginnt. Beide müssen lang genug sein, um selbst zu zählen.
     private mutating func bridgeBreak(before range: ClosedRange<Double>, songs: [Double]) {
         guard range.upperBound - range.lowerBound >= 9,
-              segments.contains(where: { $0.title == Self.speechTitle && $0.start == range.lowerBound }),
-              let i = segments.lastIndex(where: { $0.title == Self.speechTitle && ($0.end ?? .infinity) < range.lowerBound }),
+              segments.contains(where: { $0.start == range.lowerBound }),
+              let i = segments.lastIndex(where: { ($0.end ?? .infinity) < range.lowerBound }),
               let end = segments[i].end, end - segments[i].start >= 9, range.lowerBound - end <= Self.shortestSong else { return }
         let gap = end...range.lowerBound
         guard !confirmedMusic.contains(where: { $0.lowerBound < gap.upperBound && $0.upperBound > gap.lowerBound }),
@@ -243,8 +237,7 @@ public struct AdSegmentTracker {
         detected.append(gap)
     }
 
-    private mutating func addSpeech(start: Double, end detectedEnd: Double, title: String,
-                                    titleChanges: [Double], ongoing: Bool) -> [TrackerChange] {
+    private mutating func addSpeech(start: Double, end detectedEnd: Double, titleChanges: [Double], ongoing: Bool) -> [TrackerChange] {
         let end = ongoing ? detectedEnd : titleChanges.first { $0 > detectedEnd && $0 <= detectedEnd + Self.titleGap } ?? detectedEnd
         guard end > start else { return [] }
         detected.removeAll { $0.lowerBound == start && $0.upperBound <= detectedEnd }
@@ -258,7 +251,7 @@ public struct AdSegmentTracker {
             return wasOpen && !ongoing ? [.closed(segments[i])] : []
         }
         guard !segments.contains(where: { $0.start <= start && ($0.end ?? .infinity) >= end }) else { return [] }
-        let segment = AdSegment(id: nextID, start: start, end: ongoing ? nil : end, title: title, detectedAt: start)
+        let segment = AdSegment(id: nextID, start: start, end: ongoing ? nil : end, detectedAt: start)
         lastDetectedID = segment.id
         nextID += 1
         segments.append(segment)
@@ -293,8 +286,7 @@ public struct AdSegmentTracker {
         for range in detected where !segments.contains(where: {
             $0.start <= range.lowerBound && ($0.end ?? .infinity) >= range.upperBound
         }) {
-            segments.append(AdSegment(id: nextID, start: range.lowerBound, end: range.upperBound,
-                                      title: Self.speechTitle, detectedAt: range.lowerBound))
+            segments.append(AdSegment(id: nextID, start: range.lowerBound, end: range.upperBound, detectedAt: range.lowerBound))
             nextID += 1
         }
         segments.sort { $0.start < $1.start }

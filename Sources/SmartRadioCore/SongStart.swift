@@ -87,6 +87,16 @@ public enum SongOnset {
         return high + lead
     }
 
+    /// Die letzte Stelle, an der der Song noch läuft: bei `low` sicher, bei `high` nicht mehr.
+    public static func lastHeard(from low: Double, to high: Double, isHeard: (Double) async throws -> Bool) async rethrows -> Double {
+        var (low, high) = (low, high)
+        while high - low > SongFollower.shortInterval {
+            let middle = (low + high) / 2
+            if try await isHeard(middle) { low = middle } else { high = middle }
+        }
+        return low
+    }
+
     /// Ein gesuchter Anfang ist nur auf einige Sekunden genau und liegt eher zu früh, dann ist davor noch ein Jingle
     /// zu hören. Meldet der Sender seine Titel verlässlich gleich spät, ist dessen Anfang genauer – sofern beide zusammenpassen.
     public static func refined(_ start: Double, announced: Double, delay: Double?) -> Double {
@@ -98,5 +108,12 @@ public enum SongOnset {
 extension RecognizedTrack {
     public func isSameSong(as other: RecognizedTrack) -> Bool {
         (shazamID != nil && shazamID == other.shazamID) || (title == other.title && artist == other.artist)
+    }
+
+    /// Passt der Shazam-Titel grob zum Titel des Senders?
+    public func matches(_ streamTitle: String) -> Bool {
+        let core = title.components(separatedBy: " (").first?.lowercased() ?? ""
+        let key = String(core.prefix(12)).trimmingCharacters(in: .whitespaces)
+        return key.isEmpty || streamTitle.lowercased().contains(key)
     }
 }

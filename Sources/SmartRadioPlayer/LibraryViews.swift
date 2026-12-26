@@ -57,7 +57,7 @@ struct LibraryView: View {
                 ScrollView { content }
             }
         }
-        .sheet(item: $editing) { StationEditor(station: $0, isNew: false) }
+        .sheet(item: $editing) { StationEditor(station: $0) }
         .confirmation("„\(deleting?.name ?? "")“ löschen?", isPresented: Binding(
             get: { deleting != nil }, set: { if !$0 { deleting = nil } }),
                       message: "Der Sender wird aus deiner Liste entfernt.") {
@@ -79,7 +79,9 @@ struct LibraryView: View {
             TextField("Name", text: $folderName)
             Button(renamingFolder == nil ? LocalizedStringKey("Anlegen") : LocalizedStringKey("Umbenennen")) {
                 if let old = renamingFolder {
-                    if radio.renameFolder(old, to: folderName), openFolder == old { openFolder = folderName }
+                    if radio.renameFolder(old, to: folderName), openFolder == old {
+                        openFolder = folderName.trimmingCharacters(in: .whitespaces)
+                    }
                 } else {
                     radio.createFolder(folderName)
                 }
@@ -146,8 +148,10 @@ struct LibraryView: View {
             PillGroup {
                 PillButton(title: "", icon: "square.grid.2x2", selected: layout == .grid) { layout = .grid }
                     .help("Kacheln")
+                    .accessibilityLabel(Text("Kacheln"))
                 PillButton(title: "", icon: "list.bullet", selected: layout == .list) { layout = .list }
                     .help("Liste")
+                    .accessibilityLabel(Text("Liste"))
             }
             SteadyView(key: [filter.rawValue, sort.rawValue, layout.rawValue]) {
                 LibraryFilterMenu(filter: $filter, sort: $sort, layout: $layout)
@@ -411,7 +415,7 @@ struct FolderArtwork: View {
 
 struct CircleIconButton: View {
     let symbol: String
-    let help: String
+    let help: LocalizedStringKey
     var tint: Color = .primary
     let action: () -> Void
 
@@ -561,27 +565,18 @@ struct FolderRow: View {
 struct StationEditor: View {
     @EnvironmentObject private var radio: RadioController
     @Environment(\.dismiss) private var dismiss
-    let isNew: Bool
     @State private var draft: StationProfile
     @State private var urlText: String
     @State private var artworkText: String
 
-    init(station: StationProfile, isNew: Bool) {
-        self.isNew = isNew
+    init(station: StationProfile) {
         _draft = State(initialValue: station)
-        _urlText = State(initialValue: isNew ? "" : station.streamURL.absoluteString)
+        _urlText = State(initialValue: station.streamURL.absoluteString)
         _artworkText = State(initialValue: station.artworkURL?.absoluteString ?? "")
     }
 
-    private var streamURL: URL? {
-        guard let url = URL(string: urlText.trimmingCharacters(in: .whitespaces)),
-              ["http", "https"].contains(url.scheme?.lowercased() ?? "") else { return nil }
-        return url
-    }
-
-    private var isValid: Bool {
-        !draft.name.trimmingCharacters(in: .whitespaces).isEmpty && streamURL != nil
-    }
+    /// Die Eingaben, geprüft.
+    private var input: StationProfile? { StationProfile(name: draft.name, stream: urlText, artwork: artworkText) }
 
     #if os(iOS)
     var body: some View {
@@ -597,12 +592,12 @@ struct StationEditor: View {
                     }
                 }
             }
-            .navigationTitle(isNew ? LocalizedStringKey("Sender hinzufügen") : LocalizedStringKey("Sender bearbeiten"))
+            .navigationTitle("Sender bearbeiten")
             .navigationBarTitleDisplayMode(.inline)
             .toolbar {
                 ToolbarItem(placement: .cancellationAction) { Button("Abbrechen") { dismiss() } }
                 ToolbarItem(placement: .confirmationAction) {
-                    Button(isNew ? LocalizedStringKey("Hinzufügen") : LocalizedStringKey("Sichern"), action: save).disabled(!isValid)
+                    Button("Sichern", action: save).disabled(input == nil)
                 }
             }
         }
@@ -610,7 +605,7 @@ struct StationEditor: View {
     #else
     var body: some View {
         VStack(alignment: .leading, spacing: 16) {
-            Text(isNew ? LocalizedStringKey("Sender hinzufügen") : LocalizedStringKey("Sender bearbeiten")).font(.title3.bold())
+            Text("Sender bearbeiten").font(.title3.bold())
             HStack(alignment: .top, spacing: 16) {
                 ArtworkView(url: URL(string: artworkText), size: 80, placeholder: "radio")
                 Form {
@@ -627,9 +622,9 @@ struct StationEditor: View {
                 Spacer()
                 Button("Abbrechen", role: .cancel) { dismiss() }
                     .keyboardShortcut(.cancelAction)
-                Button(isNew ? LocalizedStringKey("Hinzufügen") : LocalizedStringKey("Sichern"), action: save)
+                Button("Sichern", action: save)
                     .keyboardShortcut(.defaultAction)
-                    .disabled(!isValid)
+                    .disabled(input == nil)
             }
         }
         .padding(22)
@@ -638,12 +633,11 @@ struct StationEditor: View {
     #endif
 
     private func save() {
-        guard let url = streamURL else { return }
-        draft.name = draft.name.trimmingCharacters(in: .whitespaces)
-        draft.streamURL = url
-        let art = artworkText.trimmingCharacters(in: .whitespaces)
-        draft.artworkURL = art.isEmpty ? nil : URL(string: art)
-        if isNew { radio.addStation(draft) } else { radio.updateStation(draft) }
+        guard let input else { return }
+        draft.name = input.name
+        draft.streamURL = input.streamURL
+        draft.artworkURL = input.artworkURL
+        radio.updateStation(draft)
         dismiss()
     }
 }
@@ -865,6 +859,7 @@ struct SearchResultRow: View {
                     if let profile = result.makeProfile(folder: folder) { radio.addStation(profile) }
                 } label: {
                     Image(systemName: "plus.circle.fill").font(.system(size: pt(18)))
+                        .accessibilityLabel(Text("Hinzufügen"))
                 }
                 .buttonStyle(.plain)
                 .foregroundStyle(Color.accentColor)
@@ -883,25 +878,16 @@ struct ManualAddForm: View {
     @State private var urlText = ""
     @State private var artworkText = ""
 
-    private var streamURL: URL? {
-        guard let url = URL(string: urlText.trimmingCharacters(in: .whitespaces)),
-              ["http", "https"].contains(url.scheme?.lowercased() ?? "") else { return nil }
-        return url
-    }
-
     var body: some View {
+        let input = StationProfile(name: name, stream: urlText, artwork: artworkText, folder: folder)
         VStack(spacing: 14) {
             ArtworkView(url: URL(string: artworkText), size: pt(72), placeholder: "radio")
             field("Name des Senders", text: $name, icon: "radio")
             field("Stream-URL (MP3, AAC, Ogg, FLAC)", text: $urlText, icon: "link").urlInput()
             field("Cover-URL (optional)", text: $artworkText, icon: "photo").urlInput()
             Button {
-                guard let url = streamURL else { return }
-                let art = artworkText.trimmingCharacters(in: .whitespaces)
-                let station = StationProfile(id: UUID().uuidString, name: name.trimmingCharacters(in: .whitespaces),
-                                             streamURL: url, artworkURL: art.isEmpty ? nil : URL(string: art),
-                                             folder: folder)
-                radio.addStation(station)
+                guard let input else { return }
+                radio.addStation(input)
                 if let added = radio.stations.last { radio.choose(added) }
                 name = ""; urlText = ""; artworkText = ""
             } label: {
@@ -910,11 +896,11 @@ struct ManualAddForm: View {
                     .frame(maxWidth: .infinity)
                     .padding(.vertical, 12)
                     .background(RoundedRectangle(cornerRadius: 12, style: .continuous)
-                        .fill(streamURL != nil && !name.isEmpty ? Color.accentColor : Color.primary.opacity(0.1)))
-                    .foregroundStyle(streamURL != nil && !name.isEmpty ? Color.white : Color.secondary)
+                        .fill(input != nil ? Color.accentColor : Color.primary.opacity(0.1)))
+                    .foregroundStyle(input != nil ? Color.white : Color.secondary)
             }
             .buttonStyle(.plain)
-            .disabled(streamURL == nil || name.trimmingCharacters(in: .whitespaces).isEmpty)
+            .disabled(input == nil)
         }
         .padding(24)
         .frame(width: pt(380))

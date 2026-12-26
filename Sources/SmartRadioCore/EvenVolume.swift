@@ -23,10 +23,10 @@ public enum LoudnessMeter {
 
     public static func measure(frames: [AudioFrame], startTime: Double) throws -> [Window] {
         guard !frames.isEmpty else { return [] }
-        let url = FileManager.default.temporaryDirectory
-            .appendingPathComponent("smartradio-lv-\(UUID().uuidString).\(frames[0].header.codec.fileExtension)")
-        try frames.reduce(into: Data()) { $0.append($1.data) }.write(to: url)
-        defer { try? FileManager.default.removeItem(at: url) }
+        return try frames.withTemporaryFile { try measure(file: $0, startTime: startTime) }
+    }
+
+    private static func measure(file url: URL, startTime: Double) throws -> [Window] {
         let file = try AVAudioFile(forReading: url)
         let format = file.processingFormat
         let length = AVAudioFrameCount(format.sampleRate * windowDuration)

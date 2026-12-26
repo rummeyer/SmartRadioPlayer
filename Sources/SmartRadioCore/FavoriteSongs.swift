@@ -99,7 +99,7 @@ public final class FavoritesSync {
         self.defaults = defaults
         self.local = local
         self.onRemoteChange = onRemoteChange
-        observer = CloudObserver(store) { [weak self] in self?.reconcile() }
+        observer = CloudObserver(store) { [weak self] _ in self?.reconcile() }
     }
 
     public func start() {

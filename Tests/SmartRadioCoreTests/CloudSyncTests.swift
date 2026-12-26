@@ -12,7 +12,10 @@ final class CloudSyncTests: XCTestCase {
         func set(_ value: Any?, forKey key: String) { values[key] = value }
         func synchronize() -> Bool { true }
         /// Wie iCloud, wenn ein anderes Gerät etwas geändert hat.
-        func changed() { NotificationCenter.default.post(name: NSUbiquitousKeyValueStore.didChangeExternallyNotification, object: self) }
+        func changed(_ reason: Int = NSUbiquitousKeyValueStoreServerChange) {
+            NotificationCenter.default.post(name: NSUbiquitousKeyValueStore.didChangeExternallyNotification, object: self,
+                                            userInfo: [NSUbiquitousKeyValueStoreChangeReasonKey: reason])
+        }
     }
 
     private var suites: [String] = []
@@ -73,6 +76,24 @@ final class CloudSyncTests: XCTestCase {
         let cloud = store.data(forKey: "library").flatMap { CloudJSON.decode(SyncedLibrary.self, from: $0) }
         XCTAssertEqual(cloud, received)
         XCTAssertFalse(cloud?.stations.contains { $0.added == nil } ?? true)
+    }
+
+    /// Neues Gerät: Der erste Sender kommt dazu, bevor die Daten aus der iCloud da sind. Er darf die Liste der anderen nicht ersetzen.
+    func testStationAddedBeforeTheFirstCloudDataIsMerged() {
+        let store = Store()
+        let folder = folder()
+        var received: SyncedLibrary?
+        let sync = LibrarySync(store: store, defaults: defaults(), directory: folder) { received = $0 }
+        sync.start()
+        StationProfile.saveLibrary(stations: [station("neu")], folders: [], in: folder)
+        sync.libraryDidChange(stations: [station("neu")], folders: [])
+        let older = CloudJSON.now().addingTimeInterval(-86400)
+        store.values["library"] = CloudJSON.encode(SyncedLibrary(stations: [station("a"), station("b")], folders: ["F"], modified: older))
+        store.changed(NSUbiquitousKeyValueStoreInitialSyncChange)
+        XCTAssertEqual(received?.stations.map(\.id), ["a", "b", "neu"])
+        XCTAssertEqual(received?.folders, ["F"])
+        let cloud = store.data(forKey: "library").flatMap { CloudJSON.decode(SyncedLibrary.self, from: $0) }
+        XCTAssertEqual(cloud, received)
     }
 
     /// Vor dem ersten Abgleich angelegte Sender lädt der erste Start hoch.

@@ -54,7 +54,6 @@ private struct GeneralSettings: View {
     @AppStorage(SettingsKey.language) private var language: LanguageChoice = .system
     @AppStorage(SettingsKey.hideDockIcon) private var hideDockIcon = false
     @AppStorage(Updater.automaticKey) private var checkForUpdates = true
-    @State private var languageChanged = false
 
     var body: some View {
         Form {
@@ -72,11 +71,8 @@ private struct GeneralSettings: View {
                 } label: {
                     Label(String(localized: "settings.language", defaultValue: "Sprache"), systemImage: "globe")
                 }
-                .onChange(of: language) { _, choice in
-                    choice.apply()
-                    languageChanged = true
-                }
-                if languageChanged || !language.matchesRunningLanguage {
+                .onChange(of: language) { _, choice in choice.apply() }
+                if !language.matchesRunningLanguage {
                     HStack {
                         Text("Die Sprache wird nach einem Neustart der App übernommen.")
                             .font(.caption).foregroundStyle(.secondary)

@@ -12,9 +12,6 @@ struct HistoryView: View {
     /// Gespielte Songs mit dem gewählten Filter, in zeitlicher Folge (so kommen sie auch in die Playlist).
     private var filtered: [HistoryItem] { radio.history(filter) }
 
-    /// Wie die Liste sie zeigt.
-    private var shown: [HistoryItem] { sort.sorted(filtered) }
-
     /// Titel im Vorlauf; läuft am Live-Ende gerade keine Musik, trotzdem zeigen, wo gepuffert wird.
     private var upcomingWithBuffering: [TitleInfo] {
         // Lieblingssongs: nur, was schon lief.
@@ -29,70 +26,62 @@ struct HistoryView: View {
 
     var body: some View {
         let upcoming = upcomingWithBuffering
-        if radio.history.isEmpty && upcoming.isEmpty {
-            ContentUnavailableView("Noch nichts gehört", systemImage: "clock",
-                                   description: Text("Gespielte Titel erscheinen hier – mit Shazam-Infos, sobald erkannt."))
-                .frame(maxWidth: .infinity, maxHeight: .infinity)
-        } else {
-            List {
-                if !upcoming.isEmpty && !layoutWidth.isFlat {
-                    Section("Im Vorlauf") {
-                        // Nächster Titel zuletzt, direkt über „Gespielt“.
-                        ForEach(upcoming) { event in
-                            UpcomingRow(event: event, song: radio.song(at: event.time), playTime: radio.snapshot.playTime ?? 0,
-                                        duration: radio.titleDuration(at: event.time)
-                                            ?? (radio.snapshot.liveTime - event.time),
-                                        buffering: radio.isBuffering(event),
-                                        skipped: radio.willSkip(event), rating: event.isAd ? .none : radio.rating(event))
-                                .contentShape(Rectangle())
-                                .onTapGesture { radio.jump(to: event.time) }
-                                .help("Hierhin springen")
-                                .steadyContextMenu([event, radio.recognized[event.time]?.appleMusicURL, songLink, export.running,
-                                                    radio.canRate(event), radio.isFavorite(event), radio.skipsDisliked, radio.isDisliked(event)]) {
-                                    Button("Hierhin springen") { radio.jump(to: event.time) }
-                                    AddToPlaylistItem(track: radio.recognized[event.time], songLink: songLink, export: export)
-                                    if radio.canRate(event) {
-                                        SongRatingMenuItems(liked: radio.isFavorite(event), dislikeEnabled: radio.skipsDisliked,
-                                                            disliked: radio.isDisliked(event),
-                                                            like: { radio.toggleFavorite(event) }, dislike: { radio.toggleDislike(event) })
-                                    }
-                                }
-                        }
-                    }
-                }
-                if layoutWidth.isFlat {
-                    // Flaches Fenster: ohne Überschrift, nur die Titel.
-                    playedRows
-                } else {
-                    Section {
-                        playedRows
-                    } header: {
-                        HStack {
-                            Text(filter == .liked ? "Lieblingssongs" : "Gespielt")
-                            Spacer()
-                            if songLink == .appleMusic { playlistButton }
-                            StatisticsButton().font(.system(size: pt(11))).buttonStyle(.borderless).padding(.leading, 12)
-                            SteadyView(key: [filter.rawValue, sort.rawValue]) { filterMenu }
-                                .padding(.leading, 12)
-                        }
+        let filtered = filtered      // einmal je Takt: Der Filter geht durch den ganzen Verlauf
+        let canExport = PlaylistExport.hasSongs(filtered)
+        List {
+            if !upcoming.isEmpty && !layoutWidth.isFlat {
+                Section("Im Vorlauf") {
+                    // Nächster Titel zuletzt, direkt über „Gespielt“.
+                    ForEach(upcoming) { event in
+                        UpcomingRow(event: event, song: radio.song(at: event.time), playTime: radio.snapshot.playTime ?? 0,
+                                    duration: radio.titleDuration(at: event.time)
+                                        ?? (radio.snapshot.liveTime - event.time),
+                                    buffering: radio.isBuffering(event),
+                                    skipped: radio.willSkip(event), rating: event.isAd ? .none : radio.rating(event))
+                            .contentShape(Rectangle())
+                            .onTapGesture { radio.jump(to: event.time) }
+                            .help("Hierhin springen")
+                            .steadyContextMenu([event, radio.recognized[event.time]?.appleMusicURL, songLink, export.running,
+                                                radio.canRate(event), radio.isFavorite(event), radio.skipsDisliked, radio.isDisliked(event)]) {
+                                Button("Hierhin springen") { radio.jump(to: event.time) }
+                                AddToPlaylistItem(track: radio.recognized[event.time], songLink: songLink, export: export)
+                                radio.ratingItems(event)
+                            }
                     }
                 }
             }
-            .libraryListStyle()
-            .scrollContentBackground(.hidden)
-            .padding(.horizontal, 10)
-            #if os(macOS)      // auf dem iPad höbe langes Drücken die ganze Liste an; dort steht es bei jedem Titel
-            .steadyContextMenu([songLink, export.running, !PlaylistExport.hasSongs(filtered)]) {
-                exportMenuItem
-                Button("Verlauf leeren") { radio.clearHistory() }
+            if layoutWidth.isFlat {
+                // Flaches Fenster: ohne Überschrift, nur die Titel.
+                playedRows(filtered, canExport: canExport)
+            } else {
+                Section {
+                    playedRows(filtered, canExport: canExport)
+                } header: {
+                    HStack {
+                        Text(filter == .liked ? "Lieblingssongs" : "Gespielt")
+                        Spacer()
+                        if songLink == .appleMusic { playlistButton(canExport: canExport) }
+                        StatisticsButton().font(.system(size: pt(11))).buttonStyle(.borderless).padding(.leading, 12)
+                        SteadyView(key: [filter.rawValue, sort.rawValue]) { filterMenu }
+                            .padding(.leading, 12)
+                    }
+                }
             }
-            #endif
-            .playlistExport(export)
         }
+        .libraryListStyle()
+        .scrollContentBackground(.hidden)
+        .padding(.horizontal, 10)
+        #if os(macOS)      // auf dem iPad höbe langes Drücken die ganze Liste an; dort steht es bei jedem Titel
+        .steadyContextMenu([songLink, export.running, canExport]) {
+            exportMenuItem(canExport: canExport)
+            Button("Verlauf leeren") { radio.clearHistory() }
+        }
+        #endif
+        .playlistExport(export)
     }
 
     @ViewBuilder
-    private var playlistButton: some View {
+    private func playlistButton(canExport: Bool) -> some View {
         if export.running {
             ProgressView().controlSize(.small)
         } else {
@@ -100,7 +89,7 @@ struct HistoryView: View {
                 Label("Songs zur Playlist hinzufügen", systemImage: "text.badge.plus").font(.system(size: pt(11)))
             }
             .buttonStyle(.borderless)
-            .disabled(!PlaylistExport.hasSongs(filtered))
+            .disabled(!canExport)
             .help("Neue Songs zu „Meine Radio-Titel“ hinzufügen")
         }
     }
@@ -130,42 +119,40 @@ struct HistoryView: View {
 
     /// Nur mit Apple Music als Musik-App: Die Playlist liegt dort.
     @ViewBuilder
-    private var exportMenuItem: some View {
+    private func exportMenuItem(canExport: Bool) -> some View {
         if songLink == .appleMusic {
             Button("Songs zur Playlist hinzufügen") { export.add(filtered) }
-                .disabled(export.running || !PlaylistExport.hasSongs(filtered))
+                .disabled(export.running || !canExport)
         }
     }
 
     @ViewBuilder
-    private var playedRows: some View {
-                    if filter == .liked && shown.isEmpty {
-                        Text("Noch keine Lieblingssongs").foregroundStyle(.secondary)
+    private func playedRows(_ filtered: [HistoryItem], canExport: Bool) -> some View {
+        if radio.history.isEmpty {
+            Text("Gespielte Titel erscheinen hier – mit Shazam-Infos, sobald erkannt.").foregroundStyle(.secondary)
+        } else if filtered.isEmpty {
+            Text("Noch keine Lieblingssongs").foregroundStyle(.secondary)
+        }
+        ForEach(sort.sorted(filtered)) { item in
+            HistoryRow(item: item, jumpable: radio.canJump(to: item), current: radio.isCurrent(item), playing: radio.isPlayingSong(item),
+                       rating: radio.rating(item))
+                .contentShape(Rectangle())
+                .onTapGesture { if radio.canJump(to: item) { radio.jump(to: item.eventTime) } }
+                .help(radio.canJump(to: item) ? Text("Hierhin springen") : Text("Nicht mehr im Puffer"))
+                .steadyContextMenu([item, radio.canJump(to: item), songLink, radio.canRate(item), radio.isFavorite(item),
+                                    radio.skipsDisliked, radio.isDisliked(item), export.running, canExport]) {
+                    Button("Hierhin springen") { radio.jump(to: item.eventTime) }
+                        .disabled(!radio.canJump(to: item))
+                    if let link = item.track.flatMap(songLink.link) {
+                        Link(link.label, destination: link.url)
                     }
-                    ForEach(shown) { item in
-                        HistoryRow(item: item, jumpable: radio.canJump(to: item), current: radio.isCurrent(item), playing: radio.isPlayingSong(item),
-                                   rating: radio.rating(item))
-                            .contentShape(Rectangle())
-                            .onTapGesture { if radio.canJump(to: item) { radio.jump(to: item.eventTime) } }
-                            .help(radio.canJump(to: item) ? Text("Hierhin springen") : Text("Nicht mehr im Puffer"))
-                            .steadyContextMenu([item, radio.canJump(to: item), songLink, radio.canRate(item), radio.isFavorite(item),
-                                                radio.skipsDisliked, radio.isDisliked(item), export.running, !PlaylistExport.hasSongs(filtered)]) {
-                                Button("Hierhin springen") { radio.jump(to: item.eventTime) }
-                                    .disabled(!radio.canJump(to: item))
-                                if let link = item.track.flatMap(songLink.link) {
-                                    Link(link.label, destination: link.url)
-                                }
-                                AddToPlaylistItem(track: item.track, songLink: songLink, export: export)
-                                if radio.canRate(item) {
-                                    SongRatingMenuItems(liked: radio.isFavorite(item), dislikeEnabled: radio.skipsDisliked,
-                                                        disliked: radio.isDisliked(item),
-                                                        like: { radio.toggleFavorite(item) }, dislike: { radio.toggleDislike(item) })
-                                }
-                                Divider()
-                                exportMenuItem
-                                Button("Verlauf leeren") { radio.clearHistory() }
-                            }
-                    }
+                    AddToPlaylistItem(track: item.track, songLink: songLink, export: export)
+                    radio.ratingItems(item)
+                    Divider()
+                    exportMenuItem(canExport: canExport)
+                    Button("Verlauf leeren") { radio.clearHistory() }
+                }
+        }
     }
 }
 
@@ -276,7 +263,7 @@ struct ShazamMark: View {
     var body: some View {
         if !RadioController.isDemo {
             Image(systemName: "shazam.logo.fill")
-                .foregroundStyle(Color(red: 0.0, green: 0.53, blue: 1.0))
+                .foregroundStyle(Color.shazam)
                 .help("Von Shazam erkannt")
                 .accessibilityLabel(Text("Von Shazam erkannt"))
         }
@@ -417,17 +404,8 @@ private struct SkipRow: View {
             Text("vor \(formatDuration(snapshot.liveTime - skip.lowerBound))").monospacedDigit()
             Text("· \(formatDuration(skip.upperBound - skip.lowerBound))").monospacedDigit()
             Spacer()
-            Text(skipLabel(skip, snapshot)).foregroundStyle(.secondary).lineLimit(1)
+            Text("Sprache erkannt").foregroundStyle(.secondary).lineLimit(1)
         }
-    }
-}
-
-/// „Sprache erkannt“, der Titel des Abschnitts oder allgemein „Sprache“.
-func skipLabel(_ skip: ClosedRange<Double>, _ snapshot: EngineSnapshot) -> String {
-    switch snapshot.label(of: skip) {
-    case "Sprache": String(localized: "Sprache erkannt")
-    case let title?: title
-    case nil: String(localized: "Sprache")
     }
 }
 
@@ -479,8 +457,8 @@ extension EngineEvent {
             text
         case .title(let title, _), .station(let title, _):
             title
-        case .segment(.opened(let s)):
-            s.title == "Sprache" ? String(localized: "Sprache erkannt") : s.title
+        case .segment(.opened):
+            String(localized: "Sprache erkannt")
         case .segment(.closed(let s)):
             String(localized: "nach \(formatDuration(s.duration(liveTime: s.end ?? s.start)))")
         case .skipped(let from, let to, let title):

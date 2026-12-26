@@ -49,7 +49,6 @@ public final class AudioQueuePlayer: @unchecked Sendable {
         }
     }
 
-    public var isRunning: Bool { stateQueue.sync { running } }
 
     /// `sample`: ein paar Frames aus dem Puffer, an denen sich das genaue AAC-Format erkennen lässt.
     public func start(format header: AudioFrameHeader, sample: [AudioFrame] = []) throws {

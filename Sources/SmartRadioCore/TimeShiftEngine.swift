@@ -36,7 +36,7 @@ public enum EngineEvent: Sendable {
         case .title(let title, _), .station(let title, _):
             title
         case .segment(.opened(let s)):
-            "#\(s.id) \(s.title)"
+            "#\(s.id) Sprache"
         case .segment(.closed(let s)):
             "#\(s.id) Dauer \(formatDuration(s.duration(liveTime: s.end ?? s.start)))"
         case .skipped(let from, let to, let title):
@@ -89,7 +89,7 @@ public enum ShortPiece {
     }
 }
 
-public struct EngineSnapshot: Sendable {
+public struct EngineSnapshot: Equatable, Sendable {
     public var titleEvents: [TitleInfo] = []
     public var liveTime = 0.0
     public var oldestTime = 0.0
@@ -98,10 +98,6 @@ public struct EngineSnapshot: Sendable {
     public var isMuted = false
     /// Die Wiedergabe steht vor einem Abschnitt, dessen Ende noch nicht gepuffert ist; siehe `Wait`.
     public var isWaiting = false
-    /// So viel Stille ging in dieser Wartezeit schon an den Player.
-    public var waitSilence = 0.0
-    public var liveTitle: String?
-    public var playTitle: String?
     public var segments: [AdSegment] = []
     /// Übersprungene Abschnitte ohne Musik; jeder zählt einmal, auch wenn man zurückspult und ihn erneut überspringt.
     public var skippedCount = 0
@@ -124,11 +120,6 @@ public struct EngineSnapshot: Sendable {
         return merged
     }
     public var skipsDuration: Double { skips.reduce(0) { $0 + $1.upperBound - $1.lowerBound } }
-
-    /// Wofür ein Sprung stand: „Sprache“ oder der Titel des Abschnitts, der dort liegt.
-    public func label(of skip: ClosedRange<Double>) -> String? {
-        segments.first { $0.start < skip.upperBound && ($0.end ?? liveTime) > skip.lowerBound }?.title
-    }
 
     public init() {}
 
@@ -164,6 +155,8 @@ private struct Wait {
     let start: Double
     /// Gelieferte Stille, die der Player noch zurückgeben kann.
     var silence = 0.0
+    /// Was davon noch als leiser Ton kommt (siehe `BufferTone`).
+    var tone: ArraySlice<AudioFrame> = []
     /// Weiter, auch wenn der Vorlauf noch nicht reicht.
     var isCutShort = false
     /// Hier ging es weiter; nil, solange sie steht.
@@ -178,11 +171,14 @@ public final class TimeShiftEngine: @unchecked Sendable {
     private let lock = NSLock()
     private var buffer: TimeShiftBuffer
     private var tracker: AdSegmentTracker
+    /// Schon geprüfte Titel: `snapshot` fragt viermal je Sekunde nach allen im Puffer.
+    private var adTitles: [String: Bool] = [:]
     private var cursor: Int?
     private var muted = false
     private var modeValue: SkipMode
     private var wait: Wait?
     private var waitTargetValue = 60.0
+    private var beepsValue = false
     private var refillsValue = false
     /// Ab dieser Streamzeit darf aufgefüllt werden: nicht gleich nach dem Start, einem Sprung oder „Abspielen“.
     private var refillsFrom = 0.0
@@ -225,6 +221,12 @@ public final class TimeShiftEngine: @unchecked Sendable {
     public var refillsAtBreaks: Bool {
         get { lock.withLock { refillsValue } }
         set { lock.withLock { refillsValue = newValue } }
+    }
+
+    /// Leiser Ton, sobald die Wiedergabe steht, um nachzupuffern.
+    public var beepsWhenWaiting: Bool {
+        get { lock.withLock { beepsValue } }
+        set { lock.withLock { beepsValue = newValue } }
     }
 
     /// So viel Musik muss nach einer Pause gepuffert sein, bevor es weitergeht (siehe `Wait`).
@@ -295,6 +297,7 @@ public final class TimeShiftEngine: @unchecked Sendable {
         lock.withLock {
             _ = tracker.exactAdTitles.insert(t)
             stationNames.insert(t)
+            adTitles.removeAll()
             if let brand = AdSegmentTracker.brand(from: t) { tracker.brandNames.insert(brand) }
         }
     }
@@ -344,13 +347,19 @@ public final class TimeShiftEngine: @unchecked Sendable {
     /// So lange darf eine Einblendung mitten im Song dauern, damit der Titel danach als derselbe Song gilt.
     static let interludeLimit = 30.0
 
-    private func isAd(_ event: TitleEvent) -> Bool { !event.recognized && tracker.isAdTitle(event.title) }
+    private func isAd(_ event: TitleEvent) -> Bool {
+        guard !event.recognized, !event.title.isEmpty else { return !event.recognized && tracker.isAdTitle(event.title) }
+        if let known = adTitles[event.title] { return known }
+        let isAd = tracker.isAdTitle(event.title)
+        adTitles[event.title] = isAd
+        return isAd
+    }
 
     /// Am Klang erkannter Abschnitt ohne Musik (Streamzeiten).
     /// `ongoing`, `certain`: siehe `AdSegmentTracker.addDetected`.
     public func addSpeechSegment(start: Double, end: Double, ongoing: Bool = false, certain: Bool = false) {
         lock.withLock {
-            emit(tracker.addDetected(start: start, end: end, title: AdSegmentTracker.speechTitle,
+            emit(tracker.addDetected(start: start, end: end,
                                      titleChanges: buffer.titles.map(\.time),
                                      songs: buffer.titles.filter { !isAd($0) }.map(\.time), ongoing: ongoing, certain: certain).map(EngineEvent.segment))
         }
@@ -371,7 +380,7 @@ public final class TimeShiftEngine: @unchecked Sendable {
     /// Zu kurzer Songteil: genau dieser Bereich gilt als „keine Musik“, ohne bis zum nächsten Titelwechsel zu wachsen.
     public func addNoMusic(start: Double, end: Double) {
         lock.withLock {
-            emit(tracker.addDetected(start: start, end: end, title: AdSegmentTracker.speechTitle).map(EngineEvent.segment))
+            emit(tracker.addDetected(start: start, end: end).map(EngineEvent.segment))
         }
     }
 
@@ -473,14 +482,6 @@ public final class TimeShiftEngine: @unchecked Sendable {
         }
     }
 
-    public func stopPlayback() {
-        lock.withLock {
-            cursor = nil
-            muted = false
-            wait = nil
-        }
-    }
-
     /// Nimmt ausgelieferten, aber ungehörten Ton zurück. Dazwischen übersprungene Abschnitte zählen nicht:
     /// Sie wurden nie ausgeliefert.
     public func seek(by delta: TimeInterval) {
@@ -571,9 +572,11 @@ public final class TimeShiftEngine: @unchecked Sendable {
             var bytes = 0
             var tries = 0
             if let current = wait, current.end == nil, !isWaitOver(current, at: c), let frame = buffer.frame(at: c) {
-                let count = min(maxPackets, maxBytes / max(1, frame.data.count))
+                let count = min(maxPackets, maxBytes / max(1, frame.data.count, current.tone.map(\.data.count).max() ?? 0))
+                let tone = current.tone.prefix(count)
+                wait?.tone.removeFirst(tone.count)
                 wait?.silence += Double(count) * frame.header.duration
-                return Array(repeating: frame.silenced(), count: count)
+                return tone + Array(repeating: frame.silenced(), count: count - tone.count)
             }
             let cuts = self.cuts
             while out.count < maxPackets, var frame = buffer.frame(at: c), let t = buffer.time(at: c) {
@@ -594,7 +597,7 @@ public final class TimeShiftEngine: @unchecked Sendable {
                                                  mode: modeValue, margin: cutMarginValue)
                 if modeValue == .skip, decision == .mute {
                     // Nicht weiterrücken, sonst käme die Wiedergabe mit kaum Vorlauf aus der Pause.
-                    if wait == nil || wait?.end != nil { wait = Wait(start: t) }
+                    if wait == nil || wait?.end != nil { wait = Wait(start: t, tone: tone(like: frame)) }
                     wait?.isCutShort = false
                     muted = false
                     break
@@ -603,7 +606,7 @@ public final class TimeShiftEngine: @unchecked Sendable {
                     let next = buffer.index(atOrAfter: target)
                     if next > c, next < buffer.endIndex {
                         if needsRefill(at: t) {
-                            wait = Wait(start: t)
+                            wait = Wait(start: t, tone: tone(like: frame))
                             muted = false
                             break
                         }
@@ -629,6 +632,12 @@ public final class TimeShiftEngine: @unchecked Sendable {
             cursor = c
             return out
         }
+    }
+
+    private func tone(like frame: AudioFrame) -> ArraySlice<AudioFrame> {
+        guard beepsValue else { return [] }
+        // Kurz nach dem letzten Ton der Musik.
+        return (Array(repeating: frame.silenced(), count: Int(0.3 / frame.duration)) + BufferTone.frames(like: frame))[...]
     }
 
     /// Die Pause ließe sich überspringen, danach bliebe aber weniger als der halbe Vorlauf. Besser jetzt auffüllen
@@ -671,14 +680,11 @@ public final class TimeShiftEngine: @unchecked Sendable {
             if let c = cursor {
                 let t = buffer.time(at: c) ?? buffer.liveTime
                 s.playTime = t
-                s.playTitle = buffer.title(at: t)
             }
-            s.liveTitle = buffer.titles.last?.title
             s.titleEvents = buffer.titles.map { TitleInfo(time: $0.time, title: $0.title, isAd: isAd($0), recognized: $0.recognized,
                                                            announced: $0.announced, located: $0.located, postponed: $0.postponed) }
             s.isMuted = muted && cursor != nil
             s.isWaiting = cursor != nil && wait != nil && wait?.end == nil
-            s.waitSilence = s.isWaiting ? wait?.silence ?? 0 : 0
             s.segments = tracker.segments
             s.skippedCount = skippedCount
             s.skippedSeconds = skippedSeconds

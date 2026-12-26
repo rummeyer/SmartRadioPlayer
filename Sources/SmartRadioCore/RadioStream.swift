@@ -130,7 +130,7 @@ public final class StationStream: RadioStream, @unchecked Sendable {
             }
         }
         source.onTitle = { [weak self] title in if isCurrent() { self?.onTitle?(title) } }
-        source.onStateChange = { [weak self] state in if isCurrent() || state == .idle { self?.report(state, from: source) } }
+        source.onStateChange = { [weak self] state in if isCurrent() || state == .idle { self?.report(state) } }
         let old = lock.withLock { () -> RadioStream? in
             guard running else { return nil }
             defer { current = source }
@@ -172,7 +172,7 @@ public final class StationStream: RadioStream, @unchecked Sendable {
         }
     }
 
-    private func report(_ state: StreamState, from source: RadioStream) {
+    private func report(_ state: StreamState) {
         // Das „angehalten“ einer abgelösten Quelle gehört nicht zum Sender.
         if state == .idle, lock.withLock({ running }) { return }
         onStateChange?(state)

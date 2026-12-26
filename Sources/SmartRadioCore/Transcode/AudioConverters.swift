@@ -124,12 +124,21 @@ final class AACEncoder {
         guard AudioConverterNew(&input, &output, &ref) == noErr, let ref else { return nil }
         converter = ref
         // Reichlich, damit beim erneuten Kodieren kaum etwas verloren geht.
-        var bitrate = UInt32(channels == 1 ? 128_000 : 256_000)
+        // Bei niedrigen Abtastraten erlaubt der Encoder weniger; mehr verlangt, gäbe er gar nichts heraus.
+        var bitrate = min(channels == 1 ? 128_000 : 256_000, Self.highestBitrate(of: ref) ?? .max)
         AudioConverterSetProperty(ref, kAudioConverterEncodeBitRate, UInt32(MemoryLayout<UInt32>.size), &bitrate)
         var size: UInt32 = 0
         var propertySize = UInt32(MemoryLayout<UInt32>.size)
         AudioConverterGetProperty(ref, kAudioConverterPropertyMaximumOutputPacketSize, &propertySize, &size)
         maxPacketSize = max(Int(size), 2048)
+    }
+
+    private static func highestBitrate(of converter: AudioConverterRef) -> UInt32? {
+        var size: UInt32 = 0
+        guard AudioConverterGetPropertyInfo(converter, kAudioConverterApplicableEncodeBitRates, &size, nil) == noErr, size > 0 else { return nil }
+        var ranges = [AudioValueRange](repeating: AudioValueRange(), count: Int(size) / MemoryLayout<AudioValueRange>.stride)
+        guard AudioConverterGetProperty(converter, kAudioConverterApplicableEncodeBitRates, &size, &ranges) == noErr else { return nil }
+        return ranges.map(\.mMaximum).max().map { UInt32($0) }
     }
 
     deinit {

@@ -173,6 +173,75 @@ final class ConnectionTests: XCTestCase {
         client.stop()
     }
 
+    private func list(from first: Int, count: Int, folder: String = "") -> TestServer.Response {
+        let segments = (first ..< first + count).map { "#EXTINF:1,\n\(folder)\($0).mp3\n" }.joined()
+        return text("#EXTM3U\n#EXT-X-TARGETDURATION:1\n#EXT-X-MEDIA-SEQUENCE:\(first)\n\(segments)")
+    }
+
+    func testHLSContinuesAfterTheStationRestartsAndAfterFallingBehind() throws {
+        let audio = Self.mp3(2)
+        let server = try TestServer { [self] path, count in
+            guard path == "/live.m3u8" else { return .init(body: StreamFormatTests.id3(artist: "Band", title: path) + audio) }
+            switch count {
+            case 1, 2: return list(from: 5000, count: 1)
+            case 3: return list(from: 5002, count: 5)       // 5001 verpasst: alles noch Vorhandene, nicht nur die letzten drei
+            default: return list(from: 0, count: 2)         // zählt wieder von vorn
+            }
+        }
+        let client = HLSStreamClient(url: server.url("/live.m3u8"))
+        let heard = Listener(client)
+        client.start()
+        waitUntil("nach dem Neustart") { heard.titles.values.count == 8 }
+        XCTAssertEqual(heard.titles.values, [5000, 5002, 5003, 5004, 5005, 5006, 0, 1].map { "Band - /\($0).mp3" })
+        client.stop()
+    }
+
+    func testHLSResolvesAddressesAfterARedirect() throws {
+        let audio = Self.mp3(2)
+        let server = try TestServer { [self] path, _ in
+            switch path {
+            case "/live.m3u8": return .init(status: 302, headers: ["Location": "/weit/weg/list.m3u8"])
+            case "/weit/weg/list.m3u8": return list(from: 1, count: 1)
+            case "/weit/weg/1.mp3": return .init(body: audio)
+            default: return .init(status: 404)
+            }
+        }
+        let client = HLSStreamClient(url: server.url("/live.m3u8"))
+        let heard = Listener(client)
+        client.start()
+        waitUntil("Audio") { heard.bytes == audio }
+        client.stop()
+    }
+
+    func testStoppedStreamsAreReleased() throws {
+        let server = try TestServer { _, _ in .init(headers: ["icy-metaint": "0"], body: Self.mp3(4), staysOpen: true) }
+        weak var released: StationStream?
+        weak var source: AnyObject?
+        try autoreleasepool {
+            let stream = StationStream(url: server.url("/live"))
+            let heard = Listener(stream)
+            stream.start()
+            waitUntil("verbunden") { !heard.bytes.isEmpty }
+            released = stream
+            source = Mirror(reflecting: stream).children.first { $0.label == "current" }
+                .flatMap { Mirror(reflecting: $0.value).children.first?.value as AnyObject? }
+            XCTAssertNotNil(source)
+            stream.stop()
+            waitUntil("angehalten") { heard.states.values.last == .idle }
+        }
+        waitUntil("freigegeben") { released == nil && source == nil }
+    }
+
+    func testWebPageInsteadOfAStream() throws {
+        func page(_ type: String?) throws -> Bool {
+            ICYStreamClient.isWebPage(try XCTUnwrap(HTTPURLResponse(url: URL(string: "https://example.com")!, statusCode: 200, httpVersion: nil,
+                                                                   headerFields: type.map { ["Content-Type": $0] })))
+        }
+        XCTAssertTrue(try page("text/html; charset=utf-8"))
+        XCTAssertFalse(try page("audio/mpeg"))
+        XCTAssertFalse(try page(nil))
+    }
+
     // MARK: Bis in den Puffer
 
     func testBuffererFillsTheBufferAndMeasuresTheFormat() throws {
@@ -233,6 +302,25 @@ final class ConnectionTests: XCTestCase {
         second.stop()
         XCTAssertGreaterThan(server.disconnect(), 0)
         XCTAssertEqual(server.served, 0)
+        server.shutDown()
+    }
+
+    /// Reißt die Verbindung ab, muss die App noch wissen, wie viel der Player nicht mehr gespielt hat.
+    func testLoopbackServerRemembersWhatItServedAfterADrop() throws {
+        let frame = AudioFrame(header: AudioFrameHeader(0xFF, 0xFB, 0xB0, 0x00)!, data: Self.mp3(1))
+        let server = LoopbackStreamServer { _, _ in Array(repeating: frame, count: 20) }
+        let client = ICYStreamClient(url: URL(string: "http://127.0.0.1:\(try server.start())/stream.mp3")!)
+        let heard = Listener(client)
+        client.start()
+        waitUntil("Audio") { !heard.bytes.isEmpty }
+        client.stop()
+        waitUntil("Der Server merkt den Abbruch und sendet nichts mehr") {
+            let served = server.served
+            RunLoop.current.run(until: Date().addingTimeInterval(0.8))
+            return server.served == served
+        }
+        XCTAssertGreaterThan(server.disconnect(), 0)
+        XCTAssertEqual(server.disconnect(), 0)
         server.shutDown()
     }
 }

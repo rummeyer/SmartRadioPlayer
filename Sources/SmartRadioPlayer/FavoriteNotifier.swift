@@ -9,7 +9,7 @@ final class FavoriteNotifier: NSObject, UNUserNotificationCenterDelegate {
     /// Sitzung und Anfang des Songs, auf dessen Mitteilung getippt wurde.
     var onOpen: ((UUID, Double) -> Void)?
 
-    private struct Shown { let id: String; let session: UUID; let time: Double }
+    struct Shown { let id: String; let session: UUID; let time: Double; let whilePlaying: Bool }
     private var shown: [Shown] = []
 
     /// Ohne App-Paket (`swift run`) gibt es keine Mitteilungen, der Aufruf stürzte ab.
@@ -50,18 +50,22 @@ final class FavoriteNotifier: NSObject, UNUserNotificationCenterDelegate {
         return settings.scheduledDeliverySetting == .enabled ? .delayed : nil
     }
 
+    /// Unter dem App-Symbol steht auf dem iPhone nur „Smart Radio“: Der volle Name wäre dort zu lang.
+    private static let appName = "Smart Radio Player"
+
     /// Gleich nach dem Einschalten, damit man sieht, dass es klappt.
     static func showSample() {
         let content = UNMutableNotificationContent()
-        content.title = String(localized: "Mitteilungen sind an")
+        content.title = appName
+        content.subtitle = String(localized: "Mitteilungen sind an")
         content.body = String(localized: "So sagt dir die App, dass ein Lieblingssong kommt.")
         center?.add(UNNotificationRequest(identifier: "sample", content: content, trigger: nil))
     }
 
     func show(title: String, artist: String?, lead: Double, station: String, session: UUID, time: Double) {
         let content = UNMutableNotificationContent()
-        content.title = title
-        content.subtitle = artist ?? ""
+        content.title = Self.appName
+        content.subtitle = [title, artist].compactMap { $0 }.joined(separator: " – ")
         let minutes = Int((lead / 60).rounded())
         content.body = if lead < 5 {
             String(localized: "Lieblingssong läuft jetzt auf \(station)")
@@ -72,13 +76,13 @@ final class FavoriteNotifier: NSObject, UNUserNotificationCenterDelegate {
         }
         content.userInfo = ["session": session.uuidString, "time": time]
         let id = UUID().uuidString
-        shown.append(Shown(id: id, session: session, time: time))
+        shown.append(Shown(id: id, session: session, time: time, whilePlaying: lead <= 0))
         Self.center?.add(UNNotificationRequest(identifier: id, content: content, trigger: nil))
     }
 
-    /// Räumt Mitteilungen weg, deren Song nicht mehr im Puffer ist: Bis dahin lässt er sich mit einem Tipp spielen.
-    func removeGone(isBuffered: (UUID, Double) -> Bool) {
-        let gone = shown.filter { !isBuffered($0.session, $0.time) }
+    /// Räumt Mitteilungen weg, deren Song gespielt wurde oder nicht mehr im Puffer ist: Bis dahin lässt er sich mit einem Tipp spielen.
+    func removeGone(isNeeded: (Shown) -> Bool) {
+        let gone = shown.filter { !isNeeded($0) }
         guard !gone.isEmpty else { return }
         shown.removeAll { song in gone.contains { $0.id == song.id } }
         Self.center?.removeDeliveredNotifications(withIdentifiers: gone.map(\.id))

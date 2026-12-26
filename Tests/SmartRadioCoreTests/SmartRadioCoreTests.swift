@@ -172,28 +172,28 @@ final class DetectionTests: XCTestCase {
     /// Solange geredet wird, bleibt der Abschnitt offen; eine endlose Wortsendung gilt nur bis zur geprüften Stelle.
     func testRunningTalkIsOpenUntilItsEndIsKnown() {
         var t = AdSegmentTracker(profile: klassikRadio)
-        _ = t.addDetected(start: 60, end: 69, title: "Sprache", ongoing: true)
+        _ = t.addDetected(start: 60, end: 69, ongoing: true)
         XCTAssertEqual(t.segments.map(\.end), [nil])
         XCTAssertEqual(SkipPolicy.decide(time: 80, segments: t.segments, liveTime: 200, mode: .skip), .mute)
-        _ = t.addDetected(start: 60, end: 100, title: "Sprache", ongoing: true)
-        XCTAssertEqual(t.addDetected(start: 60, end: 100, title: "Sprache").count, 1)
+        _ = t.addDetected(start: 60, end: 100, ongoing: true)
+        XCTAssertEqual(t.addDetected(start: 60, end: 100).count, 1)
         XCTAssertEqual(t.segments.map(\.end), [100])
-        _ = t.addDetected(start: 200, end: 700, title: "Sprache", ongoing: true)    // über der Grenze von 480 s
+        _ = t.addDetected(start: 200, end: 700, ongoing: true)    // über der Grenze von 480 s
         XCTAssertEqual(t.segments.map(\.end), [100, 700])
     }
 
     /// „Out of Sea“: Shazam kennt das Musikbett der Werbung. Eindeutige Sprache bleibt trotzdem draußen, vorher wie nachher.
     func testRecognizedMusicUnderClearTalkStaysSkipped() {
         var t = AdSegmentTracker(profile: klassikRadio)
-        _ = t.addDetected(start: 100, end: 130, title: "Sprache", certain: true)
+        _ = t.addDetected(start: 100, end: 130, certain: true)
         t.musicHeard(from: 95, to: 140)
         XCTAssertEqual(t.segments.map { [$0.start, $0.end ?? -1] }, [[100, 130]])
-        _ = t.addDetected(start: 110, end: 138, title: "Sprache")                    // unsicher: Dort ist der Song belegt
+        _ = t.addDetected(start: 110, end: 138)                    // unsicher: Dort ist der Song belegt
         XCTAssertEqual(t.segments.map { [$0.start, $0.end ?? -1] }, [[100, 130]])
 
         t = AdSegmentTracker(profile: klassikRadio)
         t.musicHeard(from: 95, to: 140)
-        _ = t.addDetected(start: 100, end: 130, title: "Sprache", certain: true)
+        _ = t.addDetected(start: 100, end: 130, certain: true)
         XCTAssertEqual(t.segments.map { [$0.start, $0.end ?? -1] }, [[100, 130]])
     }
 
@@ -201,10 +201,10 @@ final class DetectionTests: XCTestCase {
     func testShortMusicInsideABreakIsSkipped() {
         func spans(_ prepare: (inout AdSegmentTracker) -> Void, songs: [Double] = [159], next: Double = 340) -> [[Double]] {
             var t = AdSegmentTracker(profile: klassikRadio)
-            _ = t.addDetected(start: 286, end: 313, title: "Sprache")
+            _ = t.addDetected(start: 286, end: 313)
             prepare(&t)
-            _ = t.addDetected(start: next, end: next + 12, title: "Sprache", songs: songs, ongoing: true)
-            _ = t.addDetected(start: next, end: next + 90, title: "Sprache", songs: songs)
+            _ = t.addDetected(start: next, end: next + 12, songs: songs, ongoing: true)
+            _ = t.addDetected(start: next, end: next + 90, songs: songs)
             return t.segments.map { [$0.start, $0.end ?? -1] }
         }
         XCTAssertEqual(spans { _ in }, [[286, 340], [340, 430]])
@@ -216,7 +216,7 @@ final class DetectionTests: XCTestCase {
     /// Hört Shazam im offenen Abschnitt einen Song, endet er dort.
     func testSongClosesUncertainRunningTalk() {
         var t = AdSegmentTracker(profile: klassikRadio)
-        _ = t.addDetected(start: 100, end: 120, title: "Sprache", ongoing: true)
+        _ = t.addDetected(start: 100, end: 120, ongoing: true)
         t.musicHeard(from: 50, to: 60)
         XCTAssertEqual(t.segments.map(\.end), [nil])
         t.musicHeard(from: 112, to: 125)
@@ -487,7 +487,7 @@ final class DetectionTests: XCTestCase {
     func testCorrectionOnlyMovesTheOwnNetsEdges() {
         var tracker = AdSegmentTracker(profile: klassikRadio)
         func add(_ start: Double, _ end: Double, title: Double? = nil) {
-            _ = tracker.addDetected(start: start, end: end, title: AdSegmentTracker.speechTitle, titleChanges: title.map { [$0] } ?? [], certain: true)
+            _ = tracker.addDetected(start: start, end: end, titleChanges: title.map { [$0] } ?? [], certain: true)
         }
         add(100, 130)
         add(200, 215)
@@ -500,14 +500,14 @@ final class DetectionTests: XCTestCase {
         tracker.titleMoved(from: 1000, to: 900)             // trägt sonst jede erkannte Sprache wieder ein
         XCTAssertEqual(tracker.segments.count, 2)
         tracker.musicHeard(from: 190, to: 220)              // und Shazam darf dort wieder Musik hören
-        XCTAssertEqual(tracker.addDetected(start: 200, end: 215, title: AdSegmentTracker.speechTitle), [])
+        XCTAssertEqual(tracker.addDetected(start: 200, end: 215), [])
     }
 
     /// Nachgeprüfte Sprache: neu, wo keine bekannt war; sonst wächst der bekannte Abschnitt, statt doppelt zu zählen.
     func testRecheckedTalkIsNotCountedTwice() {
         var tracker = AdSegmentTracker(profile: klassikRadio)
-        _ = tracker.addDetected(start: 100, end: 120, title: AdSegmentTracker.speechTitle)
-        _ = tracker.addDetected(start: 300, end: 320, title: AdSegmentTracker.speechTitle)
+        _ = tracker.addDetected(start: 100, end: 120)
+        _ = tracker.addDetected(start: 300, end: 320)
         XCTAssertEqual(tracker.addRechecked(start: 97, end: 126, certain: true), [])
         XCTAssertEqual(tracker.addRechecked(start: 200, end: 210).count, 1)
         XCTAssertEqual(tracker.segments.map(\.start), [97, 200, 300])
@@ -519,7 +519,7 @@ final class DetectionTests: XCTestCase {
         XCTAssertEqual(tracker.addRechecked(start: 430, end: 440), [])
         XCTAssertEqual(tracker.addRechecked(start: 430, end: 440, certain: true).count, 1)
         // Läuft dort gerade ein offener Abschnitt, bleibt es dabei.
-        _ = tracker.addDetected(start: 600, end: 610, title: AdSegmentTracker.speechTitle, ongoing: true)
+        _ = tracker.addDetected(start: 600, end: 610, ongoing: true)
         XCTAssertEqual(tracker.addRechecked(start: 605, end: 615, certain: true), [])
         XCTAssertNil(tracker.segments.last?.end)
     }
@@ -623,7 +623,7 @@ final class DetectionTests: XCTestCase {
     func testDetectedSpeechSurvivesAnAssumedSongStart() {
         // Der Songanfang wird zu früh errechnet, mitten in der Sprache.
         var t = AdSegmentTracker(profile: klassikRadio)
-        _ = t.addDetected(start: 103, end: 140, title: "Sprache", titleChanges: [145])
+        _ = t.addDetected(start: 103, end: 140, titleChanges: [145])
         t.titleMoved(from: 145, to: 110)
         XCTAssertTrue(t.segments.contains { $0.contains(139) })
         XCTAssertFalse(t.segments.contains { $0.contains(141) })
@@ -634,15 +634,15 @@ final class DetectionTests: XCTestCase {
 
     func testLongSpeechGrowsWhileItRuns() {
         var t = AdSegmentTracker(profile: klassikRadio)
-        XCTAssertEqual(t.addDetected(start: 60, end: 69, title: "Sprache").count, 1)
-        XCTAssertEqual(t.addDetected(start: 60, end: 90, title: "Sprache"), [])
+        XCTAssertEqual(t.addDetected(start: 60, end: 69).count, 1)
+        XCTAssertEqual(t.addDetected(start: 60, end: 90), [])
         XCTAssertEqual(t.segments.map(\.end), [90])
     }
 
     func testSkipPolicy() {
         let segments = [
-            AdSegment(id: 1, start: 100, end: 200, title: "x", detectedAt: 100),
-            AdSegment(id: 2, start: 500, end: nil, title: "x", detectedAt: 500),
+            AdSegment(id: 1, start: 100, end: 200, detectedAt: 100),
+            AdSegment(id: 2, start: 500, end: nil, detectedAt: 500),
         ]
         func d(_ t: Double, live: Double = 1000, _ m: SkipMode = .skip) -> PlaybackDecision {
             SkipPolicy.decide(time: t, segments: segments, liveTime: live, mode: m)
@@ -656,7 +656,7 @@ final class DetectionTests: XCTestCase {
     }
 
     func testCutMarginWidensBothEnds() {
-        let segments = [AdSegment(id: 1, start: 100, end: 200, title: "x", detectedAt: 100)]
+        let segments = [AdSegment(id: 1, start: 100, end: 200, detectedAt: 100)]
         func d(_ t: Double, live: Double = 1000, _ m: SkipMode = .skip) -> PlaybackDecision {
             SkipPolicy.decide(time: t, segments: segments, liveTime: live, mode: m, margin: CutMargin(songEnd: 2, songStart: 2))
         }
@@ -672,11 +672,11 @@ final class DetectionTests: XCTestCase {
     func testDetectedSpeechReachesToTheNextTitle() {
         // Titelwechsel schon bekannt …
         var t = AdSegmentTracker(profile: klassikRadio)
-        _ = t.addDetected(start: 1577, end: 1607, title: "Sprache", titleChanges: [1270, 1614, 1615])
+        _ = t.addDetected(start: 1577, end: 1607, titleChanges: [1270, 1614, 1615])
         XCTAssertEqual(t.segments[0].end, 1614)
         // … oder er kommt erst danach; weit entfernte zählen nicht.
         t = AdSegmentTracker(profile: klassikRadio)
-        _ = t.addDetected(start: 1577, end: 1607, title: "Sprache", titleChanges: [1270, 1700])
+        _ = t.addDetected(start: 1577, end: 1607, titleChanges: [1270, 1700])
         XCTAssertEqual(t.segments[0].end, 1607)
         t.extendDetected(to: 1700)
         XCTAssertEqual(t.segments[0].end, 1607)
@@ -818,7 +818,7 @@ final class EngineTests: XCTestCase {
 
     func testMovedTitleShortensTheSectionBeforeIt() {
         var t = AdSegmentTracker(profile: klassikRadio)
-        _ = t.addDetected(start: 60, end: 92, title: "Sprache", titleChanges: [100])
+        _ = t.addDetected(start: 60, end: 92, titleChanges: [100])
         t.titleMoved(from: 100, to: 94)
         XCTAssertEqual(t.segments[0].end, 94)
         t.titleMoved(from: 94, to: 50)                                          // vor dem Abschnitt: unverändert
@@ -1393,6 +1393,19 @@ final class EngineTests: XCTestCase {
         })
     }
 
+    /// Steht die Wiedergabe, kommt der Ton einmal im Strom selbst: gleich nach der Musik, danach Stille.
+    func testBeepsOnceWhenTheMusicStops() {
+        let heard = [true, false].map { beeps in
+            let (engine, play) = engineAtShortBreak()
+            engine.beepsWhenWaiting = beeps
+            let frames = play(11) + play(2) + play(10)
+            XCTAssertTrue(engine.snapshot().isWaiting)
+            XCTAssertTrue(frames.suffix(300).allSatisfy { !$0 })
+            return frames.filter { $0 }.count
+        }
+        XCTAssertEqual(heard[0] - heard[1], BufferTone.frames(like: loudFrame()).count)
+    }
+
     /// Weniger als der halbe Vorlauf übrig: An der Pause auffüllen, bis er wieder ganz da ist, dann mit dem Song weiter.
     func testRefillsAtABreakBelowHalfTheHeadStart() throws {
         let (engine, play) = engineAtShortBreak()
@@ -1401,16 +1414,13 @@ final class EngineTests: XCTestCase {
         _ = play(2)
         XCTAssertTrue(engine.snapshot().isWaiting)
         XCTAssertEqual(try XCTUnwrap(engine.snapshot().playTime), 11.5, accuracy: 1)
-        XCTAssertEqual(engine.snapshot().waitSilence, 0, accuracy: 1.5)
         XCTAssertTrue(play(38).allSatisfy { !$0 })
         XCTAssertGreaterThan(engine.playableAhead, 55)
         XCTAssertTrue(engine.snapshot().isWaiting)
-        XCTAssertEqual(engine.snapshot().waitSilence, 38, accuracy: 1.5)
         XCTAssertTrue(play(4).allSatisfy { $0 })                 // über 60 s Musik gepuffert
         let after = engine.snapshot()
         XCTAssertFalse(after.isWaiting)
         XCTAssertGreaterThan(try XCTUnwrap(after.playTime), 16)
-        XCTAssertEqual(after.waitSilence, 0)
         XCTAssertEqual(after.skippedCount, 1)
     }
 
@@ -1495,9 +1505,9 @@ final class EngineTests: XCTestCase {
     /// Songs), schließt das Ende der Sprache trotzdem den offenen Abschnitt (gemessen: danach blieb alles stumm).
     func testOpenSpeechClosesAfterOverlappingGap() {
         var t = AdSegmentTracker(profile: klassikRadio)
-        _ = t.addDetected(start: 723, end: 740, title: "Sprache", ongoing: true)
-        _ = t.addDetected(start: 722, end: 770, title: "Sprache")
-        _ = t.addDetected(start: 723, end: 768, title: "Sprache")
+        _ = t.addDetected(start: 723, end: 740, ongoing: true)
+        _ = t.addDetected(start: 722, end: 770)
+        _ = t.addDetected(start: 723, end: 768)
         XCTAssertFalse(t.segments.contains { $0.end == nil })
         XCTAssertEqual(SkipPolicy.decide(time: 800, segments: t.segments, liveTime: 900, mode: .skip), .play)
     }
@@ -1506,10 +1516,10 @@ final class EngineTests: XCTestCase {
     func testSkipsMergeOverlappingSections() {
         var s = EngineSnapshot()
         s.liveTime = 400
-        s.segments = [AdSegment(id: 1, start: 100, end: 163, title: "Sprache", detectedAt: 100),
-                      AdSegment(id: 2, start: 102, end: 165, title: "Sprache", detectedAt: 102),
-                      AdSegment(id: 3, start: 200, end: 240, title: "Sprache", detectedAt: 200),
-                      AdSegment(id: 4, start: 380, end: nil, title: "Sprache", detectedAt: 380)]
+        s.segments = [AdSegment(id: 1, start: 100, end: 163, detectedAt: 100),
+                      AdSegment(id: 2, start: 102, end: 165, detectedAt: 102),
+                      AdSegment(id: 3, start: 200, end: 240, detectedAt: 200),
+                      AdSegment(id: 4, start: 380, end: nil, detectedAt: 380)]
         XCTAssertEqual(s.skips, [100...165, 200...240, 380...400])
         XCTAssertEqual(s.skipsDuration, 125)
     }
@@ -2021,22 +2031,22 @@ final class SongStartTests: XCTestCase {
     /// Beats Radio, „Seven Cities“: Der Gesang am Anfang klang nach Sprache und wurde übersprungen.
     func testSungIntroIsNotSkipped() {
         var t = tracker()
-        _ = t.addDetected(start: 1028.3, end: 1037.3, title: "Sprache")
+        _ = t.addDetected(start: 1028.3, end: 1037.3)
         t.musicHeard(from: 1028.4, to: 1045)
         XCTAssertEqual(t.segments, [])
         XCTAssertEqual(t.musicStart(after: 1027), 1027)
-        _ = t.addDetected(start: 1030, end: 1041, title: "Sprache")                // erst danach gemeldet
+        _ = t.addDetected(start: 1030, end: 1041)                // erst danach gemeldet
         XCTAssertEqual(t.segments, [])
     }
 
     /// Echte Moderation vor dem Song bleibt, nur der Song selbst ist ausgenommen.
     func testTalkEndsWhereTheSongStarts() {
         var t = tracker()
-        _ = t.addDetected(start: 396, end: 549, title: "Sprache")
+        _ = t.addDetected(start: 396, end: 549)
         t.musicHeard(from: 546, to: 560)
         XCTAssertEqual(t.segments.map(\.start), [396])
         XCTAssertEqual(t.segments.map(\.end), [546])
-        _ = t.addDetected(start: 555, end: 590, title: "Sprache")
+        _ = t.addDetected(start: 555, end: 590)
         XCTAssertEqual(t.segments.last?.start, 560)
         XCTAssertEqual(t.segments.last?.end, 590)
         XCTAssertEqual(Set(t.segments.map(\.id)).count, t.segments.count)
@@ -2045,7 +2055,7 @@ final class SongStartTests: XCTestCase {
     /// „If“ wie im Protokoll: Der zweite Treffer bestätigt ab dem Beginn des ersten Ausschnitts, also noch vor dem Song.
     func testConfirmationDoesNotEatTheTalkBeforeTheSong() {
         var t = tracker()
-        _ = t.addDetected(start: 2178, end: 2206.5, title: "Sprache", titleChanges: [2213.2])
+        _ = t.addDetected(start: 2178, end: 2206.5, titleChanges: [2213.2])
         t.musicHeard(from: 2206.5, to: 2208)
         t.titleMoved(from: 2213.2, to: 2206.5)
         let song = RecognizedTrack(title: "If", artist: nil, artworkURL: nil, appleMusicURL: nil, webURL: nil, shazamID: "1", duration: 240)
@@ -2068,7 +2078,7 @@ final class SongStartTests: XCTestCase {
     }
 
     func testMarginsForSongEndAndStartAreSeparate() {
-        let ad = [AdSegment(id: 1, start: 100, end: 130, title: "Werbung", detectedAt: 100)]
+        let ad = [AdSegment(id: 1, start: 100, end: 130, detectedAt: 100)]
         func decide(_ time: Double) -> PlaybackDecision {
             SkipPolicy.decide(time: time, segments: ad, liveTime: 300, mode: .skip, margin: CutMargin(songEnd: 1, songStart: 5))
         }

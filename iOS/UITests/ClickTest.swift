@@ -67,9 +67,10 @@ class ClickTest: XCTestCase {
 
     func toggle(_ name: String, file: StaticString = #filePath, line: UInt = #line) {
         let toggle = app.switches[name].firstMatch
+        _ = toggle.waitForExistence(timeout: 2)      // erst suchen: Beim Seitenwechsel gibt es kurz eine Liste mehr
         // Im niedrigen Blatt auf dem iPad liegen die letzten Zeilen unter dem Rand oder schauen nur halb hervor: Ein Tipp daneben schlösse es.
         if let list = app.collectionViews.allElementsBoundByIndex.last,
-           !(toggle.waitForExistence(timeout: 2) && toggle.isHittable && toggle.frame.maxY < list.frame.maxY) { list.swipeUp() }
+           !(toggle.exists && toggle.isHittable && toggle.frame.maxY < list.frame.maxY) { list.swipeUp() }
         see(toggle, file: file, line: line)
         let expected = toggle.value as? String == "1" ? "0" : "1"
         // Nur der Schalter selbst reagiert, nicht die ganze Zeile.
@@ -88,6 +89,31 @@ class ClickTest: XCTestCase {
             see(entries.firstMatch, file: file, line: line)
             tap(entries.allElementsBoundByIndex.last!, file: file, line: line)
             wait("\(name): \(choice)", file: file, line: line) { picker.staticTexts[choice].exists }
+        }
+    }
+
+    /// Zum Ansehen im Ergebnis des Laufs.
+    func picture(_ name: String) {
+        let picture = XCTAttachment(screenshot: app.screenshot())
+        picture.name = name
+        picture.lifetime = .keepAlways
+        add(picture)
+    }
+
+    /// Füllt das Formular „Manuell hinzufügen“ aus.
+    func enterStation(_ name: String, url: String) {
+        tap(app.textFields[isPad ? "Name des Senders" : "Name"])
+        app.typeText(name)
+        tap(app.textFields[isPad ? "Stream-URL (MP3, AAC, Ogg, FLAC)" : "Stream-URL"])
+        app.typeText(url)
+    }
+
+    func openSettings() {
+        if isPad {
+            tap(button("slider.horizontal.3"))
+            tap(button("Einstellungen …"))
+        } else {
+            tap(button("gearshape"))
         }
     }
 
