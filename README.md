@@ -112,7 +112,7 @@ Your stations as tiles or as a list (the two buttons on the top right). Point at
 ### History
 
 <p align="center">
-  <img src="docs/screenshot-history.png" alt="History: the songs buffered ahead with how soon they come, the one being buffered right now with a small red dot; below them the songs played, the current one with a small red play symbol, with cover, title, performer, time, station and length, and the button Add Songs to Playlist" width="780">
+  <img src="docs/screenshot-history.png" alt="History: the songs buffered ahead with how soon they come, the one being buffered right now with a small red dot; below them the songs played, the current one with a small black play symbol, with cover, title, performer, time, station and length, and the button Add Songs to Playlist" width="780">
 </p>
 
 Everything you actually heard, with the time, the station, the length and, once recognized, the cover and a link to the song.

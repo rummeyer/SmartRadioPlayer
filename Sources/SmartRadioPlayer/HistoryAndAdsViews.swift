@@ -251,7 +251,7 @@ struct PlayingSymbol: View {
     var body: some View {
         Image(systemName: "play.fill")
             .font(.system(size: pt(9)))
-            .foregroundStyle(.red)
+            .foregroundStyle(.primary)      // schwarz, im dunklen Modus weiß
             .modifier(Pulsing())
             .help("Läuft")
             .accessibilityHidden(true)
