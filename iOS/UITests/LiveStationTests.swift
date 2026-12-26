@@ -105,7 +105,8 @@ final class LiveStationTests: ClickTest {
         deleteTestStation()
     }
 
-    /// „Gespielt“ folgt dem Stream: Ein ausgelassener, später gehörter Song steht zwischen seinen Nachbarn.
+    /// „Gespielt“ folgt dem Stream: Ein übersprungener, später gehörter Song steht zwischen seinen Nachbarn.
+    /// „Im Vorlauf“ zeigt nur, was noch kommt.
     /// Nah an Live steht der Song, der läuft und noch gepuffert wird, in beiden Listen.
     func testHistoryFollowsStream() {
         _ = playTestStation()
@@ -129,8 +130,11 @@ final class LiveStationTests: ClickTest {
         let first = songs().played[0]
         jump(first + 2)
         wait("übernächster Song", timeout: 15) { songs().played == [first + 2, first] }
+        wait("übersprungener Song nicht mehr im Vorlauf") { !songs().ahead.contains(first + 1) }
+        jump(first)
+        wait("wieder im Vorlauf", timeout: 15) { songs().ahead.contains(first + 1) }
         jump(first + 1)
-        wait("ausgelassener Song dazwischen", timeout: 15) { songs().played == [first + 2, first + 1, first] }
+        wait("übersprungener Song dazwischen", timeout: 15) { songs().played == [first + 2, first + 1, first] }
         picture("Reihenfolge")
         // Alle 40 s beginnt ein neuer Song; fällt das gerade dazwischen, zum nächsten springen.
         let buffering = app.descendants(matching: .any).matching(NSPredicate(format: "label CONTAINS 'wird gepuffert'")).firstMatch

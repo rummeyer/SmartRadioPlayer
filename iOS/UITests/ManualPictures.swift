@@ -10,7 +10,7 @@ final class ManualPictures: ClickTest {
         let art = (ProcessInfo.processInfo.environment["DEMO_ART"] ?? "") + (german ? "/de" : "/en")
         app.launchArguments = ["-AppleLanguages", german ? "(de)" : "(en)", "-AppleLocale", german ? "de_DE" : "en_US", 
                                "-shazamEnabled", "<false/>", "-stationSort", "lastPlayed", "-libraryLayout", "grid",
-                               "-demoArtwork", art] + arguments
+                               "-demoArtwork", art, "-demoLikes", "<true/>"] + arguments
         app.launch()
         sleep(3)        // Cover laden
     }
@@ -105,12 +105,18 @@ final class ManualPictures: ClickTest {
     }
 
     /// Gehört nicht in die Anleitung, sondern auf die Website und in die README.
-    func testPadHistory() throws {
+    func testPadWebsite() throws {
         try XCTSkipUnless(isPad)
         XCUIDevice.shared.orientation = .landscapeLeft
         bothLanguages {
             start("-screenshotTab", "history")
             picture("screenshot-ipad-history")
+            start()
+            picture("screenshot-ipad-home")
+            start("-screenshotPlayer", "1")
+            picture("screenshot-ipad-player")
+            start("-screenshotTab", "noMusic")
+            picture("screenshot-ipad-no-music")
         }
     }
 

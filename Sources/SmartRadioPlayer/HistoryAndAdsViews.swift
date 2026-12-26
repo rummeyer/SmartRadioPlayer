@@ -159,12 +159,11 @@ struct HistoryView: View {
 /// Cover in „Im Vorlauf“ und „Gespielt“; das Symbol für „Sprache“ ist gleich breit, damit die Titel bündig stehen.
 private let historyCoverSize: CGFloat = pt(60)
 
-/// Wann der Titel drankommt; liegt sein Anfang hinter der Wiedergabe, läuft er schon und wird noch gepuffert,
-/// oder er wurde beim Springen ausgelassen.
-func upcomingLabel(_ event: TitleInfo, playTime: Double, buffering: Bool, skipped: Bool = false) -> String {
+/// Wann der Titel drankommt; liegt sein Anfang hinter der Wiedergabe, läuft er schon und wird noch gepuffert.
+func upcomingLabel(_ event: TitleInfo, playTime: Double, skipped: Bool = false) -> String {
     if skipped { return String(localized: "wird übersprungen") }
     if event.time > playTime { return String(localized: "in \(formatDuration(event.time - playTime))") }
-    return buffering ? String(localized: "wird gepuffert") : String(localized: "ausgelassen")
+    return String(localized: "wird gepuffert")
 }
 
 private struct UpcomingRow: View {
@@ -199,7 +198,7 @@ private struct UpcomingRow: View {
                 Text(song?.subtitle ?? event.title).font(.system(size: pt(11))).foregroundStyle(.secondary).lineLimit(1)
             }
             Spacer()
-            Text(upcomingLabel(event, playTime: playTime, buffering: buffering, skipped: skipped))
+            Text(upcomingLabel(event, playTime: playTime, skipped: skipped))
                 .font(.system(size: pt(10)).monospacedDigit())
                 .foregroundStyle(.secondary)
             DurationLabel(seconds: duration, running: buffering)

@@ -44,7 +44,7 @@ final class SettingsTests: ClickTest {
         pick("Songs öffnen in", "Spotify", back: "Apple Music")
         flip("Gleichmäßige Lautstärke")
         flip("Shazam-Erkennung")
-        see(app.switches["Mitteilen, wenn einer kommt"])
+        see(app.switches["Mitteilung bei Lieblingssong"])
         close()
     }
 

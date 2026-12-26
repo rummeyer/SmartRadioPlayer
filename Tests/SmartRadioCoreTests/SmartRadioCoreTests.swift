@@ -1209,29 +1209,10 @@ final class EngineTests: XCTestCase {
         XCTAssertEqual(try play(muting), 900 * d - 5, accuracy: 0.05)
     }
 
-    /// Läuft am Live-Ende gerade keine Musik, führt „zurück“ in die Musik davor.
-    func testSongsJumpedOverStayAvailable() {
-        func title(_ time: Double, isAd: Bool = false) -> TitleInfo {
-            TitleInfo(time: time, title: "\(time)", isAd: isAd, recognized: false, announced: time, located: false, postponed: false)
-        }
-        let events = [title(0), title(100), title(200, isAd: true), title(230), title(330), title(430)]
-        var passed = PassedOver()
-        func songs(_ oldest: Double = 0) -> [Double] { passed.songs(in: events, oldestTime: oldest).map(\.time) }
-        passed.jumped(from: 50, to: 329.98)                      // aus dem ersten Song in den vierten
-        XCTAssertEqual(songs(), [100, 230])                      // weder Werbung noch der angefangene Song
-        XCTAssertEqual(songs(150), [230])                        // Anfang nicht mehr im Puffer
-        passed.jumped(from: 340, to: 50)                         // zurück lässt nichts aus
-        XCTAssertEqual(songs(), [100, 230])
-        passed.heard(230...330)
-        XCTAssertEqual(songs(), [100])
-        passed.heard(100...200)
-        XCTAssertEqual(songs(), [])
-    }
-
     func testHistoryFollowsStreamOrder() {
         XCTAssertEqual(streamPosition(of: 10, newestFirst: []), 0)
         XCTAssertEqual(streamPosition(of: 500, newestFirst: [400, 100]), 0)          // der Reihe nach: oben
-        XCTAssertEqual(streamPosition(of: 200, newestFirst: [400, 100]), 1)          // ausgelassen, später gehört: dazwischen
+        XCTAssertEqual(streamPosition(of: 200, newestFirst: [400, 100]), 1)          // übersprungen, später gehört: dazwischen
         XCTAssertEqual(streamPosition(of: 50, newestFirst: [400, 100, nil]), 2)      // vor allen, aber über älteren Sitzungen
         XCTAssertEqual(streamPosition(of: 200, newestFirst: [nil, 400, nil, 100]), 2)
         XCTAssertEqual(streamPosition(of: 200, newestFirst: [nil, 100]), 0)          // zurück vom anderen Sender: oben
@@ -1404,6 +1385,26 @@ final class EngineTests: XCTestCase {
             return frames.filter { $0 }.count
         }
         XCTAssertEqual(heard[0] - heard[1], BufferTone.frames(like: loudFrame()).count)
+    }
+
+    /// Nach dem Neuansetzen verwirft der Player den Anfang des Stroms und holt ihn neu: Der Ton darf dabei nicht verloren gehen.
+    func testBeepIsRepeatedWhenThePlayerDropsTheStart() {
+        let (engine, play) = engineAtShortBreak()
+        engine.beepsWhenWaiting = true
+        _ = play(11)
+        engine.addSpeechSegment(start: 30, end: 60)
+        engine.seek(to: 34)
+        let tone = BufferTone.frames(like: loudFrame()).count
+        XCTAssertTrue(engine.nextFrames(maxBytes: .max, maxPackets: 1).isEmpty)      // ab hier steht sie
+        XCTAssertTrue(engine.snapshot().isWaiting)
+        let silent = loudFrame().silenced().data
+        func beeps(_ count: Int) -> Int { engine.nextFrames(maxBytes: .max, maxPackets: count).filter { $0.data != silent }.count }
+        for dropped in [20, 30] {
+            _ = beeps(dropped)
+            engine.seek(by: -Double(dropped) * loudFrame().duration)
+        }
+        XCTAssertEqual(beeps(100), tone)
+        XCTAssertEqual(beeps(100), 0)
     }
 
     /// Weniger als der halbe Vorlauf übrig: An der Pause auffüllen, bis er wieder ganz da ist, dann mit dem Song weiter.
@@ -2405,9 +2406,24 @@ final class ListeningStatsTests: XCTestCase {
         XCTAssertEqual(try JSONDecoder().decode(ListeningStats.self, from: JSONEncoder().encode(stats)), stats)
     }
 
+    /// Ist der Puffer voll, bleibt die Anzeige bei seiner Größe stehen, auch angehalten an der ältesten Stelle.
+    func testFullBufferShowsItsSizeSteadily() {
+        let engine = TimeShiftEngine(profile: klassikRadio, mode: .off, maxBuffer: 40)
+        engine.ingest(frames: Array(repeating: loudFrame(), count: 1600))      // 41,8 s
+        engine.startPlayback(delay: 60)
+        for _ in 0 ..< 100 {
+            engine.ingest(frames: Array(repeating: loudFrame(), count: 9))
+            let s = engine.snapshot()
+            XCTAssertGreaterThanOrEqual(s.bufferedDuration, 40 - 0.001)
+            XCTAssertEqual(s.shownBuffered, 40)
+            XCTAssertEqual(s.shownDelay(startDelay: 0), 40)
+        }
+    }
+
     /// Gepuffert und Abstand zu Live springen angehalten im selben Moment um; vor dem Start bleibt der Vorlauf glatt.
     func testBufferTimesChangeTogether() {
         var s = EngineSnapshot()
+        s.capacity = 7200
         s.oldestTime = 7.3
         s.playTime = 41.9
         var differences = Set<Double>()

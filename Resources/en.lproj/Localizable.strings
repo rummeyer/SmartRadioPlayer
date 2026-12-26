@@ -199,7 +199,6 @@
 "Hierhin springen" = "Jump here";
 "Nicht mehr im Puffer" = "No longer buffered";
 "in %@" = "in %@";
-"ausgelassen" = "passed over";
 "wird gepuffert" = "buffering";
 "Sprache" = "Speech";
 "Sprache: %@" = "Speech: %@";
@@ -361,7 +360,7 @@
 "Gefällt mir" = "Like";
 "Gefällt mir nicht mehr" = "Remove Like";
 "Lieblingssongs" = "Favorite Songs";
-"Mitteilen, wenn einer kommt" = "Notify When One Is Coming Up";
+"Mitteilung bei Lieblingssong" = "Notify About Favorite Songs";
 "Mitteilung für Lieblingssong: %@" = "Notification for favorite song: %@";
 "Lieblingssong läuft jetzt auf %@" = "Favorite song playing now on %@";
 "Lieblingssong gleich auf %@" = "Favorite song coming up on %@";

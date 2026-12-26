@@ -122,7 +122,7 @@ private struct MusicSettings: View {
                 }
             }
             Section("Lieblingssongs") {
-                FavoriteNotificationToggle { SettingLabel("Mitteilen, wenn einer kommt", "bell") }
+                FavoriteNotificationToggle { SettingLabel("Mitteilung bei Lieblingssong", "bell") }
             }
             Section("Klang") {
                 Toggle(isOn: $radio.evenVolume) { SettingLabel("Gleichmäßige Lautstärke", "speaker.wave.2") }

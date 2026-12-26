@@ -253,7 +253,7 @@ private struct MusicSettings: View {
             }
 
             Section("Lieblingssongs") {
-                FavoriteNotificationToggle { Label("Mitteilen, wenn einer kommt", systemImage: "bell") }
+                FavoriteNotificationToggle { Label("Mitteilung bei Lieblingssong", systemImage: "bell") }
             }
 
             Section("Klang") {

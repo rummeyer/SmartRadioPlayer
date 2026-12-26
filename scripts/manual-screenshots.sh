@@ -10,7 +10,7 @@ OUT="$ROOT/build/manual"
 RUN="$OUT/$(date +%H%M%S)"
 mkdir -p "$RUN" "$ROOT/docs/manual/de" "$ROOT/docs/manual/en"
 TESTS=($@)
-(( $# )) || TESTS=(testPhoneStations testPhoneSwipes testPhoneSongs testPhoneSettings testPad testPadHistory)
+(( $# )) || TESTS=(testPhoneStations testPhoneSwipes testPhoneSongs testPhoneSettings testPad testPadWebsite)
 for lang in de en; do swift "$ROOT/scripts/demo-art.swift" "$ROOT/build/demo-art/$lang" $lang; done
 cd "$ROOT/iOS"
 xcodegen generate --quiet
@@ -42,8 +42,20 @@ for test in json.load(open(f"{source}/manifest.json")):
         # Bilder der Website: docs/ (Englisch) und docs/de/
         if found[2].startswith("screenshot-"):
             out = f"{target}/../{'de/' if found[1] == 'de' else ''}{found[2]}.png"
-        subprocess.run(["sips", "-s", "format", "png", "--resampleWidth", width, f"{source}/{a['exportedFileName']}", "--out", out],
+        # Das iPad liegt quer, sein Bild steht aber hochkant in der Datei und trägt nur einen Vermerk zum Drehen (eXIf, iTXt),
+        # den nicht jedes Programm beachtet: wirklich drehen, Vermerk weg.
+        wide = "ipad" in found[2]
+        size = ["--resampleHeight", width, "--rotate", "270"] if wide else ["--resampleWidth", width]
+        subprocess.run(["sips", "-s", "format", "png", *size, f"{source}/{a['exportedFileName']}", "--out", out],
                        check=True, stdout=subprocess.DEVNULL)
+        if wide:
+            data = open(out, "rb").read()
+            kept, i = data[:8], 8
+            while i < len(data):
+                end = i + 12 + int.from_bytes(data[i:i + 4], "big")
+                if data[i + 4:i + 8] not in (b"eXIf", b"iTXt"): kept += data[i:end]
+                i = end
+            open(out, "wb").write(kept)
 PY
   return $result
 }

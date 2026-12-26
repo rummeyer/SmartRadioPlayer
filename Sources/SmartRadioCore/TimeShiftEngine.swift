@@ -132,10 +132,12 @@ public struct EngineSnapshot: Equatable, Sendable {
 
     /// Volle Sekunden für die Anzeige. Wachsen beide (angehalten oder beim Auffüllen), springen sie im selben Moment um:
     /// Der Abstand ergibt sich aus dem Gepufferten.
-    public var shownBuffered: Double { bufferedDuration.rounded(.down) }
+    /// Ein voller Puffer bleibt bei seiner Größe stehen: Das Älteste fällt in Blöcken weg, dazwischen ist er kurz etwas länger.
+    public var shownBuffered: Double { min(bufferedDuration + 0.001, capacity).rounded(.down) }
     public func shownDelay(startDelay: Double) -> Double {
         // Etwas Luft gegen Rundungsfehler, sonst wackelte ein glatter Abstand um eine Sekunde.
-        max(0, shownBuffered - (bufferedDuration - delay(startDelay: startDelay) + 0.001).rounded(.down))
+        let buffered = (bufferedDuration + 0.001).rounded(.down)
+        return min(max(0, buffered - (bufferedDuration - delay(startDelay: startDelay) + 0.001).rounded(.down)), shownBuffered)
     }
 
     /// Bezugspunkt für "was gerade läuft": Wiedergabeposition, sonst Live.
@@ -155,8 +157,9 @@ private struct Wait {
     let start: Double
     /// Gelieferte Stille, die der Player noch zurückgeben kann.
     var silence = 0.0
-    /// Was davon noch als leiser Ton kommt (siehe `BufferTone`).
-    var tone: ArraySlice<AudioFrame> = []
+    /// Damit beginnt sie (siehe `BufferTone`). Gibt der Player davon etwas zurück, kommt es noch einmal: Nach jedem
+    /// Neuansetzen verwirft er meist die erste halbe Sekunde.
+    var tone: [AudioFrame] = []
     /// Weiter, auch wenn der Vorlauf noch nicht reicht.
     var isCutShort = false
     /// Hier ging es weiter; nil, solange sie steht.
@@ -573,8 +576,7 @@ public final class TimeShiftEngine: @unchecked Sendable {
             var tries = 0
             if let current = wait, current.end == nil, !isWaitOver(current, at: c), let frame = buffer.frame(at: c) {
                 let count = min(maxPackets, maxBytes / max(1, frame.data.count, current.tone.map(\.data.count).max() ?? 0))
-                let tone = current.tone.prefix(count)
-                wait?.tone.removeFirst(tone.count)
+                let tone = current.tone.dropFirst(Int((current.silence / frame.duration).rounded())).prefix(count)
                 wait?.silence += Double(count) * frame.header.duration
                 return tone + Array(repeating: frame.silenced(), count: count - tone.count)
             }
@@ -634,10 +636,10 @@ public final class TimeShiftEngine: @unchecked Sendable {
         }
     }
 
-    private func tone(like frame: AudioFrame) -> ArraySlice<AudioFrame> {
+    private func tone(like frame: AudioFrame) -> [AudioFrame] {
         guard beepsValue else { return [] }
         // Kurz nach dem letzten Ton der Musik.
-        return (Array(repeating: frame.silenced(), count: Int(0.3 / frame.duration)) + BufferTone.frames(like: frame))[...]
+        return Array(repeating: frame.silenced(), count: Int(0.3 / frame.duration)) + BufferTone.frames(like: frame)
     }
 
     /// Die Pause ließe sich überspringen, danach bliebe aber weniger als der halbe Vorlauf. Besser jetzt auffüllen

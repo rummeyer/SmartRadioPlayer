@@ -32,7 +32,7 @@ struct PhoneHistoryView: View {
                                         ArtistLine(artist: song?.subtitle ?? "", recognized: radio.canRate(event), large: large)
                                     }
                                     Spacer()
-                                    Text(upcomingLabel(event, playTime: radio.snapshot.playTime ?? 0, buffering: radio.isBuffering(event),
+                                    Text(upcomingLabel(event, playTime: radio.snapshot.playTime ?? 0,
                                                       skipped: radio.willSkip(event)))
                                         .font(.caption.monospacedDigit()).foregroundStyle(.secondary)
                                 }

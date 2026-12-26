@@ -48,7 +48,7 @@ shoot() {
   local name=$1 width=$2 pid try; shift 2
   for try in 1 2 3 4 5; do
     CFFIXED_USER_HOME="$OUT/home" "$APP/Contents/MacOS/SmartRadioPlayer" -ApplePersistenceIgnoreState YES -AppleLanguages "($LANGUAGE)" -AppleLocale $LOCALE -volume 0 \
-      -appearance light -libraryLayout grid -libraryFilter all -librarySort custom -language $LANGUAGE -demoArtwork "$ART" "$@" >/dev/null 2>&1 &
+      -appearance light -libraryLayout grid -libraryFilter all -librarySort custom -language $LANGUAGE -demoArtwork "$ART" -demoLikes "<true/>" "$@" >/dev/null 2>&1 &
     pid=$!
     sleep 4
     screencapture -x -o -l"$("$OUT/window" $pid)" "$OUT/$name.png" || true

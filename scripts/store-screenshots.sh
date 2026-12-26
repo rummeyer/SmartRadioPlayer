@@ -26,7 +26,7 @@ shoot() {
   [[ -z $ONLY || $ONLY = $name ]] || return 0
   mkdir -p "$ROOT/appstore/screenshots/$lang$SUB"
   xcrun simctl launch --terminate-running-process "$DEVICE" $BUNDLE_ID -AppleLanguages "($lang)" -AppleLocale "${lang}_$([ $lang = de ] && echo DE || echo US)" \
-    -demoArtwork "$ART/$lang" "$@" >/dev/null
+    -demoArtwork "$ART/$lang" -demoLikes "<true/>" "$@" >/dev/null
   sleep 6
   xcrun simctl io "$DEVICE" screenshot --mask=ignored "$ROOT/build/shot.png" 2>/dev/null
   # Apple nimmt keine Bilder mit Alphakanal: über JPEG ohne Verlust an sichtbarer Qualität.

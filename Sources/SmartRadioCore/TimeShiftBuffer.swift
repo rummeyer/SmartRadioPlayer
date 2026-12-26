@@ -140,7 +140,8 @@ public struct TimeShiftBuffer {
     private mutating func evictIfNeeded() {
         let cutoff = liveTime - capacity
         guard let first = starts.first, first < cutoff else { return }
-        let drop = lowerBound(starts, cutoff)
+        // Der Frame, in dem die Grenze liegt, bleibt: Ein voller Puffer ist nie kürzer als `capacity`.
+        let drop = upperBound(starts, cutoff) - 1
         guard drop >= 256 else { return }          // in Blöcken entfernen
         frames.removeFirst(drop)
         starts.removeFirst(drop)

@@ -582,7 +582,8 @@ final class RadioController: ObservableObject {
 
     /// Abstand zu Live für die Anzeige, auch schon vor dem Start.
     var displayedDelay: Double {
-        (isPlaying && !snapshot.isWaiting ? heardDelay.value : nil) ?? snapshot.shownDelay(startDelay: startDelay)
+        (isPlaying && !snapshot.isWaiting ? heardDelay.value.map { min($0, snapshot.capacity) } : nil)
+            ?? snapshot.shownDelay(startDelay: startDelay)
     }
 
     /// Abstand der hörbaren Stelle und des Wiedergabe-Cursors zu Live, beide ohne Schwankungen.
@@ -860,7 +861,8 @@ final class RadioController: ObservableObject {
     }
 
     /// Der Song, den der Player zeigt, sofern er sich bewerten lässt: Daumen und Siri meinen ihn, auch schon beim Puffern.
-    var currentSong: TitleInfo? { shownTitle.flatMap { canRate($0) ? $0 : nil } }
+    /// Steht die Wiedergabe vor Sprache, zeigt er keinen.
+    var currentSong: TitleInfo? { isWaitingForMusic ? nil : shownTitle.flatMap { canRate($0) ? $0 : nil } }
 
     /// Daumen gibt es überall nur für Songs, die Shazam erkannt hat.
     func canRate(_ event: TitleInfo) -> Bool {
@@ -1672,16 +1674,12 @@ final class RadioController: ObservableObject {
     }
 
     private func updateHistory() {
-        if isPlaying, let current = snapshot.currentTitle {
-            let next = snapshot.titleEvents.first { $0.time > current.time }?.time ?? snapshot.liveTime
-            sessionState.passedOver.heard(current.time...max(current.time, next))
-        }
         guard isPlaying, let current = snapshot.currentTitle, !current.isAd,
               current.time != sessionState.lastHistoryEventTime else { return }
         sessionState.lastHistoryEventTime = current.time
         // Beim Zurückspringen keinen zweiten Eintrag für denselben Titel anlegen.
         guard !history.contains(where: { $0.session == sessionID && $0.eventTime == current.time }) else { return }
-        // Reihenfolge wie im Stream: Ein ausgelassener, später gehörter Song kommt zwischen seine Nachbarn.
+        // Reihenfolge wie im Stream: Ein übersprungener, später gehörter Song kommt zwischen seine Nachbarn.
         let position = streamPosition(of: current.time, newestFirst: history.map { $0.session == sessionID ? $0.eventTime : nil })
         // Derselbe Titel direkt daneben, etwa kurz nach einem Neustart oder Senderwechsel: Eintrag weiterverwenden statt doppeln.
         if let i = [position, position - 1].first(where: { history.indices.contains($0) && isSameTitle(history[$0], as: current) }) {
@@ -1805,7 +1803,6 @@ final class RadioController: ObservableObject {
         var songPositions = SongPositions()
         var titleDelay = TitleDelay()
         var follower = SongFollower()
-        var passedOver = PassedOver()
         /// Jüngster Song, der während einer Suite begann: ein Teil von ihr oder schon der nächste Titel, den der Sender
         /// noch nicht gemeldet hat.
         var heldSong: (track: RecognizedTrack, start: Double, located: Bool, exact: Bool)?
@@ -2251,22 +2248,15 @@ final class RadioController: ObservableObject {
         !isStreamingPaused && snapshot.titleEvents.last { !isLateAnnouncement($0) }?.time == event.time
     }
 
-    /// Titel, die schon im Vorlauf liegen (noch nicht gespielt), auch beim Springen ausgelassene, und der Song, der gerade
-    /// läuft, solange er noch gepuffert wird.
-    /// Der nächste steht unten, direkt über „Gespielt“: So rückt er dorthin, ohne zu springen. Ausgelassene stehen oben.
+    /// Alles von der Wiedergabe bis zum Ende des Puffers, auch der Song, der gerade läuft, solange er noch gepuffert wird.
+    /// Der nächste steht unten, direkt über „Gespielt“: So rückt er dorthin, ohne zu springen.
     var upcomingTitles: [TitleInfo] {
         let s = snapshot
         guard let now = s.playTime else { return [] }
         let current = s.currentTitle?.time
-        let passed = sessionState.passedOver.songs(in: s.titleEvents, oldestTime: s.oldestTime).filter { event in
-            // Was schon unter „Gespielt“ steht, gilt nicht als ausgelassen, auch wenn ein Sprung es noch einmal überging.
-            event.time <= now + 0.5 && event.time != current
-                && !history.contains { $0.session == sessionID && $0.eventTime == event.time }
-        }
-        let ahead = s.titleEvents.filter {
+        return s.titleEvents.filter {
             !$0.isAd && ($0.time > now + 0.5 && $0.time < s.liveTime - 1 && !isLateAnnouncement($0) || $0.time == current && isBuffering($0))
-        }
-        return passed.reversed() + ahead.reversed()
+        }.reversed()
     }
 
     /// Liegt der Verlaufseintrag noch im Puffer, sodass man hinspringen kann?
@@ -2289,7 +2279,6 @@ final class RadioController: ObservableObject {
         if isPlaying {
             seek(to: target)
         } else if engine.isPlaybackActive {
-            if let now = snapshot.playTime { sessionState.passedOver.jumped(from: now, to: target) }
             engine.seek(to: target)
             play()
         } else {
@@ -2316,12 +2305,10 @@ final class RadioController: ObservableObject {
     /// Sprünge: Bei AirPlay-Ausgabe erst das schon Ausgelieferte zurücknehmen, dann springen.
     private func reposition(_ change: @escaping (TimeShiftEngine) -> Void) {
         let engine = engine
-        let before = engine.snapshot().playTime
         delayJumped = true
         if isPlaying { player.reposition { change(engine) } } else { change(engine) }
         songClock = SteadyDelay()
         snapshot = engine.snapshot()      // nicht erst beim nächsten Takt: Der Regler bliebe sonst kurz stehen
-        if let before, let now = snapshot.playTime { sessionState.passedOver.jumped(from: before, to: now) }
     }
 
     /// Nach Wechsel der Audioausgabe in den Einstellungen neu ansetzen.
@@ -2632,6 +2619,10 @@ extension RadioController {
                                         appleMusicURL: URL(string: "https://music.apple.com/us/song/demo/\(i + 1)"),
                                         webURL: nil, shazamID: "demo\(i)", duration: song.length)
             recognized[times[i]] = track
+            // Für die Bilder: der laufende und der nächste Song. Direkt gesetzt, damit nichts gespeichert wird.
+            if UserDefaults.standard.bool(forKey: "demoLikes"), i == 5 || i == 7 {
+                favoriteSongs = FavoriteSongs(songs: favoriteSongs.songs + [FavoriteSong(song: SongName(title: song.title, artist: song.artist), track: track, added: Date())])
+            }
             sessionState.songPositions.add(ShazamMatch(track: track, offset: 0, skew: 0), window: times[i])
             guard i <= 5 else { continue }
             history.insert(HistoryItem(date: heard.addingTimeInterval(times[i] - times[5] - 74), stationID: station.id,
