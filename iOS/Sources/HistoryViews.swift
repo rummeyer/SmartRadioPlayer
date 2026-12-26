@@ -27,14 +27,14 @@ struct PhoneHistoryView: View {
                                         HStack(spacing: 4) {
                                             if radio.isBuffering(event) { AboveShazam { BufferingDot() } }
                                             Text(song?.title ?? event.title).lineLimit(large ? 4 : 1)
-                                            if !event.isAd { SongRatingMark(rating: radio.rating(event)).font(.caption) }
                                         }
                                         ArtistLine(artist: song?.subtitle ?? "", recognized: radio.canRate(event), large: large)
                                     }
-                                    Spacer()
-                                    Text(upcomingLabel(event, playTime: radio.snapshot.playTime ?? 0,
-                                                      skipped: radio.willSkip(event)))
-                                        .font(.caption.monospacedDigit()).foregroundStyle(.secondary)
+                                        .frame(maxWidth: .infinity, alignment: .leading)
+                                    RatingAndTime(rating: event.isAd ? .none : radio.rating(event), large: large) {
+                                        Text(upcomingLabel(event, playTime: radio.snapshot.playTime ?? 0,
+                                                          skipped: radio.willSkip(event)))
+                                    }
                                 }
                                 .opacity(radio.willSkip(event) ? 0.5 : 1)
                                 .contentShape(Rectangle())
@@ -112,17 +112,14 @@ struct PhoneHistoryView: View {
                     HStack(spacing: 4) {
                         if playing { AboveShazam { PlayingSymbol() } }
                         Text(item.title).fontWeight(current ? .semibold : .regular).lineLimit(large ? 4 : 1)
-                        SongRatingMark(rating: radio.rating(item)).font(.caption)
                     }
                     ArtistLine(artist: item.subtitle, recognized: item.track != nil, large: large)
                 }
-                Spacer()
-                VStack(alignment: large ? .leading : .trailing, spacing: 2) {
+                    .frame(maxWidth: .infinity, alignment: .leading)
+                RatingAndTime(rating: radio.rating(item), large: large) {
                     Text(item.date.formatted(date: .omitted, time: .shortened))
-                    if let d = item.duration { Text(formatDuration(d)).monospacedDigit() }
+                    if let d = item.duration { Text(formatDuration(d)) }
                 }
-                .font(.caption)
-                .foregroundStyle(.secondary)
             }
             .opacity(jumpable || current ? 1 : 0.55)
             .contentShape(Rectangle())
@@ -140,6 +137,30 @@ struct PhoneHistoryView: View {
         }
     }
 
+}
+
+/// Rechts in der Zeile: der Daumen und die Zeiten, in festen Spalten, damit sie in beiden Listen genau untereinander stehen.
+private struct RatingAndTime<Times: View>: View {
+    let rating: SongRating
+    let large: Bool
+    @ViewBuilder let times: Times
+    @ScaledMetric(relativeTo: .caption) private var ratingWidth = 16.0
+    @ScaledMetric(relativeTo: .caption) private var timeWidth = 48.0
+
+    var body: some View {
+        HStack(spacing: 6) {
+            // Ohne Daumen gehört der Platz dem Titel.
+            if rating != .none { SongRatingMark(rating: rating).font(.footnote).frame(width: ratingWidth) }
+            VStack(alignment: large ? .leading : .trailing, spacing: 2) { times }
+                .font(.caption.monospacedDigit())
+                .foregroundStyle(.secondary)
+                // „wird übersprungen“ braucht zwei Zeilen.
+                .multilineTextAlignment(large ? .leading : .trailing)
+                .lineLimit(2)
+                .minimumScaleFactor(0.75)
+                .frame(width: large ? nil : timeWidth, alignment: .trailing)
+        }
+    }
 }
 
 /// Zeichen vor dem Titel, so breit wie das Shazam-Zeichen in der Zeile darunter: Beide stehen mittig übereinander, die Texte bündig.

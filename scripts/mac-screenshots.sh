@@ -4,6 +4,7 @@
 # Aufruf: scripts/mac-screenshots.sh        (Englisch, nach docs/)
 #         scripts/mac-screenshots.sh de     (Deutsch, nach docs/de/, nur die Bilder der Website)
 #         scripts/mac-screenshots.sh de manual (nur die Bilder der Anleitung, nach docs/manual/de/; ebenso mit en)
+#         ONLY=history scripts/mac-screenshots.sh (nur dieses eine Bild vom Mac)
 # Eigene Bundle-ID und eigener Benutzerordner: Die echte Senderliste bleibt unberührt, auch bei laufender App.
 # Das Terminal braucht die Erlaubnis zur Bildschirmaufnahme. Vorher scripts/store-screenshots.sh laufen lassen.
 set -euo pipefail
@@ -46,6 +47,7 @@ swiftc "$OUT/window.swift" -o "$OUT/window"
 # shoot <Name> <Breite in Pixeln> <Argumente der App …>
 shoot() {
   local name=$1 width=$2 pid try; shift 2
+  [[ -z ${ONLY:-} || $ONLY == $name ]] || return 0
   for try in 1 2 3 4 5; do
     CFFIXED_USER_HOME="$OUT/home" "$APP/Contents/MacOS/SmartRadioPlayer" -ApplePersistenceIgnoreState YES -AppleLanguages "($LANGUAGE)" -AppleLocale $LOCALE -volume 0 \
       -appearance light -libraryLayout grid -libraryFilter all -librarySort custom -language $LANGUAGE -demoArtwork "$ART" -demoLikes "<true/>" "$@" >/dev/null 2>&1 &

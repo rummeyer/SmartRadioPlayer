@@ -159,6 +159,18 @@ struct HistoryView: View {
 /// Cover in „Im Vorlauf“ und „Gespielt“; das Symbol für „Sprache“ ist gleich breit, damit die Titel bündig stehen.
 private let historyCoverSize: CGFloat = pt(60)
 
+/// Uhrzeit und Sender in „Gespielt“.
+private let playedColumnWidth: CGFloat = pt(100)
+
+/// Der Daumen in eigener Spalte: in „Im Vorlauf“ und „Gespielt“ genau untereinander. Ohne Daumen gehört der Platz dem Titel.
+private struct RatingColumn: View {
+    let rating: SongRating
+
+    var body: some View {
+        SongRatingMark(rating: rating).font(.system(size: pt(12))).frame(width: pt(18))
+    }
+}
+
 /// Wann der Titel drankommt; liegt sein Anfang hinter der Wiedergabe, läuft er schon und wird noch gepuffert.
 func upcomingLabel(_ event: TitleInfo, playTime: Double, skipped: Bool = false) -> String {
     if skipped { return String(localized: "wird übersprungen") }
@@ -193,14 +205,16 @@ private struct UpcomingRow: View {
                 HStack(spacing: 6) {
                     if buffering { BufferingDot() }
                     Text(song?.title ?? String(localized: "Sprache")).font(.system(size: pt(13), weight: .medium)).lineLimit(1)
-                    SongRatingMark(rating: rating).font(.system(size: pt(10)))
                 }
                 Text(song?.subtitle ?? event.title).font(.system(size: pt(11))).foregroundStyle(.secondary).lineLimit(1)
             }
-            Spacer()
+            Spacer(minLength: 0)
+            if rating != .none { RatingColumn(rating: rating) }
             Text(upcomingLabel(event, playTime: playTime, skipped: skipped))
                 .font(.system(size: pt(10)).monospacedDigit())
                 .foregroundStyle(.secondary)
+                // So breit wie in „Gespielt“ Uhrzeit, Shazam-Zeichen und Link zusammen.
+                .frame(width: playedColumnWidth + 2 * (pt(18) + 12), alignment: .trailing)
             DurationLabel(seconds: duration, running: buffering)
         }
         .opacity(skipped ? 0.5 : 1)
@@ -294,24 +308,26 @@ private struct HistoryRow: View {
                 HStack(spacing: 6) {
                     if playing { PlayingSymbol() }
                     Text(item.title).font(.system(size: pt(13), weight: current ? .semibold : .medium)).lineLimit(1)
-                    SongRatingMark(rating: rating).font(.system(size: pt(10)))
                 }
                 Text(item.subtitle).font(.system(size: pt(11))).foregroundStyle(.secondary).lineLimit(1)
             }
-            Spacer()
+            Spacer(minLength: 0)
+            // Ab hier feste Breiten, damit Daumen, Shazam-Zeichen, Länge und Link in allen Zeilen bündig stehen.
+            if rating != .none { RatingColumn(rating: rating) }
             VStack(alignment: .trailing, spacing: 2) {
                 Text(item.date.formatted(date: .omitted, time: .shortened))
                 Text(item.stationName)
             }
+            .lineLimit(1)
             .font(.system(size: pt(10)))
             .foregroundStyle(.secondary)
-            // Ab hier feste Breiten, damit Shazam-Zeichen, Länge und Link in allen Zeilen bündig stehen.
-            Group {
+            .frame(width: playedColumnWidth, alignment: .trailing)
+            ZStack {      // `Group` fiele leer samt Breite weg
                 if item.track != nil { ShazamMark() }
             }
             .frame(width: pt(18))
             DurationLabel(seconds: item.duration, running: item.duration == nil && current)
-            Group {
+            ZStack {
                 if let link = item.track.flatMap(songLink.link) {
                     Link(destination: link.url) { Image(systemName: "arrow.up.right.square").accessibilityLabel(Text(link.label)) }
                         .buttonStyle(.borderless)     // sonst löst auf dem iPad die ganze Zeile den Link aus

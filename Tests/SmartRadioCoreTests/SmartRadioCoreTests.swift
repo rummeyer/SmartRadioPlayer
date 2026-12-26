@@ -1469,7 +1469,7 @@ final class EngineTests: XCTestCase {
     }
 
     /// Steht die Wiedergabe, kommt der Ton einmal im Strom selbst: gleich nach der Musik, danach Stille.
-    func testBeepsOnceWhenTheMusicStops() {
+    func testBeepsWhenTheMusicStops() {
         let heard = [true, false].map { beeps in
             let (engine, play) = engineAtShortBreak()
             engine.beepsWhenWaiting = beeps
@@ -1499,6 +1499,23 @@ final class EngineTests: XCTestCase {
         }
         XCTAssertEqual(beeps(100), tone)
         XCTAssertEqual(beeps(100), 0)
+    }
+
+    /// Solange nachgepuffert wird, kommt der Ton alle 15 s wieder.
+    func testBeepIsRepeatedWhileBuffering() {
+        let (engine, play) = engineAtShortBreak()
+        engine.beepsWhenWaiting = true
+        _ = play(11)
+        engine.addSpeechSegment(start: 30, end: 60)
+        engine.seek(to: 34)
+        XCTAssertTrue(engine.nextFrames(maxBytes: .max, maxPackets: 1).isEmpty)
+        let silent = loudFrame().silenced().data, d = loudFrame().duration
+        var frames: [Bool] = []
+        while Double(frames.count) * d < 40 { frames += engine.nextFrames(maxBytes: .max, maxPackets: 7).map { $0.data != silent } }
+        let starts = frames.indices.filter { frames[$0] && ($0 == 0 || !frames[$0 - 1]) }.map { Double($0) * d }
+        XCTAssertEqual(starts.count, 3)
+        for (start, expected) in zip(starts, [0.3, 15.3, 30.3]) { XCTAssertEqual(start, expected, accuracy: 0.1) }
+        XCTAssertEqual(frames.filter { $0 }.count, 3 * BufferTone.frames(like: loudFrame()).count)
     }
 
     /// Weniger als der halbe Vorlauf übrig: An der Pause auffüllen, bis er wieder ganz da ist, dann mit dem Song weiter.

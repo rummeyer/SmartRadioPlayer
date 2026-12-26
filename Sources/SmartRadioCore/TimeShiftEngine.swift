@@ -167,7 +167,7 @@ private struct Wait {
     let start: Double
     /// Gelieferte Stille, die der Player noch zurückgeben kann.
     var silence = 0.0
-    /// Damit beginnt sie (siehe `BufferTone`). Gibt der Player davon etwas zurück, kommt es noch einmal: Nach jedem
+    /// Damit beginnt sie, und alle `BufferTone.interval` Sekunden kommt es wieder. Gibt der Player davon etwas zurück, kommt es noch einmal: Nach jedem
     /// Neuansetzen verwirft er meist die erste halbe Sekunde.
     var tone: [AudioFrame] = []
     /// Weiter, auch wenn der Vorlauf noch nicht reicht.
@@ -238,7 +238,7 @@ public final class TimeShiftEngine: @unchecked Sendable {
         set { lock.withLock { refillsValue = newValue } }
     }
 
-    /// Leiser Ton, sobald die Wiedergabe steht, um nachzupuffern.
+    /// Leiser Ton, sobald die Wiedergabe steht, um nachzupuffern, und in Abständen wieder, bis es weitergeht.
     public var beepsWhenWaiting: Bool {
         get { lock.withLock { beepsValue } }
         set { lock.withLock { beepsValue = newValue } }
@@ -643,9 +643,13 @@ public final class TimeShiftEngine: @unchecked Sendable {
             var tries = 0
             if let current = wait, current.end == nil, !isWaitOver(current, at: c), let frame = buffer.frame(at: c) {
                 let count = min(maxPackets, maxBytes / max(1, frame.data.count, current.tone.map(\.data.count).max() ?? 0))
-                let tone = current.tone.dropFirst(Int((current.silence / frame.duration).rounded())).prefix(count)
+                let first = Int((current.silence / frame.duration).rounded())
+                let silent = frame.silenced(), period = max(1, Int(BufferTone.interval / frame.duration))
                 wait?.silence += Double(count) * frame.header.duration
-                return tone + Array(repeating: frame.silenced(), count: count - tone.count)
+                return (first..<first + count).map { position in
+                    let i = position % period
+                    return i < current.tone.count ? current.tone[i] : silent
+                }
             }
             let cuts = self.cuts
             while out.count < maxPackets, var frame = buffer.frame(at: c), let t = buffer.time(at: c) {

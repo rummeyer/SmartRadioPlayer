@@ -490,7 +490,7 @@ struct NoMusicModeButton: View {
             radio.mode = all[((all.firstIndex(of: radio.mode) ?? 0) + 1) % all.count]
             changed()
         } label: {
-            let badgeSize = size * 0.7
+            let badgeSize = size * 0.6
             Image(systemName: "megaphone")
                 .font(.system(size: size))
                 .overlay(alignment: .bottomTrailing) {
@@ -498,10 +498,13 @@ struct NoMusicModeButton: View {
                         .font(.system(size: badgeSize, weight: .heavy))
                         .foregroundStyle(.primary)
                         .contentTransition(.symbolEffect(.replace))
-                        .offset(x: badgeSize * 1.3, y: badgeSize * 0.4)
+                        // Alle drei mittig an derselben Stelle; das breiteste (Überspringen) berührt das Megafon gerade nicht.
+                        .fixedSize()
+                        .frame(width: 0)
+                        .offset(x: badgeSize * 0.75, y: badgeSize * 0.4)
                 }
                 // Nur halb mitzählen: Das Auge misst die Abstände an den großen Symbolen.
-                .padding(.trailing, badgeSize * 0.65)
+                .padding(.trailing, badgeSize * 0.8)
                 .padding(.horizontal, touchPadding)
                 .frame(minHeight: touchPadding > 0 ? 44 : nil)
                 .contentShape(Rectangle())

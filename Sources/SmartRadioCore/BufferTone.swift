@@ -4,6 +4,8 @@ import Foundation
 /// Er kommt als Frames in den Strom selbst und ist so überall zu hören, wo die Musik spielt, auch über AirPlay.
 enum BufferTone {
     static let duration = 0.4
+    /// Oft genug, um zu wissen, dass es weitergeht, ohne zu stören.
+    static let interval = 15.0
     static let frequency = 600.0
     /// Rund 14 dB unter Vollaussteuerung: leiser als Musik, aber auch am Lautsprecher des iPhones zu hören.
     static let peak = 0.2
