@@ -149,6 +149,16 @@ public struct EngineSnapshot: Equatable, Sendable {
     }
 }
 
+/// Ein Schnitt; `fade`: Dauer des Übergangs.
+private struct Cut {
+    let start, end, fade: Double
+}
+
+/// Ein Übergang mit Überlappung: Ab `to` läuft der nächste Song, darunter `length` Sekunden lang der vorige ab `from`.
+private struct Crossing {
+    let from, to, length: Double
+}
+
 /// Beim Überspringen kommt eine Pause des Senders, deren Ende noch nicht gepuffert ist: Die Wiedergabe bleibt stehen,
 /// bis dahinter genug Musik liegt. So lange liefert die Engine Stille; ohne laufenden Ton hielte iOS die App im
 /// Hintergrund an, und sie ginge nie von selbst weiter.
@@ -187,6 +197,8 @@ public final class TimeShiftEngine: @unchecked Sendable {
     private var refillsFrom = 0.0
     private var cutMarginValue = CutMargin()
     private var fadeValue = 0.0
+    private var overlapsValue = false
+    private var crossings: [Crossing] = []
     private var blockedValue: [BlockedSong] = []
     private var announcedBlocks: Set<Double> = []
     private var gains: [SongGain] = []
@@ -244,11 +256,18 @@ public final class TimeShiftEngine: @unchecked Sendable {
         set { lock.withLock { cutMarginValue = newValue } }
     }
 
-    /// So viele Sekunden wird vor jedem Schnitt aus- und danach wieder eingeblendet; 0 schneidet hart.
+    /// So viele Sekunden dauert der Übergang an jedem Schnitt; 0 schneidet hart. Mit `overlaps` überlappen sich die
+    /// Songs, sonst (und wenn der nächste noch nicht gepuffert ist) wird aus- und danach wieder eingeblendet.
     /// Wechselt der Sender selbst von Song zu Song, bleibt der Ton, wie er ist.
     public var fade: Double {
         get { lock.withLock { fadeValue } }
         set { lock.withLock { fadeValue = newValue } }
+    }
+
+    /// Kann die Ausgabe zwei Songs mischen (`AudioFrame.underneath`)?
+    public var overlaps: Bool {
+        get { lock.withLock { overlapsValue } }
+        set { lock.withLock { overlapsValue = newValue } }
     }
 
     /// Songs, die nie wieder laufen sollen. Übersprungen wird, sobald ihr Ende gepuffert ist.
@@ -425,6 +444,7 @@ public final class TimeShiftEngine: @unchecked Sendable {
     /// Setzt die Wiedergabe an eine Stelle, die jemand gewählt hat.
     private func place(at time: Double) {
         wait = nil
+        crossings = []
         cursor = buffer.index(containing: time)
         refillsFrom = time + 10
     }
@@ -503,12 +523,14 @@ public final class TimeShiftEngine: @unchecked Sendable {
     private func target(byDelivered delta: TimeInterval) -> Double? {
         guard let c = cursor, let t = buffer.time(at: c) else { return nil }
         let isSkipped = { (s: AdSegment) in (s.end ?? .infinity) + self.cutMarginValue.songStart <= self.buffer.liveTime - SkipPolicy.safetyMargin }
-        guard let wait, delta < 0 else { return target(by: delta, leavingOut: isSkipped) }
+        // Beim Überblenden fing der nächste Song schon vor dem Ende des vorigen an.
+        let gaps = gaps(leavingOut: isSkipped) + crossings.map { (start: $0.from, end: $0.to) }
+        guard let wait, delta < 0 else { return target(by: delta, gaps: gaps) }
         let played = wait.end.map { t - $0 } ?? 0
-        if -delta <= played { return target(by: delta, leavingOut: isSkipped) }
+        if -delta <= played { return target(by: delta, gaps: gaps) }
         let rest = -delta - played - wait.silence
         guard rest > 0 else { return max(buffer.oldestTime, wait.end ?? wait.start) }
-        return max(buffer.oldestTime, SkipPolicy.move(from: wait.start, by: -rest, gaps: gaps(leavingOut: isSkipped)))
+        return max(buffer.oldestTime, SkipPolicy.move(from: wait.start, by: -rest, gaps: gaps))
     }
 
     /// „30 s vor/zurück“: Beim Überspringen zählt nur Musik. Sonst landete ein Sprung in einem Abschnitt ohne Musik
@@ -517,7 +539,7 @@ public final class TimeShiftEngine: @unchecked Sendable {
 
     private func move(by delta: TimeInterval, leavingOut isLeftOut: (AdSegment) -> Bool) {
         lock.withLock {
-            guard let target = target(by: delta, leavingOut: isLeftOut) else { return }
+            guard let target = target(by: delta, gaps: gaps(leavingOut: isLeftOut)) else { return }
             place(at: target)
         }
     }
@@ -527,9 +549,9 @@ public final class TimeShiftEngine: @unchecked Sendable {
         lock.withLock { target(byDelivered: -seconds) }
     }
 
-    private func target(by delta: TimeInterval, leavingOut isLeftOut: (AdSegment) -> Bool) -> Double? {
+    private func target(by delta: TimeInterval, gaps: [(start: Double, end: Double)]) -> Double? {
         guard let c = cursor, let t = buffer.time(at: c) else { return nil }
-        return min(max(buffer.oldestTime, SkipPolicy.move(from: t, by: delta, gaps: gaps(leavingOut: isLeftOut))), buffer.liveTime)
+        return min(max(buffer.oldestTime, SkipPolicy.move(from: t, by: delta, gaps: gaps)), buffer.liveTime)
     }
 
     /// Was die Wiedergabe auslässt: Abschnitte ohne Musik samt Sicherheitsabstand und gesperrte Songs.
@@ -543,17 +565,62 @@ public final class TimeShiftEngine: @unchecked Sendable {
         }
     }
 
-    /// Alle Stellen, um die herum geblendet wird: was wegfällt und was stumm bleibt.
-    private var cuts: [(start: Double, end: Double)] {
+    /// Alle Stellen, um die herum geblendet wird: was wegfällt und was stumm bleibt. `fade`: wie lange, bei kurzer
+    /// Musik zwischen zwei Schnitten höchstens deren halbe Dauer.
+    private var cuts: [Cut] {
         guard fadeValue > 0 else { return [] }
-        return gaps(leavingOut: { _ in true }) + (modeValue == .mute ? noMusic(leavingOut: { _ in true }) : [])
+        let all = SkipPolicy.merge(gaps(leavingOut: { _ in true }) + (modeValue == .mute ? noMusic(leavingOut: { _ in true }) : []))
+        return all.indices.map { i in
+            let before = i > 0 ? all[i].start - all[i - 1].end : .infinity
+            let after = i + 1 < all.count ? all[i + 1].start - all[i].end : .infinity
+            return Cut(start: all[i].start, end: all[i].end, fade: min(fadeValue, before / 2, after / 2))
+        }
     }
 
     /// Anteil der Lautstärke in der Mitte eines Frames: fällt auf einen Schnitt zu ab und steigt danach wieder an.
-    private func fadeLevel(at middle: Double, cuts: [(start: Double, end: Double)]) -> Float {
+    private func fadeLevel(at middle: Double, cuts: [Cut]) -> Float {
         cuts.reduce(1) { level, cut in
             let distance = middle < cut.start ? cut.start - middle : middle > cut.end ? middle - cut.end : 0
-            return min(level, Float(distance / fadeValue))
+            return min(level, Float(distance / cut.fade))
+        }
+    }
+
+    /// Der Übergang, der bei `time` beginnt, wenn der nächste Song schon weit genug gepuffert ist und nicht erst
+    /// aufgefüllt werden soll. Wer mitten in die letzten Sekunden springt, hört sie wie gewohnt ausgeblendet.
+    private func crossing(at time: Double, cuts: [Cut]) -> Crossing? {
+        guard overlapsValue, modeValue != .mute,
+              let cut = cuts.first(where: { time >= $0.start - $0.fade && time < min($0.start, $0.start - $0.fade + 0.1) }),
+              cut.fade >= 0.5, cut.end + cut.fade <= buffer.liveTime - SkipPolicy.safetyMargin, !needsRefill(at: time),
+              let to = buffer.time(at: buffer.index(atOrAfter: cut.end)) else { return nil }
+        return Crossing(from: time, to: to, length: cut.start - time)
+    }
+
+    /// Der nächste Song beginnt, der vorige klingt darunter aus.
+    private func begin(_ crossing: Crossing) {
+        crossings = crossings.filter { $0.to != crossing.to }.suffix(4) + [crossing]
+        let end = crossing.from + crossing.length
+        if modeValue == .skip {
+            for gap in noMusic(leavingOut: { _ in true }) where gap.end > end && gap.start < crossing.to { countSkip(from: gap.start, to: gap.end) }
+        }
+        for song in blockedValue where song.end > end && song.start < crossing.to { noteBlocked(song, at: song.start) }
+    }
+
+    /// Mischt den Frame bei `time` mit dem Ende des vorigen Songs; beide zusammen bleiben gleich laut.
+    private func mix(_ frame: inout AudioFrame, at time: Double, _ crossing: Crossing) {
+        let position = (time - crossing.to + frame.duration / 2) / crossing.length * .pi / 2
+        frame.gain *= Float(sin(position))
+        let earlier = crossing.from + time - crossing.to
+        guard var last = buffer.frame(at: buffer.index(containing: earlier + frame.duration / 2)) else { return }
+        last.gain = gain(at: earlier) * Float(cos(position))
+        frame.underneath = [last]
+    }
+
+    private func gain(at time: Double) -> Float { gains.first { time >= $0.start && time < $0.end }?.gain ?? usualGain }
+
+    private func noteBlocked(_ song: BlockedSong, at time: Double) {
+        jumps += 1
+        if announcedBlocks.insert(song.end).inserted {
+            emit([.note(String(localized: "Gefällt mir nicht: \(song.title) übersprungen"), streamTime: time)])
         }
     }
 
@@ -583,14 +650,17 @@ public final class TimeShiftEngine: @unchecked Sendable {
             let cuts = self.cuts
             while out.count < maxPackets, var frame = buffer.frame(at: c), let t = buffer.time(at: c) {
                 if bytes + frame.data.count > maxBytes { break }
+                if tries < 8, let crossing = crossing(at: t, cuts: cuts) {
+                    tries += 1
+                    begin(crossing)
+                    c = buffer.index(atOrAfter: crossing.to)
+                    continue
+                }
                 if let song = blockedValue.first(where: { t >= $0.start && t < $0.end }), canSkip(song), tries < 8 {
                     let next = buffer.index(atOrAfter: song.end)
                     if next > c, next < buffer.endIndex {
                         tries += 1
-                        jumps += 1
-                        if announcedBlocks.insert(song.end).inserted {
-                            emit([.note(String(localized: "Gefällt mir nicht: \(song.title) übersprungen"), streamTime: t)])
-                        }
+                        noteBlocked(song, at: t)
                         c = next
                         continue
                     }
@@ -620,8 +690,10 @@ public final class TimeShiftEngine: @unchecked Sendable {
                 }
                 if wait != nil, wait?.end == nil { wait?.end = t }
                 if decision == .play {
-                    frame.gain = gains.first { t >= $0.start && t < $0.end }?.gain ?? usualGain
-                    if !cuts.isEmpty { frame.gain *= fadeLevel(at: t + frame.duration / 2, cuts: cuts) }
+                    frame.gain = gain(at: t)
+                    if let crossing = crossings.last(where: { t >= $0.to && t < $0.to + $0.length }) {
+                        mix(&frame, at: t, crossing)
+                    } else if !cuts.isEmpty { frame.gain *= fadeLevel(at: t + frame.duration / 2, cuts: cuts) }
                     out.append(frame)
                     muted = false
                 } else {

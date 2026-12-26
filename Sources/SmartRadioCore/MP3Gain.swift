@@ -6,7 +6,7 @@ extension AudioFrame {
     public func scaled(by volume: Float) -> AudioFrame {
         guard volume > 0 else { return silenced() }
         let steps = Int((-4 * log2(Double(volume))).rounded())
-        // AAC lässt sich so nicht regeln, siehe `AACVolume`.
+        // AAC lässt sich so nicht regeln, siehe `StreamMixer`.
         guard steps != 0, header.codec == .mp3 else { return self }
 
         var bytes = [UInt8](data)

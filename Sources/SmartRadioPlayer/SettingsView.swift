@@ -199,7 +199,7 @@ private struct SkipSettings: View {
                 Picker(selection: $radio.cutFade) {
                     CutFadeOptions()
                 } label: {
-                    Label("Ein- und Ausblenden", systemImage: "waveform.path")
+                    Label("Überblenden", systemImage: "waveform.path")
                 }
             }
 

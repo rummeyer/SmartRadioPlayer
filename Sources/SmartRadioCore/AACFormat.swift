@@ -43,35 +43,98 @@ struct AACFormat {
     }
 }
 
-/// Dekodiert AAC, rechnet die Lautstärke ein und kodiert wieder zu AAC-LC. Nur für AirPlay auf dem Mac nötig:
-/// Dort ignoriert macOS die Lautstärke des Players, und anders als bei MP3 steht sie in AAC-Frames nicht an fester Stelle.
-final class AACVolume {
-    private let decoder: AVAudioConverter
+extension AudioFrame {
+    /// Formatbeschreibung für Apples Decoder.
+    static func avFormat(of frames: [AudioFrame]) -> AVAudioFormat? {
+        guard let header = frames.first?.header else { return nil }
+        if header.codec == .aac { return AACFormat(frames: frames)?.avFormat }
+        var mp3 = AudioStreamBasicDescription(
+            mSampleRate: Float64(header.sampleRate), mFormatID: kAudioFormatMPEGLayer3, mFormatFlags: 0, mBytesPerPacket: 0,
+            mFramesPerPacket: UInt32(header.samplesPerFrame), mBytesPerFrame: 0, mChannelsPerFrame: UInt32(header.channels),
+            mBitsPerChannel: 0, mReserved: 0)
+        return AVAudioFormat(streamDescription: &mp3)
+    }
+}
+
+/// Dekodiert den Strom, rechnet die Lautstärke ein, mischt beim Überblenden zwei Songs und kodiert zu AAC-LC. Nötig für
+/// AirPlay auf dem Mac (dort ignoriert macOS die Lautstärke des Players, und anders als bei MP3 steht sie in AAC-Frames
+/// nicht an fester Stelle), für gleichmäßige Lautstärke bei AAC und fürs Überblenden.
+final class StreamMixer {
+    private let input: AVAudioFormat
+    private var decoder: AVAudioConverter
     private let encoder: AVAudioConverter
     private let pcm: AVAudioFormat
     private var current: Float = 1
+    /// Während des Überblendens: Decoder und Lautstärke des Songs, der ausklingt.
+    private var last: (decoder: AVAudioConverter, volume: Float)?
 
     init?(sample frames: [AudioFrame]) {
-        guard let input = AACFormat(frames: frames)?.avFormat,
+        guard let input = AudioFrame.avFormat(of: frames),
               let pcm = AVAudioFormat(standardFormatWithSampleRate: input.sampleRate, channels: min(2, input.channelCount)),
               let output = AVAudioFormat(settings: [AVFormatIDKey: kAudioFormatMPEG4AAC, AVSampleRateKey: pcm.sampleRate,
                                                     AVNumberOfChannelsKey: pcm.channelCount]),
               let decoder = AVAudioConverter(from: input, to: pcm),
               let encoder = AVAudioConverter(from: pcm, to: output) else { return nil }
-        encoder.bitRate = pcm.channelCount == 1 ? 128_000 : 256_000
+        // Bei niedrigen Abtastraten erlaubt der Encoder weniger; mehr verlangt, gäbe er gar nichts heraus.
+        let highest = encoder.applicableEncodeBitRates?.map(\.intValue).max() ?? .max
+        encoder.bitRate = min(pcm.channelCount == 1 ? 128_000 : 256_000, highest)
+        self.input = input
         self.decoder = decoder
         self.encoder = encoder
         self.pcm = pcm
     }
 
+    /// `volume` gilt zusätzlich zur Lautstärke der Frames.
     func process(_ frames: [AudioFrame], volume: Float) -> Data {
-        guard let audio = decode(frames) else { return Data() }
-        apply(volume, to: audio)
-        return encode(audio)
+        var data = Data()
+        var rest = frames[...]
+        while let first = rest.first {
+            if first.underneath.isEmpty {
+                last = nil
+                let same = rest.prefix { $0.gain == first.gain && $0.underneath.isEmpty }
+                rest = rest.dropFirst(same.count)
+                guard let audio = decode(Array(same)) else { continue }
+                Self.apply(volume * first.gain, from: &current, to: audio)
+                data += encode(audio)
+            } else {
+                rest = rest.dropFirst()
+                data += mix(first, volume: volume)
+            }
+        }
+        return data
     }
 
-    func decode(_ frames: [AudioFrame]) -> AVAudioPCMBuffer? {
-        let input = decoder.inputFormat
+    /// Der vorige Song läuft in seinem Decoder weiter, der nächste beginnt in einem neuen: Dessen erste Frames sind noch
+    /// unvollständig, aber auch noch fast stumm.
+    private func mix(_ frame: AudioFrame, volume: Float) -> Data {
+        if last == nil {
+            guard let fresh = AVAudioConverter(from: input, to: pcm) else { return Data() }
+            last = (decoder, current)
+            decoder = fresh
+            current = 0
+        }
+        guard let next = decode([frame]), let gain = frame.underneath.first?.gain,
+              let ending = decode(frame.underneath, with: last!.decoder) else { return Data() }
+        Self.apply(volume * frame.gain, from: &current, to: next)
+        Self.apply(volume * gain, from: &last!.volume, to: ending)
+        // Ein frischer Decoder gibt anfangs weniger heraus: Dann fehlt es vorn. So bleibt der Strom gleich lang.
+        let count = max(next.frameLength, ending.frameLength)
+        guard count > 0, let sum = AVAudioPCMBuffer(pcmFormat: pcm, frameCapacity: count) else { return Data() }
+        sum.frameLength = count
+        let missing = Int(count - next.frameLength)
+        for c in 0..<Int(pcm.channelCount) {
+            for i in 0..<Int(count) {
+                let a = i >= missing ? next.floatChannelData![c][i - missing] : 0
+                let b = i < Int(ending.frameLength) ? ending.floatChannelData![c][i] : 0
+                sum.floatChannelData![c][i] = max(-1, min(1, a + b))
+            }
+        }
+        return encode(sum)
+    }
+
+    func decode(_ frames: [AudioFrame]) -> AVAudioPCMBuffer? { decode(frames, with: decoder) }
+
+    private func decode(_ frames: [AudioFrame], with decoder: AVAudioConverter) -> AVAudioPCMBuffer? {
         let payloads = frames.map(\.payload)
         guard !payloads.isEmpty, let largest = payloads.map(\.count).max() else { return nil }
         let packets = AVAudioCompressedBuffer(format: input, packetCapacity: AVAudioPacketCount(payloads.count),
@@ -91,11 +154,11 @@ final class AACVolume {
     }
 
     /// Neue Lautstärke über den ersten Abschnitt einblenden, damit nichts knackt.
-    private func apply(_ volume: Float, to audio: AVAudioPCMBuffer) {
+    private static func apply(_ volume: Float, from current: inout Float, to audio: AVAudioPCMBuffer) {
         let count = Int(audio.frameLength)
         guard let channels = audio.floatChannelData, count > 0 else { return }
         let ramp = min(count, 1024)
-        for c in 0..<Int(pcm.channelCount) {
+        for c in 0..<Int(audio.format.channelCount) {
             for i in 0..<count {
                 channels[c][i] *= i < ramp ? current + (volume - current) * Float(i) / Float(ramp) : volume
             }

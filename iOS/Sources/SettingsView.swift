@@ -91,7 +91,7 @@ private struct SkipSettings: View {
                 SettingPicker("Sicherheitsabstand am Songende", "scissors", selection: $radio.cutMargin.songEnd) { CutMarginOptions() }
                 Text("Schneidet um Werbung und Moderation etwas mehr weg.")
                     .font(.caption).foregroundStyle(.secondary)
-                SettingPicker("Ein- und Ausblenden", "waveform.path", selection: $radio.cutFade) { CutFadeOptions() }
+                SettingPicker("Überblenden", "waveform.path", selection: $radio.cutFade) { CutFadeOptions() }
             }
             Section("Songs") {
                 Toggle(isOn: $radio.skipsDisliked) { SettingLabel("Unbeliebte Songs überspringen", "hand.thumbsdown") }

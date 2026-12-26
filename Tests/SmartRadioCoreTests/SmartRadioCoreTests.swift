@@ -1102,9 +1102,9 @@ final class EngineTests: XCTestCase {
         return engine
     }
 
-    private func drain(_ engine: TimeShiftEngine) -> [AudioFrame] {
+    private func drain(_ engine: TimeShiftEngine, limit: Int = .max) -> [AudioFrame] {
         var all: [AudioFrame] = []
-        while true {
+        while all.count < limit {
             let f = engine.nextFrames(maxBytes: 8192, maxPackets: 64)
             if f.isEmpty { break }
             all += f
@@ -1143,6 +1143,100 @@ final class EngineTests: XCTestCase {
         XCTAssertGreaterThan(gains[400], 0)
         XCTAssertEqual(gains[320..<400].sorted(by: >), Array(gains[320..<400]))
         XCTAssertEqual(gains[400..<480].sorted(), Array(gains[400..<480]))
+    }
+
+    /// Überblenden: Der nächste Song beginnt 2 s vor dem Schnitt, der vorige klingt darunter aus.
+    func testSongsOverlapAtACut() throws {
+        let d = 1152.0 / 44100, length = 2.0
+        let engine = makeEngine(.skip)
+        engine.fade = length
+        engine.overlaps = true
+        engine.setGains([], usual: 0.5)
+        engine.startPlayback(delay: 10_000)
+        let frames = drain(engine)
+        let mixed = frames.indices.filter { !frames[$0].underneath.isEmpty }
+        XCTAssertEqual(Double(mixed.count) * d, length, accuracy: 2 * d)
+        XCTAssertEqual(frames.count, 800 - mixed.count, accuracy: 1)            // um den Übergang kürzer, sonst fehlt nichts
+        XCTAssertEqual(mixed, Array(mixed.first!...mixed.last!))
+        XCTAssertEqual(mixed.last!, 399, accuracy: 1)                           // endet mit dem vorigen Song
+        XCTAssertTrue(frames.indices.allSatisfy { mixed.contains($0) || abs(frames[$0].gain - 0.5) < 0.01 })
+        for i in mixed {                                                        // zusammen gleich laut
+            XCTAssertEqual(pow(frames[i].gain, 2) + pow(try XCTUnwrap(frames[i].underneath.first).gain, 2), 0.25, accuracy: 0.001)
+        }
+        XCTAssertLessThan(frames[mixed.first!].gain, 0.02)
+        XCTAssertLessThan(try XCTUnwrap(frames[mixed.last!].underneath.first).gain, 0.02)
+        XCTAssertEqual(engine.snapshot().skippedCount, 1)
+        XCTAssertEqual(engine.snapshot().skippedSeconds, 400 * d, accuracy: 0.05)
+    }
+
+    /// Der Player gibt Ungehörtes zurück: Danach kommt genau dasselbe noch einmal, vor und mitten im Übergang.
+    func testOverlapIsRepeatedWhenThePlayerGivesBack() throws {
+        let d = 1152.0 / 44100
+        let whole = makeEngine(.skip), engine = makeEngine(.skip)
+        for e in [whole, engine] {
+            e.fade = 2
+            e.overlaps = true
+            e.startPlayback(delay: 10_000)
+        }
+        let expected = drain(whole).map(\.gain)
+        var heard: [Float] = []
+        while case let frames = engine.nextFrames(maxBytes: 8192, maxPackets: 7), !frames.isEmpty { heard += frames.map(\.gain) }
+        XCTAssertEqual(heard, expected)
+        for back in [370, 460] {                                                // so viele Frames vor dem Ende: im und vor dem Übergang
+            engine.seek(by: -Double(back) * d)
+            let again = drain(engine).map(\.gain)
+            XCTAssertEqual(again.count, back, accuracy: 1)
+            for (a, b) in zip(again.reversed(), expected.reversed()) { XCTAssertEqual(a, b, accuracy: 0.03) }
+        }
+    }
+
+    /// Ohne Überlappung, wo es nicht geht: nächster Song noch nicht gepuffert, stumm, oder jemand springt selbst dorthin.
+    func testOverlapOnlyWhereItFits() throws {
+        let d = 1152.0 / 44100
+        func engine(_ mode: SkipMode = .skip, before: Int = 400, music: Int) -> TimeShiftEngine {
+            let engine = TimeShiftEngine(profile: klassikRadio, mode: mode)
+            engine.ingest(frames: Array(repeating: loudFrame(), count: before + 400 + music))
+            engine.addNoMusic(start: Double(before) * d, end: Double(before + 400) * d)
+            engine.fade = 2
+            engine.overlaps = true
+            engine.startPlayback(delay: 10_000)
+            return engine
+        }
+        XCTAssertFalse(drain(engine(music: 400)).allSatisfy(\.underneath.isEmpty))
+        XCTAssertTrue(drain(engine(.mute, music: 400)).allSatisfy(\.underneath.isEmpty))
+        let short = drain(engine(music: 100))
+        XCTAssertTrue(short.allSatisfy(\.underneath.isEmpty))
+        XCTAssertEqual(short.count, 500)
+        XCTAssertLessThan(short[399].gain, 0.02)                                 // wie bisher aus- und eingeblendet
+        for time in [800 * d, 399 * d] {
+            let chosen = engine(music: 400)
+            chosen.seek(to: time)
+            XCTAssertTrue(drain(chosen).allSatisfy(\.underneath.isEmpty))
+        }
+        // Aufgefüllt wird am Ende des Songs, nicht schon vor dem Übergang.
+        let refilling = engine(before: 800, music: 400)
+        refilling.refillsAtBreaks = true
+        refilling.waitTarget = 60
+        XCTAssertTrue(drain(refilling, limit: 900).allSatisfy(\.underneath.isEmpty))
+        XCTAssertTrue(refilling.snapshot().isWaiting)
+        XCTAssertEqual(try XCTUnwrap(refilling.snapshot().playTime), 800 * d, accuracy: 0.05)
+    }
+
+    /// Kurze Musik zwischen zwei Schnitten: Die Übergänge davor und danach berühren sich nicht.
+    func testOverlapsAroundShortMusic() {
+        let d = 1152.0 / 44100
+        let engine = TimeShiftEngine(profile: klassikRadio, mode: .skip)
+        engine.ingest(frames: Array(repeating: loudFrame(), count: 1500))
+        engine.addNoMusic(start: 400 * d, end: 600 * d)
+        engine.blockedSongs = [BlockedSong(start: 700 * d, end: 1000 * d, title: "Weg")]      // dazwischen 2,6 s
+        engine.fade = 5
+        engine.overlaps = true
+        engine.startPlayback(delay: 10_000)
+        let frames = drain(engine)
+        let mixed = frames.filter { !$0.underneath.isEmpty }.count
+        XCTAssertEqual(mixed, 100, accuracy: 4)
+        XCTAssertEqual(frames.count, 1000 - mixed, accuracy: 2)
+        XCTAssertTrue(engine.drainEvents().contains { if case .note(let text, _) = $0.event { text.contains("Weg") } else { false } })
     }
 
     /// Stumm: rund um die Stille. Spielen: Es wird nichts geschnitten, also auch nichts geblendet.

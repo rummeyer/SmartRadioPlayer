@@ -208,39 +208,126 @@ final class SoundTests: XCTestCase {
         }
     }
 
-    /// Ein- und Ausblenden: Jeder Frame hat eine andere Lautstärke, auch einzeln umgerechnet geht nichts verloren.
+    /// Überblenden: Jeder Frame hat eine andere Lautstärke, auch einzeln umgerechnet geht nichts verloren.
     func testAACKeepsItsLengthWhenEveryFrameChanges() throws {
         let sine = try frames(of: write(4) { 0.5 * sin(2 * .pi * 440 * $0) })
-        let volume = try XCTUnwrap(AACVolume(sample: sine))
+        let volume = try XCTUnwrap(StreamMixer(sample: sine))
         var parser = AudioFrameParser()
         var data = Data()
         for (i, frame) in sine.enumerated() { data += volume.process([frame], volume: 1 - Float(i) / Float(sine.count)) }
         let faded = parser.feed(data)
         XCTAssertEqual(Double(faded.count), Double(sine.count), accuracy: 6)
-        let audio = try XCTUnwrap(try XCTUnwrap(AACVolume(sample: faded)).decode(faded))
+        let audio = try XCTUnwrap(try XCTUnwrap(StreamMixer(sample: faded)).decode(faded))
         let count = Int(audio.frameLength)
         func peak(_ range: Range<Int>) -> Float { range.reduce(Float(0)) { max($0, abs(audio.floatChannelData![0][$1])) } }
         XCTAssertEqual(peak(count / 2 - 2000..<count / 2 + 2000) / peak(count / 8 - 2000..<count / 8 + 2000), 0.5 / 0.875, accuracy: 0.06)
+    }
+
+    /// Überblenden am dekodierten Ton: Der erste Song wird leiser, der zweite lauter, ohne Lücke, und nichts verrutscht.
+    func testTwoSongsAreMixed() throws {
+        let first = try frames(of: write(6) { 0.4 * sin(2 * .pi * 440 * $0) })
+        let second = try frames(of: write(6) { 0.4 * sin(2 * .pi * 1500 * $0) })
+        // MP3 aus zwei Frames des Tons beim Nachpuffern: Einen MP3-Encoder hat das System nicht.
+        let empty = AudioFrame(header: AudioFrameHeader(0xFF, 0xFB, 0xB0, 0x00)!, data: Data([0xFF, 0xFB, 0xB0, 0x00] + [UInt8](repeating: 0, count: 622)))
+        let tone = BufferTone.frames(like: empty)
+        let mp3 = (0..<220).map { tone[tone.count / 2 / 2 * 2 + $0 % 2] }
+        for (name, a, b) in [("AAC", first, second), ("MP3", mp3, mp3)] {
+            let count = 80, before = 120, after = 60
+            var stream = Array(a[..<before])
+            for i in 0..<count {
+                let x = (Float(i) + 0.5) / Float(count) * .pi / 2
+                var frame = b[i], last = a[before + i]
+                frame.gain = sin(x)
+                last.gain = cos(x)
+                frame.underneath = [last]
+                stream.append(frame)
+            }
+            stream += b[count..<count + after]
+            let mixer = try XCTUnwrap(StreamMixer(sample: a))
+            var parser = AudioFrameParser()
+            var data = Data()
+            for i in stride(from: 0, to: stream.count, by: 7) { data += mixer.process(Array(stream[i..<min(i + 7, stream.count)]), volume: 1) }
+            let out = parser.feed(data)
+            let duration = stream.reduce(0) { $0 + $1.duration }
+            XCTAssertEqual(out.reduce(0) { $0 + $1.duration }, duration, accuracy: 0.15, name)
+            let audio = try XCTUnwrap(try XCTUnwrap(StreamMixer(sample: out)).decode(out))
+            let samples = UnsafeBufferPointer(start: audio.floatChannelData![0], count: Int(audio.frameLength))
+            func level(_ frequency: Double, at time: Double) -> Double {
+                let start = Int(time * 44100), range = start..<start + 4410
+                let (re, im) = range.reduce((0.0, 0.0)) { sum, i in
+                    let w = 2 * .pi * frequency * Double(i) / 44100
+                    return (sum.0 + Double(samples[i]) * cos(w), sum.1 + Double(samples[i]) * sin(w))
+                }
+                return 2 * (re * re + im * im).squareRoot() / Double(range.count)
+            }
+            func loudness(at time: Double) -> Float {
+                let start = Int(time * 44100)
+                return ((start..<start + 2205).reduce(Float(0)) { $0 + samples[$1] * samples[$1] } / 2205).squareRoot()
+            }
+            let d = a[0].duration, start = Double(before) * d, length = Double(count) * d
+            let usual = loudness(at: 1)
+            for time in stride(from: 0.5, to: duration - 0.5, by: 0.05) {
+                XCTAssertGreaterThan(loudness(at: time), usual * 0.8, "\(name): Lücke bei \(time)")
+            }
+            guard name == "AAC" else { continue }
+            XCTAssertEqual(level(440, at: start - 0.5), 0.4, accuracy: 0.03)
+            XCTAssertLessThan(level(1500, at: start - 0.5), 0.01)
+            XCTAssertEqual(level(440, at: start + length / 2), 0.28, accuracy: 0.04)
+            XCTAssertEqual(level(1500, at: start + length / 2), 0.28, accuracy: 0.04)
+            XCTAssertLessThan(level(440, at: start + length + 0.3), 0.01)
+            XCTAssertEqual(level(1500, at: start + length + 0.3), 0.4, accuracy: 0.03)
+        }
+    }
+
+    /// Überblenden bei einem MP3-Sender mit dem echten Player (ohne Ton): Er bekommt AAC und spielt über den Schnitt hinweg.
+    func testPlayerPlaysAcrossAnOverlap() throws {
+        let frame = AudioFrame(header: AudioFrameHeader(0xFF, 0xFB, 0xB0, 0x00)!, data: Data([0xFF, 0xFB, 0xB0, 0x00] + [UInt8](repeating: 0, count: 622)))
+        let engine = TimeShiftEngine(profile: StationProfile(id: "test", name: "Test", streamURL: URL(string: "http://localhost")!), mode: .skip)
+        engine.ingest(frames: Array(repeating: frame, count: 2000))
+        engine.addNoMusic(start: 3, end: 20)
+        engine.fade = 1
+        engine.startPlayback(delay: 10_000)
+        let output = AVPlayerOutput { engine.nextFrames(maxBytes: $0, maxPackets: $1) }
+        output.server.onDiscardedServe = { engine.seek(by: -$0) }
+        output.setVolume(0)
+        output.server.setCrossfades(true)
+        engine.overlaps = try output.start(codec: .mp3, sample: engine.recentFrames())
+        XCTAssertTrue(engine.overlaps)
+        defer { output.stop() }
+        let started = Date()
+        var heard = 0.0
+        while heard < 23, Date().timeIntervalSince(started) < 20 {
+            RunLoop.current.run(until: Date(timeIntervalSinceNow: 0.1))
+            XCTAssertFalse(output.checkFailed())
+            guard Date().timeIntervalSince(started) > 1 else { continue }       // erst steht die Stelle noch nicht fest
+            let now = engine.playTime(before: output.unheard) ?? 0
+            XCTAssertFalse((2.2..<19.9).contains(now), "\(now)")       // nie in dem, was wegfällt
+            XCTAssertGreaterThan(now, heard - 0.3)
+            // Was die Probe-Verbindung des Players bekam, kommt noch einmal: Vom Anfang fehlt nichts.
+            if heard == 0 { XCTAssertLessThan(now, Date().timeIntervalSince(started) + 0.2) }
+            heard = max(heard, now)
+        }
+        // 2 s bis zum Übergang, 3 s danach: in Echtzeit gespielt, nicht nur abgeholt.
+        XCTAssertGreaterThan(Date().timeIntervalSince(started), 4.5)
+        XCTAssertGreaterThanOrEqual(heard, 23)
     }
 
     /// AirPlay auf dem Mac: Die Lautstärke wird in den AAC-Strom eingerechnet.
     func testVolumeIsAppliedToAAC() throws {
         let sine = try frames(of: write(4) { 0.5 * sin(2 * .pi * 440 * $0) })
         func level(_ frames: [AudioFrame]) throws -> Float {
-            let audio = try XCTUnwrap(try XCTUnwrap(AACVolume(sample: frames)).decode(frames))
+            let audio = try XCTUnwrap(try XCTUnwrap(StreamMixer(sample: frames)).decode(frames))
             let middle = Int(audio.frameLength) / 4..<Int(audio.frameLength) * 3 / 4
             return (middle.reduce(Float(0)) { $0 + pow(audio.floatChannelData![0][$1], 2) } / Float(middle.count)).squareRoot()
         }
         let original = try level(sine)
         for volume in [Float(1), 0.5] {
             var parser = AudioFrameParser()
-            let changed = parser.feed(try XCTUnwrap(AACVolume(sample: sine)).process(sine, volume: volume))
+            let changed = parser.feed(try XCTUnwrap(StreamMixer(sample: sine)).process(sine, volume: volume))
             XCTAssertGreaterThan(changed.count, 150)
             XCTAssertEqual(try level(changed) / original, volume, accuracy: 0.03)
         }
-        let mp3 = try XCTUnwrap(AudioFrame.silent(header: [0xFF, 0xFB, 0x90, 0x00]))
-        XCTAssertNil(AACVolume(sample: [mp3]))
-        XCTAssertNil(AACVolume(sample: []))
+        XCTAssertNil(StreamMixer(sample: []))
     }
 
     func testLogIsAppendedAsTable() throws {

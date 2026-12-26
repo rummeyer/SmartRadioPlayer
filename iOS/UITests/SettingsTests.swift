@@ -34,7 +34,7 @@ final class SettingsTests: ClickTest {
         pick("Sprache:", "Stumm", back: "Überspringen")
         pick("Sicherheitsabstand am Songanfang", "5 s", back: "1 s")
         pick("Sicherheitsabstand am Songende", "250 ms", back: "1 s")
-        pick("Ein- und Ausblenden", "2 s", back: "Aus")
+        pick("Überblenden", "2 s", back: "Aus")
         flip("Unbeliebte Songs überspringen")
         close()
     }

@@ -354,17 +354,20 @@ public enum SkipPolicy {
         return .mute
     }
 
-    /// Stelle, die `delta` Sekunden von `time` entfernt liegt, wenn die `gaps` nicht mitzählen.
-    static func move(from time: Double, by delta: Double, gaps: [(start: Double, end: Double)]) -> Double {
-        // Überlappende Lücken zusammenfassen, sonst zählte eine in der anderen als Musik dazwischen.
-        var merged: [(start: Double, end: Double)] = []
-        for gap in gaps.sorted(by: { $0.start < $1.start }) {
+    /// Fasst überlappende Lücken zusammen, sonst zählte eine in der anderen als Musik dazwischen.
+    static func merge(_ gaps: [(start: Double, end: Double)]) -> [(start: Double, end: Double)] {
+        gaps.sorted { $0.start < $1.start }.reduce(into: []) { merged, gap in
             if let last = merged.last, gap.start <= last.end {
                 merged[merged.count - 1].end = max(last.end, gap.end)
             } else {
                 merged.append(gap)
             }
         }
+    }
+
+    /// Stelle, die `delta` Sekunden von `time` entfernt liegt, wenn die `gaps` nicht mitzählen.
+    static func move(from time: Double, by delta: Double, gaps: [(start: Double, end: Double)]) -> Double {
+        let merged = merge(gaps)
         var position = time
         var rest = abs(delta)
         if delta < 0 {

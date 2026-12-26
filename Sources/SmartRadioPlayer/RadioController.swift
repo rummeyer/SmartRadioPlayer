@@ -86,7 +86,7 @@ final class RadioController: ObservableObject {
         }
     }
 
-    /// So viele Sekunden wird vor und nach jedem Schnitt aus- und eingeblendet; 0: gar nicht.
+    /// So viele Sekunden wird an jedem Schnitt in den nächsten Song übergeblendet; 0: gar nicht.
     @Published var cutFade: Double {
         didSet {
             engine.fade = cutFade
@@ -2680,8 +2680,10 @@ final class PlaybackOutput {
         let kind = Self.preferredKind
         if let active, active != kind { stop() }
         switch kind {
-        case .direct: try direct.start(format: format, sample: engine.recentFrames())
-        case .airplay: try av.start(codec: format.codec, sample: engine.recentFrames())
+        case .direct:
+            engine.overlaps = false
+            try direct.start(format: format, sample: engine.recentFrames())
+        case .airplay: engine.overlaps = try av.start(codec: format.codec, sample: engine.recentFrames())
         }
         active = kind
     }
@@ -2709,10 +2711,11 @@ final class PlaybackOutput {
     /// So lange dauert es, bis eine neue Lautstärke zu hören ist.
     var volumeLag: Double { active == .airplay && av.isAirPlay ? av.unheard : 0 }
 
-    /// iPhone und iPad ändern AAC nur für gleichmäßige Lautstärke und fürs Ein- und Ausblenden; gilt ab dem nächsten Ansetzen.
+    /// iPhone und iPad ändern AAC nur für gleichmäßige Lautstärke und fürs Überblenden; gilt ab dem nächsten Ansetzen.
     func updateFormat() {
-        #if os(iOS)
         let defaults = UserDefaults.standard
+        av.server.setCrossfades(defaults.double(forKey: SettingsKey.cutFade) > 0)
+        #if os(iOS)
         av.server.setConvertsAAC(defaults.bool(forKey: SettingsKey.evenVolume) || defaults.double(forKey: SettingsKey.cutFade) > 0)
         #endif
     }
@@ -2740,6 +2743,6 @@ final class PlaybackOutput {
         guard active == .airplay else { change(); return }
         engine.seek(by: -av.interrupt())
         change()
-        try? av.start(codec: engine.format?.codec ?? .mp3, sample: engine.recentFrames())
+        if let mixes = try? av.start(codec: engine.format?.codec ?? .mp3, sample: engine.recentFrames()) { engine.overlaps = mixes }
     }
 }

@@ -82,6 +82,8 @@ public struct AudioFrame: Sendable {
     public let data: Data
     /// Lautstärke, mit der dieser Frame zu spielen ist (siehe `EvenVolume`); eingerechnet wird sie erst bei der Ausgabe.
     public var gain: Float = 1
+    /// Klingt gleichzeitig aus: der Frame des vorigen Songs beim Überblenden (siehe `TimeShiftEngine.overlaps`).
+    public var underneath: [AudioFrame] = []
 
     public init(header: AudioFrameHeader, data: Data) {
         self.header = header

@@ -19,8 +19,12 @@ public final class LoopbackStreamServer: @unchecked Sendable {
     private var servedDuration = 0.0
     private var gain: Float = 1
     private var codec = AudioCodec.mp3
+    private var converts = false
     private var sample: [AudioFrame] = []
-    private var aacVolume: AACVolume?
+    private var mixer: StreamMixer?
+    /// Zum Überblenden muss auch MP3 umgerechnet werden: Einen MP3-Encoder hat das System nicht.
+    private var crossfades = false
+    public func setCrossfades(_ value: Bool) { queue.async { self.crossfades = value } }
     /// AAC umrechnen, damit sich die Lautstärke im Strom ändern lässt. Auf dem Mac immer (AirPlay), sonst nur für
     /// gleichmäßige Lautstärke. Gilt ab der nächsten Verbindung: Das Format darf mitten im Strom nicht wechseln.
     #if os(macOS)
@@ -78,11 +82,15 @@ public final class LoopbackStreamServer: @unchecked Sendable {
     }
 
     /// Format des Stroms für die nächste Verbindung. `sample`: Frames des Senders. Beginnt die Wiedergabe mit Stille,
-    /// wäre daran nicht zu erkennen, dass er HE-AAC sendet.
-    public func setFormat(_ value: AudioCodec, sample: [AudioFrame]) {
+    /// wäre daran nicht zu erkennen, dass er HE-AAC sendet. Liefert das Format, das ausgeliefert wird, und ob sich darin
+    /// zwei Songs mischen lassen.
+    public func setFormat(_ value: AudioCodec, sample: [AudioFrame]) -> (codec: AudioCodec, mixes: Bool) {
         queue.sync {
-            codec = value
+            let mixes = crossfades && StreamMixer(sample: sample) != nil
+            codec = mixes ? .aac : value
+            converts = mixes || value == .aac && convertsAAC
             self.sample = sample
+            return (codec, mixes)
         }
     }
 
@@ -113,12 +121,13 @@ public final class LoopbackStreamServer: @unchecked Sendable {
         streaming = false
         sendInFlight = false
         startDate = nil
-        aacVolume = nil
+        mixer = nil
     }
 
     private func accept(_ c: NWConnection) {
-        // Nur ein Client: ein neuer ersetzt den alten (z. B. nach Neuverbindung des Players).
-        if connection != nil, servedDuration > 0 { onDiscardedServe?(servedDuration) }
+        // Nur ein Client: ein neuer ersetzt den alten (z. B. nach Neuverbindung des Players). Seine Probe-Verbindung schließt
+        // der Player oft schon vorher; auch deren Ton hat niemand gehört.
+        if servedDuration > 0, connection != nil || servedDuration < lead + 2 { onDiscardedServe?(servedDuration) }
         resetLocked()
         connection = c
         c.stateUpdateHandler = { [weak self, weak c] state in
@@ -163,19 +172,9 @@ public final class LoopbackStreamServer: @unchecked Sendable {
     }
 
     private func encoded(_ frames: [AudioFrame]) -> Data {
-        // AAC auch bei voller Lautstärke umrechnen.
-        if codec == .aac, convertsAAC || aacVolume != nil {
-            if aacVolume == nil { aacVolume = AACVolume(sample: sample.isEmpty ? frames : sample) }
-            if let aacVolume {
-                var data = Data()
-                var rest = frames[...]
-                while let first = rest.first {
-                    let same = rest.prefix { $0.gain == first.gain }
-                    data += aacVolume.process(Array(same), volume: gain * first.gain)
-                    rest = rest.dropFirst(same.count)
-                }
-                return data
-            }
+        if converts {
+            if mixer == nil { mixer = StreamMixer(sample: sample.isEmpty ? frames : sample) }
+            if let mixer { return mixer.process(frames, volume: gain) }
         }
         return frames.reduce(into: Data()) { $0.append($1.scaled(by: gain * $1.gain).data) }
     }
@@ -253,10 +252,11 @@ public final class AVPlayerOutput: @unchecked Sendable {
         endObservers = []
     }
 
-    public func start(codec: AudioCodec, sample: [AudioFrame]) throws {
+    /// Liefert, ob die Ausgabe zwei Songs mischen kann.
+    public func start(codec: AudioCodec, sample: [AudioFrame]) throws -> Bool {
         if port == 0 { port = try server.start() }
         _ = server.disconnect()
-        server.setFormat(codec, sample: sample)
+        let (codec, mixes) = server.setFormat(codec, sample: sample)
         // Neue URL je Start, damit nichts aus einem Cache kommt.
         let url = URL(string: "http://127.0.0.1:\(port)/stream/\(UUID().uuidString).\(codec.fileExtension)")!
         let item = AVPlayerItem(url: url)
@@ -269,6 +269,7 @@ public final class AVPlayerOutput: @unchecked Sendable {
         #if os(macOS)
         startRouteTimer()
         #endif
+        return mixes
     }
 
     #if os(macOS)
