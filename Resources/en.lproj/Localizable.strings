@@ -368,6 +368,10 @@
 "Lieblingssong gleich auf %@" = "Favorite song coming up on %@";
 "Lieblingssong in etwa %lld min auf %@" = "Favorite song in about %lld min on %@";
 "Einstellungen öffnen" = "Open Settings";
+"Das System zeigt keine Mitteilungen dieser App." = "The system doesn’t show notifications from this app.";
+"Kommt erst mit der geplanten Übersicht." = "Only arrives with the Scheduled Summary.";
+"Mitteilungen sind an" = "Notifications Are On";
+"So sagt dir die App, dass ein Lieblingssong kommt." = "This is how the app tells you that a favorite song is coming.";
 "Mitteilungen sind nicht erlaubt" = "Notifications Aren’t Allowed";
 "Erlaube sie für Smart Radio in den Systemeinstellungen." = "Allow them for Smart Radio in the system settings.";
 "Noch keine Lieblingssongs" = "No Favorite Songs Yet";

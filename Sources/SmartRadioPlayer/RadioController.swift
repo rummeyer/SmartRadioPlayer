@@ -829,12 +829,14 @@ final class RadioController: ObservableObject {
     }
 
     private func announceFavorites() {
-        guard notifiesFavorites, isPlaying, let now = audibleTime else { return }
         let favorites = bufferedFavorites
-        favoriteNotifier.removePassed(session: sessionID) { time in
-            guard let song = Self.favorite(near: time, in: favorites) else { return true }
-            return song.end.map { $0 <= now } ?? false
+        // Der Puffer vergisst einen Titel, sobald nichts mehr von ihm da ist. Nebenher gepufferte Sender zählen mit.
+        favoriteNotifier.removeGone { session, time in
+            if session == sessionID { return Self.favorite(near: time, in: favorites) != nil }
+            guard let other = parked.first(where: { $0.sessionID == session }) else { return false }
+            return other.engine.snapshot().titleEvents.contains { !$0.isAd && abs($0.time - time) < 60 }
         }
+        guard notifiesFavorites, isPlaying, let now = audibleTime else { return }
         for song in favoriteAlerts.update(favorites: favorites, now: now, session: sessionID) {
             engine.note(String(localized: "Mitteilung für Lieblingssong: \(song.name.title)"))
             favoriteNotifier.show(title: song.name.title, artist: song.name.artist, lead: song.time - now,
@@ -847,10 +849,16 @@ final class RadioController: ObservableObject {
         favorites.min { abs($0.time - time) < abs($1.time - time) }.flatMap { abs($0.time - time) < 60 ? $0 : nil }
     }
 
-    /// Auf eine Mitteilung getippt: hinspringen, sofern der Song noch kommt.
+    /// Auf eine Mitteilung getippt: hinspringen, solange der Song im Puffer ist, auch wenn er schon lief oder ein anderer Sender dran ist.
     private func openFavorite(session: UUID, time: Double) {
-        guard session == sessionID, let now = snapshot.playTime,
-              let song = Self.favorite(near: time, in: bufferedFavorites), song.time > now else { return }
+        if session != sessionID, let other = parked.first(where: { $0.sessionID == session }),
+           let target = stations.first(where: other.matches) {
+            select(target)
+            snapshot = engine.snapshot()
+        }
+        guard session == sessionID, let song = Self.favorite(near: time, in: bufferedFavorites) else { return }
+        // Läuft er gerade, geht er einfach weiter.
+        if isPlaying, let now = audibleTime, now >= song.time, song.end.map({ now < $0 }) ?? true { return }
         jump(to: song.time)
     }
 
@@ -2288,13 +2296,15 @@ final class RadioController: ObservableObject {
         return Self.track(track, matches: event.title)
     }
 
-    /// Titel, die schon im Vorlauf liegen (noch nicht gespielt), auch beim Springen ausgelassene; in der Reihenfolge des Senders.
+    /// Titel, die schon im Vorlauf liegen (noch nicht gespielt), auch beim Springen ausgelassene.
+    /// Der nächste steht unten, direkt über „Gespielt“: So rückt er dorthin, ohne zu springen. Ausgelassene stehen oben.
     var upcomingTitles: [TitleInfo] {
         let s = snapshot
         guard let now = s.playTime else { return [] }
         let current = s.currentTitle?.time
         let passed = passedOver.songs(in: s.titleEvents, oldestTime: s.oldestTime).filter { $0.time <= now + 0.5 && $0.time != current }
-        return passed + s.titleEvents.filter { !$0.isAd && $0.time > now + 0.5 && $0.time < s.liveTime - 1 && !isLateAnnouncement($0) }
+        let ahead = s.titleEvents.filter { !$0.isAd && $0.time > now + 0.5 && $0.time < s.liveTime - 1 && !isLateAnnouncement($0) }
+        return passed.reversed() + ahead.reversed()
     }
 
     /// Liegt der Verlaufseintrag noch im Puffer, sodass man hinspringen kann?

@@ -63,9 +63,11 @@ private struct PlaybackSettings: View {
                     SettingPicker("Anzahl der Sender", "number", selection: $radio.bufferedStations) { BufferedStationsOptions() }
                 }
                 SettingPicker("Maximaler Puffer", "memorychip", selection: $radio.maxBufferMinutes) { MaxBufferOptions() }
-                MaxBufferHint()
-                Text("Pausiert puffert die App im Hintergrund nicht weiter.")
-                    .font(.caption).foregroundStyle(.secondary)
+                VStack(alignment: .leading, spacing: 4) {
+                    MaxBufferHint()
+                    Text("Pausiert puffert die App im Hintergrund nicht weiter.")
+                }
+                .font(.caption).foregroundStyle(.secondary)
                 Toggle(isOn: $radio.beepsWhenBuffering) { SettingLabel("Leiser Ton beim Nachpuffern", "speaker.wave.1") }
             }
             Section("Darstellung") {
@@ -145,7 +147,7 @@ private struct DataSettings: View {
         SettingsPage("Daten", close: close) {
             Section("Verlauf") {
                 Toggle(isOn: $clearHistoryOnLaunch) { SettingLabel("Verlauf beim Start leeren", "clock.badge.xmark") }
-                Button { confirmClearHistory = true } label: { SettingLabel("Verlauf löschen", "trash") }
+                Button { confirmClearHistory = true } label: { SettingLabel("Verlauf löschen", "trash").foregroundStyle(.red) }
                     .confirmationDialog("Wiedergabeverlauf löschen?", isPresented: $confirmClearHistory, titleVisibility: .visible) {
                         Button("Löschen", role: .destructive) { radio.clearHistory() }
                     }

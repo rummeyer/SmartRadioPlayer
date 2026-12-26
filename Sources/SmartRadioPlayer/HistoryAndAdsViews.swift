@@ -22,7 +22,7 @@ struct HistoryView: View {
         var upcoming = radio.upcomingTitles
         if let live = radio.snapshot.titleEvents.last, live.isAd, let play = radio.snapshot.playTime,
            live.time > play + 0.5 {
-            upcoming.append(live)
+            upcoming.insert(live, at: 0)
         }
         return upcoming
     }
@@ -37,7 +37,7 @@ struct HistoryView: View {
             List {
                 if !upcoming.isEmpty && !layoutWidth.isFlat {
                     Section("Im Vorlauf") {
-                        // Nächster Titel zuerst.
+                        // Nächster Titel zuletzt, direkt über „Gespielt“.
                         ForEach(upcoming) { event in
                             UpcomingRow(event: event, song: radio.song(at: event.time), playTime: radio.snapshot.playTime ?? 0,
                                         duration: radio.titleDuration(at: event.time)

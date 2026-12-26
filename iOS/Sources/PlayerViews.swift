@@ -16,9 +16,9 @@ struct MiniPlayerBar: View {
                     isLogo: now.artworkURL == nil)
                 .accessibilityHidden(true)
             VStack(alignment: .leading, spacing: 2) {
-                Text(now.title).font(.subheadline.weight(.semibold)).lineLimit(1)
+                ScrollingText(text: now.title).font(.subheadline.weight(.semibold))
                 // Wie weit der Song ist, zeigt der Ring um Play; die Zeiten stehen im großen Player.
-                Text(subtitle(now)).lineLimit(1).font(.caption).foregroundStyle(.secondary)
+                ScrollingText(text: subtitle(now)).font(.caption).foregroundStyle(.secondary)
             }
             .frame(maxWidth: .infinity, alignment: .leading)
             // Getippt wird die ganze Leiste; VoiceOver braucht dafür einen Knopf.

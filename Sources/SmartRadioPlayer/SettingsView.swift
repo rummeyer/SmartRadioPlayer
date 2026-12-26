@@ -285,7 +285,7 @@ private struct DataSettings: View {
                     Label("Verlauf beim Start leeren", systemImage: "clock.badge.xmark")
                 }
                 LabeledContent {
-                    Button("Löschen", role: .destructive) { confirmClearHistory = true }
+                    Button(role: .destructive) { confirmClearHistory = true } label: { Text("Löschen").foregroundStyle(.red) }
                 } label: {
                     Label("Verlauf löschen", systemImage: "clock.arrow.circlepath")
                 }

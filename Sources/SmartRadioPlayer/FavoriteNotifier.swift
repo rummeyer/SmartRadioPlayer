@@ -29,6 +29,35 @@ final class FavoriteNotifier: NSObject, UNUserNotificationCenterDelegate {
         (try? await center?.requestAuthorization(options: [.alert])) ?? false
     }
 
+    /// Warum Mitteilungen gerade nicht oder verspätet zu sehen sind; einen Fokus verrät das System nicht.
+    enum Obstacle {
+        case blocked, delayed
+
+        var text: LocalizedStringKey {
+            switch self {
+            case .blocked: "Das System zeigt keine Mitteilungen dieser App."
+            case .delayed: "Kommt erst mit der geplanten Übersicht."
+            }
+        }
+    }
+
+    static func obstacle() async -> Obstacle? {
+        guard let settings = await center?.notificationSettings() else { return nil }
+        // Noch nie gefragt, etwa nach dem Umzug auf ein neues Gerät: Der Schalter zog mit um, die Erlaubnis nicht.
+        if settings.authorizationStatus == .notDetermined { return await requestPermission() ? nil : .blocked }
+        if settings.authorizationStatus == .denied { return .blocked }
+        if settings.alertSetting != .enabled, settings.lockScreenSetting != .enabled { return .blocked }
+        return settings.scheduledDeliverySetting == .enabled ? .delayed : nil
+    }
+
+    /// Gleich nach dem Einschalten, damit man sieht, dass es klappt.
+    static func showSample() {
+        let content = UNMutableNotificationContent()
+        content.title = String(localized: "Mitteilungen sind an")
+        content.body = String(localized: "So sagt dir die App, dass ein Lieblingssong kommt.")
+        center?.add(UNNotificationRequest(identifier: "sample", content: content, trigger: nil))
+    }
+
     func show(title: String, artist: String?, lead: Double, station: String, session: UUID, time: Double) {
         let content = UNMutableNotificationContent()
         content.title = title
@@ -47,12 +76,12 @@ final class FavoriteNotifier: NSObject, UNUserNotificationCenterDelegate {
         Self.center?.add(UNNotificationRequest(identifier: id, content: content, trigger: nil))
     }
 
-    /// Räumt Mitteilungen weg, deren Song vorbei ist oder deren Sender nicht mehr läuft.
-    func removePassed(session: UUID, isOver: (Double) -> Bool) {
-        let passed = shown.filter { $0.session != session || isOver($0.time) }
-        guard !passed.isEmpty else { return }
-        shown.removeAll { song in passed.contains { $0.id == song.id } }
-        Self.center?.removeDeliveredNotifications(withIdentifiers: passed.map(\.id))
+    /// Räumt Mitteilungen weg, deren Song nicht mehr im Puffer ist: Bis dahin lässt er sich mit einem Tipp spielen.
+    func removeGone(isBuffered: (UUID, Double) -> Bool) {
+        let gone = shown.filter { !isBuffered($0.session, $0.time) }
+        guard !gone.isEmpty else { return }
+        shown.removeAll { song in gone.contains { $0.id == song.id } }
+        Self.center?.removeDeliveredNotifications(withIdentifiers: gone.map(\.id))
     }
 
     // Beide mit `completionHandler` statt `async`: Dort käme die Rückmeldung an iOS von einem Nebenthread, und die App
@@ -76,11 +105,23 @@ final class FavoriteNotifier: NSObject, UNUserNotificationCenterDelegate {
 }
 
 /// Schalter für die Einstellungen; ohne Erlaubnis geht er wieder aus und sagt, wo man sie erteilt.
+/// Lässt das System die Mitteilungen später nicht mehr durch, steht das darunter.
 struct FavoriteNotificationToggle<Name: View>: View {
     @EnvironmentObject private var radio: RadioController
     @Environment(\.openURL) private var openURL
     @State private var showsDenied = false
+    @State private var obstacle: FavoriteNotifier.Obstacle?
+    /// Die Frage nach der Erlaubnis ist gerade zu sehen.
+    @State private var asking = false
     @ViewBuilder let label: () -> Name
+
+    private static var becameActive: Notification.Name {
+        #if os(macOS)
+        NSApplication.didBecomeActiveNotification
+        #else
+        UIApplication.didBecomeActiveNotification
+        #endif
+    }
 
     private static var systemSettings: URL? {
         #if os(macOS)
@@ -93,20 +134,43 @@ struct FavoriteNotificationToggle<Name: View>: View {
     var body: some View {
         Toggle(isOn: Binding(get: { radio.notifiesFavorites }, set: change), label: label)
             .alert("Mitteilungen sind nicht erlaubt", isPresented: $showsDenied) {
-                Button("Einstellungen öffnen") { if let url = Self.systemSettings { openURL(url) } }
+                Button("Einstellungen öffnen", action: openSystemSettings)
                 Button("OK", role: .cancel) {}
             } message: {
                 Text("Erlaube sie für Smart Radio in den Systemeinstellungen.")
             }
+            .task(id: radio.notifiesFavorites) { await check() }
+            .onReceive(NotificationCenter.default.publisher(for: Self.becameActive)) { _ in Task { await check() } }
+        if radio.notifiesFavorites, let obstacle {
+            VStack(alignment: .leading, spacing: 4) {
+                Text(obstacle.text).foregroundStyle(.orange)
+                Button("Einstellungen öffnen", action: openSystemSettings).buttonStyle(.borderless)
+            }
+            .font(.caption)
+        }
+    }
+
+    private func openSystemSettings() { if let url = Self.systemSettings { openURL(url) } }
+
+    private func check() async {
+        guard !RadioController.isDemo, !asking else { return }
+        obstacle = radio.notifiesFavorites ? await FavoriteNotifier.obstacle() : nil
     }
 
     private func change(_ on: Bool) {
         radio.notifiesFavorites = on
         guard on else { return }
+        asking = true
         Task {
-            guard await !FavoriteNotifier.requestPermission() else { return }
-            radio.notifiesFavorites = false
-            showsDenied = true
+            let allowed = await FavoriteNotifier.requestPermission()
+            asking = false
+            if allowed {
+                FavoriteNotifier.showSample()
+                await check()
+            } else {
+                radio.notifiesFavorites = false
+                showsDenied = true
+            }
         }
     }
 }
