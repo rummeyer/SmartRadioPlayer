@@ -1653,7 +1653,7 @@ final class RadioController: ObservableObject {
 
     /// Trägt Längen nach, sobald der nächste Titel begonnen hat.
     private func fillHistoryDurations() {
-        var changed = false
+        var changed = dropFlashes()
         for i in history.indices where history[i].duration == nil && history[i].session == sessionID {
             if let d = titleDuration(at: history[i].eventTime) {
                 history[i].duration = d
@@ -1661,6 +1661,26 @@ final class RadioController: ObservableObject {
             }
         }
         if changed { saveHistory() }
+    }
+
+    /// Der Sender blendete mitten im Song kurz etwas anderes ein (`TimeShiftBuffer.resumeTitle`). Wer nah an Live hört, hat
+    /// es schon im Verlauf: Es fällt wieder heraus, und der Song läuft weiter, seine Länge steht also noch nicht fest.
+    private func dropFlashes() -> Bool {
+        let s = snapshot
+        guard let current = s.currentTitle, let now = s.playTime else { return false }
+        let isFlash = { (item: HistoryItem) in
+            item.session == self.sessionID && item.eventTime > current.time && item.eventTime <= now
+                && !s.titleEvents.contains { $0.time == item.eventTime }
+        }
+        // Erst nachsehen: Schon ein Zugriff zum Ändern zeichnete die Liste bei jedem Takt neu.
+        var changed = history.contains(where: isFlash)
+        if changed { history.removeAll(where: isFlash) }
+        if let last = s.titleEvents.last,
+           let i = history.firstIndex(where: { $0.session == sessionID && $0.eventTime == last.time && $0.duration != nil }) {
+            history[i].duration = nil
+            changed = true
+        }
+        return changed
     }
 
     /// Derselbe Song steht zweimal hintereinander im Verlauf (etwa nach einer Unterbrechung): ein Eintrag genügt.

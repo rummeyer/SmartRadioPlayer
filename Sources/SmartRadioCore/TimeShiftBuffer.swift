@@ -64,7 +64,22 @@ public struct TimeShiftBuffer {
     /// läuft der Song einfach weiter. Die Einblendung entfällt; Ergebnis `true`, dann kommt `title` nicht noch einmal dazu.
     public mutating func resumeTitle(_ title: String, within: Double, isInterlude: (TitleEvent) -> Bool) -> Bool {
         guard let song = titles.lastIndex(where: { !isInterlude($0) }), song < titles.count - 1,
-              titles[song].title == title, liveTime - titles[song + 1].time <= within else { return false }
+              titles[song].title == title, liveTime - titles[song + 1].time <= within else {
+            return resumeAfterFlash(title, isInterlude: isInterlude)
+        }
+        titles.removeSubrange((song + 1)...)
+        return true
+    }
+
+    /// So lange gilt ein anderer Titel mitten im Song noch als Einblendung (Eigenwerbung des Senders meist 30 s).
+    static let flashLimit = 40.0
+
+    /// Auch was nicht nach dem Sender klingt („YouTube … -> subscribe“), ist eine Einblendung, wenn kurz darauf wieder
+    /// derselbe Song gemeldet wird. Nicht, wenn Shazam darin einen Song erkannt hat.
+    private mutating func resumeAfterFlash(_ title: String, isInterlude: (TitleEvent) -> Bool) -> Bool {
+        guard let song = titles.lastIndex(where: { $0.title == title }), song < titles.count - 1, !isInterlude(titles[song]),
+              liveTime - titles[song + 1].time <= Self.flashLimit,
+              !titles[(song + 1)...].contains(where: { $0.recognized || $0.located }) else { return false }
         titles.removeSubrange((song + 1)...)
         return true
     }

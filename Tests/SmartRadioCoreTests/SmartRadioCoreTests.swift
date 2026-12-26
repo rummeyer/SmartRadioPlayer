@@ -730,6 +730,29 @@ final class EngineTests: XCTestCase {
         XCTAssertEqual(shortPiece(), "John Barry - Zulu")
     }
 
+    /// Eigenwerbung mitten im Song, die nicht nach dem Sender klingt: Kommt derselbe Titel gleich wieder, ist es ein Song.
+    func testAnyShortTitleDuringASongIsDropped() {
+        let second = Int(1 / loudFrame().duration)
+        func titles(_ parts: [(String, Int)], recognizedAt time: Double? = nil) -> [String] {
+            let engine = TimeShiftEngine(profile: klassikRadio, mode: .skip)
+            for (i, (title, seconds)) in parts.enumerated() {
+                engine.ingest(title: title)
+                engine.ingest(frames: Array(repeating: loudFrame(), count: seconds * second))
+                if i == 1, let time { _ = engine.musicRecognized("Band - Hit", at: time, newSong: true) }
+            }
+            return engine.snapshot().titleEvents.map(\.title)
+        }
+        let promo = "YouTube @Sender -> subscribe"
+        XCTAssertEqual(titles([("Slow Dice", 100), (promo, 30), ("Slow Dice", 90)]), ["Slow Dice"])
+        XCTAssertEqual(titles([("Slow Dice", 100), (promo, 30), ("Slow Dice", 90), (promo, 30), ("Slow Dice", 60), ("Warm Hands", 60)]),
+                       ["Slow Dice", "Warm Hands"])
+        // Ein anderer Song danach, oder zu lang für eine Einblendung: bleibt.
+        XCTAssertEqual(titles([("Slow Dice", 100), (promo, 30), ("Warm Hands", 90)]), ["Slow Dice", promo, "Warm Hands"])
+        XCTAssertEqual(titles([("Slow Dice", 100), ("Warm Hands", 60), ("Slow Dice", 90)]), ["Slow Dice", "Warm Hands", "Slow Dice"])
+        // Shazam hat darin einen Song erkannt.
+        XCTAssertEqual(titles([("Slow Dice", 100), ("Kurz", 30), ("Slow Dice", 90)], recognizedAt: 110).count, 4)
+    }
+
     /// Der Sender blendet mitten im Song kurz seinen Namen ein und dann wieder denselben Titel: Das ist kein neuer Song.
     func testStationNameFlashedDuringASongDoesNotRepeatIt() {
         let engine = TimeShiftEngine(profile: klassikRadio, mode: .skip)
