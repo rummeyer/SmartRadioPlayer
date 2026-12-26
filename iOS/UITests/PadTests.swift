@@ -66,9 +66,16 @@ final class PadTests: ClickTest {
 
     func testFilterListAndGrid() {
         launch()
-        tap(button("list.bullet"))
-        see(button(startingWith: "Funkelfunk"))
-        tap(button("square.grid.2x2"))
+        for layout in ["Liste", "Kacheln"] {
+            tap(button("Weitere"))
+            tap(button(layout))
+            see(button(startingWith: "Funkelfunk"))
+        }
+        tap(button("Hinzufügen"))
+        // So heißt auch der Reiter.
+        tap(app.buttons.matching(NSPredicate(format: "label == 'Sender hinzufügen'")).allElementsBoundByIndex.last!)
+        see(button("Manuell hinzufügen"))
+        tap(button("Startseite"))
         tap(button("Filter"))
         tap(app.buttons.matching(NSPredicate(format: "label CONTAINS 'Favoriten'")).firstMatch)
         gone(button(startingWith: "Funkelfunk"))
@@ -89,7 +96,7 @@ final class PadTests: ClickTest {
         tap(app.alerts.buttons["Umbenennen"])
         see(text("Zum Arbeiten neu"))
         app.buttons.matching(NSPredicate(format: "label == 'Startseite'")).allElementsBoundByIndex.last!.tap()
-        tap(button("Weitere"))
+        tap(button("Hinzufügen"))
         tap(button("Neuer Ordner"))
         see(field)
         field.typeText("Klavier")
@@ -145,6 +152,28 @@ final class PadTests: ClickTest {
         picture("Statistik")
         tap(app.navigationBars["Statistik"].buttons["Schließen"])
         gone(app.navigationBars["Statistik"])
+    }
+
+    /// Filter und „Weitere“ öffnen sich, egal wo man den Kreis trifft.
+    func testRoundMenusReactEverywhere() {
+        var missed: [String] = []
+        for (tab, menus) in [("home", [("Hinzufügen", "Neuer Ordner"), ("Filter", "Favoriten"), ("Weitere", "Kacheln")]),
+                             ("history", [("Filter", "Lieblingssongs"), ("Weitere", "Statistik")])] {
+            launch("-screenshotTab", tab)
+            for (name, entry) in menus {
+                see(button(name))
+                for (x, y) in [(0, 0), (-12, 0), (12, 0), (0, -12), (0, 12)] {
+                    button(name).coordinate(withNormalizedOffset: CGVector(dx: 0.5, dy: 0.5)).withOffset(CGVector(dx: x, dy: y)).tap()
+                    if button(entry).waitForExistence(timeout: 3) {
+                        app.coordinate(withNormalizedOffset: CGVector(dx: 0.3, dy: 0.7)).tap()
+                        gone(button(entry))
+                    } else {
+                        missed.append("\(tab) \(name) (\(x), \(y))")
+                    }
+                }
+            }
+        }
+        XCTAssertEqual(missed, [])
     }
 
     func testLandscapeShowsEverything() {

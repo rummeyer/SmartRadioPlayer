@@ -70,9 +70,7 @@ struct StationsView: View {
 
     private var filterMenu: some View {
         Menu {
-            Toggle(isOn: $filter.chosen(.all)) { Label("Alle Sender", systemImage: "radio") }
-            Divider()
-            Toggle(isOn: $filter.chosen(.favorites)) { Label("Favoriten", systemImage: "star") }
+            LibraryFilterItems(filter: $filter)
         } label: {
             FilterIcon(active: filter != .all)
         }
@@ -87,8 +85,7 @@ struct StationsView: View {
 
     private var viewMenu: some View {
         Menu {
-            Toggle(isOn: $layout.chosen(.grid)) { Label("Kacheln", systemImage: "square.grid.2x2") }
-            Toggle(isOn: $layout.chosen(.list)) { Label("Liste", systemImage: "list.bullet") }
+            LibraryLayoutItems(layout: $layout)
             Divider()
             Toggle("Name", isOn: $sort.chosen(.name))
             Toggle("Hinzugefügt am", isOn: $sort.chosen(.added))

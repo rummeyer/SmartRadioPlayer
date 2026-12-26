@@ -226,7 +226,7 @@ The same radio also runs on the iPhone and iPad (iOS or iPadOS 17 or later), bui
 
 ### iPad
 
-The iPad has the window of the Mac app, sized for fingers: the same [tabs, tiles and folders](#home), [History](#history), [Speech](#speech) and the [player bar](#the-player-bar), full screen or in a window, upright or sideways. The status bar is hidden to leave the space to the app.
+The iPad has the window of the Mac app, sized for fingers: the same [tabs, tiles and folders](#home), [History](#history), [Speech](#speech) and the [player bar](#the-player-bar), full screen or in a window, upright or sideways. The status bar is hidden to leave the space to the app. The three round menus above the stations are those of the iPhone: **+** adds a folder or a station, then the filter, and **⋯** switches between tiles and a list and sorts.
 
 <p align="center">
   <img src="docs/screenshot-ipad-home.png" alt="iPad, Home: folders and stations as tiles, the playing station outlined in red, and the player bar at the bottom with previous, 30 seconds back, pause, 30 seconds forward, next, cover, title, buffering button, distance to live, favorite star, thumb up, the button that opens the song, the megaphone, AirPlay, sleep timer, settings and the timeline" width="780">

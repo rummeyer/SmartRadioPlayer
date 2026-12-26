@@ -1,29 +1,40 @@
 import Foundation
 
-/// Kurzer, leiser Ton: Die Musik steht, weil nachgepuffert wird, nicht weil etwas kaputt ist.
+/// Leises doppeltes Tippen: Die Musik steht, weil nachgepuffert wird, nicht weil etwas kaputt ist.
 /// Er kommt als Frames in den Strom selbst und ist so überall zu hören, wo die Musik spielt, auch über AirPlay.
 enum BufferTone {
-    static let duration = 0.4
+    /// Anfang der beiden Töne und ihre Länge.
+    static let taps = (starts: [0, 0.16], length: 0.1)
+    static let duration = 0.26
     /// Oft genug, um zu wissen, dass es weitergeht, ohne zu stören.
     static let interval = 5.0
-    static let frequency = 600.0
+    static let frequency = 670.0
     /// Rund 14 dB unter Vollaussteuerung: leiser als Musik, aber auch am Lautsprecher des iPhones zu hören.
     static let peak = 0.2
 
     /// Der Ton im Format des Senders; leer, wenn es dafür keinen gibt (AAC mit mehr als zwei Kanälen).
-    static func frames(like frame: AudioFrame) -> [AudioFrame] {
-        frame.header.codec == .aac ? aac(frame.header) : mp3(frame)
+    /// `level`: Lautstärke (0 bis 1) nach so vielen Sekunden.
+    static func frames(like frame: AudioFrame, level: (Double) -> Double = envelope) -> [AudioFrame] {
+        frame.header.codec == .aac ? aac(frame.header, level) : mp3(frame, level)
     }
 
-    /// Weicher Anfang und weiches Ende, sonst knackte er. `position`: 0 bis 1.
-    private static func envelope(_ position: Double) -> Double { pow(sin(.pi * min(1, max(0, position))), 2) }
+    /// Jeder Ton setzt schnell ein und klingt aus; Anfang und Ende sind weich, sonst knackte er.
+    static func envelope(_ time: Double) -> Double {
+        guard let start = taps.starts.last(where: { $0 <= time }), time < start + taps.length else { return 0 }
+        let t = time - start, x = t / taps.length
+        return min(1, t / 0.008) * exp(-5 * x) * min(1, (1 - x) / 0.1) / loudestLevel
+    }
 
-    private static func aac(_ header: AudioFrameHeader) -> [AudioFrame] {
+    /// Höchster Wert der Hüllkurve, am Ende des Einsetzens.
+    private static let loudestLevel = exp(-5 * 0.008 / taps.length)
+
+    private static func aac(_ header: AudioFrameHeader, _ level: (Double) -> Double) -> [AudioFrame] {
         guard header.channels <= 2, let encoder = AACEncoder(rate: Double(header.sampleRate), channels: header.channels),
               Int(encoder.outputRate) == header.sampleRate else { return [] }
         let count = Int(duration * Double(header.sampleRate))
         let samples = (0..<count).flatMap { i in
-            let value = peak * envelope(Double(i) / Double(count)) * sin(2 * .pi * frequency * Double(i) / Double(header.sampleRate))
+            let time = Double(i) / Double(header.sampleRate)
+            let value = peak * level(time) * sin(2 * .pi * frequency * time)
             return Array(repeating: Float(value), count: header.channels)
         }
         let bytes = [UInt8](encoder.encode(samples) + encoder.finish())
@@ -38,7 +49,7 @@ enum BufferTone {
 
     /// Einen MP3-Encoder hat das System nicht. Für einen einzelnen Ton reicht je Granulat (576 Samples) ein Spektralwert ±1,
     /// dessen Lautstärke `global_gain` in Schritten von 1,5 dB bestimmt.
-    private static func mp3(_ frame: AudioFrame) -> [AudioFrame] {
+    private static func mp3(_ frame: AudioFrame, _ level: (Double) -> Double) -> [AudioFrame] {
         let header = frame.header
         let mpeg1 = header.mpegVersion == 1
         let granules = mpeg1 ? 2 : 1
@@ -54,8 +65,9 @@ enum BufferTone {
             side.add(0, mpeg1 ? (header.channels == 1 ? 5 + 4 : 3 + 8) : header.channels)
             for granule in 0..<granules {
                 let step = index * granules + granule
-                let level = envelope((Double(step) + 0.5) / Double(count * granules))
-                let gain = Int((loudest + 4 * log2(max(level, 0.001))).rounded())
+                // Der lauteste Wert im Granulat: So sind beide Töne gleich laut, egal wo sie darin beginnen.
+                let loudness = (0..<16).map { level((Double(step) + Double($0) / 16) * header.duration / Double(granules)) }.max()!
+                let gain = Int((loudest + 4 * log2(max(loudness, 0.001))).rounded())
                 // Ein gleichmäßiger Ton wechselt nach je zwei Granulaten das Vorzeichen.
                 let isNegative = step % 4 == 1 || step % 4 == 2
                 for _ in 0..<header.channels {

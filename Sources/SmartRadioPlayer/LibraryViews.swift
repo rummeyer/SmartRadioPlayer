@@ -143,6 +143,7 @@ struct LibraryView: View {
                 Text("\(radio.stations.count)").foregroundStyle(.secondary)
             }
             Spacer()
+            #if os(macOS)
             PillGroup {
                 PillButton(title: "", icon: "square.grid.2x2", selected: layout == .grid) { layout = .grid }
                     .help("Kacheln")
@@ -151,8 +152,11 @@ struct LibraryView: View {
                     .help("Liste")
                     .accessibilityLabel(Text("Liste"))
             }
+            #else
+            SteadyView(key: [openFolder]) { addMenu }
+            #endif
             SteadyView(key: [filter.rawValue]) { filterMenu }
-            SteadyView(key: [sort.rawValue, openFolder, filter.rawValue]) { moreMenu }
+            SteadyView(key: [sort.rawValue, layout.rawValue, openFolder, filter.rawValue]) { moreMenu }
         }
         .font(.system(size: pt(12)))
         .padding(.horizontal, 22)
@@ -162,18 +166,34 @@ struct LibraryView: View {
 
     private var filterMenu: some View {
         RoundMenuButton(active: filter != .all) {
-            Toggle(isOn: $filter.chosen(.all)) { Label("Alle Sender", systemImage: "radio") }
-            Toggle(isOn: $filter.chosen(.favorites)) { Label("Nur Favoriten", systemImage: "star") }
+            LibraryFilterItems(filter: $filter)
         }
     }
 
-    /// Wie auf dem iPhone: oben, was man tun kann, darunter die Reihenfolge.
+    #if os(iOS)
+    /// Wie auf dem iPhone.
+    private var addMenu: some View {
+        RoundMenuButton(icon: "plus", help: "Hinzufügen") {
+            if openFolder == nil {
+                Button(action: promptNewFolder) { Label("Neuer Ordner", systemImage: "folder.badge.plus") }
+            }
+            Button(action: onAdd) { Label("Sender hinzufügen", systemImage: "radio") }
+        }
+    }
+    #endif
+
+    /// Auf dem Mac oben „Neuer Ordner“, auf dem iPad wie auf dem iPhone die Darstellung; darunter die Reihenfolge.
     private var moreMenu: some View {
         RoundMenuButton(icon: "ellipsis", help: "Weitere") {
+            #if os(macOS)
             if openFolder == nil && filter == .all {
                 Button(action: promptNewFolder) { Label("Neuer Ordner", systemImage: "folder.badge.plus") }
                 Divider()
             }
+            #else
+            LibraryLayoutItems(layout: $layout)
+            Divider()
+            #endif
             Toggle("Eigene Reihenfolge", isOn: $sort.chosen(.custom))
             Toggle("Name", isOn: $sort.chosen(.name))
             Toggle("Hinzugefügt am", isOn: $sort.chosen(.added))
@@ -966,32 +986,60 @@ extension Binding where Value: Equatable {
     }
 }
 
+/// Einträge des Filter-Menüs der Sender, überall gleich.
+struct LibraryFilterItems: View {
+    @Binding var filter: LibraryFilter
+
+    var body: some View {
+        Toggle(isOn: $filter.chosen(.all)) { Label("Alle Sender", systemImage: "radio") }
+        Divider()
+        Toggle(isOn: $filter.chosen(.favorites)) { Label("Favoriten", systemImage: "star") }
+    }
+}
+
+#if os(iOS)
+/// Kacheln oder Liste, auf iPhone und iPad gleich.
+struct LibraryLayoutItems: View {
+    @Binding var layout: LibraryLayout
+
+    var body: some View {
+        Toggle(isOn: $layout.chosen(.grid)) { Label("Kacheln", systemImage: "square.grid.2x2") }
+        Toggle(isOn: $layout.chosen(.list)) { Label("Liste", systemImage: "list.bullet") }
+    }
+}
+#endif
+
 /// Runder Menü-Knopf wie in Apple Music, gefüllt, sobald ein Filter aktiv ist. Für Sender und Verlauf.
 struct RoundMenuButton<Items: View>: View {
-    @Environment(\.colorScheme) private var colorScheme
     var icon = "line.3.horizontal.decrease"
     var help: LocalizedStringKey = "Filter"
     var active = false
     @ViewBuilder let items: () -> Items
 
     var body: some View {
-        Menu {
+        // Der ganze Kreis gehört zur Beschriftung: Nur sie reagiert, nicht was um das Menü herum gezeichnet ist.
+        let size = pt(30)
+        let button = Menu {
             items()
         } label: {
             Image(systemName: icon).accessibilityLabel(Text(help))
+                .foregroundStyle(active ? Color.white : .primary)
+                .frame(width: size, height: size)
+                .background(Circle().fill(active ? Color.black.opacity(0.85) : Color.barSurface))
+                .overlay(Circle().strokeBorder(Color.primary.opacity(active ? 0 : 0.1)))
+                #if os(iOS)
+                .frame(width: size + 10, height: max(44, size))      // Fingergröße, bis zum Nachbarn
+                .contentShape(Rectangle())
+                #else
+                .contentShape(Circle())
+                #endif
         }
-        #if os(macOS)
-        .menuStyle(.borderlessButton)
-        #endif
         .menuIndicator(.hidden)
-        .fixedSize()
-        .tint(active ? .white : .primary)
-        .colorScheme(active ? .dark : colorScheme)   // weißes Symbol auf dunklem Kreis, wenn aktiv
-        .frame(width: pt(30), height: pt(30))
-        .background(Circle().fill(active ? Color.black.opacity(0.85) : Color.barSurface))
-        .overlay(Circle().strokeBorder(Color.primary.opacity(active ? 0 : 0.1)).allowsHitTesting(false))
-        .contentShape(Circle())
-        .help(help)
+        #if os(iOS)
+        button.padding(.horizontal, -5).padding(.vertical, -(max(44, size) - size) / 2)
+        #else
+        button.menuStyle(.button).buttonStyle(.plain).fixedSize().help(help)
+        #endif
     }
 }
 

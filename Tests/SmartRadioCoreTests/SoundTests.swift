@@ -166,7 +166,7 @@ final class SoundTests: XCTestCase {
         XCTAssertNil(SpeechDetector(appleIsBlocked: true).appleGrids(frames: talk, startTime: 0))
     }
 
-    /// Der Ton klingt in jedem Format der Sender gleich: 0,4 s, leise, ein klarer Ton um 600 Hz.
+    /// Der Ton klingt in jedem Format der Sender gleich: leise, zweimal kurz ein klarer Ton um 670 Hz.
     func testBufferToneInEveryFormat() throws {
         let mp3: [[UInt8]] = [[0xFF, 0xFB, 0x90, 0x64], [0xFF, 0xFB, 0x94, 0x04], [0xFF, 0xFB, 0x98, 0xC4], [0xFF, 0xFA, 0x90, 0xC4],
                               [0xFF, 0xF3, 0x80, 0x64], [0xFF, 0xF3, 0x84, 0xC4], [0xFF, 0xF3, 0x88, 0x04]]
@@ -199,11 +199,17 @@ final class SoundTests: XCTestCase {
                 vDSP_DFT_ExecuteD(setup, Array((x + none).prefix(size)), none, &re, &im)
                 let spectrum = (1..<size / 2).map { (f: Double($0) * rate / Double(size), p: re[$0] * re[$0] + im[$0] * im[$0]) }
                 let best = spectrum.max { $0.p < $1.p }!
-                let near = spectrum.filter { abs($0.f - best.f) <= 50 }.reduce(0) { $0 + $1.p }
+                let near = spectrum.filter { abs($0.f - best.f) <= 150 }.reduce(0) { $0 + $1.p }
                 let purity = near / spectrum.reduce(0) { $0 + $1.p }
                 XCTAssertEqual(peak, BufferTone.peak, accuracy: 0.05, name)
                 XCTAssertEqual(best.f, BufferTone.frequency, accuracy: 130, name)
                 XCTAssertGreaterThan(purity, 0.95, name)
+                // Je 10 ms der lauteste Wert: zwei Töne mit einer leisen Stelle dazwischen.
+                let step = Int(rate / 100)
+                let loud = stride(from: 0, to: x.count - step, by: step).map { x[$0..<$0 + step].reduce(0) { max($0, abs($1)) } }
+                let first = try XCTUnwrap(loud.firstIndex { $0 > peak / 2 }), last = try XCTUnwrap(loud.lastIndex { $0 > peak / 2 })
+                XCTAssertEqual(Double(last - first) / 100, 0.17, accuracy: 0.05, name)
+                XCTAssertLessThan(loud[first...last].min() ?? 1, peak / 4, name)
             }
         }
     }
@@ -229,8 +235,8 @@ final class SoundTests: XCTestCase {
         let second = try frames(of: write(6) { 0.4 * sin(2 * .pi * 1500 * $0) })
         // MP3 aus zwei Frames des Tons beim Nachpuffern: Einen MP3-Encoder hat das System nicht.
         let empty = AudioFrame(header: AudioFrameHeader(0xFF, 0xFB, 0xB0, 0x00)!, data: Data([0xFF, 0xFB, 0xB0, 0x00] + [UInt8](repeating: 0, count: 622)))
-        let tone = BufferTone.frames(like: empty)
-        let mp3 = (0..<220).map { tone[tone.count / 2 / 2 * 2 + $0 % 2] }
+        let tone = BufferTone.frames(like: empty) { _ in 1 }
+        let mp3 = (0..<220).map { tone[4 + $0 % 2] }
         for (name, a, b) in [("AAC", first, second), ("MP3", mp3, mp3)] {
             let count = 80, before = 120, after = 60
             var stream = Array(a[..<before])

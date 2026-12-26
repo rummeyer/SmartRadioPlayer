@@ -15,9 +15,27 @@ class ClickTest: XCTestCase {
         super.record(issue)
     }
 
+    private static var isWarm = false
+
+    /// Ein frisch gestarteter iPad-Simulator verschluckt manchmal den allerersten Tipp in ein Menü, danach keinen mehr,
+    /// auch nicht nach einem Neustart der App. Ab dann zählt jeder Tipp.
+    private func warmUp() {
+        launch()
+        tap(button("Weitere"))
+        let current = button("Eigene Reihenfolge")      // schon gewählt: ändert nichts
+        tap(current)
+        if !current.waitForNonExistence(timeout: 4) { current.tap() }
+        gone(current)
+        app.terminate()
+    }
+
     /// Filter und Darstellung merkt sich die App: Wer sie ändert, stellt sie zurück.
     /// Zuerst die ersten Sender der Vorführung, außer ein Test sortiert selbst (`sorts`).
     func launch(demo: Bool = true, sorts: Bool = false, _ arguments: String...) {
+        if isPad && !Self.isWarm {
+            Self.isWarm = true
+            warmUp()
+        }
         app.launchArguments = ["-AppleLanguages", "(de)", "-AppleLocale", "de_DE", "-mode", "skip",
                                "-shazamEnabled", "<false/>"]
             + (sorts ? [] : ["-stationSort", "lastPlayed"])
