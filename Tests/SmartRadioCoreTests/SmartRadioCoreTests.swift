@@ -1228,6 +1228,15 @@ final class EngineTests: XCTestCase {
         XCTAssertEqual(songs(), [])
     }
 
+    func testHistoryFollowsStreamOrder() {
+        XCTAssertEqual(streamPosition(of: 10, newestFirst: []), 0)
+        XCTAssertEqual(streamPosition(of: 500, newestFirst: [400, 100]), 0)          // der Reihe nach: oben
+        XCTAssertEqual(streamPosition(of: 200, newestFirst: [400, 100]), 1)          // ausgelassen, später gehört: dazwischen
+        XCTAssertEqual(streamPosition(of: 50, newestFirst: [400, 100, nil]), 2)      // vor allen, aber über älteren Sitzungen
+        XCTAssertEqual(streamPosition(of: 200, newestFirst: [nil, 400, nil, 100]), 2)
+        XCTAssertEqual(streamPosition(of: 200, newestFirst: [nil, 100]), 0)          // zurück vom anderen Sender: oben
+    }
+
     func testSkippingBackOutOfRunningNoMusic() throws {
         let d = 1152.0 / 44100
         let engine = makeEngine(.skip)

@@ -202,6 +202,7 @@
 "Nicht mehr im Puffer" = "No longer buffered";
 "in %@" = "in %@";
 "ausgelassen" = "passed over";
+"wird gepuffert" = "buffering";
 "Sprache" = "Speech";
 "Sprache: %@" = "Speech: %@";
 "Puffer zu Ende – angehalten, weil das Puffern aus ist" = "End of the buffer – paused because buffering is off";

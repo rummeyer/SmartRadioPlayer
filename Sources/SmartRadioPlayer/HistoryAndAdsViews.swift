@@ -42,7 +42,7 @@ struct HistoryView: View {
                             UpcomingRow(event: event, song: radio.song(at: event.time), playTime: radio.snapshot.playTime ?? 0,
                                         duration: radio.titleDuration(at: event.time)
                                             ?? (radio.snapshot.liveTime - event.time),
-                                        buffering: event.time == radio.snapshot.titleEvents.last?.time,
+                                        buffering: radio.isBuffering(event),
                                         skipped: radio.willSkip(event), rating: event.isAd ? .none : radio.rating(event))
                                 .contentShape(Rectangle())
                                 .onTapGesture { radio.jump(to: event.time) }
@@ -144,8 +144,6 @@ struct HistoryView: View {
                     }
                     ForEach(shown) { item in
                         HistoryRow(item: item, jumpable: radio.canJump(to: item), current: radio.isCurrent(item), playing: radio.isPlayingSong(item),
-                                   buffering: radio.isCurrent(item)
-                                       && item.eventTime == radio.snapshot.titleEvents.last?.time,
                                    rating: radio.rating(item))
                             .contentShape(Rectangle())
                             .onTapGesture { if radio.canJump(to: item) { radio.jump(to: item.eventTime) } }
@@ -174,10 +172,12 @@ struct HistoryView: View {
 /// Cover in „Im Vorlauf“ und „Gespielt“; das Symbol für „Sprache“ ist gleich breit, damit die Titel bündig stehen.
 private let historyCoverSize: CGFloat = pt(60)
 
-/// Wann der Titel drankommt; liegt er hinter der Wiedergabe, wurde er beim Springen ausgelassen.
-func upcomingLabel(_ event: TitleInfo, playTime: Double, skipped: Bool = false) -> String {
+/// Wann der Titel drankommt; liegt sein Anfang hinter der Wiedergabe, läuft er schon und wird noch gepuffert,
+/// oder er wurde beim Springen ausgelassen.
+func upcomingLabel(_ event: TitleInfo, playTime: Double, buffering: Bool, skipped: Bool = false) -> String {
     if skipped { return String(localized: "wird übersprungen") }
-    return event.time > playTime ? String(localized: "in \(formatDuration(event.time - playTime))") : String(localized: "ausgelassen")
+    if event.time > playTime { return String(localized: "in \(formatDuration(event.time - playTime))") }
+    return buffering ? String(localized: "wird gepuffert") : String(localized: "ausgelassen")
 }
 
 private struct UpcomingRow: View {
@@ -212,7 +212,7 @@ private struct UpcomingRow: View {
                 Text(song?.subtitle ?? event.title).font(.system(size: pt(11))).foregroundStyle(.secondary).lineLimit(1)
             }
             Spacer()
-            Text(upcomingLabel(event, playTime: playTime, skipped: skipped))
+            Text(upcomingLabel(event, playTime: playTime, buffering: buffering, skipped: skipped))
                 .font(.system(size: pt(10)).monospacedDigit())
                 .foregroundStyle(.secondary)
             DurationLabel(seconds: duration, running: buffering)
@@ -289,8 +289,6 @@ private struct HistoryRow: View {
     let current: Bool
     /// Ist jetzt zu hören, also nicht angehalten.
     var playing = false
-    /// Läuft gerade und wird zugleich noch gepuffert (Wiedergabe nahe Live).
-    var buffering = false
     var rating: SongRating = .none
     @AppStorage(SettingsKey.songLinkTarget) private var songLink: SongLinkTarget = .appleMusic
 
@@ -308,7 +306,6 @@ private struct HistoryRow: View {
             }
             VStack(alignment: .leading, spacing: 2) {
                 HStack(spacing: 6) {
-                    if buffering { BufferingDot() }
                     if playing { PlayingSymbol() }
                     Text(item.title).font(.system(size: pt(13), weight: current ? .semibold : .medium)).lineLimit(1)
                     SongRatingMark(rating: rating).font(.system(size: pt(10)))

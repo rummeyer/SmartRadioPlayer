@@ -25,14 +25,15 @@ struct PhoneHistoryView: View {
                                     Artwork(url: song?.artworkURL, size: 66, corner: 9)
                                     VStack(alignment: .leading, spacing: 2) {
                                         HStack(spacing: 4) {
-                                            if event.time == radio.snapshot.titleEvents.last?.time { AboveShazam { BufferingDot() } }
+                                            if radio.isBuffering(event) { AboveShazam { BufferingDot() } }
                                             Text(song?.title ?? event.title).lineLimit(large ? 4 : 1)
                                             if !event.isAd { SongRatingMark(rating: radio.rating(event)).font(.caption) }
                                         }
                                         ArtistLine(artist: song?.subtitle ?? "", recognized: radio.canRate(event), large: large)
                                     }
                                     Spacer()
-                                    Text(upcomingLabel(event, playTime: radio.snapshot.playTime ?? 0, skipped: radio.willSkip(event)))
+                                    Text(upcomingLabel(event, playTime: radio.snapshot.playTime ?? 0, buffering: radio.isBuffering(event),
+                                                      skipped: radio.willSkip(event)))
                                         .font(.caption.monospacedDigit()).foregroundStyle(.secondary)
                                 }
                                 .opacity(radio.willSkip(event) ? 0.5 : 1)
@@ -108,22 +109,12 @@ struct PhoneHistoryView: View {
         let jumpable = radio.canJump(to: item)
         let current = radio.isCurrent(item)
         let playing = radio.isPlayingSong(item)
-        let buffering = current && item.eventTime == radio.snapshot.titleEvents.last?.time
         return Button { if jumpable { radio.jump(to: item.eventTime) } } label: {
             AdaptiveRow(large: large) {
                 Artwork(url: item.track?.artworkURL ?? (current ? radio.nowPlaying.artworkURL : nil), size: 66, corner: 9)
                 VStack(alignment: .leading, spacing: 2) {
                     HStack(spacing: 4) {
-                        if buffering || playing {
-                            AboveShazam {
-                                HStack(spacing: 3) {
-                                    if buffering { BufferingDot() }
-                                    if playing { PlayingSymbol() }
-                                }
-                                .fixedSize()
-                                .scaleEffect(buffering && playing ? 0.7 : 1)     // zu zweit so breit wie das Shazam-Zeichen
-                            }
-                        }
+                        if playing { AboveShazam { PlayingSymbol() } }
                         Text(item.title).fontWeight(current ? .semibold : .regular).lineLimit(large ? 4 : 1)
                         SongRatingMark(rating: radio.rating(item)).font(.caption)
                     }

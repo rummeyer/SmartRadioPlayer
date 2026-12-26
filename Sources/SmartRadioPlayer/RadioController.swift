@@ -1699,22 +1699,29 @@ final class RadioController: ObservableObject {
         lastHistoryEventTime = current.time
         // Beim Zurückspringen keinen zweiten Eintrag für denselben Titel anlegen.
         guard !history.contains(where: { $0.session == sessionID && $0.eventTime == current.time }) else { return }
-        // Derselbe Titel kurz nach einem Neustart oder Senderwechsel: Eintrag weiterverwenden statt doppeln.
-        if let first = history.first, first.stationID == station.id, first.streamTitle == current.title
-            || recognized[current.time].map({ first.track?.isSameSong(as: $0) == true }) ?? false,
-           Date().timeIntervalSince(first.date) < 15 * 60 {
-            history[0].session = sessionID
-            history[0].eventTime = current.time
-            history[0].duration = nil
-            if history[0].track == nil { history[0].track = recognized[current.time] }
+        // Reihenfolge wie im Stream: Ein ausgelassener, später gehörter Song kommt zwischen seine Nachbarn.
+        let position = streamPosition(of: current.time, newestFirst: history.map { $0.session == sessionID ? $0.eventTime : nil })
+        // Derselbe Titel direkt daneben, etwa kurz nach einem Neustart oder Senderwechsel: Eintrag weiterverwenden statt doppeln.
+        if let i = [position, position - 1].first(where: { history.indices.contains($0) && isSameTitle(history[$0], as: current) }) {
+            history[i].session = sessionID
+            history[i].eventTime = current.time
+            history[i].duration = nil
+            if history[i].track == nil { history[i].track = recognized[current.time] }
             saveHistory()
             return
         }
         history.insert(HistoryItem(date: Date(), stationID: station.id, stationName: station.name,
                                    streamTitle: current.title, eventTime: current.time,
-                                   track: recognized[current.time], session: sessionID), at: 0)
+                                   track: recognized[current.time], session: sessionID), at: position)
         if history.count > 500 { history.removeLast(history.count - 500) }
         saveHistory()
+    }
+
+    /// Eintrag desselben Senders mit demselben Titel oder Song, höchstens eine Viertelstunde alt.
+    private func isSameTitle(_ item: HistoryItem, as event: TitleInfo) -> Bool {
+        item.stationID == station.id && Date().timeIntervalSince(item.date) < 15 * 60
+            && (item.streamTitle == event.title
+                || recognized[event.time].map { item.track?.isSameSong(as: $0) == true } ?? false)
     }
 
     private static func loadHistory() -> [HistoryItem] {
@@ -2296,14 +2303,26 @@ final class RadioController: ObservableObject {
         return Self.track(track, matches: event.title)
     }
 
-    /// Titel, die schon im Vorlauf liegen (noch nicht gespielt), auch beim Springen ausgelassene.
+    /// Wird dieser Titel gerade noch gepuffert, liegt also am Live-Ende?
+    func isBuffering(_ event: TitleInfo) -> Bool {
+        !isStreamingPaused && snapshot.titleEvents.last { !isLateAnnouncement($0) }?.time == event.time
+    }
+
+    /// Titel, die schon im Vorlauf liegen (noch nicht gespielt), auch beim Springen ausgelassene, und der Song, der gerade
+    /// läuft, solange er noch gepuffert wird.
     /// Der nächste steht unten, direkt über „Gespielt“: So rückt er dorthin, ohne zu springen. Ausgelassene stehen oben.
     var upcomingTitles: [TitleInfo] {
         let s = snapshot
         guard let now = s.playTime else { return [] }
         let current = s.currentTitle?.time
-        let passed = passedOver.songs(in: s.titleEvents, oldestTime: s.oldestTime).filter { $0.time <= now + 0.5 && $0.time != current }
-        let ahead = s.titleEvents.filter { !$0.isAd && $0.time > now + 0.5 && $0.time < s.liveTime - 1 && !isLateAnnouncement($0) }
+        let passed = passedOver.songs(in: s.titleEvents, oldestTime: s.oldestTime).filter { event in
+            // Was schon unter „Gespielt“ steht, gilt nicht als ausgelassen, auch wenn ein Sprung es noch einmal überging.
+            event.time <= now + 0.5 && event.time != current
+                && !history.contains { $0.session == sessionID && $0.eventTime == event.time }
+        }
+        let ahead = s.titleEvents.filter {
+            !$0.isAd && ($0.time > now + 0.5 && $0.time < s.liveTime - 1 && !isLateAnnouncement($0) || $0.time == current && isBuffering($0))
+        }
         return passed.reversed() + ahead.reversed()
     }
 

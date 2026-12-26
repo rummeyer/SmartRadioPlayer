@@ -1,15 +1,15 @@
 # App Store release, step by step
 
-For **Smart Radio Player on iPhone and iPad**, version 1.3.0 (115), as a paid app, one-time purchase. Checked against Apple's help pages on December 18, 2026.
+For **Smart Radio Player on iPhone and iPad**, version 1.3.0 (116), as a paid app, one-time purchase. Checked against Apple's help pages on December 18, 2026.
 
 ## Updating from 1.2.47 to 1.3.0
 
-1. Try build **115 (1.3.0)** from TestFlight on a real iPhone first, also with the screen locked.
+1. Try build **116 (1.3.0)** from TestFlight on a real iPhone first, also with the screen locked.
 2. In App Store Connect, click the **+** next to *iOS App* in the sidebar and enter `1.3.0`. Texts, pictures and review details are carried over from 1.2.47.
 3. **What's New**: paste the texts below, one per language.
 4. **Screenshots**: replace the pictures in both languages and for both devices (step 9). All of them are new.
 5. **Description** in both languages: paste again from step 9. New are the lines about Favorite Songs, Ogg, FLAC and HLS, Siri, the sleep timer, statistics and VoiceOver.
-6. **Build**: add **115 (1.3.0)**.
+6. **Build**: add **116 (1.3.0)**.
 7. **App Review Information → Notes**: paste again from step 10. Only the name of one setting changed (*Play* instead of *Off*).
 8. **App Store Version Release**: *Automatically release this version* puts the update out as soon as it is approved. Then **Save → Add for Review → Draft Submissions → Submit for Review**.
 
@@ -352,7 +352,7 @@ https://rummeyer.github.io/SmartRadioPlayer/
 
 ### Build
 
-**Build → Add Build → 115 (1.3.0)**. If Apple asks about encryption: the app only uses the standard encryption built into iOS (HTTPS). The build already declares this, so the question normally does not appear.
+**Build → Add Build → 116 (1.3.0)**. If Apple asks about encryption: the app only uses the standard encryption built into iOS (HTTPS). The build already declares this, so the question normally does not appear.
 
 ## Step 10: App Review Information
 

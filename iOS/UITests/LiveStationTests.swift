@@ -111,6 +111,54 @@ final class LiveStationTests: ClickTest {
         deleteTestStation()
     }
 
+    /// „Gespielt“ folgt dem Stream: Ein ausgelassener, später gehörter Song steht zwischen seinen Nachbarn.
+    /// Nah an Live steht der Song, der läuft und noch gepuffert wird, in beiden Listen.
+    func testHistoryFollowsStream() {
+        _ = playTestStation()
+        if !isPad { swipeSheetAway() }
+        tap(isPad ? button("Wiedergabeverlauf") : app.tabBars.buttons["Verlauf"])
+        see(text("Im Vorlauf"), timeout: 20)
+        /// Songnummern unter „Im Vorlauf“ und „Gespielt“, von oben nach unten.
+        func songs() -> (ahead: [Int], played: [Int]) {
+            let border = app.staticTexts.matching(NSPredicate(format: "label ==[c] 'Gespielt'")).firstMatch.frame.minY
+            let rows = app.cells.allElementsBoundByIndex.compactMap { cell -> (y: CGFloat, song: Int)? in
+                let label = cell.descendants(matching: .any).matching(NSPredicate(format: "label BEGINSWITH 'Song '")).firstMatch
+                guard label.exists, let song = Int(label.label.dropFirst(5).prefix { $0.isNumber }) else { return nil }
+                return (cell.frame.minY, song)
+            }.sorted { $0.y < $1.y }
+            return (rows.filter { $0.y < border }.map(\.song), rows.filter { $0.y > border }.map(\.song))
+        }
+        func jump(_ song: Int) {
+            app.cells.containing(NSPredicate(format: "label BEGINSWITH 'Song \(song)'")).firstMatch.tap()
+        }
+        func picture(_ name: String) {
+            let shot = XCTAttachment(screenshot: app.screenshot())
+            shot.name = name
+            shot.lifetime = .keepAlways
+            add(shot)
+        }
+        wait("erster Song", timeout: 15) { songs().played.count == 1 && songs().ahead.count >= 2 }
+        let first = songs().played[0]
+        jump(first + 2)
+        wait("übernächster Song", timeout: 15) { songs().played == [first + 2, first] }
+        jump(first + 1)
+        wait("ausgelassener Song dazwischen", timeout: 15) { songs().played == [first + 2, first + 1, first] }
+        picture("Reihenfolge")
+        // Alle 40 s beginnt ein neuer Song; fällt das gerade dazwischen, zum nächsten springen.
+        let buffering = app.descendants(matching: .any).matching(NSPredicate(format: "label CONTAINS 'wird gepuffert'")).firstMatch
+        for _ in 0 ..< 3 where !buffering.exists {
+            if let live = songs().ahead.max() { jump(live) }
+            _ = buffering.waitForExistence(timeout: 5)
+        }
+        see(buffering)
+        // Was läuft und noch gepuffert wird, steht in beiden Listen, alles andere Gespielte nur unter „Gespielt“.
+        wait("in beiden Listen") {
+            let (ahead, played) = songs()
+            return ahead.last == played.first && played == played.sorted(by: >) && Set(ahead).intersection(played).count == 1
+        }
+        picture("In beiden Listen")
+    }
+
     /// Drei Sender dürfen puffern: Beim vierten hört der auf, der am längsten nicht lief. Zurück geht es ohne neue Verbindung.
     func testBuffersThreeStations() throws {
         try XCTSkipIf(isPad, "nur iPhone")
