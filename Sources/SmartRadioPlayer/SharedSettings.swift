@@ -56,6 +56,13 @@ struct CutMarginOptions: View {
     }
 }
 
+struct CutFadeOptions: View {
+    var body: some View {
+        Text("Aus").tag(0.0)
+        ForEach([1.0, 2, 3, 5], id: \.self) { Text(verbatim: "\(Int($0)) s").tag($0) }
+    }
+}
+
 enum AppLinks {
     /// Deutsch und Englisch; die Seite richtet sich nach der Sprache des Geräts.
     static let privacy = URL(string: "https://rummeyer.github.io/SmartRadioPlayer/privacy.html")!
@@ -82,6 +89,8 @@ enum SettingsKey {
     static let miniPlayerOnTop = "miniPlayerOnTop"
     static let clearHistoryOnLaunch = "clearHistoryOnLaunch"
     static let evenVolume = "evenVolume"
+    static let cutFade = "cutFade"
+    static let beepsWhenBuffering = "beepsWhenBuffering"
     static let skipsDisliked = "skipsDisliked"
     static let buffersPrevious = "buffersPrevious"
     static let bufferedStations = "bufferedStations"

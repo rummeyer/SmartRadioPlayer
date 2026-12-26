@@ -67,6 +67,8 @@ class ClickTest: XCTestCase {
 
     func toggle(_ name: String, file: StaticString = #filePath, line: UInt = #line) {
         let toggle = app.switches[name].firstMatch
+        // Im niedrigen Blatt auf dem iPad liegen die letzten Zeilen unter dem Rand.
+        if !(toggle.waitForExistence(timeout: 2) && toggle.isHittable) { app.collectionViews.allElementsBoundByIndex.last?.swipeUp() }
         see(toggle, file: file, line: line)
         let expected = toggle.value as? String == "1" ? "0" : "1"
         // Nur der Schalter selbst reagiert, nicht die ganze Zeile.

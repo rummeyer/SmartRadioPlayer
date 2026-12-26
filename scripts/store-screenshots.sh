@@ -5,10 +5,12 @@
 # Danach swift scripts/store-titles.swift: setzt die Überschriften für den App Store darüber.
 # Aufruf: scripts/store-screenshots.sh                                  (iPhone)
 #         scripts/store-screenshots.sh "iPad Pro 13-inch (M5)" /ipad     (iPad, 2064 × 2752)
+# Als drittes ein einzelnes Bild, z. B. 2-stations.
 set -euo pipefail
 ROOT="${0:A:h:h}"
 DEVICE="${1:-iPhone 17}"
 SUB="${2:-}"
+ONLY="${3:-}"
 BUNDLE_ID=com.rummeyer.SmartRadioPlayer
 ART="$ROOT/build/demo-art"
 cd "$ROOT/iOS"
@@ -21,6 +23,7 @@ xcrun simctl install "$DEVICE" "$ROOT/build/ios-sim/Build/Products/Debug-iphones
 xcrun simctl status_bar "$DEVICE" override --time 9:41 --batteryState charged --batteryLevel 100 --wifiBars 3 --cellularBars 4
 shoot() {
   local lang=$1 name=$2; shift 2
+  [[ -z $ONLY || $ONLY = $name ]] || return 0
   mkdir -p "$ROOT/appstore/screenshots/$lang$SUB"
   xcrun simctl launch --terminate-running-process "$DEVICE" $BUNDLE_ID -AppleLanguages "($lang)" -AppleLocale "${lang}_$([ $lang = de ] && echo DE || echo US)" \
     -demoArtwork "$ART/$lang" "$@" >/dev/null
@@ -31,7 +34,7 @@ shoot() {
 }
 for lang in de en; do
   shoot $lang 1-player -screenshotPlayer 1
-  shoot $lang 2-stations -screenshotTab stations -stationSort lastPlayed      # laufender Sender oben
+  shoot $lang 2-stations -screenshotTab stations -stationSort lastPlayed -libraryLayout grid      # laufender Sender oben
   shoot $lang 3-history -screenshotTab history
   shoot $lang 4-no-music -screenshotTab noMusic
 done

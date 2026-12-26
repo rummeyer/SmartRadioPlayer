@@ -66,6 +66,7 @@ private struct PlaybackSettings: View {
                 MaxBufferHint()
                 Text("Pausiert puffert die App im Hintergrund nicht weiter.")
                     .font(.caption).foregroundStyle(.secondary)
+                Toggle(isOn: $radio.beepsWhenBuffering) { SettingLabel("Leiser Ton beim Nachpuffern", "speaker.wave.1") }
             }
             Section("Darstellung") {
                 Toggle(isOn: $radio.showsStreamFormat) { SettingLabel("Format und Bitrate anzeigen", "waveform") }
@@ -88,6 +89,7 @@ private struct SkipSettings: View {
                 SettingPicker("Sicherheitsabstand am Songende", "scissors", selection: $radio.cutMargin.songEnd) { CutMarginOptions() }
                 Text("Schneidet um Werbung und Moderation etwas mehr weg.")
                     .font(.caption).foregroundStyle(.secondary)
+                SettingPicker("Ein- und Ausblenden", "waveform.path", selection: $radio.cutFade) { CutFadeOptions() }
             }
             Section("Songs") {
                 Toggle(isOn: $radio.skipsDisliked) { SettingLabel("Unbeliebte Songs überspringen", "hand.thumbsdown") }

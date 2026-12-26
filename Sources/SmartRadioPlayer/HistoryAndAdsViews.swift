@@ -143,7 +143,7 @@ struct HistoryView: View {
                         Text("Noch keine Lieblingssongs").foregroundStyle(.secondary)
                     }
                     ForEach(shown) { item in
-                        HistoryRow(item: item, jumpable: radio.canJump(to: item), current: radio.isCurrent(item),
+                        HistoryRow(item: item, jumpable: radio.canJump(to: item), current: radio.isCurrent(item), playing: radio.isPlayingSong(item),
                                    buffering: radio.isCurrent(item)
                                        && item.eventTime == radio.snapshot.titleEvents.last?.time,
                                    rating: radio.rating(item))
@@ -237,17 +237,37 @@ private struct DurationLabel: View {
 
 /// Kleiner, sanft pulsierender roter Punkt: hier wird gerade gepuffert.
 struct BufferingDot: View {
-    @State private var dim = false
-
     var body: some View {
         Circle()
             .fill(Color.red)
             .frame(width: pt(7), height: pt(7))
+            .modifier(Pulsing())
+            .help("Wird gerade gepuffert")
+    }
+}
+
+/// Das Gegenstück in „Gespielt“: Dieser Song ist gerade zu hören.
+struct PlayingSymbol: View {
+    var body: some View {
+        Image(systemName: "play.fill")
+            .font(.system(size: pt(9)))
+            .foregroundStyle(.red)
+            .modifier(Pulsing())
+            .help("Läuft")
+            .accessibilityHidden(true)
+    }
+}
+
+private struct Pulsing: ViewModifier {
+    @State private var dim = false
+
+    func body(content: Content) -> some View {
+        content
             .opacity(dim ? 0.3 : 1)
             .onAppear {
+                guard !RadioController.isDemo else { return }      // auf Bildern in voller Farbe
                 withAnimation(.easeInOut(duration: 1).repeatForever(autoreverses: true)) { dim = true }
             }
-            .help("Wird gerade gepuffert")
     }
 }
 
@@ -267,6 +287,8 @@ private struct HistoryRow: View {
     let item: HistoryItem
     let jumpable: Bool
     let current: Bool
+    /// Ist jetzt zu hören, also nicht angehalten.
+    var playing = false
     /// Läuft gerade und wird zugleich noch gepuffert (Wiedergabe nahe Live).
     var buffering = false
     var rating: SongRating = .none
@@ -287,6 +309,7 @@ private struct HistoryRow: View {
             VStack(alignment: .leading, spacing: 2) {
                 HStack(spacing: 6) {
                     if buffering { BufferingDot() }
+                    if playing { PlayingSymbol() }
                     Text(item.title).font(.system(size: pt(13), weight: current ? .semibold : .medium)).lineLimit(1)
                     SongRatingMark(rating: rating).font(.system(size: pt(10)))
                 }

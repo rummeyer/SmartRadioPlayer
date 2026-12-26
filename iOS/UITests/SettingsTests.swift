@@ -22,14 +22,15 @@ final class SettingsTests: ClickTest {
 
     func testPlayback() {
         open("Wiedergabe")
+        pick("Puffern beim Start", "5 min", back: "2 min")
+        pick("Maximaler Puffer", "1 Stunde", back: "2 Stunden")
         flip("Letzten Sender beim Start abspielen")
         toggle("Mehrere Sender puffern")
         pick("Anzahl der Sender", "3", back: "2")
         toggle("Mehrere Sender puffern")
         gone(button(startingWith: "Anzahl der Sender"))
         flip("Format und Bitrate anzeigen")
-        pick("Puffern beim Start", "5 min", back: "2 min")
-        pick("Maximaler Puffer", "1 Stunde", back: "2 Stunden")
+        flip("Leiser Ton beim Nachpuffern")
         close()
     }
 
@@ -38,6 +39,7 @@ final class SettingsTests: ClickTest {
         pick("Sprache:", "Stumm", back: "Überspringen")
         pick("Sicherheitsabstand am Songanfang", "5 s", back: "1 s")
         pick("Sicherheitsabstand am Songende", "250 ms", back: "1 s")
+        pick("Ein- und Ausblenden", "2 s", back: "Aus")
         flip("Unbeliebte Songs überspringen")
         close()
     }

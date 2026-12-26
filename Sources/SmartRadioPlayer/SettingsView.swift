@@ -154,6 +154,9 @@ private struct PlaybackSettings: View {
                     Label("Maximaler Puffer", systemImage: "memorychip")
                 }
                 MaxBufferHint()
+                Toggle(isOn: $radio.beepsWhenBuffering) {
+                    Label("Leiser Ton beim Nachpuffern", systemImage: "speaker.wave.1")
+                }
             }
 
             Section("Audioausgabe") {
@@ -197,6 +200,11 @@ private struct SkipSettings: View {
                 }
                 Text("Schneidet um Werbung und Moderation etwas mehr weg.")
                     .font(.caption).foregroundStyle(.secondary)
+                Picker(selection: $radio.cutFade) {
+                    CutFadeOptions()
+                } label: {
+                    Label("Ein- und Ausblenden", systemImage: "waveform.path")
+                }
             }
 
             Section("Songs") {

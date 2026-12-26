@@ -107,12 +107,14 @@ struct PhoneHistoryView: View {
     private func historyRow(_ item: HistoryItem) -> some View {
         let jumpable = radio.canJump(to: item)
         let current = radio.isCurrent(item)
+        let playing = radio.isPlayingSong(item)
         return Button { if jumpable { radio.jump(to: item.eventTime) } } label: {
             AdaptiveRow(large: large) {
                 Artwork(url: item.track?.artworkURL ?? (current ? radio.nowPlaying.artworkURL : nil), size: 66, corner: 9)
                 VStack(alignment: .leading, spacing: 2) {
                     HStack(spacing: 6) {
                         if current && item.eventTime == radio.snapshot.titleEvents.last?.time { BufferingDot() }
+                        if playing { PlayingSymbol() }
                         Text(item.title).fontWeight(current ? .semibold : .regular).lineLimit(large ? 4 : 1)
                         SongRatingMark(rating: radio.rating(item)).font(.caption)
                     }
@@ -130,6 +132,7 @@ struct PhoneHistoryView: View {
             .contentShape(Rectangle())
         }
         .buttonStyle(.plain)
+        .accessibilityValue(playing ? Text("Läuft") : Text(verbatim: ""))
         .steadyContextMenu([item, jumpable, songLink, export.running, radio.canRate(item), radio.isFavorite(item), radio.skipsDisliked, radio.isDisliked(item)]) {
             Button { radio.jump(to: item.eventTime) } label: { Label("Hierhin springen", systemImage: "play") }
                 .disabled(!jumpable)

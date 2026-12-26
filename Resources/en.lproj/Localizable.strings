@@ -235,6 +235,8 @@
 "Format und Bitrate anzeigen" = "Show Format and Bitrate";
 "Sicherheitsabstand am Songanfang" = "Safety Margin at Song Start";
 "Sicherheitsabstand am Songende" = "Safety Margin at Song End";
+"Ein- und Ausblenden" = "Fade Out and In";
+"Leiser Ton beim Nachpuffern" = "Quiet Beep When Rebuffering";
 "Schneidet um Werbung und Moderation etwas mehr weg." = "Cuts a little more around ads and talk.";
 "Noch keine Sender" = "No Stations Yet";
 "Suche Sender im freien Verzeichnis radio-browser.info oder füge eine Stream-URL von Hand hinzu." = "Search the open directory radio-browser.info or add a stream URL by hand.";

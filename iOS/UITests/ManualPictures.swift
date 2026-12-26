@@ -8,8 +8,8 @@ final class ManualPictures: ClickTest {
 
     private func start(_ arguments: String...) {
         let art = (ProcessInfo.processInfo.environment["DEMO_ART"] ?? "") + (german ? "/de" : "/en")
-        app.launchArguments = ["-AppleLanguages", german ? "(de)" : "(en)", "-AppleLocale", german ? "de_DE" : "en_US", "-mode", "skip",
-                               "-shazamEnabled", "<false/>", "-stationSort", "lastPlayed", "-libraryLayout", isPad ? "grid" : "list",
+        app.launchArguments = ["-AppleLanguages", german ? "(de)" : "(en)", "-AppleLocale", german ? "de_DE" : "en_US", 
+                               "-shazamEnabled", "<false/>", "-stationSort", "lastPlayed", "-libraryLayout", "grid",
                                "-demoArtwork", art] + arguments
         app.launch()
         sleep(3)        // Cover laden
@@ -39,7 +39,7 @@ final class ManualPictures: ClickTest {
             barMenu(t("Darstellung", "Appearance"))
             picture("iphone-view-menu")
             start()
-            let station = app.cells.buttons["Kupferwelle"].firstMatch
+            let station = button(startingWith: "Kupferwelle")
             menu(station)
             picture("iphone-station-menu")
             start()
@@ -48,10 +48,11 @@ final class ManualPictures: ClickTest {
         }
     }
 
+    /// Wischen gibt es nur in der Liste.
     func testPhoneSwipes() throws {
         try XCTSkipIf(isPad)
         bothLanguages {
-            start()
+            start("-libraryLayout", "list")
             let station = app.cells.buttons["Funkelfunk"].firstMatch
             see(station)
             func drag(_ from: Double, _ to: Double) {
@@ -61,11 +62,11 @@ final class ManualPictures: ClickTest {
             }
             drag(0.75, 0.4)
             picture("iphone-swipe-delete")
-            start()
+            start("-libraryLayout", "list")
             drag(0.25, 0.6)
             picture("iphone-swipe-favorite")
             start()
-            tap(station)
+            tap(button(startingWith: "Funkelfunk"))
             see(app.alerts.firstMatch)
             picture("iphone-switch")
         }
@@ -100,6 +101,16 @@ final class ManualPictures: ClickTest {
                 tap(button(page))
                 picture("iphone-settings-" + name)
             }
+        }
+    }
+
+    /// Gehört nicht in die Anleitung, sondern auf die Website und in die README.
+    func testPadHistory() throws {
+        try XCTSkipUnless(isPad)
+        XCUIDevice.shared.orientation = .landscapeLeft
+        bothLanguages {
+            start("-screenshotTab", "history")
+            picture("screenshot-ipad-history")
         }
     }
 

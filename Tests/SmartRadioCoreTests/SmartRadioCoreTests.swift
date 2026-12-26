@@ -1122,6 +1122,67 @@ final class EngineTests: XCTestCase {
         XCTAssertEqual(engine.snapshot().skippedSeconds, 400 * 1152.0 / 44100, accuracy: 0.01)
     }
 
+    /// Musik 0–10,4 s, Werbung bis 20,9 s, Musik bis 31,3 s: vor dem Schnitt leiser, danach wieder lauter.
+    func testFadesAroundACut() {
+        let hard = makeEngine(.skip)
+        hard.startPlayback(delay: 10_000)
+        XCTAssertTrue(drain(hard).allSatisfy { $0.gain == 1 })
+
+        let engine = makeEngine(.skip)
+        engine.fade = 2
+        engine.setGains([], usual: 0.5)                          // gleichmäßige Lautstärke gilt weiter
+        engine.startPlayback(delay: 10_000)
+        let gains = drain(engine).map(\.gain)
+        XCTAssertEqual(gains.count, 800)                         // nichts fehlt, nichts kommt dazu
+        XCTAssertTrue(gains[..<320].allSatisfy { $0 == 0.5 })    // auch der Anfang des Puffers
+        XCTAssertTrue(gains[480...].allSatisfy { $0 == 0.5 })
+        XCTAssertEqual(gains[400 - 38], 0.25, accuracy: 0.01)    // 1 s vor dem Schnitt
+        XCTAssertEqual(gains[400 + 38], 0.25, accuracy: 0.01)
+        XCTAssertLessThan(gains[399], 0.01)
+        XCTAssertLessThan(gains[400], 0.01)
+        XCTAssertGreaterThan(gains[400], 0)
+        XCTAssertEqual(gains[320..<400].sorted(by: >), Array(gains[320..<400]))
+        XCTAssertEqual(gains[400..<480].sorted(), Array(gains[400..<480]))
+    }
+
+    /// Stumm: rund um die Stille. Spielen: Es wird nichts geschnitten, also auch nichts geblendet.
+    func testFadeFollowsTheMode() {
+        let muting = makeEngine(.mute)
+        muting.fade = 2
+        muting.startPlayback(delay: 10_000)
+        let muted = drain(muting).map(\.gain)
+        XCTAssertEqual(muted.count, 1200)
+        XCTAssertLessThan(muted[399], 0.02)
+        XCTAssertLessThan(muted[800], 0.02)
+        XCTAssertEqual(muted[1000], 1)
+
+        let playing = makeEngine(.off)
+        playing.fade = 2
+        playing.startPlayback(delay: 10_000)
+        XCTAssertTrue(drain(playing).allSatisfy { $0.gain == 1 })
+    }
+
+    /// Auch ein übersprungener Song wird ausgeblendet, samt Sicherheitsabstand davor beginnt es entsprechend früher.
+    func testFadesAroundDislikedSongsAndMargins() {
+        let d = 1152.0 / 44100
+        let engine = TimeShiftEngine(profile: klassikRadio, mode: .off)
+        engine.ingest(frames: Array(repeating: loudFrame(), count: 1200))
+        engine.fade = 1
+        engine.blockedSongs = [BlockedSong(start: 400 * d, end: 800 * d, title: "Weg")]
+        engine.startPlayback(delay: 10_000)
+        let gains = drain(engine).map(\.gain)
+        XCTAssertLessThan(gains.min() ?? 1, 0.02)
+        XCTAssertEqual(gains[300], 1)
+
+        let margin = makeEngine(.skip)
+        margin.fade = 1
+        margin.cutMargin = CutMargin(songEnd: 2, songStart: 0)
+        margin.startPlayback(delay: 10_000)
+        let earlier = drain(margin).map(\.gain)
+        XCTAssertEqual(earlier.count, 800 - 76, accuracy: 1)
+        XCTAssertLessThan(earlier[322], 0.05)
+    }
+
     /// 30 s zurück kurz nach einem langen Abschnitt ohne Musik: Es zählt nur Musik, sonst landete der Sprung darin.
     func testSkippingBySecondsCountsOnlyMusic() throws {
         let d = 1152.0 / 44100                                   // Musik 0–10,4 s, Werbung bis 20,9 s, Musik bis 31,3 s
@@ -1331,13 +1392,16 @@ final class EngineTests: XCTestCase {
         _ = play(2)
         XCTAssertTrue(engine.snapshot().isWaiting)
         XCTAssertEqual(try XCTUnwrap(engine.snapshot().playTime), 11.5, accuracy: 1)
+        XCTAssertEqual(engine.snapshot().waitSilence, 0, accuracy: 1.5)
         XCTAssertTrue(play(38).allSatisfy { !$0 })
         XCTAssertGreaterThan(engine.playableAhead, 55)
         XCTAssertTrue(engine.snapshot().isWaiting)
+        XCTAssertEqual(engine.snapshot().waitSilence, 38, accuracy: 1.5)
         XCTAssertTrue(play(4).allSatisfy { $0 })                 // über 60 s Musik gepuffert
         let after = engine.snapshot()
         XCTAssertFalse(after.isWaiting)
         XCTAssertGreaterThan(try XCTUnwrap(after.playTime), 16)
+        XCTAssertEqual(after.waitSilence, 0)
         XCTAssertEqual(after.skippedCount, 1)
     }
 

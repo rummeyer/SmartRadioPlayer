@@ -98,6 +98,8 @@ public struct EngineSnapshot: Sendable {
     public var isMuted = false
     /// Die Wiedergabe steht vor einem Abschnitt, dessen Ende noch nicht gepuffert ist; siehe `Wait`.
     public var isWaiting = false
+    /// So viel Stille ging in dieser Wartezeit schon an den Player.
+    public var waitSilence = 0.0
     public var liveTitle: String?
     public var playTitle: String?
     public var segments: [AdSegment] = []
@@ -185,6 +187,7 @@ public final class TimeShiftEngine: @unchecked Sendable {
     /// Ab dieser Streamzeit darf aufgefüllt werden: nicht gleich nach dem Start, einem Sprung oder „Abspielen“.
     private var refillsFrom = 0.0
     private var cutMarginValue = CutMargin()
+    private var fadeValue = 0.0
     private var blockedValue: [BlockedSong] = []
     private var announcedBlocks: Set<Double> = []
     private var gains: [SongGain] = []
@@ -234,6 +237,13 @@ public final class TimeShiftEngine: @unchecked Sendable {
     public var cutMargin: CutMargin {
         get { lock.withLock { cutMarginValue } }
         set { lock.withLock { cutMarginValue = newValue } }
+    }
+
+    /// So viele Sekunden wird vor jedem Schnitt aus- und danach wieder eingeblendet; 0 schneidet hart.
+    /// Wechselt der Sender selbst von Song zu Song, bleibt der Ton, wie er ist.
+    public var fade: Double {
+        get { lock.withLock { fadeValue } }
+        set { lock.withLock { fadeValue = newValue } }
     }
 
     /// Songs, die nie wieder laufen sollen. Übersprungen wird, sobald ihr Ende gepuffert ist.
@@ -520,10 +530,27 @@ public final class TimeShiftEngine: @unchecked Sendable {
 
     /// Was die Wiedergabe auslässt: Abschnitte ohne Musik samt Sicherheitsabstand und gesperrte Songs.
     private func gaps(leavingOut isLeftOut: (AdSegment) -> Bool) -> [(start: Double, end: Double)] {
-        let noMusic = modeValue == .skip ? tracker.segments.filter(isLeftOut).map {
+        (modeValue == .skip ? noMusic(leavingOut: isLeftOut) : []) + blockedValue.filter(canSkip).map { (start: $0.start, end: $0.end) }
+    }
+
+    private func noMusic(leavingOut isLeftOut: (AdSegment) -> Bool) -> [(start: Double, end: Double)] {
+        tracker.segments.filter(isLeftOut).map {
             (start: $0.start - cutMarginValue.songEnd, end: ($0.end ?? .infinity) + cutMarginValue.songStart)
-        } : []
-        return noMusic + blockedValue.filter(canSkip).map { (start: $0.start, end: $0.end) }
+        }
+    }
+
+    /// Alle Stellen, um die herum geblendet wird: was wegfällt und was stumm bleibt.
+    private var cuts: [(start: Double, end: Double)] {
+        guard fadeValue > 0 else { return [] }
+        return gaps(leavingOut: { _ in true }) + (modeValue == .mute ? noMusic(leavingOut: { _ in true }) : [])
+    }
+
+    /// Anteil der Lautstärke in der Mitte eines Frames: fällt auf einen Schnitt zu ab und steigt danach wieder an.
+    private func fadeLevel(at middle: Double, cuts: [(start: Double, end: Double)]) -> Float {
+        cuts.reduce(1) { level, cut in
+            let distance = middle < cut.start ? cut.start - middle : middle > cut.end ? middle - cut.end : 0
+            return min(level, Float(distance / fadeValue))
+        }
     }
 
     private func canSkip(_ song: BlockedSong) -> Bool { song.end <= buffer.liveTime - SkipPolicy.safetyMargin }
@@ -548,6 +575,7 @@ public final class TimeShiftEngine: @unchecked Sendable {
                 wait?.silence += Double(count) * frame.header.duration
                 return Array(repeating: frame.silenced(), count: count)
             }
+            let cuts = self.cuts
             while out.count < maxPackets, var frame = buffer.frame(at: c), let t = buffer.time(at: c) {
                 if bytes + frame.data.count > maxBytes { break }
                 if let song = blockedValue.first(where: { t >= $0.start && t < $0.end }), canSkip(song), tries < 8 {
@@ -588,6 +616,7 @@ public final class TimeShiftEngine: @unchecked Sendable {
                 if wait != nil, wait?.end == nil { wait?.end = t }
                 if decision == .play {
                     frame.gain = gains.first { t >= $0.start && t < $0.end }?.gain ?? usualGain
+                    if !cuts.isEmpty { frame.gain *= fadeLevel(at: t + frame.duration / 2, cuts: cuts) }
                     out.append(frame)
                     muted = false
                 } else {
@@ -649,6 +678,7 @@ public final class TimeShiftEngine: @unchecked Sendable {
                                                            announced: $0.announced, located: $0.located, postponed: $0.postponed) }
             s.isMuted = muted && cursor != nil
             s.isWaiting = cursor != nil && wait != nil && wait?.end == nil
+            s.waitSilence = s.isWaiting ? wait?.silence ?? 0 : 0
             s.segments = tracker.segments
             s.skippedCount = skippedCount
             s.skippedSeconds = skippedSeconds

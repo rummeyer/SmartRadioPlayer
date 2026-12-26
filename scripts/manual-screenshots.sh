@@ -10,7 +10,7 @@ OUT="$ROOT/build/manual"
 RUN="$OUT/$(date +%H%M%S)"
 mkdir -p "$RUN" "$ROOT/docs/manual/de" "$ROOT/docs/manual/en"
 TESTS=($@)
-(( $# )) || TESTS=(testPhoneStations testPhoneSwipes testPhoneSongs testPhoneSettings testPad)
+(( $# )) || TESTS=(testPhoneStations testPhoneSwipes testPhoneSongs testPhoneSettings testPad testPadHistory)
 for lang in de en; do swift "$ROOT/scripts/demo-art.swift" "$ROOT/build/demo-art/$lang" $lang; done
 cd "$ROOT/iOS"
 xcodegen generate --quiet
@@ -39,6 +39,9 @@ for test in json.load(open(f"{source}/manifest.json")):
         found = re.match(r"(de|en)--(.+?)--", a["suggestedHumanReadableName"])
         if not found: continue
         out = f"{target}/{found[1]}/{found[2]}.png"
+        # Bilder der Website: docs/ (Englisch) und docs/de/
+        if found[2].startswith("screenshot-"):
+            out = f"{target}/../{'de/' if found[1] == 'de' else ''}{found[2]}.png"
         subprocess.run(["sips", "-s", "format", "png", "--resampleWidth", width, f"{source}/{a['exportedFileName']}", "--out", out],
                        check=True, stdout=subprocess.DEVNULL)
 PY

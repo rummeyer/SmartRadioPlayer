@@ -75,7 +75,6 @@ final class RadioController: ObservableObject {
         didSet {
             // Steht die Wiedergabe vor einer Pause, soll die Wahl sofort zu hören sein, nicht erst nach der gelieferten Stille.
             if isWaitingForMusic { reposition { [mode] in $0.mode = mode } } else { engine.mode = mode }
-            UserDefaults.standard.set(mode.rawValue, forKey: "mode")
         }
     }
 
@@ -86,6 +85,34 @@ final class RadioController: ObservableObject {
             UserDefaults.standard.set(cutMargin.songEnd, forKey: "cutMargin")
             UserDefaults.standard.set(cutMargin.songStart, forKey: "cutMarginStart")
         }
+    }
+
+    /// So viele Sekunden wird vor und nach jedem Schnitt aus- und eingeblendet; 0: gar nicht.
+    @Published var cutFade: Double {
+        didSet {
+            engine.fade = cutFade
+            UserDefaults.standard.set(cutFade, forKey: SettingsKey.cutFade)
+            updateFormat()
+            if isPlaying { reposition { _ in } }      // sonst spielte erst noch das schon Ausgelieferte
+        }
+    }
+
+    /// Leiser Ton, sobald die Musik anhält, um nachzupuffern.
+    @Published var beepsWhenBuffering: Bool {
+        didSet { UserDefaults.standard.set(beepsWhenBuffering, forKey: SettingsKey.beepsWhenBuffering) }
+    }
+    private let bufferTone = BufferTone()
+    private var hasBeeped = false
+
+    /// Der Player hat die Musik vor der Pause noch vor sich: erst melden, wenn auch die Stille zu hören ist.
+    private func announceBuffering() {
+        guard isWaitingForMusic else {
+            hasBeeped = false
+            return
+        }
+        guard !hasBeeped, snapshot.waitSilence >= player.ahead else { return }
+        hasBeeped = true
+        if beepsWhenBuffering { bufferTone.play(volume: effectiveVolume) }
     }
 
     /// So viel wird gepuffert, bevor ein Sender von selbst losspielt: beim Start der App und nach einem Senderwechsel.
@@ -296,14 +323,15 @@ final class RadioController: ObservableObject {
         // Nur lokal: Es ist keine Änderung, die andere Geräte überschreiben dürfte.
         if stations != library.stations { StationProfile.saveLibrary(stations: stations, folders: library.folders) }
         let station = stations.first { $0.id == defaults.string(forKey: "lastStationID") } ?? stations.first ?? .none
-        let savedMode = SkipMode(rawValue: defaults.string(forKey: "mode") ?? "") ?? .skip
         self.stations = stations
         self.folders = library.folders
         self.station = station
-        mode = savedMode
+        mode = .skip      // bei jedem Start; eine andere Wahl gilt, bis die App beendet wird
         // Früher galt ein Wert für beides.
         let songEnd = defaults.object(forKey: "cutMargin") as? Double ?? 1
         cutMargin = CutMargin(songEnd: songEnd, songStart: defaults.object(forKey: "cutMarginStart") as? Double ?? songEnd)
+        cutFade = defaults.double(forKey: SettingsKey.cutFade)
+        beepsWhenBuffering = defaults.bool(forKey: SettingsKey.beepsWhenBuffering)
         // Neuer Schlüssel: „startDelayMinutes“ früherer Versionen ließ nicht warten, meist stand es auf 30 min.
         initialBufferMinutes = max(Self.shortestInitialBuffer, defaults.double(forKey: "initialBufferMinutes"))
         let maxBuffer = defaults.object(forKey: "maxBufferMinutes") as? Double ?? 120
@@ -326,9 +354,10 @@ final class RadioController: ObservableObject {
         showsStreamFormat = defaults.object(forKey: SettingsKey.showsStreamFormat) as? Bool ?? true
         notifiesFavorites = defaults.bool(forKey: SettingsKey.notifiesFavorites)
 
-        (engine, bufferer, player) = Self.makePipeline(for: station, mode: savedMode,
+        (engine, bufferer, player) = Self.makePipeline(for: station, mode: .skip,
                                                         bufferMinutes: BufferShare.minutes(of: maxBuffer, stations: severalStations ? stationCount : 1))
         engine.cutMargin = cutMargin
+        engine.fade = cutFade
         engine.waitTarget = startDelay
         engine.refillsAtBreaks = true
         titleDelay = TitleDelay(samples: station.titleDelays ?? [])
@@ -626,6 +655,7 @@ final class RadioController: ObservableObject {
             rebuildPlayer()
         }
         endOfStoppedBuffer()
+        announceBuffering()
         mergeAnnouncedSongs()
         placeUnknownSongs()
         checkTransitions()
@@ -850,9 +880,13 @@ final class RadioController: ObservableObject {
 
     // MARK: Gleichmäßige Lautstärke
 
-    private func updateEvenVolume() {
+    private func updateFormat() {
         player.updateFormat()
         parked.forEach { $0.player.updateFormat() }
+    }
+
+    private func updateEvenVolume() {
+        updateFormat()
         guard evenVolume else {
             if level.measuredUntil > 0 { level = EvenVolume() }
             engine.setGains([], usual: 1)
@@ -1882,6 +1916,7 @@ final class RadioController: ObservableObject {
 
     private func resetSession() {
         engine.cutMargin = cutMargin
+        engine.fade = cutFade
         engine.waitTarget = startDelay
         sessionID = UUID()
         player.setVolume(effectiveVolume)
@@ -2268,6 +2303,8 @@ final class RadioController: ObservableObject {
         return item.session == sessionID && item.stationID == station.id
             && item.eventTime < s.liveTime && (s.titleEvents.contains { $0.time == item.eventTime })
     }
+
+    func isPlayingSong(_ item: HistoryItem) -> Bool { isPlaying && !isWaitingForMusic && isCurrent(item) }
 
     func isCurrent(_ item: HistoryItem) -> Bool {
         item.session == sessionID && shownTitle?.time == item.eventTime
@@ -2713,10 +2750,11 @@ final class PlaybackOutput {
     /// So lange dauert es, bis eine neue Lautstärke zu hören ist.
     var volumeLag: Double { active == .airplay && av.isAirPlay ? av.unheard : 0 }
 
-    /// iPhone und iPad ändern AAC nur für gleichmäßige Lautstärke; gilt ab dem nächsten Ansetzen.
+    /// iPhone und iPad ändern AAC nur für gleichmäßige Lautstärke und fürs Ein- und Ausblenden; gilt ab dem nächsten Ansetzen.
     func updateFormat() {
         #if os(iOS)
-        av.server.setConvertsAAC(UserDefaults.standard.bool(forKey: SettingsKey.evenVolume))
+        let defaults = UserDefaults.standard
+        av.server.setConvertsAAC(defaults.bool(forKey: SettingsKey.evenVolume) || defaults.double(forKey: SettingsKey.cutFade) > 0)
         #endif
     }
 

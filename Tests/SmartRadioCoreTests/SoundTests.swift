@@ -165,6 +165,33 @@ final class SoundTests: XCTestCase {
         XCTAssertNil(SpeechDetector(appleIsBlocked: true).appleGrids(frames: talk, startTime: 0))
     }
 
+    /// Leise, ohne Knacken am Anfang und Ende, und von Apple lesbar.
+    func testBufferToneIsShortAndQuiet() throws {
+        let player = try AVAudioPlayer(data: BufferTone.wave)
+        XCTAssertEqual(player.duration, BufferTone.duration, accuracy: 0.01)
+        let samples = BufferTone.wave.dropFirst(44).withUnsafeBytes { raw in
+            (0..<raw.count / 2).map { Int(raw.loadUnaligned(fromByteOffset: $0 * 2, as: Int16.self)) }
+        }
+        XCTAssertEqual(Double(samples.map(abs).max() ?? 0) / 32767, BufferTone.peak, accuracy: 0.005)
+        XCTAssertLessThan(abs(samples[1]), 5)
+        XCTAssertLessThan(abs(samples[samples.count - 2]), 5)
+    }
+
+    /// Ein- und Ausblenden: Jeder Frame hat eine andere Lautstärke, auch einzeln umgerechnet geht nichts verloren.
+    func testAACKeepsItsLengthWhenEveryFrameChanges() throws {
+        let sine = try frames(of: write(4) { 0.5 * sin(2 * .pi * 440 * $0) })
+        let volume = try XCTUnwrap(AACVolume(sample: sine))
+        var parser = AudioFrameParser()
+        var data = Data()
+        for (i, frame) in sine.enumerated() { data += volume.process([frame], volume: 1 - Float(i) / Float(sine.count)) }
+        let faded = parser.feed(data)
+        XCTAssertEqual(Double(faded.count), Double(sine.count), accuracy: 6)
+        let audio = try XCTUnwrap(try XCTUnwrap(AACVolume(sample: faded)).decode(faded))
+        let count = Int(audio.frameLength)
+        func peak(_ range: Range<Int>) -> Float { range.reduce(Float(0)) { max($0, abs(audio.floatChannelData![0][$1])) } }
+        XCTAssertEqual(peak(count / 2 - 2000..<count / 2 + 2000) / peak(count / 8 - 2000..<count / 8 + 2000), 0.5 / 0.875, accuracy: 0.06)
+    }
+
     /// AirPlay auf dem Mac: Die Lautstärke wird in den AAC-Strom eingerechnet.
     func testVolumeIsAppliedToAAC() throws {
         let sine = try frames(of: write(4) { 0.5 * sin(2 * .pi * 440 * $0) })
