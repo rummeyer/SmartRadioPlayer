@@ -24,8 +24,8 @@ struct PhoneHistoryView: View {
                                 AdaptiveRow(large: large) {
                                     Artwork(url: song?.artworkURL, size: 66, corner: 9)
                                     VStack(alignment: .leading, spacing: 2) {
-                                        HStack(spacing: 6) {
-                                            if event.time == radio.snapshot.titleEvents.last?.time { BufferingDot() }
+                                        HStack(spacing: 4) {
+                                            if event.time == radio.snapshot.titleEvents.last?.time { AboveShazam { BufferingDot() } }
                                             Text(song?.title ?? event.title).lineLimit(large ? 4 : 1)
                                             if !event.isAd { SongRatingMark(rating: radio.rating(event)).font(.caption) }
                                         }
@@ -108,13 +108,22 @@ struct PhoneHistoryView: View {
         let jumpable = radio.canJump(to: item)
         let current = radio.isCurrent(item)
         let playing = radio.isPlayingSong(item)
+        let buffering = current && item.eventTime == radio.snapshot.titleEvents.last?.time
         return Button { if jumpable { radio.jump(to: item.eventTime) } } label: {
             AdaptiveRow(large: large) {
                 Artwork(url: item.track?.artworkURL ?? (current ? radio.nowPlaying.artworkURL : nil), size: 66, corner: 9)
                 VStack(alignment: .leading, spacing: 2) {
-                    HStack(spacing: 6) {
-                        if current && item.eventTime == radio.snapshot.titleEvents.last?.time { BufferingDot() }
-                        if playing { PlayingSymbol() }
+                    HStack(spacing: 4) {
+                        if buffering || playing {
+                            AboveShazam {
+                                HStack(spacing: 3) {
+                                    if buffering { BufferingDot() }
+                                    if playing { PlayingSymbol() }
+                                }
+                                .fixedSize()
+                                .scaleEffect(buffering && playing ? 0.7 : 1)     // zu zweit so breit wie das Shazam-Zeichen
+                            }
+                        }
                         Text(item.title).fontWeight(current ? .semibold : .regular).lineLimit(large ? 4 : 1)
                         SongRatingMark(rating: radio.rating(item)).font(.caption)
                     }
@@ -147,6 +156,15 @@ struct PhoneHistoryView: View {
         }
     }
 
+}
+
+/// Zeichen vor dem Titel, so breit wie das Shazam-Zeichen in der Zeile darunter: Beide stehen mittig übereinander, die Texte bündig.
+private struct AboveShazam<Symbol: View>: View {
+    @ViewBuilder let symbol: Symbol
+
+    var body: some View {
+        Image(systemName: "shazam.logo.fill").font(.caption).hidden().overlay { symbol }
+    }
 }
 
 /// Künstler, davor das Shazam-Zeichen, wenn der Song erkannt ist. Nicht in einer eigenen Spalte: Dort fiele jede Lücke auf.
