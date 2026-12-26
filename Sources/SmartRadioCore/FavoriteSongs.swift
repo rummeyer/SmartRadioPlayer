@@ -39,15 +39,12 @@ public struct FavoriteSongs: Codable, Equatable, Sendable {
     }
 
     /// Shazam hat einen Song erkannt: Wer ihn vorher gemerkt hat, behält ihn unter seinem richtigen Namen, mit Cover und Links.
-    /// Sender nennen Songs oft anders. `streamTitle`: So hieß er beim Sender. `previous`: Dafür hielt Shazam ihn bis eben –
-    /// das zählt nur, wenn er gerade erst gemerkt wurde, sonst ist wirklich der andere Song gemeint.
+    /// Sender nennen Songs oft anders. `streamTitle`: So hieß er beim Sender.
     /// `modified` bleibt: Das hat niemand gewählt, und als neuere Liste verdrängte sie, was auf einem anderen Gerät dazukam.
-    public mutating func learn(_ track: RecognizedTrack, streamTitle: SongName? = nil, previous: SongName? = nil, now: Date) -> Bool {
+    public mutating func learn(_ track: RecognizedTrack, streamTitle: SongName? = nil) -> Bool {
         let name = SongName(track)
         guard let i = songs.firstIndex(where: { entry in
-            if entry.track == nil { return [name, streamTitle].contains { $0.map(entry.song.isSameSong) ?? false } }
-            guard let previous, !previous.isSameSong(as: name) else { return false }
-            return entry.song.isSameSong(as: previous) && now.timeIntervalSince(entry.added) < 3600
+            entry.track == nil && [name, streamTitle].contains { $0.map(entry.song.isSameSong) ?? false }
         }) else { return false }
         if songs.indices.contains(where: { $0 != i && songs[$0].song.isSameSong(as: name) }) {
             songs.remove(at: i)
@@ -55,6 +52,15 @@ public struct FavoriteSongs: Codable, Equatable, Sendable {
             songs[i].song = name
             songs[i].track = track
         }
+        return true
+    }
+
+    /// Shazam hielt einen Song für `wrong`, es ist aber ein anderer: Der Daumen galt dem falschen Namen und fällt weg,
+    /// auch der neue Name bekommt ihn nicht. Nur ein eben erst gesetzter: Bei einem älteren ist wirklich `wrong` gemeint.
+    /// Ergebnis: ob sich etwas geändert hat.
+    public mutating func dropMistaken(_ wrong: SongName, now: Date) -> Bool {
+        guard songs.contains(where: { $0.song.isSameSong(as: wrong) && now.timeIntervalSince($0.added) < 3600 }) else { return false }
+        remove(wrong, now: now)
         return true
     }
 

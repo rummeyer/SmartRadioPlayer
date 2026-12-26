@@ -21,9 +21,9 @@ final class FavoriteSongsTests: XCTestCase {
         f.toggle(a, track: nil, now: t(1))
         let track = RecognizedTrack(title: "Go Easy", artist: "Dua Lipa", artworkURL: URL(string: "https://x/a.jpg"),
                                     appleMusicURL: nil, webURL: nil, shazamID: "1")
-        XCTAssertTrue(f.learn(track, now: t(2)))
+        XCTAssertTrue(f.learn(track))
         XCTAssertEqual(f.songs.first?.track, track)
-        XCTAssertFalse(f.learn(track, now: t(3)))
+        XCTAssertFalse(f.learn(track))
         XCTAssertEqual(f.modified, t(1))
     }
 
@@ -33,7 +33,7 @@ final class FavoriteSongsTests: XCTestCase {
         here.toggle(a, track: nil, now: t(1))
         var cloud = here
         cloud.toggle(b, track: nil, now: t(2))
-        XCTAssertTrue(here.learn(track(a.title, a.artist ?? "", "1"), now: t(3)))
+        XCTAssertTrue(here.learn(track(a.title, a.artist ?? "", "1")))
         XCTAssertEqual(FavoritesSync.decide(local: here, hasSynced: true, cloud: cloud, now: t(4)), .adopt(cloud))
     }
 
@@ -49,7 +49,7 @@ final class FavoriteSongsTests: XCTestCase {
         f.toggle(b, track: nil, now: t(1))
         f.toggle(stream, track: nil, now: t(2))
         XCTAssertFalse(f.contains(SongName(found)))
-        XCTAssertTrue(f.learn(found, streamTitle: stream, now: t(3)))
+        XCTAssertTrue(f.learn(found, streamTitle: stream))
         XCTAssertTrue(f.contains(SongName(found)))
         XCTAssertEqual(f.songs.map(\.song.title), ["Elrond Half-elven", "Flowers"])
         f.toggle(SongName(found), track: found, now: t(4))      // und lässt sich wieder abwählen
@@ -61,19 +61,31 @@ final class FavoriteSongsTests: XCTestCase {
         var f = FavoriteSongs()
         f.toggle(SongName(found), track: found, now: t(1))
         f.toggle(stream, track: nil, now: t(2))
-        XCTAssertTrue(f.learn(found, streamTitle: stream, now: t(3)))
+        XCTAssertTrue(f.learn(found, streamTitle: stream))
         XCTAssertEqual(f.songs.map(\.song), [SongName(found)])
     }
 
-    /// Shazam berichtigt sich: Der eben gesetzte Daumen geht mit, ein alter bleibt beim anderen Song.
-    func testCorrectedRecognitionTakesOnlyAFreshLikeAlong() {
+    /// Shazam berichtigt sich: Der eben gesetzte Daumen fällt weg und geht nicht auf den richtigen Song über; ein alter bleibt.
+    func testCorrectedRecognitionDropsOnlyAFreshLike() {
         let wrong = track("Pirates of the Caribbean", "City of Prague", "3"), right = track("Griet's Theme", "Alexandre Desplat", "4")
-        for (now, expected) in [(t(600), right), (t(90_000), wrong)] {
+        for (now, dropped) in [(t(600), true), (t(90_000), false)] {
             var f = FavoriteSongs()
             f.toggle(SongName(wrong), track: wrong, now: t(1))
-            _ = f.learn(right, streamTitle: SongName(right), previous: SongName(wrong), now: now)
-            XCTAssertEqual(f.songs.map(\.song), [SongName(expected)])
+            XCTAssertEqual(f.dropMistaken(SongName(wrong), now: now), dropped)
+            XCTAssertFalse(f.learn(right, streamTitle: SongName(right)))
+            XCTAssertEqual(f.songs.map(\.song), dropped ? [] : [SongName(wrong)])
+            XCTAssertEqual(f.modified, dropped ? now : t(1))      // auch auf den anderen Geräten weg
         }
+    }
+
+    /// War der richtige Song schon vorher ein Lieblingssong, bleibt er es.
+    func testCorrectedRecognitionKeepsAnEarlierLikeOfTheRightSong() {
+        let wrong = track("Pirates of the Caribbean", "City of Prague", "3"), right = track("Griet's Theme", "Alexandre Desplat", "4")
+        var f = FavoriteSongs()
+        f.toggle(SongName(right), track: right, now: t(1))
+        f.toggle(SongName(wrong), track: wrong, now: t(2))
+        XCTAssertTrue(f.dropMistaken(SongName(wrong), now: t(60)))
+        XCTAssertEqual(f.songs.map(\.song), [SongName(right)])
     }
 
     func testSyncFirstTimeMergesBothSides() {

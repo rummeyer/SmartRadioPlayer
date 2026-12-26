@@ -799,6 +799,11 @@ final class RadioController: ObservableObject {
         favoritesChanged()
     }
 
+    /// Shazam hat sich berichtigt: siehe `FavoriteSongs.dropMistaken`.
+    private func dropMistakenLike(_ wrong: RecognizedTrack) {
+        if favoriteSongs.dropMistaken(SongName(wrong), now: CloudJSON.now()) { favoritesChanged() }
+    }
+
     private func removeFavorite(_ song: SongName) {
         favoriteSongs.remove(song, now: CloudJSON.now())
         favoritesChanged()
@@ -1098,6 +1103,7 @@ final class RadioController: ObservableObject {
         guard let previous = snapshot.titleEvents.last(where: { !$0.isAd && $0.time < event.time }), !previous.recognized,
               recognized[previous.time]?.isSameSong(as: known) == true,
               !Self.track(known, matches: previous.title) else { return }
+        dropMistakenLike(known)
         recognized[previous.time] = nil
         attempts[previous.time] = nil
         for i in history.indices where history[i].session == sessionID && history[i].eventTime == previous.time {
@@ -1475,10 +1481,11 @@ final class RadioController: ObservableObject {
     private func removeFalseName(before track: RecognizedTrack) -> Bool {
         let events = engine.snapshot().titleEvents.suffix(2)
         guard events.count == 2, let before = events.first, let wrong = events.last, wrong.recognized, !before.isAd,
-              recognized[before.time]?.isSameSong(as: track) == true, let name = recognized[wrong.time]?.title,
+              recognized[before.time]?.isSameSong(as: track) == true, let named = recognized[wrong.time],
               engine.removeTitle(at: wrong.time) else { return false }
+        if !named.isSameSong(as: track) { dropMistakenLike(named) }
         forget(wrong, track: nil)
-        engine.note(String(localized: "Falscher Name entfernt: \(name) – \(track.title) läuft weiter"))
+        engine.note(String(localized: "Falscher Name entfernt: \(named.title) – \(track.title) läuft weiter"))
         return true
     }
 
@@ -1643,7 +1650,7 @@ final class RadioController: ObservableObject {
 
     private func store(_ found: RecognizedTrack, for event: TitleInfo) {
         let track = found.readable(for: event.title)
-        let previous = recognized[event.time].map { SongName($0) }
+        if let wrong = recognized[event.time], !SongName(wrong).isSameSong(as: SongName(track)) { dropMistakenLike(wrong) }
         recognized[event.time] = track
         for i in history.indices where history[i].eventTime == event.time && history[i].session == sessionID {
             history[i].track = track
@@ -1651,7 +1658,7 @@ final class RadioController: ObservableObject {
         mergeRepeatedSong()
         saveHistory()
         // Nicht gleich in die iCloud: Dort kann schon ein neuer Lieblingssong eines anderen Geräts liegen, der noch nicht hier ist.
-        if favoriteSongs.learn(track, streamTitle: SongName(streamTitle: event.title), previous: previous, now: CloudJSON.now()) {
+        if favoriteSongs.learn(track, streamTitle: SongName(streamTitle: event.title)) {
             save(favoriteSongs, to: Self.favoritesURL)
         }
         engine.note(String(localized: "Shazam: \(track.title) – \(track.artist ?? "?") (\(event.title))"))
