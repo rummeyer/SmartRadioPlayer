@@ -360,7 +360,7 @@
 "Gefällt mir" = "Like";
 "Gefällt mir nicht mehr" = "Remove Like";
 "Lieblingssongs" = "Favorite Songs";
-"Mitteilung bei Lieblingssong" = "Notify About Favorite Songs";
+"Mitteilung senden" = "Send Notification";
 "Mitteilung für Lieblingssong: %@" = "Notification for favorite song: %@";
 "Lieblingssong läuft jetzt auf %@" = "Favorite song playing now on %@";
 "Lieblingssong gleich auf %@" = "Favorite song coming up on %@";
