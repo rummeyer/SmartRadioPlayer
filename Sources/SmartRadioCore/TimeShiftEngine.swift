@@ -167,8 +167,8 @@ private struct Wait {
     let start: Double
     /// Gelieferte Stille, die der Player noch zurückgeben kann.
     var silence = 0.0
-    /// Damit beginnt sie, und alle `BufferTone.interval` Sekunden kommt es wieder. Gibt der Player davon etwas zurück, kommt es noch einmal: Nach jedem
-    /// Neuansetzen verwirft er meist die erste halbe Sekunde.
+    /// Damit beginnt sie, und alle `BufferTone.interval` Sekunden kommt es wieder. Gibt der Player davon etwas zurück,
+    /// kommt es noch einmal: Nach jedem Neuansetzen verwirft er meist die erste halbe Sekunde.
     var tone: [AudioFrame] = []
     /// Weiter, auch wenn der Vorlauf noch nicht reicht.
     var isCutShort = false

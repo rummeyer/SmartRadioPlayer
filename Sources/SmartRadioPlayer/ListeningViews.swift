@@ -416,16 +416,6 @@ private func listeningTime(_ seconds: Double) -> String {
     return formatter.string(from: max(0, seconds)) ?? ""
 }
 
-/// Öffnet die Statistik als Blatt.
-struct StatisticsButton: View {
-    @State private var shown = LaunchOption.value("screenshotStats") == "1"
-
-    var body: some View {
-        Button { shown = true } label: { Label("Statistik", systemImage: "chart.bar") }
-            .sheet(isPresented: $shown) { StatisticsView() }
-    }
-}
-
 /// Das X, das ein Blatt schließt.
 struct CloseButton: View {
     let action: () -> Void

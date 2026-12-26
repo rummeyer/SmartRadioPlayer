@@ -49,7 +49,7 @@ shoot() {
   local name=$1 width=$2 pid try; shift 2
   [[ -z ${ONLY:-} || $ONLY == $name ]] || return 0
   for try in 1 2 3 4 5; do
-    CFFIXED_USER_HOME="$OUT/home" "$APP/Contents/MacOS/SmartRadioPlayer" -ApplePersistenceIgnoreState YES -AppleLanguages "($LANGUAGE)" -AppleLocale $LOCALE -volume 0 \
+    CFFIXED_USER_HOME="$OUT/home" "$APP/Contents/MacOS/SmartRadioPlayer" -ApplePersistenceIgnoreState YES -AppleShowScrollBars WhenScrolling -AppleLanguages "($LANGUAGE)" -AppleLocale $LOCALE -volume 0 \
       -appearance light -libraryLayout grid -libraryFilter all -librarySort custom -language $LANGUAGE -demoArtwork "$ART" -demoLikes "<true/>" "$@" >/dev/null 2>&1 &
     pid=$!
     sleep 4
@@ -76,7 +76,7 @@ if [[ "${2:-}" == manual ]]; then
   exit 0
 fi
 shoot home 1840 -screenshotSize 920x520
-shoot history 1840 -screenshotSize 920x520 -screenshotTab history
+shoot history 1840 -screenshotSize 920x700 -screenshotTab history
 shoot no-music 1840 -screenshotSize 920x520 -screenshotTab noMusic
 shoot compact 1080 -screenshotSize 540x234
 shoot mini-player 640 -screenshotWindow mini

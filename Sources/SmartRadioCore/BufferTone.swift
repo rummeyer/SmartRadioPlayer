@@ -5,7 +5,7 @@ import Foundation
 enum BufferTone {
     static let duration = 0.4
     /// Oft genug, um zu wissen, dass es weitergeht, ohne zu stören.
-    static let interval = 15.0
+    static let interval = 5.0
     static let frequency = 600.0
     /// Rund 14 dB unter Vollaussteuerung: leiser als Musik, aber auch am Lautsprecher des iPhones zu hören.
     static let peak = 0.2

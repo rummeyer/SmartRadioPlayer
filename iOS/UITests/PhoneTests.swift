@@ -150,7 +150,7 @@ final class PhoneTests: ClickTest {
         see(text("Slow Piano Kettle"))
         tap(app.searchFields.firstMatch.buttons.firstMatch)      // das X
         gone(text("Slow Piano Kettle"))
-        see(text("Durchsucht radio-browser.info, das freie Senderverzeichnis."))
+        see(text("Sender suchen"))
     }
 
     func testAddByHand() {

@@ -1491,14 +1491,14 @@ final class EngineTests: XCTestCase {
         })
     }
 
-    /// Steht die Wiedergabe, kommt der Ton einmal im Strom selbst: gleich nach der Musik, danach Stille.
+    /// Steht die Wiedergabe, kommt der Ton im Strom selbst: gleich nach der Musik, danach Stille.
     func testBeepsWhenTheMusicStops() {
         let heard = [true, false].map { beeps in
             let (engine, play) = engineAtShortBreak()
             engine.beepsWhenWaiting = beeps
-            let frames = play(11) + play(2) + play(10)
+            let frames = play(11) + play(2) + play(4)      // endet vor der ersten Wiederholung
             XCTAssertTrue(engine.snapshot().isWaiting)
-            XCTAssertTrue(frames.suffix(300).allSatisfy { !$0 })
+            XCTAssertTrue(frames.suffix(100).allSatisfy { !$0 })
             return frames.filter { $0 }.count
         }
         XCTAssertEqual(heard[0] - heard[1], BufferTone.frames(like: loudFrame()).count)
@@ -1524,7 +1524,7 @@ final class EngineTests: XCTestCase {
         XCTAssertEqual(beeps(100), 0)
     }
 
-    /// Solange nachgepuffert wird, kommt der Ton alle 15 s wieder.
+    /// Solange nachgepuffert wird, kommt der Ton alle 5 s wieder.
     func testBeepIsRepeatedWhileBuffering() {
         let (engine, play) = engineAtShortBreak()
         engine.beepsWhenWaiting = true
@@ -1534,10 +1534,10 @@ final class EngineTests: XCTestCase {
         XCTAssertTrue(engine.nextFrames(maxBytes: .max, maxPackets: 1).isEmpty)
         let silent = loudFrame().silenced().data, d = loudFrame().duration
         var frames: [Bool] = []
-        while Double(frames.count) * d < 40 { frames += engine.nextFrames(maxBytes: .max, maxPackets: 7).map { $0.data != silent } }
+        while Double(frames.count) * d < 14 { frames += engine.nextFrames(maxBytes: .max, maxPackets: 7).map { $0.data != silent } }
         let starts = frames.indices.filter { frames[$0] && ($0 == 0 || !frames[$0 - 1]) }.map { Double($0) * d }
         XCTAssertEqual(starts.count, 3)
-        for (start, expected) in zip(starts, [0.3, 15.3, 30.3]) { XCTAssertEqual(start, expected, accuracy: 0.1) }
+        for (start, expected) in zip(starts, [0.3, 5.3, 10.3]) { XCTAssertEqual(start, expected, accuracy: 0.1) }
         XCTAssertEqual(frames.filter { $0 }.count, 3 * BufferTone.frames(like: loudFrame()).count)
     }
 

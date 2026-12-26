@@ -40,11 +40,7 @@ struct PhoneHistoryView: View {
                                 .contentShape(Rectangle())
                             }
                             .buttonStyle(.plain)
-                            .steadyContextMenu([event, radio.recognized[event.time]?.appleMusicURL, songLink, export.running,
-                                                radio.canRate(event), radio.isFavorite(event), radio.skipsDisliked, radio.isDisliked(event)]) {
-                                AddToPlaylistItem(track: radio.recognized[event.time], songLink: songLink, export: export)
-                                radio.ratingItems(event)
-                            }
+                            .songMenu(event, radio: radio, songLink: songLink, export: export)
                         }
                     }
                 }
@@ -76,25 +72,13 @@ struct PhoneHistoryView: View {
 
     private var filterMenu: some View {
         Menu {
-            Toggle(isOn: $filter.chosen(.all)) { Label("Alle Songs", systemImage: "music.note") }
-            Divider()
-            Toggle(isOn: $filter.chosen(.liked)) { Label("Lieblingssongs", systemImage: "hand.thumbsup") }
+            HistoryFilterItems(filter: $filter)
         } label: { FilterIcon(active: filter != .all) }
     }
 
     private var moreMenu: some View {
         Menu {
-            if songLink == .appleMusic {
-                Button { export.add(filtered) } label: {
-                    Label("Songs zur Playlist hinzufügen", systemImage: "text.badge.plus")
-                }
-                .disabled(export.running || !PlaylistExport.hasSongs(filtered))
-            }
-            Button { showsStatistics = true } label: { Label("Statistik", systemImage: "chart.bar") }
-            Button(role: .destructive) { radio.clearHistory() } label: { Label("Verlauf leeren", systemImage: "trash") }
-            Divider()
-            Toggle("Zuletzt gespielt", isOn: $sort.chosen(.time))
-            Toggle("Titel", isOn: $sort.chosen(.title))
+            HistoryMoreItems(songs: filtered, export: export, sort: $sort, showsStatistics: $showsStatistics)
         } label: { Image(systemName: "ellipsis").accessibilityLabel(Text("Weitere")) }
     }
 
@@ -126,15 +110,7 @@ struct PhoneHistoryView: View {
         }
         .buttonStyle(.plain)
         .accessibilityValue(playing ? Text("Läuft") : Text(verbatim: ""))
-        .steadyContextMenu([item, jumpable, songLink, export.running, radio.canRate(item), radio.isFavorite(item), radio.skipsDisliked, radio.isDisliked(item)]) {
-            Button { radio.jump(to: item.eventTime) } label: { Label("Hierhin springen", systemImage: "play") }
-                .disabled(!jumpable)
-            if let link = item.track.flatMap(songLink.link) {
-                Link(destination: link.url) { Label(link.label, systemImage: "music.note") }
-            }
-            AddToPlaylistItem(track: item.track, songLink: songLink, export: export)
-            radio.ratingItems(item)
-        }
+        .songMenu(item, radio: radio, songLink: songLink, export: export)
     }
 
 }
@@ -160,30 +136,6 @@ private struct RatingAndTime<Times: View>: View {
                 .minimumScaleFactor(0.75)
                 .frame(width: large ? nil : timeWidth, alignment: .trailing)
         }
-    }
-}
-
-/// Zeichen vor dem Titel, so breit wie das Shazam-Zeichen in der Zeile darunter: Beide stehen mittig übereinander, die Texte bündig.
-private struct AboveShazam<Symbol: View>: View {
-    @ViewBuilder let symbol: Symbol
-
-    var body: some View {
-        Image(systemName: "shazam.logo.fill").font(.caption).hidden().overlay { symbol }
-    }
-}
-
-/// Künstler, davor das Shazam-Zeichen, wenn der Song erkannt ist. Nicht in einer eigenen Spalte: Dort fiele jede Lücke auf.
-private struct ArtistLine: View {
-    let artist: String
-    let recognized: Bool
-    let large: Bool
-
-    var body: some View {
-        HStack(spacing: 4) {
-            if recognized { ShazamMark() }
-            Text(artist).foregroundStyle(.secondary).lineLimit(large ? 3 : 1)
-        }
-        .font(.caption)
     }
 }
 

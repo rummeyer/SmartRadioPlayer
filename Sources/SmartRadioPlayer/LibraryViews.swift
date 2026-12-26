@@ -10,7 +10,24 @@ enum LibraryFilter: String {
 }
 
 enum LibrarySort: String {
-    case custom, name
+    case custom, name, added, lastPlayed
+
+    /// Dieselben Regeln wie auf dem iPhone; `nil` in eigener Reihenfolge.
+    var automatic: StationSort? { StationSort(rawValue: rawValue) }
+}
+
+struct NoStationsView: View {
+    let onAdd: () -> Void
+
+    var body: some View {
+        ContentUnavailableView {
+            Label("Noch keine Sender", systemImage: "radio")
+        } description: {
+            Text("Suche Sender im freien Verzeichnis radio-browser.info oder füge eine Stream-URL von Hand hinzu.")
+        } actions: {
+            Button("Sender hinzufügen", action: onAdd).buttonStyle(.borderedProminent)
+        }
+    }
 }
 
 /// Startseite: Ordner und Sender als Kacheln oder Liste.
@@ -38,14 +55,7 @@ struct LibraryView: View {
     var body: some View {
         VStack(spacing: 0) {
             if radio.stations.isEmpty && radio.folders.isEmpty {
-                ContentUnavailableView {
-                    Label("Noch keine Sender", systemImage: "radio")
-                } description: {
-                    Text("Suche Sender im freien Verzeichnis radio-browser.info oder füge eine Stream-URL von Hand hinzu.")
-                } actions: {
-                    Button("Sender hinzufügen", action: onAdd).buttonStyle(.borderedProminent)
-                }
-                .frame(maxWidth: .infinity, maxHeight: .infinity)
+                NoStationsView(onAdd: onAdd).frame(maxWidth: .infinity, maxHeight: .infinity)
             } else if layoutWidth.isFlat && radio.hasStation {
                 // Ganz flaches Fenster: nur der laufende Sender.
                 StationRow(station: radio.station, actions: StationActions(
@@ -133,18 +143,6 @@ struct LibraryView: View {
                 Text("\(radio.stations.count)").foregroundStyle(.secondary)
             }
             Spacer()
-            if openFolder == nil && filter == .all {
-                Button(action: promptNewFolder) {
-                    if layoutWidth.isCompact {
-                        Image(systemName: "folder.badge.plus")
-                    } else {
-                        Label("Neuer Ordner", systemImage: "folder.badge.plus")
-                    }
-                }
-                .help("Neuer Ordner")
-                .buttonStyle(.plain)
-                .foregroundStyle(.secondary)
-            }
             PillGroup {
                 PillButton(title: "", icon: "square.grid.2x2", selected: layout == .grid) { layout = .grid }
                     .help("Kacheln")
@@ -153,9 +151,8 @@ struct LibraryView: View {
                     .help("Liste")
                     .accessibilityLabel(Text("Liste"))
             }
-            SteadyView(key: [filter.rawValue, sort.rawValue, layout.rawValue]) {
-                LibraryFilterMenu(filter: $filter, sort: $sort, layout: $layout)
-            }
+            SteadyView(key: [filter.rawValue]) { filterMenu }
+            SteadyView(key: [sort.rawValue, openFolder, filter.rawValue]) { moreMenu }
         }
         .font(.system(size: pt(12)))
         .padding(.horizontal, 22)
@@ -163,18 +160,38 @@ struct LibraryView: View {
         .padding(.bottom, 6)
     }
 
+    private var filterMenu: some View {
+        RoundMenuButton(active: filter != .all) {
+            Toggle(isOn: $filter.chosen(.all)) { Label("Alle Sender", systemImage: "radio") }
+            Toggle(isOn: $filter.chosen(.favorites)) { Label("Nur Favoriten", systemImage: "star") }
+        }
+    }
+
+    /// Wie auf dem iPhone: oben, was man tun kann, darunter die Reihenfolge.
+    private var moreMenu: some View {
+        RoundMenuButton(icon: "ellipsis", help: "Weitere") {
+            if openFolder == nil && filter == .all {
+                Button(action: promptNewFolder) { Label("Neuer Ordner", systemImage: "folder.badge.plus") }
+                Divider()
+            }
+            Toggle("Eigene Reihenfolge", isOn: $sort.chosen(.custom))
+            Toggle("Name", isOn: $sort.chosen(.name))
+            Toggle("Hinzugefügt am", isOn: $sort.chosen(.added))
+            Toggle("Letztes Abspieldatum", isOn: $sort.chosen(.lastPlayed))
+        }
+    }
+
     // MARK: Inhalt
 
     @ViewBuilder
     private var content: some View {
         let favoritesOnly = filter == .favorites
-        let byName: (String, String) -> Bool = { $0.localizedStandardCompare($1) == .orderedAscending }
         let folders = (openFolder == nil && !favoritesOnly)
-            ? (sort == .name ? radio.folders.sorted(by: byName) : radio.folders) : []
+            ? (sort.automatic?.sorted(folders: radio.folders, stations: radio.stations, lastPlayed: radio.lastPlayed) ?? radio.folders) : []
         let base = favoritesOnly
             ? (openFolder == nil ? radio.favoriteStations : radio.stations(in: openFolder).filter(\.isFavorite))
             : radio.stations(in: openFolder)
-        let items = sort == .name ? base.sorted { byName($0.name, $1.name) } : base
+        let items = sort.automatic?.sorted(base, lastPlayed: radio.lastPlayed) ?? base
         let actions = StationActions(
             edit: { editing = $0 },
             delete: { deleting = $0 },
@@ -703,7 +720,7 @@ struct AddStationView: View {
         VStack(spacing: 12) {
             HStack(spacing: 8) {
                 Image(systemName: "magnifyingglass").foregroundStyle(.secondary)
-                TextField("Sender suchen (radio-browser.info)", text: $query)
+                TextField("Sender suchen", text: $query)
                     .textFieldStyle(.plain)
                     .onSubmit(search)
                     #if os(iOS)
@@ -942,55 +959,26 @@ struct FavoriteBadge: View {
     }
 }
 
-/// Filter-Knopf der Sender.
-struct LibraryFilterMenu: View {
-    @Binding var filter: LibraryFilter
-    @Binding var sort: LibrarySort
-    @Binding var layout: LibraryLayout
-
-    var body: some View {
-        FilterMenuButton(active: filter != .all) {
-            Picker(selection: $filter) {
-                Text("Alle Sender").tag(LibraryFilter.all)
-                Text("Nur Favoriten").tag(LibraryFilter.favorites)
-            } label: { EmptyView() }
-            .pickerStyle(.inline)
-            .labelsHidden()
-
-            Divider()
-
-            Menu("Sortieroptionen") {
-                Picker(selection: $sort) {
-                    Text("Eigene Reihenfolge").tag(LibrarySort.custom)
-                    Text("Name").tag(LibrarySort.name)
-                } label: { EmptyView() }
-                .pickerStyle(.inline)
-                .labelsHidden()
-            }
-
-            Menu("Darstellung") {
-                Picker(selection: $layout) {
-                    Text("Kacheln").tag(LibraryLayout.grid)
-                    Text("Liste").tag(LibraryLayout.list)
-                } label: { EmptyView() }
-                .pickerStyle(.inline)
-                .labelsHidden()
-            }
-        }
+extension Binding where Value: Equatable {
+    /// Für einen Menüeintrag mit Haken, solange `value` gewählt ist.
+    func chosen(_ value: Value) -> Binding<Bool> {
+        Binding<Bool>(get: { wrappedValue == value }, set: { _ in wrappedValue = value })
     }
 }
 
-/// Filter-Knopf wie in Apple Music: rund, gefüllt, sobald ein Filter aktiv ist. Für Sender und Verlauf.
-struct FilterMenuButton<Items: View>: View {
+/// Runder Menü-Knopf wie in Apple Music, gefüllt, sobald ein Filter aktiv ist. Für Sender und Verlauf.
+struct RoundMenuButton<Items: View>: View {
     @Environment(\.colorScheme) private var colorScheme
-    let active: Bool
+    var icon = "line.3.horizontal.decrease"
+    var help: LocalizedStringKey = "Filter"
+    var active = false
     @ViewBuilder let items: () -> Items
 
     var body: some View {
         Menu {
             items()
         } label: {
-            Image(systemName: "line.3.horizontal.decrease")
+            Image(systemName: icon).accessibilityLabel(Text(help))
         }
         #if os(macOS)
         .menuStyle(.borderlessButton)
@@ -1003,7 +991,7 @@ struct FilterMenuButton<Items: View>: View {
         .background(Circle().fill(active ? Color.black.opacity(0.85) : Color.barSurface))
         .overlay(Circle().strokeBorder(Color.primary.opacity(active ? 0 : 0.1)).allowsHitTesting(false))
         .contentShape(Circle())
-        .help("Filter und Sortierung")
+        .help(help)
     }
 }
 

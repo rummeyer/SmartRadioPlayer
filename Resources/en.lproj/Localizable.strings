@@ -57,7 +57,6 @@
 "Suche" = "Search";
 "Manuell hinzufügen" = "Add Manually";
 "Einsortieren in" = "Add to";
-"Sender suchen (radio-browser.info)" = "Search stations (radio-browser.info)";
 "Letzte Suchanfragen" = "Recent Searches";
 "Letzte Suchanfragen löschen" = "Clear Recent Searches";
 "Keine Sender gefunden." = "No stations found.";
@@ -172,13 +171,10 @@
 "Filter" = "Filter";
 "Alle Sender" = "All Stations";
 "Nur Favoriten" = "Favorites Only";
-"Sortieroptionen" = "Sort Options";
 "Hinzugefügt am" = "Date Added";
 "Letztes Abspieldatum" = "Last Played";
 "Eigene Reihenfolge" = "Custom Order";
-"Filter und Sortierung" = "Filter and Sort";
 "Alle Songs" = "All Songs";
-"Nur Lieblingssongs" = "Favorite Songs Only";
 "Zuletzt gespielt" = "Recently Played";
 "AirPlay und Audioausgabe" = "AirPlay and Audio Output";
 "Audioausgabe" = "Audio Output";
@@ -216,7 +212,6 @@
 /* iPhone */
 "Verlauf" = "History";
 "Sender suchen" = "Search Stations";
-"Durchsucht radio-browser.info, das freie Senderverzeichnis." = "Searches radio-browser.info, the open station directory.";
 "Keine Treffer" = "No results";
 "Stream-URL" = "Stream URL";
 "Songs öffnen in" = "Open Songs in";
@@ -274,7 +269,6 @@
 "„%@“ ist jetzt in „%@“. Es kann einen Moment dauern, bis er dort erscheint." = "“%@” is now in “%@”. It may take a moment to appear there.";
 "„%@“ steht schon in „%@“." = "“%@” is already in “%@”.";
 "Der Song ist in deinem Apple Music nicht verfügbar." = "This song isn’t available in your Apple Music.";
-"Neue Songs zu „Meine Radio-Titel“ hinzufügen" = "Add new songs to “My Radio Songs”";
 "Meine Radio-Titel" = "My Radio Songs";
 "Im Radio gehört mit Smart Radio Player" = "Heard on the radio with Smart Radio Player";
 "Songs hinzugefügt" = "Songs Added";

@@ -89,6 +89,7 @@ final class PadTests: ClickTest {
         tap(app.alerts.buttons["Umbenennen"])
         see(text("Zum Arbeiten neu"))
         app.buttons.matching(NSPredicate(format: "label == 'Startseite'")).allElementsBoundByIndex.last!.tap()
+        tap(button("Weitere"))
         tap(button("Neuer Ordner"))
         see(field)
         field.typeText("Klavier")
@@ -136,6 +137,8 @@ final class PadTests: ClickTest {
     func testHistoryAndStatistics() {
         launch("-screenshotTab", "history")
         tap(text("Zwischen den Wellen"))
+        tap(button("Weitere"))
+        picture("Weitere")
         tap(button("Statistik"))
         see(app.navigationBars["Statistik"])
         tap(button("30 Tage"))

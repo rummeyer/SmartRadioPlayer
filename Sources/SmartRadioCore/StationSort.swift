@@ -1,6 +1,6 @@
 import Foundation
 
-/// Reihenfolge der Senderliste auf dem iPhone. Daten zählen vom jüngsten zum ältesten, bei Gleichstand der Name.
+/// Reihenfolge der Senderliste. Daten zählen vom jüngsten zum ältesten, bei Gleichstand der Name.
 /// Ein Ordner steht, wo sein vorderster Sender stünde; leere und nie gespielte kommen zuletzt.
 public enum StationSort: String, Sendable {
     case name, added, lastPlayed

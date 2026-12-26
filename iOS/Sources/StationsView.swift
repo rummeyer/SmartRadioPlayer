@@ -25,13 +25,7 @@ struct StationsView: View {
             content
                 .overlay {
                     if isEmpty {
-                        ContentUnavailableView {
-                            Label("Noch keine Sender", systemImage: "radio")
-                        } description: {
-                            Text("Suche Sender im freien Verzeichnis radio-browser.info oder füge eine Stream-URL von Hand hinzu.")
-                        } actions: {
-                            Button("Sender hinzufügen", action: onAdd).buttonStyle(.borderedProminent)
-                        }
+                        NoStationsView(onAdd: onAdd)
                     } else if filter == .favorites && radio.favoriteStations.isEmpty {
                         ContentUnavailableView("Keine Favoriten", systemImage: "star",
                                                description: Text("Wische einen Sender nach rechts oder tippe im Player auf den Stern."))
@@ -348,8 +342,7 @@ struct SearchStationsView: View {
             .overlay {
                 if search != nil { ProgressView() }
                 else if results.isEmpty && error == nil {
-                    ContentUnavailableView("Sender suchen", systemImage: "magnifyingglass",
-                                           description: Text("Durchsucht radio-browser.info, das freie Senderverzeichnis."))
+                    ContentUnavailableView("Sender suchen", systemImage: "magnifyingglass")
                 }
             }
             .navigationTitle("Hinzufügen")
