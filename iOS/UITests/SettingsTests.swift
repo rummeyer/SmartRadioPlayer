@@ -25,7 +25,7 @@ final class SettingsTests: ClickTest {
         toggle("Mehrere Sender puffern")
         gone(button(startingWith: "Anzahl der Sender"))
         flip("Format und Bitrate anzeigen")
-        flip("Ton beim Nachpuffern")
+        pick("Ton beim Nachpuffern", "Sound", back: "Aus")
         close()
     }
 

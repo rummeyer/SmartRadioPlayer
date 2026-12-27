@@ -22,9 +22,9 @@ public final class LoopbackStreamServer: @unchecked Sendable {
     private var converts = false
     private var sample: [AudioFrame] = []
     private var mixer: StreamMixer?
-    /// Zum Überblenden muss auch MP3 umgerechnet werden: Einen MP3-Encoder hat das System nicht.
-    private var crossfades = false
-    public func setCrossfades(_ value: Bool) { queue.async { self.crossfades = value } }
+    /// Fürs Überblenden und die Musik beim Nachpuffern muss auch MP3 umgerechnet werden: Einen MP3-Encoder hat das System nicht.
+    private var mixes = false
+    public func setMixes(_ value: Bool) { queue.async { self.mixes = value } }
     /// AAC umrechnen, damit sich die Lautstärke im Strom ändern lässt. Auf dem Mac immer (AirPlay), sonst nur für
     /// gleichmäßige Lautstärke. Gilt ab der nächsten Verbindung: Das Format darf mitten im Strom nicht wechseln.
     #if os(macOS)
@@ -86,7 +86,7 @@ public final class LoopbackStreamServer: @unchecked Sendable {
     /// zwei Songs mischen lassen.
     public func setFormat(_ value: AudioCodec, sample: [AudioFrame]) -> (codec: AudioCodec, mixes: Bool) {
         queue.sync {
-            let mixes = crossfades && StreamMixer(sample: sample) != nil
+            let mixes = mixes && StreamMixer(sample: sample) != nil
             codec = mixes ? .aac : value
             converts = mixes || value == .aac && convertsAAC
             self.sample = sample

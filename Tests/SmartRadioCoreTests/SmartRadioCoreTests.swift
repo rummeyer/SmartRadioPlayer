@@ -1495,7 +1495,7 @@ final class EngineTests: XCTestCase {
     func testBeepsWhenTheMusicStops() {
         let heard = [true, false].map { beeps in
             let (engine, play) = engineAtShortBreak()
-            engine.beepsWhenWaiting = beeps
+            engine.waitSound = beeps ? .beep : .off
             let frames = play(11) + play(2) + play(4)      // endet vor der ersten Wiederholung
             XCTAssertTrue(engine.snapshot().isWaiting)
             XCTAssertTrue(frames.suffix(100).allSatisfy { !$0 })
@@ -1507,7 +1507,7 @@ final class EngineTests: XCTestCase {
     /// Nach dem Neuansetzen verwirft der Player den Anfang des Stroms und holt ihn neu: Der Ton darf dabei nicht verloren gehen.
     func testBeepIsRepeatedWhenThePlayerDropsTheStart() {
         let (engine, play) = engineAtShortBreak()
-        engine.beepsWhenWaiting = true
+        engine.waitSound = .beep
         _ = play(11)
         engine.addSpeechSegment(start: 30, end: 60)
         engine.seek(to: 34)
@@ -1524,10 +1524,33 @@ final class EngineTests: XCTestCase {
         XCTAssertEqual(beeps(100), 0)
     }
 
+    /// Der Sound beim Nachpuffern läuft ohne Lücke weiter, auch wenn der Player etwas zurückgibt. Kann die Ausgabe nicht mischen, piept es.
+    func testSoundPlaysWhileBuffering() {
+        let (engine, play) = engineAtShortBreak()
+        engine.waitSound = .sound
+        engine.overlaps = true
+        _ = play(11)
+        engine.addSpeechSegment(start: 30, end: 60)
+        engine.seek(to: 34)
+        XCTAssertTrue(engine.nextFrames(maxBytes: .max, maxPackets: 1).isEmpty)
+        let silent = loudFrame().silenced().data, d = loudFrame().duration
+        func next(_ count: Int) -> [AudioFrame] { engine.nextFrames(maxBytes: .max, maxPackets: count) }
+        var times = next(100).map(\.loopTime)
+        XCTAssertEqual(times.prefix { $0 == nil }.count, Int((BufferLoop.delay / d).rounded(.up)))
+        engine.seek(by: -40 * d)
+        times = times.dropLast(40) + next(500).map(\.loopTime)
+        for (i, time) in times.enumerated() where time != nil { XCTAssertEqual(time!, Double(i) * d - BufferLoop.delay, accuracy: 0.001) }
+        XCTAssertTrue(next(400).allSatisfy { $0.data == silent && $0.loopTime != nil })
+        engine.overlaps = false
+        XCTAssertTrue(next(400).contains { $0.data != silent && $0.loopTime == nil })
+        engine.waitSound = .off
+        XCTAssertTrue(next(400).allSatisfy { $0.data == silent && $0.loopTime == nil })
+    }
+
     /// Solange nachgepuffert wird, kommt der Ton alle 5 s wieder.
     func testBeepIsRepeatedWhileBuffering() {
         let (engine, play) = engineAtShortBreak()
-        engine.beepsWhenWaiting = true
+        engine.waitSound = .beep
         _ = play(11)
         engine.addSpeechSegment(start: 30, end: 60)
         engine.seek(to: 34)

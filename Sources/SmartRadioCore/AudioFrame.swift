@@ -84,6 +84,8 @@ public struct AudioFrame: Sendable {
     public var gain: Float = 1
     /// Klingt gleichzeitig aus: der Frame des vorigen Songs beim Überblenden (siehe `TimeShiftEngine.overlaps`).
     public var underneath: [AudioFrame] = []
+    /// Beim Nachpuffern: Stelle der Musik, die `StreamMixer` über diesen stillen Frame legt (siehe `BufferLoop`).
+    var loopTime: Double?
 
     public init(header: AudioFrameHeader, data: Data) {
         self.header = header

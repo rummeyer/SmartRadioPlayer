@@ -63,6 +63,14 @@ struct CutFadeOptions: View {
     }
 }
 
+struct BufferSoundOptions: View {
+    var body: some View {
+        Text("Aus").tag(BufferSound.off)
+        Text("Piepton").tag(BufferSound.beep)
+        Text("Sound").tag(BufferSound.sound)
+    }
+}
+
 enum AppLinks {
     /// Deutsch und Englisch; die Seite richtet sich nach der Sprache des Geräts.
     static let privacy = URL(string: "https://rummeyer.github.io/SmartRadioPlayer/privacy.html")!
@@ -98,7 +106,7 @@ enum SettingsKey {
     static let clearHistoryOnLaunch = "clearHistoryOnLaunch"
     static let evenVolume = "evenVolume"
     static let cutFade = "cutFade"
-    static let beepsWhenBuffering = "beepsWhenBuffering"
+    static let bufferSound = "bufferSound"
     static let skipsDisliked = "skipsDisliked"
     static let buffersPrevious = "buffersPrevious"
     static let bufferedStations = "bufferedStations"

@@ -150,7 +150,9 @@ private struct PlaybackSettings: View {
                     Label("Maximaler Puffer", systemImage: "memorychip")
                 }
                 MaxBufferHint()
-                Toggle(isOn: $radio.beepsWhenBuffering) {
+                Picker(selection: $radio.bufferSound) {
+                    BufferSoundOptions()
+                } label: {
                     Label("Ton beim Nachpuffern", systemImage: "speaker.wave.1")
                 }
             }

@@ -58,7 +58,7 @@ extension AudioFrame {
 
 /// Dekodiert den Strom, rechnet die Lautstärke ein, mischt beim Überblenden zwei Songs und kodiert zu AAC-LC. Nötig für
 /// AirPlay auf dem Mac (dort ignoriert macOS die Lautstärke des Players, und anders als bei MP3 steht sie in AAC-Frames
-/// nicht an fester Stelle), für gleichmäßige Lautstärke bei AAC und fürs Überblenden.
+/// nicht an fester Stelle), für gleichmäßige Lautstärke bei AAC, fürs Überblenden und für die Musik beim Nachpuffern.
 final class StreamMixer {
     private let input: AVAudioFormat
     private var decoder: AVAudioConverter
@@ -67,6 +67,8 @@ final class StreamMixer {
     private var current: Float = 1
     /// Während des Überblendens: Decoder und Lautstärke des Songs, der ausklingt.
     private var last: (decoder: AVAudioConverter, volume: Float)?
+    private lazy var loop = BufferLoop(format: pcm)
+    private var usesLoop = false
 
     init?(sample frames: [AudioFrame]) {
         guard let input = AudioFrame.avFormat(of: frames),
@@ -91,10 +93,12 @@ final class StreamMixer {
         while let first = rest.first {
             if first.underneath.isEmpty {
                 last = nil
-                let same = rest.prefix { $0.gain == first.gain && $0.underneath.isEmpty }
+                let same = rest.prefix { $0.gain == first.gain && $0.underneath.isEmpty && ($0.loopTime == nil) == (first.loopTime == nil) }
                 rest = rest.dropFirst(same.count)
                 guard let audio = decode(Array(same)) else { continue }
                 Self.apply(volume * first.gain, from: &current, to: audio)
+                if first.loopTime != nil { usesLoop = true }
+                if usesLoop { loop?.add(to: audio, from: first.loopTime, volume: volume) }
                 data += encode(audio)
             } else {
                 rest = rest.dropFirst()
@@ -180,7 +184,7 @@ final class StreamMixer {
     }
 
     /// Einen Puffer umwandeln; der Konverter behält seinen Zustand für den nächsten.
-    private static func run(_ converter: AVAudioConverter, input: AVAudioBuffer, into output: AVAudioBuffer) -> Bool {
+    static func run(_ converter: AVAudioConverter, input: AVAudioBuffer, into output: AVAudioBuffer) -> Bool {
         var consumed = false
         var error: NSError?
         let status = converter.convert(to: output, error: &error) { _, state in

@@ -243,6 +243,44 @@ final class SoundTests: XCTestCase {
         }
     }
 
+    /// Musik beim Nachpuffern, am dekodierten Ton: gleichmäßig über das Ende der Schleife hinweg, danach blendet sie aus.
+    func testLoopWhileBuffering() throws {
+        BufferLoop.file = URL(fileURLWithPath: #filePath).deletingLastPathComponent()
+            .appendingPathComponent("../../Resources/BufferLoop.m4a").standardizedFileURL
+        defer { BufferLoop.file = nil }
+        let original = try AVAudioFile(forReading: XCTUnwrap(BufferLoop.file))
+        XCTAssertEqual(original.length, 384_000)
+        let mp3 = try XCTUnwrap(AudioFrame.silent(header: [0xFF, 0xFB, 0x90, 0x64]))
+        let slow = try XCTUnwrap(AudioFrame.silent(header: [0xFF, 0xF3, 0x84, 0xC4]))
+        for (name, frame) in [("MP3", mp3), ("MP3 24 kHz mono", slow), ("AAC", try frames(of: write(1) { _ in 0 })[20].silenced())] {
+            let d = frame.duration, count = Int(20 / d)
+            var stream = (0..<count).map { i in
+                var next = frame
+                next.loopTime = Double(i) * d
+                return next
+            }
+            stream += Array(repeating: frame, count: Int(3 / d))
+            let mixer = try XCTUnwrap(StreamMixer(sample: Array(repeating: frame, count: 40)), name)
+            var parser = AudioFrameParser(), data = Data()
+            for i in stride(from: 0, to: stream.count, by: 7) { data += mixer.process(Array(stream[i..<min(i + 7, stream.count)]), volume: 1) }
+            let out = parser.feed(data)
+            XCTAssertEqual(out.reduce(0) { $0 + $1.duration }, 23, accuracy: 0.3, name)
+            let audio = try XCTUnwrap(try XCTUnwrap(StreamMixer(sample: out)).decode(out))
+            let rate = audio.format.sampleRate, x = UnsafeBufferPointer(start: audio.floatChannelData![0], count: Int(audio.frameLength))
+            func loudness(_ from: Double, _ seconds: Double) -> Double {
+                let part = x[Int(from * rate)..<Int((from + seconds) * rate)]
+                return Double(part.reduce(0) { $0 + $1 * $1 } / Float(part.count)).squareRoot()
+            }
+            XCTAssertEqual(loudness(2, 8), 0.105, accuracy: 0.02, name)
+            XCTAssertEqual(loudness(10, 8), loudness(2, 8), accuracy: 0.002, name)
+            // Zweimal dieselbe Schleife, 8 s versetzt: Sie läuft genau rund.
+            let from = Int(7.5 * rate), shift = Int(8 * rate)
+            let difference = (0..<Int(rate)).reduce(Float(0)) { max($0, abs(x[from + $1] - x[from + $1 + shift])) }
+            XCTAssertLessThan(difference, 0.05, name)
+            XCTAssertLessThan(loudness(21.2, 1), 0.001, name)
+        }
+    }
+
     /// Überblenden: Jeder Frame hat eine andere Lautstärke, auch einzeln umgerechnet geht nichts verloren.
     func testAACKeepsItsLengthWhenEveryFrameChanges() throws {
         let sine = try frames(of: write(4) { 0.5 * sin(2 * .pi * 440 * $0) })
@@ -325,7 +363,7 @@ final class SoundTests: XCTestCase {
         let output = AVPlayerOutput { engine.nextFrames(maxBytes: $0, maxPackets: $1) }
         output.server.onDiscardedServe = { engine.seek(by: -$0) }
         output.setVolume(0)
-        output.server.setCrossfades(true)
+        output.server.setMixes(true)
         engine.overlaps = try output.start(codec: .mp3, sample: engine.recentFrames())
         XCTAssertTrue(engine.overlaps)
         defer { output.stop() }

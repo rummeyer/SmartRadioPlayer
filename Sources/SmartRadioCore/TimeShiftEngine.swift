@@ -167,8 +167,8 @@ private struct Wait {
     let start: Double
     /// Gelieferte Stille, die der Player noch zurückgeben kann.
     var silence = 0.0
-    /// Damit beginnt sie, und alle `BufferTone.interval` Sekunden kommt es wieder. Gibt der Player davon etwas zurück,
-    /// kommt es noch einmal: Nach jedem Neuansetzen verwirft er meist die erste halbe Sekunde.
+    /// Mit Piepton beginnt sie damit, und alle `BufferTone.interval` Sekunden kommt er wieder. Gibt der Player davon etwas
+    /// zurück, kommt es noch einmal: Nach jedem Neuansetzen verwirft er meist die erste halbe Sekunde.
     var tone: [AudioFrame] = []
     /// Weiter, auch wenn der Vorlauf noch nicht reicht.
     var isCutShort = false
@@ -191,7 +191,7 @@ public final class TimeShiftEngine: @unchecked Sendable {
     private var modeValue: SkipMode
     private var wait: Wait?
     private var waitTargetValue = 60.0
-    private var beepsValue = false
+    private var waitSoundValue = BufferSound.off
     private var refillsValue = false
     /// Ab dieser Streamzeit darf aufgefüllt werden: nicht gleich nach dem Start, einem Sprung oder „Abspielen“.
     private var refillsFrom = 0.0
@@ -238,10 +238,10 @@ public final class TimeShiftEngine: @unchecked Sendable {
         set { lock.withLock { refillsValue = newValue } }
     }
 
-    /// Ton, sobald die Wiedergabe steht, um nachzupuffern, und in Abständen wieder, bis es weitergeht.
-    public var beepsWhenWaiting: Bool {
-        get { lock.withLock { beepsValue } }
-        set { lock.withLock { beepsValue = newValue } }
+    /// Was zu hören ist, solange die Wiedergabe steht, um nachzupuffern. Sound nur mit `overlaps`, sonst der Piepton.
+    public var waitSound: BufferSound {
+        get { lock.withLock { waitSoundValue } }
+        set { lock.withLock { waitSoundValue = newValue } }
     }
 
     /// So viel Musik muss nach einer Pause gepuffert sein, bevor es weitergeht (siehe `Wait`).
@@ -647,8 +647,15 @@ public final class TimeShiftEngine: @unchecked Sendable {
                 let silent = frame.silenced(), period = max(1, Int(BufferTone.interval / frame.duration))
                 wait?.silence += Double(count) * frame.header.duration
                 return (first..<first + count).map { position in
+                    // Der Sound braucht eine Ausgabe, die mischen kann.
+                    if waitSoundValue == .sound, overlapsValue {
+                        var frame = silent
+                        let time = Double(position) * frame.duration - BufferLoop.delay
+                        if time >= 0 { frame.loopTime = time }
+                        return frame
+                    }
                     let i = position % period
-                    return i < current.tone.count ? current.tone[i] : silent
+                    return waitSoundValue != .off && i < current.tone.count ? current.tone[i] : silent
                 }
             }
             let cuts = self.cuts
@@ -713,7 +720,6 @@ public final class TimeShiftEngine: @unchecked Sendable {
     }
 
     private func tone(like frame: AudioFrame) -> [AudioFrame] {
-        guard beepsValue else { return [] }
         // Kurz nach dem letzten Ton der Musik.
         return Array(repeating: frame.silenced(), count: Int(0.3 / frame.duration)) + BufferTone.frames(like: frame)
     }
