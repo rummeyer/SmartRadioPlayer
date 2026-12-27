@@ -166,7 +166,7 @@ final class SoundTests: XCTestCase {
         XCTAssertNil(SpeechDetector(appleIsBlocked: true).appleGrids(frames: talk, startTime: 0))
     }
 
-    /// Der Ton klingt in jedem Format der Sender gleich: leise, zweimal kurz ein klarer Ton um 670 Hz.
+    /// Der Ton klingt in jedem Format der Sender gleich: zweimal kurz ein klarer Ton um 670 Hz.
     func testBufferToneInEveryFormat() throws {
         let mp3: [[UInt8]] = [[0xFF, 0xFB, 0x90, 0x64], [0xFF, 0xFB, 0x94, 0x04], [0xFF, 0xFB, 0x98, 0xC4], [0xFF, 0xFA, 0x90, 0xC4],
                               [0xFF, 0xF3, 0x80, 0x64], [0xFF, 0xF3, 0x84, 0xC4], [0xFF, 0xF3, 0x88, 0x04]]
@@ -201,7 +201,7 @@ final class SoundTests: XCTestCase {
                 let best = spectrum.max { $0.p < $1.p }!
                 let near = spectrum.filter { abs($0.f - best.f) <= 150 }.reduce(0) { $0 + $1.p }
                 let purity = near / spectrum.reduce(0) { $0 + $1.p }
-                XCTAssertEqual(peak, BufferTone.peak, accuracy: 0.05, name)
+                XCTAssertEqual(peak, BufferTone.peak, accuracy: 0.12, name)
                 XCTAssertEqual(best.f, BufferTone.frequency, accuracy: 130, name)
                 XCTAssertGreaterThan(purity, 0.95, name)
                 // Je 10 ms der lauteste Wert: zwei Töne mit einer leisen Stelle dazwischen.
@@ -211,6 +211,35 @@ final class SoundTests: XCTestCase {
                 XCTAssertEqual(Double(last - first) / 100, 0.17, accuracy: 0.05, name)
                 XCTAssertLessThan(loud[first...last].min() ?? 1, peak / 4, name)
             }
+        }
+    }
+
+    /// Mit Überblenden, gleichmäßiger Lautstärke oder auf dem Mac über AirPlay wird der Strom umgerechnet: Der Ton bleibt darin
+    /// so laut, mitten zwischen Musik und Stille und auch bei HE-AAC.
+    func testBufferToneSurvivesConversion() throws {
+        let music = try write(4) { 0.3 * sin(2 * .pi * 1500 * $0) }
+        var streams = [("AAC", try frames(of: music))]
+        for kind in ["aach", "aacp"] {
+            let file = folder.appendingPathComponent("\(kind).aac")
+            try run("/usr/bin/afconvert", ["-f", "adts", "-d", "\(kind)@44100", "-c", "2", "-b", kind == "aach" ? "64000" : "32000", music.path, file.path])
+            var parser = AudioFrameParser()
+            streams.append((kind, try parser.feed(Data(contentsOf: file))))
+        }
+        let empty = AudioFrame(header: AudioFrameHeader(0xFF, 0xFB, 0x90, 0x64)!, data: AudioFrame.silent(header: [0xFF, 0xFB, 0x90, 0x64])!.data)
+        streams.append(("MP3", Array(repeating: empty, count: 150)))
+        for (name, stream) in streams {
+            let quiet = Array(repeating: stream[60].silenced(), count: 30)
+            let tone = BufferTone.frames(like: stream[60])
+            XCTAssertFalse(tone.isEmpty, name)
+            let mixer = try XCTUnwrap(StreamMixer(sample: stream), name)
+            var parser = AudioFrameParser()
+            let out = parser.feed(mixer.process(Array(stream[..<60]), volume: 1) + mixer.process(quiet, volume: 1)
+                + mixer.process(tone, volume: 1) + mixer.process(quiet, volume: 1))
+            let audio = try XCTUnwrap(try XCTUnwrap(StreamMixer(sample: out)).decode(out))
+            let x = (0..<Int(audio.frameLength)).map { abs(audio.floatChannelData![0][$0]) }
+            let musicEnd = Int(60 * stream[0].duration * audio.format.sampleRate)
+            let peak = x.dropFirst(musicEnd + Int(0.3 * audio.format.sampleRate)).max() ?? 0
+            XCTAssertEqual(Double(peak), BufferTone.peak, accuracy: 0.15, name)
         }
     }
 

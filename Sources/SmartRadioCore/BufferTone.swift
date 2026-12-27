@@ -1,6 +1,6 @@
 import Foundation
 
-/// Leises doppeltes Tippen: Die Musik steht, weil nachgepuffert wird, nicht weil etwas kaputt ist.
+/// Doppeltes Tippen: Die Musik steht, weil nachgepuffert wird, nicht weil etwas kaputt ist.
 /// Er kommt als Frames in den Strom selbst und ist so überall zu hören, wo die Musik spielt, auch über AirPlay.
 enum BufferTone {
     /// Anfang der beiden Töne und ihre Länge.
@@ -9,8 +9,8 @@ enum BufferTone {
     /// Oft genug, um zu wissen, dass es weitergeht, ohne zu stören.
     static let interval = 5.0
     static let frequency = 670.0
-    /// Rund 14 dB unter Vollaussteuerung: leiser als Musik, aber auch am Lautsprecher des iPhones zu hören.
-    static let peak = 0.2
+    /// Rund 5 dB unter Vollaussteuerung, etwa so laut wie Musik: Leiser ging es über AirPlay unter.
+    static let peak = 0.57
 
     /// Der Ton im Format des Senders; leer, wenn es dafür keinen gibt (AAC mit mehr als zwei Kanälen).
     /// `level`: Lautstärke (0 bis 1) nach so vielen Sekunden.
@@ -94,7 +94,7 @@ enum BufferTone {
     }
 
     /// `global_gain` für `peak` (gemessen am dekodierten Ton).
-    private static let loudest = 201.0
+    private static let loudest = 207.0
 
     private struct Bits {
         private var values: [UInt8] = []
