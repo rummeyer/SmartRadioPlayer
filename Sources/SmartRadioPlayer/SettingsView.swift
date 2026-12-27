@@ -151,7 +151,7 @@ private struct PlaybackSettings: View {
                 }
                 MaxBufferHint()
                 Toggle(isOn: $radio.beepsWhenBuffering) {
-                    Label("Leiser Ton beim Nachpuffern", systemImage: "speaker.wave.1")
+                    Label("Ton beim Nachpuffern", systemImage: "speaker.wave.1")
                 }
             }
 

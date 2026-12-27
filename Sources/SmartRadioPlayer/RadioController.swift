@@ -96,7 +96,7 @@ final class RadioController: ObservableObject {
         }
     }
 
-    /// Leiser Ton, sobald die Musik anhält, um nachzupuffern.
+    /// Ton, sobald die Musik anhält, um nachzupuffern.
     @Published var beepsWhenBuffering: Bool {
         didSet {
             engine.beepsWhenWaiting = beepsWhenBuffering

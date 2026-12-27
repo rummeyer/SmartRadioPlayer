@@ -238,7 +238,7 @@ public final class TimeShiftEngine: @unchecked Sendable {
         set { lock.withLock { refillsValue = newValue } }
     }
 
-    /// Leiser Ton, sobald die Wiedergabe steht, um nachzupuffern, und in Abständen wieder, bis es weitergeht.
+    /// Ton, sobald die Wiedergabe steht, um nachzupuffern, und in Abständen wieder, bis es weitergeht.
     public var beepsWhenWaiting: Bool {
         get { lock.withLock { beepsValue } }
         set { lock.withLock { beepsValue = newValue } }
