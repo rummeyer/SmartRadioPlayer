@@ -86,6 +86,7 @@ ditto -c -k --keepParent "$APP" "$OUT/notarize.zip"
 xcrun notarytool submit "$OUT/notarize.zip" --keychain-profile "$PROFILE" --wait
 xcrun stapler staple "$APP"
 spctl --assess --type execute --verbose "$APP"
-ditto -c -k --keepParent "$APP" "$ZIP"
+# Ohne Dateiattribute: Als ._-Dateien im Zip machten sie nach `unzip` die Signatur ungültig.
+ditto -c -k --norsrc --noextattr --noqtn --keepParent "$APP" "$ZIP"
 rm "$OUT/notarize.zip"
 echo "== Done: $ZIP"
