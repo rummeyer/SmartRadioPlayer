@@ -58,7 +58,7 @@ final class ConnectionTests: XCTestCase {
         stream.start()
         waitUntil("dritte Verbindung") { heard.names.values.count == 2 && heard.bytes.count == 2 * audio.count }
         XCTAssertEqual(heard.states.values, [.connecting, .failed("HTTP 503"), .reconnecting(in: 1), .connecting, .streaming,
-                                             .reconnecting(in: 1), .connecting, .streaming])
+                                             .reconnecting(in: 2), .connecting, .streaming])      // brach sofort wieder ab: länger warten
         stream.stop()
     }
 
@@ -171,6 +171,73 @@ final class ConnectionTests: XCTestCase {
         waitUntil("Audio nach dem Fehler") { heard.bytes == audio }
         XCTAssertEqual(heard.states.values, [.connecting, .reconnecting(in: 1), .connecting, .streaming])
         client.stop()
+    }
+
+    /// Ein Aussetzer: Es geht hinter dem zuletzt gehörten Abschnitt weiter. Einer, der auf dem Server fehlt, hält nicht auf.
+    func testHLSRepeatsNothingAfterAnError() throws {
+        let audio = Self.mp3(2)
+        let server = try TestServer { [self] path, count in
+            switch path {
+            case "/live.m3u8": return count == 3 ? .init(status: 502) : list(from: 1, count: count < 3 ? 3 : 5)
+            case "/4.mp3": return .init(status: 404)
+            default: return .init(body: StreamFormatTests.id3(artist: "Band", title: path) + audio)
+            }
+        }
+        let client = HLSStreamClient(url: server.url("/live.m3u8"))
+        let heard = Listener(client)
+        client.start()
+        waitUntil("Abschnitt 5", timeout: 15) { heard.titles.values.last == "Band - /5.mp3" }
+        XCTAssertEqual(heard.titles.values, [1, 2, 3, 5].map { "Band - /\($0).mp3" })
+        client.stop()
+    }
+
+    func testPlainListEndingInM3U8IsFollowed() throws {
+        let audio = Self.mp3(4)
+        let server = try TestServer { path, _ in
+            path == "/list.m3u8" ? .init(body: Data("#EXTM3U\n#EXTINF:-1,Test\n/live\n".utf8)) : .init(body: audio, staysOpen: true)
+        }
+        let stream = StationStream(url: server.url("/list.m3u8"))
+        let heard = Listener(stream)
+        stream.start()
+        waitUntil("Audio hinter der Liste") { heard.bytes == audio }
+        stream.stop()
+    }
+
+    /// Anmeldeseite eines WLANs beim Wiederverbinden: weiter versuchen, nicht als falsches Format aufgeben.
+    func testLoginPageAfterTheStreamIsTriedAgain() throws {
+        let audio = Self.mp3(4)
+        let server = try TestServer { _, count in
+            count == 2 ? .init(body: Data("<!DOCTYPE html><html>".utf8) + Data(repeating: 0x20, count: 100_000))
+                : .init(body: audio, staysOpen: count > 2)
+        }
+        let bufferer = StationBufferer(engine: TimeShiftEngine(profile: StationProfile(id: "t", name: "T", streamURL: server.url("/live"))))
+        let states = Collected<StreamState>()
+        bufferer.stream.onStateChange = { states.add($0) }
+        bufferer.start()
+        waitUntil("dritte Verbindung") { server.count("/live") == 3 && states.values.last == .streaming }
+        XCTAssertFalse(states.values.contains(.unsupported("")))
+        bufferer.stop()
+    }
+
+    /// Kam eine Weile nichts, stand auch der Player: Danach darf der Server nicht mehr als seinen üblichen Vorsprung schicken.
+    func testServerDoesNotCatchUpAfterAGap() throws {
+        var parser = AudioFrameParser()
+        let frames = parser.feed(Self.mp3(20)), started = Date()
+        let server = LoopbackStreamServer { _, _ in
+            let t = Date().timeIntervalSince(started)
+            return t < 0.3 || t > 4 ? frames : []
+        }
+        let port = try server.start()
+        let task = URLSession.shared.dataTask(with: URL(string: "http://127.0.0.1:\(port)/x")!)
+        task.resume()
+        RunLoop.current.run(until: started.addingTimeInterval(3.9))
+        let before = server.served
+        XCTAssertGreaterThan(before, 0)
+        RunLoop.current.run(until: started.addingTimeInterval(5))
+        XCTAssertGreaterThan(server.served - before, 2.5)
+        XCTAssertLessThan(server.served, before + 4.8)       // 1 s Echtzeit, 3 s Vorsprung
+        task.cancel()
+        server.shutDown()
     }
 
     private func list(from first: Int, count: Int, folder: String = "") -> TestServer.Response {

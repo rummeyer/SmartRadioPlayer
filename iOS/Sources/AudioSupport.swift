@@ -114,7 +114,9 @@ final class AudioSupport {
     private func update() {
         enforceIdleLimit()
         // Sperrte sich das iPhone vorher, bräche das Puffern für den automatischen Start ab.
-        if UIApplication.shared.isIdleTimerDisabled != radio.isLaunchWaiting { UIApplication.shared.isIdleTimerDisabled = radio.isLaunchWaiting }
+        // Ohne Verbindung käme der Start nie, und das Display bliebe an.
+        let staysOn = radio.isLaunchWaiting && radio.connection == .streaming
+        if UIApplication.shared.isIdleTimerDisabled != staysOn { UIApplication.shared.isIdleTimerDisabled = staysOn }
         if radio.isPlayingOrWaiting { resumeAfterInterruption = false }
         if sessionActive != radio.isPlayingOrWaiting {
             sessionActive = radio.isPlayingOrWaiting

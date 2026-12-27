@@ -4,7 +4,7 @@ import SwiftUI
 /// Verlauf: Titel im Vorlauf (zum Hinspringen) und gespielte Titel.
 struct PhoneHistoryView: View {
     @EnvironmentObject private var radio: RadioController
-    @StateObject private var export = PlaylistExport()
+    @ObservedObject private var export = PlaylistExport.shared
     @AppStorage(SettingsKey.songLinkTarget) private var songLink: SongLinkTarget = .appleMusic
     @State private var showsStatistics = LaunchOption.value("screenshotStats") == "1"
     @AppStorage(SettingsKey.historyFilter) private var filter: HistoryFilter = .all
@@ -78,7 +78,7 @@ struct PhoneHistoryView: View {
 
     private var moreMenu: some View {
         Menu {
-            HistoryMoreItems(songs: filtered, export: export, sort: $sort, showsStatistics: $showsStatistics)
+            HistoryMoreItems(filter: filter, hasSongs: PlaylistExport.hasSongs(filtered), export: export, sort: $sort, showsStatistics: $showsStatistics)
         } label: { Image(systemName: "ellipsis").accessibilityLabel(Text("Weitere")) }
     }
 

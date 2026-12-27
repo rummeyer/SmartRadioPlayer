@@ -9,6 +9,9 @@ public final class HLSStreamClient: RadioStream, @unchecked Sendable {
     public var onTitle: ((String) -> Void)?
     public var onStateChange: ((StreamState) -> Void)?
 
+    /// Die Adresse endet nur auf .m3u8, ist aber eine gewöhnliche Liste mit diesem Stream; danach ist Schluss.
+    var onPlaylist: ((StreamPlaylist) -> Void)?
+
     public let url: URL
     private let lock = NSLock()
     private var task: Task<Void, Never>?
@@ -53,12 +56,26 @@ public final class HLSStreamClient: RadioStream, @unchecked Sendable {
         queue.sync(execute: body)
     }
 
+    /// Wie weit er ist; bleibt über einen Abbruch hinweg, sonst käme dasselbe noch einmal.
+    private struct Position {
+        var list: URL
+        var next: Int?
+        /// Dieser Abschnitt ließ sich schon einmal nicht laden.
+        var failed: Int?
+    }
+
+    private struct PlainPlaylist: Error { let found: StreamPlaylist }
+
     private func run() async {
         var retry = 1.0
+        var position: Position?
         while !Task.isCancelled {
             emit { self.onStateChange?(.connecting) }
             do {
-                try await play { retry = 1 }
+                try await play(&position) { retry = 1 }
+            } catch let plain as PlainPlaylist {
+                emit { self.onPlaylist?(plain.found) }
+                return
             } catch HLSSegmentReader.Failure.unsupported(let format) {
                 emit { self.onStateChange?(.unsupported(format)) }
                 return
@@ -73,29 +90,37 @@ public final class HLSStreamClient: RadioStream, @unchecked Sendable {
     }
 
     /// Läuft, bis etwas schiefgeht. `progressed`: Es kam wieder Audio an.
-    private func play(progressed: () -> Void) async throws {
+    private func play(_ position: inout Position?, progressed: () -> Void) async throws {
         let mediaURL = try await chooseMedia(url)
+        // Dieselbe Liste, auch wenn sie eine neue Kennung in der Adresse trägt.
+        if position?.list.host != mediaURL.host || position?.list.path != mediaURL.path { position = Position(list: mediaURL) }
         var reader = HLSSegmentReader()
-        var next: Int?
         var announced = false
         while !Task.isCancelled {
             guard case .media(let media) = try await playlist(mediaURL) else {
                 throw URLError(.cannotParseResponse)
             }
-            if media.encrypted { throw HLSSegmentReader.Failure.unsupported("HLS (verschlüsselt)") }
+            if media.encrypted { throw HLSSegmentReader.Failure.unsupported(String(localized: "HLS (verschlüsselt)")) }
             if media.fragmentedMP4 { throw HLSSegmentReader.Failure.unsupported("HLS (fMP4)") }
             let first = media.segments.first?.sequence ?? 0
             let start: Int
-            if let next, !media.isRestarted(expecting: next) {
+            if let next = position?.next, !media.isRestarted(expecting: next) {
                 start = max(next, first)      // zu weit zurückgefallen: beim ältesten noch vorhandenen weitermachen
             } else {
                 start = media.segments.suffix(Self.startSegments).first?.sequence ?? first
             }
             let fresh = media.segments.filter { $0.sequence >= start }
-            next = start
+            position?.next = start
             for segment in fresh {
                 try Task.checkCancellation()
-                let output = try reader.read(try await load(segment.url).data)
+                let data: Data
+                do { data = try await load(segment.url).data } catch {
+                    // Beim zweiten Mal weiter mit dem nächsten: Fehlt er auf dem Server, hinge der Sender sonst daran fest.
+                    if position?.failed == segment.sequence { position?.next = segment.sequence &+ 1 }
+                    position?.failed = segment.sequence
+                    throw error
+                }
+                let output = try reader.read(data)
                 if !announced {
                     announced = true
                     emit { self.onConnected?(nil); self.onStateChange?(.streaming) }
@@ -105,7 +130,7 @@ public final class HLSStreamClient: RadioStream, @unchecked Sendable {
                     if !output.audio.isEmpty { self.onAudio?(output.audio) }
                     for title in output.titles { self.onTitle?(title) }
                 }
-                next = segment.sequence &+ 1
+                position?.next = segment.sequence &+ 1
             }
             if media.ended && fresh.isEmpty { throw URLError(.networkConnectionLost) }   // Liste ist zu Ende: neu laden
             // Neue Abschnitte kommen etwa im Takt ihrer Länge; ohne Neues früher nachsehen.
@@ -136,6 +161,10 @@ public final class HLSStreamClient: RadioStream, @unchecked Sendable {
         let (d, base) = try await load(url)
         guard let text = String(data: d, encoding: .utf8) ?? String(data: d, encoding: .isoLatin1) else {
             throw URLError(.cannotDecodeContentData)
+        }
+        if !text.contains("#EXT-X-") {
+            let found = StreamPlaylist.read(d, base: base, complete: true)
+            if case .stream = found { throw PlainPlaylist(found: found) }
         }
         return try HLSPlaylist.parse(text, base: base)
     }

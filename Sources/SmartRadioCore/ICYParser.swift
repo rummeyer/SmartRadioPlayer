@@ -66,7 +66,8 @@ public struct ICYParser {
     }
 
     private static func decode(_ data: Data) -> String {
-        let text = String(data: data, encoding: .utf8) ?? String(data: data, encoding: .isoLatin1) ?? ""
+        let text = String(data: data, encoding: .utf8) ?? String(data: data, encoding: .windowsCP1252)
+            ?? String(data: data, encoding: .isoLatin1) ?? ""
         return text.trimmingCharacters(in: CharacterSet(charactersIn: "\0"))
     }
 

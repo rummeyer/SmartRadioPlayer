@@ -58,7 +58,7 @@ extension AudioFrame {
 
 /// Dekodiert den Strom, rechnet die Lautstärke ein, mischt beim Überblenden zwei Songs und kodiert zu AAC-LC. Nötig für
 /// AirPlay auf dem Mac (dort ignoriert macOS die Lautstärke des Players, und anders als bei MP3 steht sie in AAC-Frames
-/// nicht an fester Stelle), für gleichmäßige Lautstärke bei AAC, fürs Überblenden und für die Musik beim Nachpuffern.
+/// nicht an fester Stelle), für gleichmäßige Lautstärke bei AAC, fürs Überblenden und für den Sound beim Nachpuffern.
 final class StreamMixer {
     private let input: AVAudioFormat
     private var decoder: AVAudioConverter
@@ -133,6 +133,7 @@ final class StreamMixer {
                 sum.floatChannelData![c][i] = max(-1, min(1, a + b))
             }
         }
+        if usesLoop { loop?.add(to: sum, from: nil, volume: volume) }
         return encode(sum)
     }
 

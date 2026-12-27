@@ -229,7 +229,7 @@
 "Sicherheitsabstand am Songende" = "Safety Margin at Song End";
 "Überblenden" = "Crossfade";
 "Ton beim Nachpuffern" = "Tone When Rebuffering";
-"Piepton" = "Beep";
+"Piep" = "Beep";
 "Sound" = "Sound";
 "Schneidet um Werbung und Moderation etwas mehr weg." = "Cuts a little more around ads and talk.";
 "Noch keine Sender" = "No Stations Yet";
@@ -387,6 +387,9 @@
 "Gerade läuft kein Song, den die App kennt." = "No song the app knows is playing right now.";
 "Format nicht unterstützt" = "Format not supported";
 "Format nicht unterstützt: %@" = "Format not supported: %@";
+"Liste ohne Stream" = "playlist without a stream";
+"HLS (verschlüsselt)" = "HLS (encrypted)";
+"%@ Surround (%lld Kanäle)" = "%1$@ surround (%2$lld channels)";
 "Spielt" = "Playing";
 "Spielt den Sender oder hält ihn an." = "Plays or pauses the station.";
 "Gefällt mir nicht" = "Dislike";

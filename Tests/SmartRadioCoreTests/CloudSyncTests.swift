@@ -96,6 +96,38 @@ final class CloudSyncTests: XCTestCase {
         XCTAssertEqual(cloud, received)
     }
 
+    /// Eine beschädigte Datei sieht leer aus. Sie bleibt liegen, und die Sender kommen aus der iCloud zurück.
+    func testDamagedLibraryComesBackFromTheCloud() throws {
+        let store = Store(), folder = folder()
+        var received: SyncedLibrary?
+        let sync = LibrarySync(store: store, defaults: defaults(), directory: folder) { received = $0 }
+        StationProfile.saveLibrary(stations: [station("a"), station("b")], folders: [], in: folder)
+        sync.libraryDidChange(stations: [station("a"), station("b")], folders: [])
+        let file = folder.appendingPathComponent("stations.json")
+        try Data("[{\"id\": \"a\"".utf8).write(to: file)
+        sync.start()
+        XCTAssertEqual(received?.stations.map(\.id), ["a", "b"])
+        XCTAssertEqual(StationProfile.loadLibrary(from: folder).stations.map(\.id), ["a", "b"])
+        XCTAssertTrue(FileManager.default.fileExists(atPath: file.path + ".bad"))
+    }
+
+    /// Erst nach dem ersten Daumen bei iCloud angemeldet: Die Songs der anderen Geräte kommen dazu, statt zu verschwinden.
+    func testSongLikedBeforeTheFirstCloudDataIsMerged() {
+        let store = Store()
+        var songs = FavoriteSongs()
+        let sync = FavoritesSync(store: store, defaults: defaults(), local: { songs }) { songs = $0 }
+        let (a, b) = (SongName(title: "A", artist: "Band"), SongName(title: "B", artist: "Band"))
+        songs.toggle(a, track: nil, now: CloudJSON.now())
+        sync.didChange(songs)
+        var other = FavoriteSongs()
+        other.toggle(b, track: nil, now: CloudJSON.now().addingTimeInterval(-86400))
+        store.values["favoriteSongs"] = CloudJSON.encode(other)
+        store.changed(NSUbiquitousKeyValueStoreInitialSyncChange)
+        XCTAssertTrue(songs.contains(a) && songs.contains(b))
+        let cloud = store.data(forKey: "favoriteSongs").flatMap { CloudJSON.decode(FavoriteSongs.self, from: $0) }
+        XCTAssertEqual(cloud?.songs.count, 2)
+    }
+
     /// Vor dem ersten Abgleich angelegte Sender lädt der erste Start hoch.
     func testExistingLibraryIsUploadedOnStart() {
         let store = Store()

@@ -56,9 +56,10 @@ struct StationsView: View {
                 .alert("Neuer Ordner", isPresented: $showNewFolder) {
                     TextField("Name", text: $folderName)
                     Button("Anlegen") {
-                        if radio.createFolder(folderName), let station = newFolderFor {
-                            radio.move([station.id], to: folderName.trimmingCharacters(in: .whitespaces))
-                        }
+                        let name = folderName.trimmingCharacters(in: .whitespacesAndNewlines)
+                        radio.createFolder(name)
+                        // Auch, wenn es ihn schon gab.
+                        if let station = newFolderFor, radio.folders.contains(name) { radio.move([station.id], to: name) }
                         newFolderFor = nil
                     }
                     Button("Abbrechen", role: .cancel) { newFolderFor = nil }

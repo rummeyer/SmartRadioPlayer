@@ -78,6 +78,8 @@ public final class LibrarySync {
 
     private func reconcile() {
         let local = StationProfile.loadLibrary(from: directory)
+        // Fehlt die Liste (sie war beschädigt), gilt das Gerät als neu: Die leere darf die in der iCloud nicht ersetzen.
+        let localModified = StationProfile.hasLibrary(in: directory) ? localModified : nil
         let decision = Self.decide(local: local, localModified: localModified, cloud: cloudLibrary, now: CloudJSON.now())
         switch decision {
         case .keep:

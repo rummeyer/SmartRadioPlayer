@@ -66,7 +66,7 @@ struct CutFadeOptions: View {
 struct BufferSoundOptions: View {
     var body: some View {
         Text("Aus").tag(BufferSound.off)
-        Text("Piepton").tag(BufferSound.beep)
+        Text("Piep").tag(BufferSound.beep)
         Text("Sound").tag(BufferSound.sound)
     }
 }

@@ -105,10 +105,15 @@ final class NowPlayingCenter {
 
     private func loadArtwork(_ url: URL) {
         Task {
-            guard let (data, _) = try? await URLSession.shared.data(from: url),
-                  let image = SystemImage(data: data), url == artworkURL else { return }
-            artwork = Self.artwork(image)
-            update()
+            // Ein Funkloch beim Songwechsel soll nicht den ganzen Song ohne Cover lassen.
+            for pause in [0.0, 3, 15] {
+                try? await Task.sleep(for: .seconds(pause))
+                guard url == artworkURL else { return }
+                guard let (data, _) = try? await URLSession.shared.data(from: url), let image = SystemImage(data: data) else { continue }
+                guard url == artworkURL else { return }
+                artwork = Self.artwork(image)
+                return update()
+            }
         }
     }
 

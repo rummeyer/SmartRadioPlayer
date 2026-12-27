@@ -81,27 +81,32 @@ public final class StationStream: RadioStream, @unchecked Sendable {
     private func open(_ address: URL, redirects: Int) {
         let source: RadioStream
         if HLSStreamClient.looksLikeHLS(address) {
-            source = HLSStreamClient(url: address)
+            let client = HLSStreamClient(url: address)
+            client.onPlaylist = { [weak self, weak client] playlist in
+                guard let self, let client else { return }
+                self.follow(playlist, from: client, at: address, redirects: redirects)
+            }
+            source = client
         } else {
             let client = ICYStreamClient(url: address)
             client.onPlaylist = { [weak self, weak client] playlist in
                 guard let self, let client else { return }
-                self.follow(playlist, from: client, redirects: redirects)
+                self.follow(playlist, from: client, at: address, redirects: redirects)
             }
             source = client
         }
         connect(source)
     }
 
-    private func follow(_ playlist: StreamPlaylist, from client: ICYStreamClient, redirects: Int) {
+    private func follow(_ playlist: StreamPlaylist, from client: RadioStream, at address: URL, redirects: Int) {
         guard lock.withLock({ running && current === client }) else { return }
         switch playlist {
         case .stream(let next) where redirects < Self.maxRedirects:
             open(next, redirects: redirects + 1)
         case .hls:
-            connect(HLSStreamClient(url: client.url))
+            connect(HLSStreamClient(url: address))
         default:
-            fail("Liste ohne Stream")
+            fail(String(localized: "Liste ohne Stream"))
         }
     }
 

@@ -145,7 +145,7 @@ final class StreamTranscoder {
 
     /// Für die Meldung: Surround nennt die App beim Namen, sonst wäre „FLAC nicht unterstützt“ falsch.
     private func failure(_ name: String, _ setup: CodecSetup) -> String {
-        setup.channels > 2 ? "\(name) Surround (\(setup.channels) Kanäle)" : name
+        setup.channels > 2 ? String(localized: "\(name) Surround (\(setup.channels) Kanäle)") : name
     }
 
     /// Vorbis immer mit stb_vorbis (iOS kann es nicht selbst), alles andere mit dem System.

@@ -174,6 +174,8 @@ public struct AdSegmentTracker {
             if segments[i].start == own.lowerBound { segments[i].start = talk.lowerBound }
             if segments[i].end == own.upperBound { segments[i].end = talk.upperBound }
         }
+        // Hatte Shazam die andere Grenze schon verschoben, bleibt davon nichts übrig.
+        segments.removeAll { ($0.end ?? .infinity) <= $0.start }
     }
 
     /// Hier lief nachweislich ein Song (Shazam hat ihn davor und danach an passender Stelle gehört): Was dort nach

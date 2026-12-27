@@ -4,7 +4,7 @@ import SwiftUI
 struct HistoryView: View {
     @EnvironmentObject private var radio: RadioController
     @Environment(\.layoutWidth) private var layoutWidth
-    @StateObject private var export = PlaylistExport()
+    @ObservedObject private var export = PlaylistExport.shared
     @AppStorage(SettingsKey.songLinkTarget) private var songLink: SongLinkTarget = .appleMusic
     @AppStorage(SettingsKey.historyFilter) private var filter: HistoryFilter = .all
     @AppStorage(SettingsKey.historySort) private var sort: HistorySort = .time
@@ -47,7 +47,7 @@ struct HistoryView: View {
             }
             SteadyView(key: [songLink, export.running, !PlaylistExport.hasSongs(filtered), sort.rawValue, filter.rawValue]) {
                 RoundMenuButton(icon: "ellipsis", help: "Weitere") {
-                    HistoryMoreItems(songs: filtered, export: export, sort: $sort, showsStatistics: $showsStatistics)
+                    HistoryMoreItems(filter: filter, hasSongs: PlaylistExport.hasSongs(filtered), export: export, sort: $sort, showsStatistics: $showsStatistics)
                 }
             }
         }
@@ -164,8 +164,9 @@ struct HistoryFilterItems: View {
 struct HistoryMoreItems: View {
     @EnvironmentObject private var radio: RadioController
     @AppStorage(SettingsKey.songLinkTarget) private var songLink: SongLinkTarget = .appleMusic
-    /// Was die Liste zeigt.
-    let songs: [HistoryItem]
+    /// Nicht die Songs selbst: Das Menü baut sich nicht bei jedem neuen auf, sie wären beim Tippen veraltet.
+    let filter: HistoryFilter
+    let hasSongs: Bool
     let export: PlaylistExport
     @Binding var sort: HistorySort
     @Binding var showsStatistics: Bool
@@ -173,8 +174,8 @@ struct HistoryMoreItems: View {
     var body: some View {
         // Nur mit Apple Music als Musik-App: Die Playlist liegt dort.
         if songLink == .appleMusic {
-            Button { export.add(songs) } label: { Label("Songs zur Playlist hinzufügen", systemImage: "text.badge.plus") }
-                .disabled(export.running || !PlaylistExport.hasSongs(songs))
+            Button { export.add(radio.history(filter)) } label: { Label("Songs zur Playlist hinzufügen", systemImage: "text.badge.plus") }
+                .disabled(export.running || !hasSongs)
         }
         Button { showsStatistics = true } label: { Label("Statistik", systemImage: "chart.bar") }
         Button(role: .destructive) { radio.clearHistory() } label: { Label("Verlauf leeren", systemImage: "trash") }

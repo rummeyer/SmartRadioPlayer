@@ -132,10 +132,18 @@ extension StationProfile {
     /// Platzhalter, solange (z. B. in der iPhone-App) noch kein Sender angelegt ist.
     public static let none = StationProfile(id: "", name: "Smart Radio", streamURL: URL(string: "about:blank")!)
 
+    static func hasLibrary(in directory: URL) -> Bool { FileManager.default.fileExists(atPath: stationsFile(in: directory).path) }
+
     /// Lädt Sender und Ordner. Ohne gespeicherte Dateien ist die Bibliothek leer.
     public static func loadLibrary(from directory: URL = supportDirectory) -> (stations: [StationProfile], folders: [String]) {
         func load<T: Decodable>(_ url: URL) -> [T] {
-            (try? Data(contentsOf: url)).flatMap { try? JSONDecoder().decode([T].self, from: $0) } ?? []
+            guard let data = try? Data(contentsOf: url) else { return [] }
+            if let list = try? JSONDecoder().decode([T].self, from: data) { return list }
+            // Beschädigt, etwa von Hand falsch bearbeitet: aufheben, sonst überschriebe die nächste Änderung sie.
+            let kept = url.appendingPathExtension("bad")
+            try? FileManager.default.removeItem(at: kept)
+            try? FileManager.default.moveItem(at: url, to: kept)
+            return []
         }
         return (load(stationsFile(in: directory)), load(foldersFile(in: directory)))
     }

@@ -6,8 +6,8 @@ public enum BufferSound: String, CaseIterable, Sendable {
     case off, beep, sound
 }
 
-/// Kurze Musik in Endlosschleife beim Nachpuffern (Resources/BufferLoop.m4a, das Original liegt als WAV daneben). `StreamMixer` mischt sie in den Strom:
-/// So ist sie wie `BufferTone` überall zu hören, wo der Sender spielt, auch über AirPlay.
+/// Kurze Musik in Endlosschleife beim Nachpuffern (Resources/BufferLoop.m4a, das Original liegt als WAV daneben).
+/// `StreamMixer` mischt sie in den Strom: So ist sie wie `BufferTone` überall zu hören, wo der Sender spielt, auch über AirPlay.
 final class BufferLoop {
     static var file = Bundle.main.url(forResource: "BufferLoop", withExtension: "m4a")
     /// Beginnt kurz nach dem letzten Ton des Senders.

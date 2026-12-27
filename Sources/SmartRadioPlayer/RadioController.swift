@@ -715,7 +715,7 @@ final class RadioController: ObservableObject {
     }
 
     private func updateBlockedSongs() {
-        let songs = skipsDisliked ? BlockedSong.find(in: snapshot.titleEvents) { songName($0).map(isBlocked) ?? false }
+        let songs = skipsDisliked ? BlockedSong.find(in: snapshot.titleEvents) { songName($0).map { isBlocked($0) && !isFavorite($0) } ?? false }
             .filter { song in !sessionState.allowedTimes.contains { $0 >= song.start && $0 < song.end } } : []
         guard songs != blockedSongs else { return }
         blockedSongs = songs
@@ -781,7 +781,7 @@ final class RadioController: ObservableObject {
     /// Gefällt mir: Ein Song, der nie wieder laufen sollte, darf dann wieder.
     private func toggleFavorite(_ song: SongName, track: RecognizedTrack?) {
         favoriteSongs.toggle(song, track: track, now: CloudJSON.now())
-        if favoriteSongs.contains(song), isBlocked(song) { changeSkipList { $0.forget(song) } }
+        if favoriteSongs.contains(song) { changeSkipList { $0.forget(song) } }
         favoriteAlerts.ignore(song, in: bufferedFavorites, session: sessionID)
         favoritesChanged()
     }
@@ -849,6 +849,7 @@ final class RadioController: ObservableObject {
     private func openFavorite(session: UUID, time: Double) {
         if session != sessionID, let other = parked.first(where: { $0.sessionID == session }),
            let target = stations.first(where: other.matches) {
+            resumeStreaming()      // angehalten gälten alle Puffer als lückenhaft und würden verworfen
             select(target)
             snapshot = engine.snapshot()
         }
@@ -877,8 +878,11 @@ final class RadioController: ObservableObject {
     private static let skipCountsBefore = 20.0
 
     private func learnSkip(of event: TitleInfo, next: Double) {
-        guard let now = snapshot.playTime, next - now > Self.skipCountsBefore, !sessionState.countedSkips.contains(event.time),
-              let song = songName(event) else { return }
+        guard let now = snapshot.playTime, !sessionState.countedSkips.contains(event.time),
+              let song = songName(event), !isFavorite(song) else { return }
+        // Nur Musik zählt: Viele Sender lassen den Titel während der Sprache danach stehen.
+        let talk = snapshot.segments.reduce(0) { $0 + max(0, min(next, $1.end ?? .infinity) - max(now, $1.start)) }
+        guard next - now - talk > Self.skipCountsBefore else { return }
         sessionState.countedSkips.insert(event.time)
         changeSkipList { $0.skipped(song) }
     }
@@ -1970,7 +1974,8 @@ final class RadioController: ObservableObject {
     /// Der automatische Start kann im Hintergrund nicht beginnen: Er wartet beim nächsten Öffnen von vorn.
     /// Falsch, wenn gar keiner wartet.
     func cancelWaitingLaunch() -> Bool {
-        guard isLaunchWaiting else { return false }
+        // Auch, wenn iOS die App nur im Hintergrund geweckt hat (Siri, Widget) und noch gar keiner begonnen hat.
+        guard isLaunchWaiting || autostartsWhenOpened else { return false }
         playWhenReady = false
         pauseStreaming()
         launchBufferIsStale = true

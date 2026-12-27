@@ -47,6 +47,14 @@ final class ICYParserTests: XCTestCase {
         XCTAssertEqual(ICYParser.streamTitle(in: "StreamTitle='Rock 'n' Roll';"), "Rock 'n' Roll")
         XCTAssertNil(ICYParser.streamTitle(in: "foo"))
     }
+
+    func testWindowsTitleKeepsItsApostrophe() {
+        var parser = ICYParser(metaInt: 1)
+        let text = Data("StreamTitle='Don".utf8) + [0x92] + Data("t Stop';".utf8)
+        let events = parser.feed(Data([0, 2]) + text + Data(count: 32 - text.count))
+        guard case .metadata(let meta)? = events.last else { return XCTFail("kein Titel") }
+        XCTAssertEqual(ICYParser.streamTitle(in: meta), "Don’t Stop")
+    }
 }
 
 final class MP3Tests: XCTestCase {
@@ -501,6 +509,20 @@ final class DetectionTests: XCTestCase {
         XCTAssertEqual(tracker.segments.count, 2)
         tracker.musicHeard(from: 190, to: 220)              // und Shazam darf dort wieder Musik hören
         XCTAssertEqual(tracker.addDetected(start: 200, end: 215), [])
+    }
+
+    /// Hat Shazam eine Grenze schon verschoben, darf die Korrektur keinen Abschnitt hinterlassen, der vor seinem Anfang endet:
+    /// Beim nächsten erkannten Song stürzte die App daran ab.
+    func testCorrectionAfterShazamLeavesNoInvertedSegment() {
+        for (music, talk) in [(104.0...160.0, 109.0...130.0), (60.0...125.0, 100.0...115.0)] {
+            var tracker = AdSegmentTracker(profile: klassikRadio)
+            _ = tracker.addDetected(start: 100, end: 130)
+            tracker.musicHeard(from: music.lowerBound, to: music.upperBound)
+            XCTAssertEqual(tracker.segments.count, 1)
+            tracker.correct(100...130, to: talk)
+            XCTAssertEqual(tracker.segments, [])
+            tracker.musicHeard(from: 300, to: 340)
+        }
     }
 
     /// Nachgeprüfte Sprache: neu, wo keine bekannt war; sonst wächst der bekannte Abschnitt, statt doppelt zu zählen.

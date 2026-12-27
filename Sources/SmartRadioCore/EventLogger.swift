@@ -28,8 +28,9 @@ public final class EventLogger: @unchecked Sendable {
             FileManager.default.createFile(atPath: url.path, contents: Data("zeit\tereignis\tstreamzeit\tdetail\n".utf8))
         }
         guard let handle = try? FileHandle(forWritingTo: url) else { return }
-        handle.seekToEndOfFile()
-        handle.write(Data(lines.utf8))
+        // Nur die Fassungen, die Fehler werfen: Bei vollem Speicher stürzte die App sonst ab.
+        _ = try? handle.seekToEnd()
+        try? handle.write(contentsOf: Data(lines.utf8))
         try? handle.close()
     }
 }

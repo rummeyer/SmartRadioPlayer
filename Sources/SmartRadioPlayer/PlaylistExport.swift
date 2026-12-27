@@ -5,6 +5,9 @@ import SwiftUI
 /// so, wie der Verlauf sie gerade zeigt (alle oder nur Lieblingssongs). Nur, was noch nicht dazukam.
 @MainActor
 final class PlaylistExport: ObservableObject {
+    /// Eine für die ganze App: Wer den Verlauf verlässt, bekommt die Meldung beim Zurückkommen, und es läuft nie doppelt.
+    static let shared = PlaylistExport()
+
     @Published var showsResult = false
     @Published private(set) var running = false
     @Published private(set) var heading: LocalizedStringKey = ""

@@ -159,7 +159,8 @@ public final class LoopbackStreamServer: @unchecked Sendable {
         guard servedDuration - elapsed < lead else { return }
         let frames = source(16384, 64)
         guard !frames.isEmpty else { return }
-        if startDate == nil { startDate = Date() }
+        // War nichts da, stand auch der Player: Das holt er nicht auf. Sonst käme beim nächsten Nachpuffern so viel Stille zu viel.
+        if startDate == nil || elapsed > servedDuration { startDate = Date().addingTimeInterval(-servedDuration) }
         let data = encoded(frames)
         servedDuration += frames.reduce(0) { $0 + $1.duration }
         guard !data.isEmpty else { return }

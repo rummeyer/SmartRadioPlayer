@@ -18,6 +18,11 @@ public final class ICYStreamClient: NSObject, URLSessionDataDelegate, RadioStrea
     private var parser = ICYParser(metaInt: 0)
     private var shouldRun = false
     private var retryDelay: Double = 1
+    /// Beginn der laufenden Antwort. Hielt sie nur kurz, wächst der Abstand der Versuche weiter.
+    private var connected: Date?
+    private static let stableAfter = 5.0
+    /// Es kam schon einmal Audio: Eine Webseite ist dann die Anmeldung eines WLANs, kein falsches Format.
+    private var hasPlayed = false
     /// Bei `http://` ohne eigenen Port zuerst verschlüsselt versuchen; klappt das nicht, bleibt es bei http.
     private var secureURL: URL?
     /// Hat die Adresse schon einmal funktioniert, wird bei Abbrüchen nicht mehr auf http gewechselt.
@@ -46,6 +51,11 @@ public final class ICYStreamClient: NSObject, URLSessionDataDelegate, RadioStrea
     /// Unter https liegt bei manchen Sendern nur eine Webseite; der Strom läuft dann über http.
     static func isWebPage(_ response: HTTPURLResponse) -> Bool {
         response.value(forHTTPHeaderField: "Content-Type")?.lowercased().hasPrefix("text/html") == true
+    }
+
+    static func looksLikeWebPage(_ data: Data) -> Bool {
+        let start = String(decoding: data.prefix(64), as: UTF8.self).trimmingCharacters(in: .whitespacesAndNewlines).lowercased()
+        return start.hasPrefix("<!doctype html") || start.hasPrefix("<html")
     }
 
     public func start() {
@@ -99,12 +109,15 @@ public final class ICYStreamClient: NSObject, URLSessionDataDelegate, RadioStrea
             return
         }
         parser = ICYParser(metaInt: Int(http.value(forHTTPHeaderField: "icy-metaint") ?? "") ?? 0)
-        retryDelay = 1
         gotResponse = true
+        connected = Date()
         icyName = http.value(forHTTPHeaderField: "icy-name")
         // Mit ICY-Metadaten ist es sicher ein Stream; sonst erst am Anfang der Daten prüfen, ob es eine Liste ist.
         head = http.value(forHTTPHeaderField: "icy-metaint") == nil ? Data() : nil
-        if head == nil { announce() }
+        if head == nil {
+            announce()
+            hasPlayed = true
+        }
         completionHandler(.allow)
     }
 
@@ -117,6 +130,11 @@ public final class ICYStreamClient: NSObject, URLSessionDataDelegate, RadioStrea
         guard dataTask === task else { return }
         if var pending = head {
             pending.append(data)
+            if hasPlayed, Self.looksLikeWebPage(pending) {
+                head = nil
+                dataTask.cancel()      // neuer Versuch wie nach einem Abbruch
+                return
+            }
             switch StreamPlaylist.read(pending, base: dataTask.currentRequest?.url ?? url, complete: false) {
             case .incomplete:
                 head = pending
@@ -125,6 +143,7 @@ public final class ICYStreamClient: NSObject, URLSessionDataDelegate, RadioStrea
                 head = nil
                 announce()
                 deliver(pending)
+                hasPlayed = true
             case let found:
                 foundPlaylist(found)
             }
@@ -163,6 +182,8 @@ public final class ICYStreamClient: NSObject, URLSessionDataDelegate, RadioStrea
             connect()
             return
         }
+        if let connected, Date().timeIntervalSince(connected) >= Self.stableAfter { retryDelay = 1 }
+        connected = nil
         let delay = retryDelay
         retryDelay = min(retryDelay * 2, 30)
         onStateChange?(.reconnecting(in: delay))

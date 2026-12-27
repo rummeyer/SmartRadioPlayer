@@ -167,6 +167,7 @@ final class SystemSurfaces {
             last.state?.isPlaying = false
             last.state?.isWaiting = false
             last.state?.canSkip = false
+            last.state?.liked = nil      // nach dem Neustart wäre kein Song da, dem der Daumen gelten könnte
             last.save()
             WidgetCenter.shared.reloadAllTimelines()
             if #available(iOS 18.0, *) { ControlCenter.shared.reloadAllControls() }
