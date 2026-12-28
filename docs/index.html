@@ -39,12 +39,24 @@
   .langs button { background: none; border: 0; font: inherit; letter-spacing: inherit; color: inherit; cursor: pointer; padding: 4px; }
   .langs button[aria-pressed="true"] { color: var(--ink); font-weight: 700; }
 
-  .hero { text-align: center; padding: 56px 0 64px; }
-  .hero .logo { width: 120px; height: 120px; filter: drop-shadow(0 8px 18px rgba(94,38,17,.25)); }
+  .hero { text-align: center; padding: 40px 0 64px; }
   .kicker { font: 12px var(--mono); letter-spacing: .32em; text-transform: uppercase; color: var(--soft); margin: 18px 0 8px; }
   p, li, figcaption { text-wrap: pretty; }   /* kein einzelnes Wort allein in der letzten Zeile */
   h1 { text-wrap: balance; font-size: clamp(34px, 5.2vw, 56px); line-height: 1.08; letter-spacing: -.02em; margin: 6px auto 18px; max-width: 18ch; }
   .lead { font-size: clamp(17px, 2vw, 20px); color: #3d3631; max-width: 46rem; margin: 0 auto 30px; }
+  /* Text über dem Radio, das Bild blendet darunter ein. Oben und unten fällt etwas vom Hintergrund weg, nie das Radio. */
+  .banner { background: #1c0602; padding-top: clamp(34px, 3.6vw, 64px); }
+  .banner h1 { font-size: clamp(36px, 4.6vw, 76px); font-weight: 800; max-width: none; margin: 0; text-align: center; color: #fbe0b3; }
+  .banner h1 em { font-style: normal; color: #f7a60e; }
+  .banner .kicker { font-size: clamp(12px, 1.1vw, 17px); letter-spacing: .16em; text-align: center; color: #f3d9ae; margin: 14px 0 0; }
+  .banner img { display: block; width: 100%; height: 33vw; object-fit: cover; object-position: 50% 62%; margin-top: -1vw; -webkit-mask-image: linear-gradient(transparent, #000 25%); mask-image: linear-gradient(transparent, #000 25%); }
+  .banner br { display: none; }
+  @media (max-width: 760px) {
+    .banner h1 { font-size: 9.4vw; }
+    .banner h1 br { display: inline; }
+    .banner .kicker { font-size: min(3vw, 14px); letter-spacing: .1em; }
+    .banner img { height: auto; margin-top: 0; }
+  }
   .cta { display: flex; align-items: center; gap: 14px; justify-content: center; flex-wrap: wrap; }
   .cta + .cta { margin-top: 14px; }
   .btn { display: inline-block; font: 600 13px var(--mono); letter-spacing: .14em; text-transform: uppercase; text-decoration: none; padding: 14px 22px; border: 1px solid var(--wood-dark); }
@@ -148,11 +160,15 @@
 </header>
 
 <main class="sheet">
+  <div class="banner">
+    <div class="text">
+      <h1><span lang="de">Radio, das bei <br>der <em>Musik</em> bleibt.</span><span lang="en">Radio that stays <br>with the <em>music.</em></span></h1>
+      <p class="kicker"><span lang="de">Vorlauf · Überspringen · Shazam</span><span lang="en">Head start · Skipping · Shazam</span></p>
+    </div>
+    <picture><source media="(max-width: 760px)" srcset="hero-phone.jpg" width="1500" height="1073"><img src="hero.jpg" width="2880" height="1234" alt="Ein altes Holzradio auf einer Schallplatte, dahinter leuchtende Klangwellen" data-en-alt="A vintage wooden radio on a vinyl record, with glowing sound waves behind it"></picture>
+  </div>
   <div class="wrap">
     <section class="hero">
-      <img class="logo" src="icon.png" alt="Smart Radio Player">
-      <p class="kicker"><span lang="de">Vorlauf · Überspringen · Shazam</span><span lang="en">Head start · skipping · Shazam</span></p>
-      <h1><span lang="de">Radio, das bei der Musik bleibt.</span><span lang="en">Radio that stays with the music.</span></h1>
       <p class="lead">
         <span lang="de">Smart Radio Player puffert deinen Sender voraus und spielt ihn ein Stück hinter live ab. Wird gesprochen oder läuft keine Musik, springt er direkt zum nächsten Song – ohne Lücke, ohne dass du etwas tun musst.</span>
         <span lang="en">Smart Radio Player buffers your station ahead and plays it a little behind live. When people talk or there is no music, it jumps straight to the next song – without a gap, and without you doing anything.</span>
