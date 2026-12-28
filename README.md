@@ -26,7 +26,7 @@
 </p>
 
 <p align="center">
-  <img src="docs/screenshot-home.png" alt="Home: two folders and two rows of station tiles, some of them starred as favorites, the playing one outlined in red; below, the floating player bar with previous track, 30 seconds back, pause, 30 seconds forward, next track, the cover, the title, the song time, the buffering button, the delay badge, favorite star, thumb up, the button that opens the song, the megaphone, AirPlay, settings, volume and the buffer timeline" width="780">
+  <img src="docs/screenshot-home.png" alt="Home: two folders and two rows of station tiles, some of them starred as favorites, the playing one outlined in red; below, the floating player bar with previous track, 30 seconds back, pause, 30 seconds forward, next track, the cover, the title, the song time, the buffering button, the delay badge, favorite star, thumb up, the button that opens the song, the megaphone, AirPlay, the sleep timer, volume and the buffer timeline; the gear for the settings in the upper right corner" width="780">
 </p>
 
 ---
@@ -59,7 +59,7 @@ The app looks for a new version every time it starts; *Smart Radio Player → Ch
 
 ### The player bar
 
-The bar at the bottom is always there, whichever tab is open.
+The bar at the bottom is always there, whichever tab is open. The gear in the upper right corner opens the [Settings](#settings).
 
 | Control | What it does |
 |---|---|
@@ -77,7 +77,6 @@ The bar at the bottom is always there, whichever tab is open.
 | ♫ | Opens the song in Apple Music, or in Spotify or Shazam (see Settings). For Spotify it opens a search for title and artist. |
 | Thumb up | You like the song: the thumb turns green and the song goes into your *Favorite Songs*. A thumb up also lifts a thumb down. The thumbs appear, here and in the lists, only for songs Shazam has recognized. If Shazam corrects itself and it turns out to be a different song, a thumb up given within the last hour is removed. |
 | Thumb down | *Dislike*: the song is not played again, and it goes on to the next one. Shown when *Skip disliked songs* is on (see [Settings](#settings)). To undo it, choose *Play Again* in the song's context menu or in the list in Settings, or give the song a thumb up. |
-| Sliders | Quick settings: what to do when there's no music (Play, Mute, Skip), Shazam on or off, the sleep timer, and the way to Settings. |
 | Moon | Sets the sleep timer and shows the time left while it runs: 5, 10, 15, 30, 45 or 60 minutes. The sound fades out, then playback and buffering stop. |
 | AirPlay | Picks where the sound goes, a HomePod for example. Artist, title, station and cover go to macOS's *Now Playing* too, so Control Center and the media keys work. |
 | 🔈 and slider | Volume. A click on the speaker mutes and unmutes. Over AirPlay a change takes a few seconds to be heard (macOS 14.2 or later). |
@@ -229,7 +228,7 @@ The same radio also runs on the iPhone and iPad (iOS or iPadOS 17 or later), bui
 The iPad has the window of the Mac app, sized for fingers: the same [tabs, tiles and folders](#home), [History](#history), [Speech](#speech) and the [player bar](#the-player-bar), full screen or in a window, upright or sideways. The status bar is hidden to leave the space to the app. The three round menus above the stations are those of the iPhone: **+** adds a folder or a station, then the filter, and **⋯** switches between tiles and a list and sorts.
 
 <p align="center">
-  <img src="docs/screenshot-ipad-home.png" alt="iPad, Home: folders and stations as tiles, the playing station outlined in red, and the player bar at the bottom with previous, 30 seconds back, pause, 30 seconds forward, next, cover, title, buffering button, distance to live, favorite star, thumb up, the button that opens the song, the megaphone, AirPlay, sleep timer, settings and the timeline" width="780">
+  <img src="docs/screenshot-ipad-home.png" alt="iPad, Home: folders and stations as tiles, the playing station outlined in red, and the player bar at the bottom with previous, 30 seconds back, pause, 30 seconds forward, next, cover, title, buffering button, distance to live, favorite star, thumb up, the button that opens the song, the megaphone, AirPlay, sleep timer and the timeline; the gear for the settings in the upper right corner" width="780">
 </p>
 <p align="center">
   <img src="docs/screenshot-ipad-history.png" alt="iPad, History: the songs buffered ahead with how soon they come, below them the songs played with cover, title, artist, time, station and length" width="256">
@@ -240,6 +239,7 @@ The iPad has the window of the Mac app, sized for fingers: the same [tabs, tiles
 
 - **Touch and hold** a station or folder for its menu (edit, move, delete), or drag it to sort it or drop it into a folder. With a trackpad or mouse the pencil and bin appear as on the Mac.
 - **The cover** in the player bar opens the full player.
+- **The gear** in the upper right corner opens the settings.
 - **The timeline** shows what is there while your finger is on it, and jumps when you let go.
 - **Volume** is set with the buttons on the iPad. With a keyboard, the [playback shortcuts](#menu-bar-and-keys) of the Mac work too.
 - In a very narrow window, the app switches to the iPhone layout.

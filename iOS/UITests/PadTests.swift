@@ -51,19 +51,6 @@ final class PadTests: ClickTest {
         gone(button("30 min"))
     }
 
-    func testQuickSettings() {
-        launch()
-        tap(button("slider.horizontal.3"))
-        tap(panelRow("Sprache: Überspringen"))
-        tap(button("Stumm"))
-        gone(button("Stumm"))
-        waitValue(app.buttons.matching(NSPredicate(format: "label == 'Sprache:' AND value != ''")).firstMatch, "Stumm")
-    }
-
-    private func panelRow(_ name: String) -> XCUIElement {
-        app.buttons.matching(NSPredicate(format: "label BEGINSWITH %@", name)).allElementsBoundByIndex.last!
-    }
-
     func testFilterListAndGrid() {
         launch()
         for layout in ["Liste", "Kacheln"] {
@@ -183,7 +170,7 @@ final class PadTests: ClickTest {
         defer { XCUIDevice.shared.orientation = .portrait }
         launch()
         for name in ["backward.fill", "pause.fill", "forward.fill", "Zu Live springen", "Sender ist Favorit", "Gefällt mir",
-                     "Sprache:", "AirPlay", "Sleep-Timer", "slider.horizontal.3"] {
+                     "Sprache:", "AirPlay", "Sleep-Timer", "gearshape"] {
             see(button(name))
             XCTAssertTrue(button(name).isHittable, name)
         }

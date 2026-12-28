@@ -395,6 +395,9 @@ private struct HistoryRow: View {
 
 struct AdsView: View {
     @EnvironmentObject private var radio: RadioController
+    /// 22:00:00, in Ländern mit zwölf Stunden 10:00:00 PM.
+    private static let widestTime = (Calendar.current.date(bySettingHour: 22, minute: 0, second: 0, of: Date()) ?? Date())
+        .formatted(date: .omitted, time: .standard)
 
     private func stats(spacing: CGFloat) -> some View {
         HStack(spacing: spacing) {
@@ -430,13 +433,14 @@ struct AdsView: View {
                 }
                 Section("Ereignisse") {
                     ForEach(radio.recentEvents.prefix(100)) { entry in
-                        HStack(alignment: .firstTextBaseline, spacing: 8) {
+                        // Gleicher Abstand zwischen den Spalten: Jede ist so breit wie ihr längster Eintrag.
+                        HStack(alignment: .firstTextBaseline, spacing: pt(18)) {
                             Text(entry.date.formatted(date: .omitted, time: .standard))
-                                .monospacedDigit()
                                 .foregroundStyle(.secondary)
-                            Text(entry.event.displayKind)
-                                .font(.caption.bold())
-                                .frame(width: pt(110), alignment: .leading)
+                                .column(asWideAs: Self.widestTime)
+                                .monospacedDigit()
+                            Text(entry.event.displayKind).fontWeight(.medium)
+                                .column(asWideAs: String(localized: "Übersprungen"))
                             Text(entry.event.displayDetail).lineLimit(1)
                         }
                     }
@@ -446,6 +450,18 @@ struct AdsView: View {
             .scrollContentBackground(.hidden)
             .padding(.horizontal, 10)
         }
+    }
+}
+
+private extension View {
+    /// So breit, als stünde `widest` da, in derselben Schrift.
+    func column(asWideAs widest: String) -> some View {
+        ZStack(alignment: .leadingFirstTextBaseline) {
+            Text(widest).fontWeight(.medium).hidden()
+            self
+        }
+        .lineLimit(1)
+        .fixedSize()
     }
 }
 

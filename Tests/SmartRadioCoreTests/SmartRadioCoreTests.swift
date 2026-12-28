@@ -1357,6 +1357,21 @@ final class EngineTests: XCTestCase {
         XCTAssertEqual(streamPosition(of: 200, newestFirst: [nil, 100]), 0)          // zurück vom anderen Sender: oben
     }
 
+    /// Ein Song in zwei Teilen ist ein Eintrag; 37 Minuten später dahinter zurückgesprungen, kam der erste Teil noch einmal dazu.
+    func testJumpingBackDoesNotRepeatASongOrMixUpTheClock() {
+        let noon = Date(timeIntervalSinceReferenceDate: 0)
+        func at(_ minutes: Double) -> Date { noon.addingTimeInterval(minutes * 60) }
+        let list: [(time: Double?, date: Date)] = [(900, at(0)), (300, at(-2)), (nil, at(-30))]
+        let place = { (time: Double, same: Int?) in historyPlace(of: time, now: at(37), newestFirst: list) { $0 == same } }
+        XCTAssertEqual(place(700, 0), .existing(0))                 // erster Teil des Songs, der bei 900 weitergeht
+        XCTAssertEqual(place(400, 1), .existing(1))                 // weiterer Teil des Songs darunter
+        XCTAssertEqual(place(700, nil), .new(1, date: at(0)))       // dazwischen: nicht später als der Song darüber
+        XCTAssertEqual(place(100, nil), .new(2, date: at(-2)))
+        XCTAssertEqual(place(1200, nil), .new(0, date: at(37)))     // oben: jetzt
+        XCTAssertEqual(place(100, 2), .new(2, date: at(-2)))        // anderer Abend, derselbe Song: neuer Eintrag
+        XCTAssertEqual(place(2000, 0), .new(0, date: at(37)))       // derselbe Song viel später im Stream
+    }
+
     func testSkippingBackOutOfRunningNoMusic() throws {
         let d = 1152.0 / 44100
         let engine = makeEngine(.skip)

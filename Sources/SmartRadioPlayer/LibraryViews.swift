@@ -1020,30 +1020,43 @@ struct RoundMenuButton<Items: View>: View {
     @ViewBuilder let items: () -> Items
 
     var body: some View {
-        // Der ganze Kreis gehört zur Beschriftung: Nur sie reagiert, nicht was um das Menü herum gezeichnet ist.
-        let size = pt(30)
         let button = Menu {
             items()
         } label: {
-            Image(systemName: icon).accessibilityLabel(Text(help))
-                .foregroundStyle(active ? Color.white : .primary)
-                .frame(width: size, height: size)
-                .background(Circle().fill(active ? Color.black.opacity(0.85) : Color.barSurface))
-                .overlay(Circle().strokeBorder(Color.primary.opacity(active ? 0 : 0.1)))
-                #if os(iOS)
-                .frame(width: size + 10, height: max(44, size))      // Fingergröße, bis zum Nachbarn
-                .contentShape(Rectangle())
-                #else
-                .contentShape(Circle())
-                #endif
+            Image(systemName: icon).accessibilityLabel(Text(help)).roundButton(active: active)
         }
         .menuIndicator(.hidden)
         #if os(iOS)
-        button.padding(.horizontal, -5).padding(.vertical, -(max(44, size) - size) / 2)
+        button.roundButtonMargins()
         #else
         button.menuStyle(.button).buttonStyle(.plain).fixedSize().help(help)
         #endif
     }
+}
+
+private let roundButtonSize = pt(30)
+
+extension View {
+    /// Der ganze Kreis gehört zur Beschriftung: Nur sie reagiert, nicht was um den Knopf herum gezeichnet ist.
+    func roundButton(active: Bool = false) -> some View {
+        foregroundStyle(active ? Color.white : .primary)
+            .frame(width: roundButtonSize, height: roundButtonSize)
+            .background(Circle().fill(active ? Color.black.opacity(0.85) : Color.barSurface))
+            .overlay(Circle().strokeBorder(Color.primary.opacity(active ? 0 : 0.1)))
+            #if os(iOS)
+            .frame(width: roundButtonSize + 10, height: max(44, roundButtonSize))      // Fingergröße, bis zum Nachbarn
+            .contentShape(Rectangle())
+            #else
+            .contentShape(Circle())
+            #endif
+    }
+
+    #if os(iOS)
+    /// Die Tippfläche ragt über den Kreis hinaus, ohne Platz zu brauchen.
+    func roundButtonMargins() -> some View {
+        padding(.horizontal, -5).padding(.vertical, -(max(44, roundButtonSize) - roundButtonSize) / 2)
+    }
+    #endif
 }
 
 /// „1 Sender“ / „3 Sender“: Im Englischen braucht die Eins die Einzahl.

@@ -153,7 +153,8 @@ final class LiveStationTests: ClickTest {
             let border = app.staticTexts.matching(NSPredicate(format: "label ==[c] 'Gespielt'")).firstMatch.frame.minY
             let rows = app.cells.allElementsBoundByIndex.compactMap { cell -> (y: CGFloat, song: Int)? in
                 let label = cell.descendants(matching: .any).matching(NSPredicate(format: "label BEGINSWITH 'Song '")).firstMatch
-                guard label.exists, let song = Int(label.label.dropFirst(5).prefix { $0.isNumber }) else { return nil }
+                // In einem Zug lesen: Zwischen zwei Abfragen kann die Zeile verschwinden.
+                guard let name = try? label.snapshot().label, let song = Int(name.dropFirst(5).prefix { $0.isNumber }) else { return nil }
                 return (cell.frame.minY, song)
             }.sorted { $0.y < $1.y }
             return (rows.filter { $0.y < border }.map(\.song), rows.filter { $0.y > border }.map(\.song))
@@ -187,6 +188,7 @@ final class LiveStationTests: ClickTest {
         // Was läuft und noch gepuffert wird, steht in beiden Listen, alles andere Gespielte nur unter „Gespielt“.
         wait("in beiden Listen", timeout: 25) {      // beginnt gerade ein neuer Song, dauert es bis Live
             let (ahead, played) = songs()
+            if let live = ahead.max(), !played.contains(live) { jump(live); return false }      // inzwischen begann der nächste
             return ahead.last == played.first && played == played.sorted(by: >) && Set(ahead).intersection(played).count == 1
         }
         picture("In beiden Listen")

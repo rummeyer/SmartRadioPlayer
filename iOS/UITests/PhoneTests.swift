@@ -211,7 +211,9 @@ final class PhoneTests: ClickTest {
         tap(button("Weitere"))
         see(button("Songs zur Playlist hinzufügen"))
         tap(button("Verlauf leeren"))
-        see(text("Gespielte Titel erscheinen hier – mit Shazam-Infos, sobald erkannt."))
+        gone(first)
+        gone(later)
+        see(played("Zwischen den Wellen"))      // was gerade läuft, bleibt
     }
 
     func testStatistics() {

@@ -1727,7 +1727,7 @@ final class RadioController: ObservableObject {
     private func mergeRepeatedSong() {
         guard history.count > 1, history[0].session == sessionID, history[1].session == sessionID,
               let track = history[0].track, history[1].track?.isSameSong(as: track) == true,
-              history[0].date.timeIntervalSince(history[1].date) < 15 * 60 else { return }
+              history[0].eventTime - history[1].eventTime < 15 * 60 else { return }
         history[1].eventTime = history[0].eventTime
         history[1].duration = nil
         if history[0].skipped != true { history[1].skipped = nil }
@@ -1752,30 +1752,30 @@ final class RadioController: ObservableObject {
         if let i = history.firstIndex(where: { $0.session == sessionID && $0.eventTime == event.time }) {
             guard !skipped, history[i].skipped == true else { return }
             history[i].skipped = nil      // jetzt doch gehört
-            history[i].date = Date()
             return saveHistory()
         }
-        let position = streamPosition(of: event.time, newestFirst: history.map { $0.session == sessionID ? $0.eventTime : nil })
-        // Derselbe Titel direkt daneben, etwa kurz nach einem Neustart oder Senderwechsel: Eintrag weiterverwenden statt doppeln.
-        if let i = [position, position - 1].first(where: { history.indices.contains($0) && isSameTitle(history[$0], as: event) }) {
+        let place = historyPlace(of: event.time, now: Date(), newestFirst: history.map { ($0.session == sessionID ? $0.eventTime : nil, $0.date) },
+                                 isSameSong: { isSameTitle(history[$0], as: event) })
+        switch place {
+        case .existing(let i):      // weiterverwenden statt doppeln
             guard !skipped else { return }
             history[i].session = sessionID
             history[i].eventTime = event.time
             history[i].duration = nil
             history[i].skipped = nil
             if history[i].track == nil { history[i].track = recognized[event.time] }
-            return saveHistory()
+        case .new(let position, let date):
+            history.insert(HistoryItem(date: date, stationID: station.id, stationName: station.name,
+                                       streamTitle: event.title, eventTime: event.time,
+                                       track: recognized[event.time], session: sessionID, skipped: skipped ? true : nil), at: position)
         }
-        history.insert(HistoryItem(date: Date(), stationID: station.id, stationName: station.name,
-                                   streamTitle: event.title, eventTime: event.time,
-                                   track: recognized[event.time], session: sessionID, skipped: skipped ? true : nil), at: position)
         if history.count > 500 { history.removeLast(history.count - 500) }
         saveHistory()
     }
 
-    /// Eintrag desselben Senders mit demselben Titel oder Song, höchstens eine Viertelstunde alt.
+    /// Eintrag desselben Senders mit demselben Titel oder Song.
     private func isSameTitle(_ item: HistoryItem, as event: TitleInfo) -> Bool {
-        item.stationID == station.id && Date().timeIntervalSince(item.date) < 15 * 60
+        item.stationID == station.id
             && (item.streamTitle == event.title
                 || recognized[event.time].map { item.track?.isSameSong(as: $0) == true } ?? false)
     }
@@ -2380,6 +2380,9 @@ final class RadioController: ObservableObject {
         if isPlaying { player.reposition { change(engine) } } else { change(engine) }
         songClock = SteadyDelay()
         snapshot = engine.snapshot()      // nicht erst beim nächsten Takt: Der Regler bliebe sonst kurz stehen
+        // Gleich mit: Sonst fehlten die Songs bis zum nächsten Takt in beiden Listen, und der Verlauf rückte erst hoch, dann wieder runter.
+        updateHistory()
+        fillHistoryDurations()
     }
 
     /// Nach Wechsel der Audioausgabe in den Einstellungen neu ansetzen.

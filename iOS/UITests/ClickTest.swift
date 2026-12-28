@@ -130,12 +130,7 @@ class ClickTest: XCTestCase {
     }
 
     func openSettings() {
-        if isPad {
-            tap(button("slider.horizontal.3"))
-            tap(button("Einstellungen …"))
-        } else {
-            tap(button("gearshape"))
-        }
+        tap(button("gearshape"))
     }
 
     /// Öffnet das Kontextmenü und wählt nacheinander `entries`. Tippt über den Home-Bildschirm: Direkt würde der Test

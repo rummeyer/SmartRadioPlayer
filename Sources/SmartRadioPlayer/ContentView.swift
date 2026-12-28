@@ -173,6 +173,7 @@ struct TopBar: View {
                 }
             }
             Spacer()
+            SettingsButton()
         }
     }
 }
@@ -415,14 +416,7 @@ struct PlayerBar: View {
                 .help("AirPlay und Audioausgabe")
         }
 
-        #if os(macOS)
-        // Im schmalen Fenster steht er im Menü daneben.
-        if radio.sleepTimer != nil || !layoutWidth.isNarrow { SleepTimerButton() }
-        #else
         SleepTimerButton().barTouchArea()
-        #endif
-
-        SettingsMenu()
 
         #if os(macOS)      // auf dem iPad regeln die Tasten am Gerät die Lautstärke
         HStack(spacing: 6) {
@@ -550,121 +544,29 @@ struct DelayBadge: View {
     }
 }
 
-#if os(macOS)
-struct SettingsMenu: View {
-    @EnvironmentObject private var radio: RadioController
-
+/// Zahnrad oben rechts: öffnet die Einstellungen.
+struct SettingsButton: View {
+    #if os(macOS)
     var body: some View {
-        Menu {
-            Picker("Sprache:", selection: $radio.mode) {
-                ForEach(SkipMode.allCases) { Text(LocalizedStringKey($0.label)).tag($0) }
-            }
-            Divider()
-            Toggle("Shazam-Erkennung", isOn: $radio.shazamEnabled)
-            SleepTimerMenu(radio: radio)
-            Divider()
-            SettingsLink { Text("Einstellungen …") }
-        } label: {
-            Image(systemName: "slider.horizontal.3").accessibilityLabel(Text("Einstellungen"))
-        }
-        .menuStyle(.borderlessButton)
-        .menuIndicator(.hidden)
-        .fixedSize()
-        .padding(.leading, -2)      // das Menü bringt eigenen Rand mit
-        .help("Einstellungen")
+        SettingsLink { label }
+            .buttonStyle(.plain)
+            .help("Einstellungen")
     }
-}
-#else
-/// Dieselben Einträge wie im Menü der Mac-App, aber als Knopf mit eigener Tafel: Die Player-Leiste zeichnet sich
-/// mehrmals pro Sekunde neu, und ein `Menu` verschluckt dabei auf dem iPad manchmal die Berührung.
-struct SettingsMenu: View {
-    @State private var showPanel = false
+    #else
     @State private var showSettings = false
-    /// Das Blatt erst öffnen, wenn die Tafel zu ist – beides zugleich geht nicht.
-    @State private var settingsNext = false
 
     var body: some View {
-        Button { showPanel = true } label: {
-            Image(systemName: "slider.horizontal.3").accessibilityLabel(Text("Einstellungen")).barTouchArea()
-        }
-        .popover(isPresented: $showPanel) {
-            SettingsPanel(openSettings: { settingsNext = true }, close: { showPanel = false })
-                .presentationCompactAdaptation(.popover)
-                .onDisappear {
-                    if settingsNext { settingsNext = false; showSettings = true }
-                }
-        }
-        .sheet(isPresented: $showSettings) { SettingsView() }
+        Button { showSettings = true } label: { label }
+            .buttonStyle(.plain)
+            .roundButtonMargins()
+            .sheet(isPresented: $showSettings) { SettingsView() }
+    }
+    #endif
+
+    private var label: some View {
+        Image(systemName: "gearshape").accessibilityLabel(Text("Einstellungen")).roundButton()
     }
 }
-
-private struct SettingsPanel: View {
-    @EnvironmentObject private var radio: RadioController
-    let openSettings: () -> Void
-    let close: () -> Void
-    private enum Page { case main, mode }
-    @State private var page = Page.main
-
-    var body: some View {
-        VStack(spacing: 0) {
-            switch page {
-            case .main:
-                row("Sprache: \(radio.mode.localizedLabel)", opensPage: true) { page = .mode }
-                Divider().padding(.vertical, 6)
-                row("Shazam-Erkennung", checked: radio.shazamEnabled) { radio.shazamEnabled.toggle(); close() }
-                Divider().padding(.vertical, 6)
-                row("Einstellungen …") { openSettings(); close() }
-            case .mode:
-                back("Sprache:")
-                ForEach(SkipMode.allCases) { mode in
-                    row(LocalizedStringKey(mode.label), checked: radio.mode == mode) { radio.mode = mode; close() }
-                }
-            }
-        }
-        .font(.body)
-        .foregroundStyle(Color.primary)
-        .buttonStyle(PanelRowStyle())
-        .padding(.vertical, 10)
-        .frame(width: 290)
-    }
-
-    private func row(_ title: LocalizedStringKey, checked: Bool = false, opensPage: Bool = false,
-                     action: @escaping () -> Void) -> some View {
-        Button(action: action) {
-            HStack(spacing: 8) {
-                Image(systemName: "checkmark").font(.footnote.weight(.semibold)).opacity(checked ? 1 : 0).frame(width: 18)
-                    .accessibilityHidden(true)
-                Text(title)
-                Spacer(minLength: 8)
-                if opensPage { Image(systemName: "chevron.right").font(.footnote.weight(.semibold)) }
-            }
-        }
-        .accessibilityAddTraits(checked ? .isSelected : [])
-    }
-
-    @ViewBuilder
-    private func back(_ title: LocalizedStringKey) -> some View {
-        Button { page = .main } label: {
-            HStack(spacing: 8) {
-                Image(systemName: "chevron.left").font(.footnote.weight(.semibold)).frame(width: 18)
-                Text(title).fontWeight(.semibold)
-                Spacer(minLength: 8)
-            }
-        }
-        Divider().padding(.vertical, 6)
-    }
-}
-
-private struct PanelRowStyle: ButtonStyle {
-    func makeBody(configuration: Configuration) -> some View {
-        configuration.label
-            .padding(.horizontal, 14)
-            .frame(minHeight: 44)
-            .background(Color.primary.opacity(configuration.isPressed ? 0.1 : 0))
-            .contentShape(Rectangle())
-    }
-}
-#endif
 
 /// Zeitstrahl über die gesamte Pufferkapazität: rechts Live. Rot = Werbung, Strich und Dreieck darunter = Wiedergabe.
 /// Klicken springt an die Stelle, Zeigen nennt, was dort liegt. Auf dem iPad: tippen oder mit dem Finger

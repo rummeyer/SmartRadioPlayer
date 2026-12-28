@@ -127,9 +127,6 @@ final class ManualPictures: ClickTest {
             start()
             menu(button(startingWith: "Funkelfunk"))
             picture("ipad-station-menu")
-            start()
-            tap(button("slider.horizontal.3"))
-            picture("ipad-quick-settings")
             start("-screenshotTab", "noMusic")
             picture("ipad-no-music")
         }
