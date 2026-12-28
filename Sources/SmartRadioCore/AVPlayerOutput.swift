@@ -190,6 +190,12 @@ public final class AVPlayerOutput: @unchecked Sendable {
     /// Der Strom endet nie von selbst: Ist das Item zu Ende, ist die Verbindung abgerissen.
     private var ended = false
     private var lastPlayed = 0.0
+    /// Verbindet sich der Player mitten in der Wiedergabe neu, zählt der Server wieder von vorn, die Uhr des Players nicht.
+    private let lock = NSLock()
+    private var playedBefore = 0.0
+    /// Neu verbunden: So viele ausgelieferte Sekunden hat niemand gehört, sie müssen zurück. Was schon zu hören war, nicht –
+    /// sonst spränge die Wiedergabe um alles seit dem letzten Start zurück.
+    public var onDiscarded: ((Double) -> Void)?
     private var port: UInt16 = 0
     private var volume: Float = 1
     #if os(macOS)
@@ -205,6 +211,16 @@ public final class AVPlayerOutput: @unchecked Sendable {
     public init(source: @escaping LoopbackStreamServer.Source) {
         server = LoopbackStreamServer(source: source)
         player.automaticallyWaitsToMinimizeStalling = true
+        server.onDiscardedServe = { [weak self] served in
+            guard let self else { return }
+            let clock = clockSeconds
+            let heard = lock.withLock { () -> Double in
+                let heard = clock >= self.playedBefore ? clock - self.playedBefore : clock
+                self.playedBefore = clock
+                return heard
+            }
+            onDiscarded?(max(0, served - heard))
+        }
     }
 
     deinit { removeEndObservers() }
@@ -222,7 +238,13 @@ public final class AVPlayerOutput: @unchecked Sendable {
     /// Ausgeliefert, aber noch nicht zu hören: um so viel ist der Wiedergabe-Cursor voraus.
     public var unheard: Double { max(0, server.served - playedSeconds) }
 
+    /// Gehört, seit sich der Player zuletzt verbunden hat.
     private var playedSeconds: Double {
+        let clock = clockSeconds
+        return lock.withLock { clock >= playedBefore ? clock - playedBefore : clock }
+    }
+
+    private var clockSeconds: Double {
         let seconds = player.currentItem?.currentTime().seconds ?? 0
         return seconds.isFinite ? seconds : 0
     }
@@ -264,6 +286,7 @@ public final class AVPlayerOutput: @unchecked Sendable {
         item.preferredForwardBufferDuration = 2
         ended = false
         lastPlayed = 0
+        lock.withLock { playedBefore = 0 }
         observeEnd(of: item)
         player.replaceCurrentItem(with: item)
         player.play()

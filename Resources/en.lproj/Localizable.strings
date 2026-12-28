@@ -297,6 +297,7 @@
 "Unbeliebte Songs überspringen" = "Skip disliked songs";
 "Gleichmäßige Lautstärke" = "Even volume";
 "Zu „%@“ wechseln?" = "Switch to “%@”?";
+"Die App wurde beendet. Der Puffer beginnt neu." = "The app was closed. The buffer starts over.";
 "Der Puffer von „%@“ (%@) geht dabei verloren." = "The buffer of “%@” (%@) will be lost.";
 "Wechseln" = "Switch";
 "Mehrere Sender puffern" = "Buffer Multiple Stations";

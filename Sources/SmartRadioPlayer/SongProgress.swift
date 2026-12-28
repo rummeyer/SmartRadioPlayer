@@ -120,13 +120,24 @@ struct SongTimes {
 /// Nimmt das Ziehen entgegen und meldet die Stelle als Anteil der Breite; `true`, wenn losgelassen wurde.
 #if os(macOS)
 /// Als AppKit-Ansicht: Sonst zöge man im Mini-Player am Fenster statt am Regler.
-private struct ScrubArea: NSViewRepresentable {
+struct ScrubArea: NSViewRepresentable {
     @Binding var hovering: Bool
+    /// Wo der Mauszeiger steht (0 … 1), ohne zu drücken; `nil`, sobald er geht.
+    var onPoint: ((Double?) -> Void)?
     let onScrub: (Double, Bool) -> Void
 
     final class Area: NSView {
         var onScrub: ((Double, Bool) -> Void)?
         var onHover: ((Bool) -> Void)?
+        var onPoint: ((Double?) -> Void)?
+
+        override init(frame: NSRect) {
+            super.init(frame: frame)
+            clipsToBounds = true      // sonst gälte das ganze Fenster als sichtbarer Teil dieser Fläche
+            addTrackingArea(NSTrackingArea(rect: .zero, options: [.mouseEnteredAndExited, .mouseMoved, .activeAlways, .inVisibleRect], owner: self))
+        }
+
+        required init?(coder: NSCoder) { nil }
 
         override var mouseDownCanMoveWindow: Bool { false }
         override func acceptsFirstMouse(for event: NSEvent?) -> Bool { true }
@@ -134,17 +145,19 @@ private struct ScrubArea: NSViewRepresentable {
         override func mouseDragged(with event: NSEvent) { report(event, ended: false) }
         override func mouseUp(with event: NSEvent) { report(event, ended: true) }
         override func mouseEntered(with event: NSEvent) { onHover?(true) }
-        override func mouseExited(with event: NSEvent) { onHover?(false) }
-
-        override func updateTrackingAreas() {
-            super.updateTrackingAreas()
-            trackingAreas.forEach(removeTrackingArea)
-            addTrackingArea(NSTrackingArea(rect: .zero, options: [.mouseEnteredAndExited, .activeAlways, .inVisibleRect], owner: self))
+        override func mouseMoved(with event: NSEvent) { onPoint?(fraction(event)) }
+        override func mouseExited(with event: NSEvent) {
+            onHover?(false)
+            onPoint?(nil)
         }
 
         private func report(_ event: NSEvent, ended: Bool) {
             guard bounds.width > 0 else { return }
-            onScrub?(min(1, max(0, convert(event.locationInWindow, from: nil).x / bounds.width)), ended)
+            onScrub?(fraction(event), ended)
+        }
+
+        private func fraction(_ event: NSEvent) -> Double {
+            min(1, max(0, convert(event.locationInWindow, from: nil).x / max(bounds.width, 1)))
         }
     }
 
@@ -153,11 +166,13 @@ private struct ScrubArea: NSViewRepresentable {
     func updateNSView(_ view: Area, context: Context) {
         view.onScrub = onScrub
         view.onHover = { hovering = $0 }
+        view.onPoint = onPoint
     }
 }
 #else
-private struct ScrubArea: View {
+struct ScrubArea: View {
     @Binding var hovering: Bool
+    var onPoint: ((Double?) -> Void)?
     let onScrub: (Double, Bool) -> Void
 
     var body: some View {

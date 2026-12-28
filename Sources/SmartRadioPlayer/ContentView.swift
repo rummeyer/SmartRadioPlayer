@@ -670,9 +670,10 @@ private struct PanelRowStyle: ButtonStyle {
 /// Klicken springt an die Stelle, Zeigen nennt, was dort liegt. Auf dem iPad: tippen oder mit dem Finger
 /// entlangfahren und loslassen.
 struct BufferTimeline: View {
-    @EnvironmentObject private var radio: RadioController
     @Environment(\.displayScale) private var displayScale
     @State private var hoverX: CGFloat?
+    /// Dorthin wird gerade gezogen; gesprungen wird beim Loslassen.
+    @State private var dragX: CGFloat?
     let snapshot: EngineSnapshot
     var onSeek: ((Double) -> Void)?
     #if os(macOS)
@@ -708,40 +709,36 @@ struct BufferTimeline: View {
             // Der Strahl ist nur wenige Punkte hoch: Maus und Klick auch knapp darüber und darunter annehmen.
             .padding(touchMargins)
             .contentShape(Rectangle())
-            #if os(macOS)
-            .onTapGesture { location in
-                let t = snapshot.liveTime - Double((width - location.x) / width) * capacity
-                onSeek?(max(snapshot.oldestTime, t))
+            .overlay {
+                ScrubArea(hovering: .constant(false), onPoint: { hoverX = $0.map { $0 * width } }) { fraction, ended in
+                    // Nicht weiter zurück, als gepuffert ist.
+                    let to = min(width, max(max(0, x(snapshot.oldestTime)), fraction * width))
+                    dragX = ended ? nil : to
+                    if ended { onSeek?(snapshot.bufferTime(at: to / width)) }
+                }
             }
-            #else
-            .gesture(DragGesture(minimumDistance: 0)
-                .onChanged { hoverX = min(max($0.location.x, 0), width) }
-                .onEnded { value in
-                    hoverX = nil
-                    let t = snapshot.liveTime - Double((width - value.location.x) / width) * capacity
-                    onSeek?(min(max(snapshot.oldestTime, t), snapshot.liveTime))
-                })
-            #endif
+            #if os(iOS)      // Zeiger von Maus oder Trackpad am iPad
             .onContinuousHover { phase in
                 if case .active(let location) = phase { hoverX = min(max(location.x, 0), width) } else { hoverX = nil }
             }
+            #endif
             .padding(.top, -touchMargins.top)
             .padding(.bottom, -touchMargins.bottom)
             .overlay(alignment: .topLeading) {
                 // Wie ein Tabstopp in Word: zeigt von unten auf die Stelle, die gerade zu hören ist.
-                if let play = snapshot.playTime {
+                if let playX = dragX ?? snapshot.playTime.map(x) {
                     PlayheadMarker().fill(.primary)      // folgt der Schriftfarbe: im Mini-Player weiß
                         .frame(width: PlayheadMarker.width, height: barHeight + PlayheadMarker.tipHeight)
                         // Auf ganze Bildpunkte, damit der dünne Strich scharf bleibt.
-                        .offset(x: ((x(play) - PlayheadMarker.width / 2) * displayScale).rounded() / displayScale)
+                        .offset(x: ((playX - PlayheadMarker.width / 2) * displayScale).rounded() / displayScale)
                         .allowsHitTesting(false)
                 }
             }
             .overlay(alignment: .top) {
-                if let hoverX {
-                    BubbleLayout(x: hoverX) {
-                        bubble(at: snapshot.liveTime - Double((width - hoverX) / width) * capacity,
-                               secondsPerPoint: capacity / max(Double(width), 1))
+                if let shown = dragX ?? hoverX {
+                    BubbleLayout(x: shown) {
+                        BufferBubble(snapshot: snapshot, time: snapshot.bufferTime(at: shown / width),
+                                     secondsPerPoint: capacity / max(Double(width), 1))
                     }
                     .allowsHitTesting(false)
                     .accessibilityHidden(true)
@@ -757,7 +754,21 @@ struct BufferTimeline: View {
         }
     }
 
-    private func bubble(at time: Double, secondsPerPoint: Double) -> some View {
+}
+
+extension EngineSnapshot {
+    /// Streamzeit an einer Stelle der Pufferleiste (0 … 1, rechts ist Live), höchstens so weit zurück, wie gezeigt wird.
+    func bufferTime(at fraction: Double) -> Double { liveTime - (1 - min(1, max(0, fraction))) * max(capacity, 1) }
+}
+
+/// Was an einer Stelle der Pufferleiste liegt: Song oder Sprache und wie lange es her ist.
+struct BufferBubble: View {
+    @EnvironmentObject private var radio: RadioController
+    let snapshot: EngineSnapshot
+    let time: Double
+    let secondsPerPoint: Double
+
+    var body: some View {
         // Kurze Abschnitte sind nur zwei Punkte breit gezeichnet: etwas daneben zählt auch.
         let slack = 2 * secondsPerPoint
         let segment = snapshot.segments.first { $0.contains(time) }
@@ -825,7 +836,7 @@ private struct PlayheadMarker: Shape {
 }
 
 /// Setzt die Sprechblase mittig über `x`, ohne links oder rechts über den Zeitstrahl hinauszuragen.
-private struct BubbleLayout: Layout {
+struct BubbleLayout: Layout {
     let x: CGFloat
     #if os(macOS)
     private static let gap: CGFloat = 8

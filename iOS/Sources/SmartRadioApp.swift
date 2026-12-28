@@ -25,7 +25,10 @@ struct RootView: View {
     @State private var showPlayer = LaunchOption.value("screenshotPlayer") == "1"
 
     var body: some View {
-        content.modifier(StationSwitchQuestion())
+        content
+            .modifier(StationSwitchQuestion())
+            .overlay(alignment: .top) { if radio.lostBuffer { LostBufferNote() } }
+            .animation(.default, value: radio.lostBuffer)
     }
 
     @ViewBuilder
@@ -38,6 +41,28 @@ struct RootView: View {
         } else {
             PhoneRootView()
         }
+    }
+}
+
+/// Kurz nach dem Öffnen, wenn der Puffer von vorhin weg ist. Kein Dialog: Zu entscheiden gibt es nichts.
+private struct LostBufferNote: View {
+    @EnvironmentObject private var radio: RadioController
+
+    var body: some View {
+        Text("Die App wurde beendet. Der Puffer beginnt neu.")
+            .font(.footnote.weight(.medium))
+            .multilineTextAlignment(.center)
+            .padding(.horizontal, 16)
+            .padding(.vertical, 10)
+            .background(.regularMaterial, in: Capsule())
+            .shadow(color: .black.opacity(0.12), radius: 10, y: 3)
+            .padding(.horizontal, 20)
+            .allowsHitTesting(false)
+            .transition(.move(edge: .top).combined(with: .opacity))
+            .task {
+                try? await Task.sleep(for: .seconds(6))
+                radio.lostBuffer = false
+            }
     }
 }
 

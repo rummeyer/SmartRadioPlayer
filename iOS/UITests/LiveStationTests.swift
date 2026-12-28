@@ -60,6 +60,41 @@ final class LiveStationTests: ClickTest {
         gone(isPad ? button(startingWith: "Teststation") : app.cells.buttons["Teststation"].firstMatch)
     }
 
+    /// Die Pufferleiste lässt sich ziehen: Gesprungen wird beim Loslassen, höchstens bis zum Anfang des Puffers.
+    func testBufferBarCanBeDragged() {
+        let (live, _) = playTestStation()
+        let bar = app.descendants(matching: .any).matching(NSPredicate(format: "label == 'Puffer'")).firstMatch
+        see(bar)
+        func delay() -> Int {
+            let parts = (live.value as? String ?? "").split(separator: " ").first?.split(separator: ":").compactMap { Int($0) } ?? []
+            return parts.reduce(0) { $0 * 60 + $1 }
+        }
+        func point(_ x: Double) -> XCUICoordinate { bar.coordinate(withNormalizedOffset: CGVector(dx: x, dy: 0.5)) }
+        let before = delay()
+        // Zwei Stunden breit: Schon ein Stück nach links liegt vor dem Anfang des Puffers.
+        // Nicht ganz rechts: Auf dem iPad liegt dort die Ecke, an der man das Fenster verkleinert.
+        point(0.9).press(forDuration: 0.1, thenDragTo: point(0.5), withVelocity: .slow, thenHoldForDuration: 0.5)
+        wait("Anfang des Puffers: \(delay()) statt \(before)") { delay() > before }
+        let oldest = delay()
+        XCTAssertLessThan(oldest, 10 * 60)
+        point(0.9).press(forDuration: 0.1, thenDragTo: point(0.995), withVelocity: .slow, thenHoldForDuration: 0.5)
+        wait("näher an Live: \(delay()) statt \(oldest)") { delay() < oldest - 30 }
+        if !isPad { see(app.staticTexts.matching(NSPredicate(format: "label BEGINSWITH 'Song '")).firstMatch) }      // das Blatt ist noch offen
+        deleteTestStation()
+    }
+
+    /// Hat iOS die App beendet, sagt sie beim nächsten Öffnen kurz, dass der Puffer neu beginnt.
+    func testLostBufferIsMentionedAfterRelaunch() throws {
+        try XCTSkipIf(isPad, "nur iPhone")
+        _ = playTestStation()
+        sleep(12)      // der Puffer wird alle zehn Sekunden vermerkt
+        app.terminate()
+        app.launch()
+        see(app.staticTexts["Die App wurde beendet. Der Puffer beginnt neu."], timeout: 10)
+        wait("Hinweis verschwindet", timeout: 15) { !self.app.staticTexts["Die App wurde beendet. Der Puffer beginnt neu."].exists }
+        deleteTestStation()
+    }
+
     /// Von Hand angehalten bleibt das Puffern aus: Am Ende des Puffers hält die Wiedergabe an, „Abspielen“ schaltet es wieder ein.
     func testStoppedBufferingStaysOff() {
         let (_, pause) = playTestStation()
@@ -106,7 +141,7 @@ final class LiveStationTests: ClickTest {
     }
 
     /// „Gespielt“ folgt dem Stream: Ein übersprungener Song steht sofort zwischen seinen Nachbarn, nur einmal, auch wenn er später läuft.
-    /// „Im Vorlauf“ zeigt nur, was noch kommt.
+    /// „Im Vorlauf“ zeigt nur, was noch kommt und nicht schon unter „Gespielt“ steht.
     /// Nah an Live steht der Song, der läuft und noch gepuffert wird, in beiden Listen.
     func testHistoryFollowsStream() {
         _ = playTestStation()
@@ -132,7 +167,13 @@ final class LiveStationTests: ClickTest {
         wait("übersprungener Song rückt gleich mit", timeout: 15) { songs().played == [first + 2, first + 1, first] }
         wait("übersprungener Song nicht mehr im Vorlauf") { !songs().ahead.contains(first + 1) }
         jump(first)
-        wait("wieder im Vorlauf", timeout: 15) { songs().ahead.contains(first + 1) }
+        // Der erste läuft wieder: Der danach bleibt unter „Gespielt“ und kommt nicht noch einmal in den Vorlauf.
+        sleep(3)
+        // Kommt beim Lesen gerade ein Song dazu, verrutschen die Zeilen: dann noch einmal.
+        wait("nicht noch einmal im Vorlauf") {
+            let (ahead, played) = songs()
+            return !ahead.isEmpty && !ahead.contains(first + 1) && played == [first + 2, first + 1, first]
+        }
         jump(first + 1)
         wait("dieselbe Folge", timeout: 15) { songs().played == [first + 2, first + 1, first] }
         picture("Reihenfolge")

@@ -113,6 +113,8 @@ struct AdaptiveRow<Content: View>: View {
 
 /// Der ganze Puffer, Live rechts; rot: Abschnitte ohne Musik. Tippen oder Ziehen springt dorthin.
 struct BufferBar: View {
+    /// Dorthin wird gerade gezogen; gesprungen wird beim Loslassen.
+    @State private var dragX: CGFloat?
     let snapshot: EngineSnapshot
     var onSeek: ((Double) -> Void)?
 
@@ -133,19 +135,33 @@ struct BufferBar: View {
                         .frame(width: max(1, x(end) - x(start)))
                         .offset(x: x(start))
                 }
-                if let play = snapshot.playTime {
+                if let playX = dragX ?? snapshot.playTime.map(x) {
+                    let size: CGFloat = dragX == nil ? 12 : 18
                     Circle().fill(Color.primary)
-                        .frame(width: 12, height: 12)
-                        .offset(x: x(play) - 6)
+                        .frame(width: size, height: size)
+                        .offset(x: playX - size / 2)
                 }
             }
             .frame(height: 6)
             .frame(maxHeight: .infinity)
             .contentShape(Rectangle())
-            .gesture(DragGesture(minimumDistance: 0).onEnded { value in
-                let t = snapshot.liveTime - Double((width - value.location.x) / width) * span
-                onSeek?(min(max(t, snapshot.oldestTime), snapshot.liveTime))
-            })
+            .overlay {
+                ScrubArea(hovering: .constant(false)) { fraction, ended in
+                    // Nicht weiter zurück, als gepuffert ist.
+                    let to = min(width, max(max(0, x(snapshot.oldestTime)), fraction * width))
+                    dragX = ended ? nil : to
+                    if ended { onSeek?(snapshot.bufferTime(at: to / width)) }
+                }
+            }
+            .overlay(alignment: .top) {
+                if let dragX {
+                    BubbleLayout(x: dragX) {
+                        BufferBubble(snapshot: snapshot, time: snapshot.bufferTime(at: dragX / width), secondsPerPoint: span / max(width, 1))
+                    }
+                    .allowsHitTesting(false)
+                    .accessibilityHidden(true)
+                }
+            }
         }
         .frame(height: 24)
         // VoiceOver: nach oben und unten wischen springt 30 s vor und zurück.

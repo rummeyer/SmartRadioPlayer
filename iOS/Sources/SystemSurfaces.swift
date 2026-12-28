@@ -35,6 +35,9 @@ final class AppModel {
         NotificationCenter.default.publisher(for: UIApplication.didBecomeActiveNotification)
             .sink { [radio] _ in radio.appOpened() }
             .store(in: &cancellables)
+        NotificationCenter.default.publisher(for: UIApplication.willTerminateNotification)
+            .sink { [radio] _ in radio.forgetBuffer() }
+            .store(in: &cancellables)
         // Siri kennt die Sender beim Namen.
         radio.$stations
             .map { $0.map { [$0.id, $0.name, $0.isFavorite ? "1" : ""] } }

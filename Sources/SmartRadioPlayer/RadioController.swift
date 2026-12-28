@@ -366,6 +366,10 @@ final class RadioController: ObservableObject {
             favoriteSongs = FavoriteSongs(songs: [FavoriteSong(song: SongName(streamTitle: title), track: nil, added: Date())])
         }
         #endif
+        #if os(iOS)
+        if let last = defaults.object(forKey: Self.lastBufferedKey) as? Date, Date().timeIntervalSince(last) < 2 * 3600 { lostBuffer = true }
+        forgetBuffer()
+        #endif
         favoriteNotifier.onOpen = { [weak self] session, time in self?.openFavorite(session: session, time: time) }
         attachBufferer()
         if station.id != StationProfile.none.id { bufferer.start() } else { playWhenReady = false }
@@ -389,6 +393,20 @@ final class RadioController: ObservableObject {
             statsSync?.start()
         }
     }
+
+    /// iOS hat die App beendet oder jemand hat sie weggewischt: Der Puffer von vorhin ist weg. Die App sagt es beim Öffnen kurz.
+    @Published var lostBuffer = false
+    private static let lastBufferedKey = "lastBuffered"
+
+    /// Mindestens eine Minute, wie bei der Frage vor einem Senderwechsel.
+    private func noteBuffer() {
+        #if os(iOS)
+        if snapshot.bufferedDuration >= 60 { UserDefaults.standard.set(Date(), forKey: Self.lastBufferedKey) }
+        #endif
+    }
+
+    /// Beim Beenden mit Absicht.
+    func forgetBuffer() { UserDefaults.standard.removeObject(forKey: Self.lastBufferedKey) }
 
     private static let lastPlayedKey = "stationsLastPlayed"
     private static let wasPlayingKey = "wasPlaying"
@@ -656,6 +674,7 @@ final class RadioController: ObservableObject {
         analyzeSpeech()
         recheckSpeech()
         ticks += 1
+        if ticks % 40 == 0 { noteBuffer() }
         if ticks % 4 == 0 {
             updateBlockedSongs()
             updateEvenVolume()
@@ -2298,12 +2317,15 @@ final class RadioController: ObservableObject {
 
     /// Alles von der Wiedergabe bis zum Ende des Puffers, auch der Song, der gerade läuft, solange er noch gepuffert wird.
     /// Der nächste steht unten, direkt über „Gespielt“: So rückt er dorthin, ohne zu springen.
+    /// Was dort schon steht, kommt nach einem Sprung zurück nicht noch einmal in den Vorlauf.
     var upcomingTitles: [TitleInfo] {
         let s = snapshot
         guard let now = s.playTime else { return [] }
         let current = s.currentTitle?.time
+        let played = Set(history.filter { $0.session == sessionID }.map(\.eventTime))
         return s.titleEvents.filter {
-            !$0.isAd && ($0.time > now + 0.5 && $0.time < s.liveTime - 1 && !isLateAnnouncement($0) || $0.time == current && isBuffering($0))
+            guard !$0.isAd, isBuffering($0) || !played.contains($0.time) && $0.time != current else { return false }
+            return $0.time == current || $0.time > now + 0.5 && $0.time < s.liveTime - 1 && !isLateAnnouncement($0)
         }.reversed()
     }
 
@@ -2722,7 +2744,7 @@ final class PlaybackOutput {
         direct = AudioQueuePlayer { maxBytes, maxPackets in engine.nextFrames(maxBytes: maxBytes, maxPackets: maxPackets) }
         av = AVPlayerOutput { maxBytes, maxPackets in engine.nextFrames(maxBytes: maxBytes, maxPackets: maxPackets) }
         updateFormat()
-        av.server.onDiscardedServe = { [weak engine] seconds in engine?.seek(by: -seconds) }
+        av.onDiscarded = { [weak engine] seconds in engine?.seek(by: -seconds) }
     }
 
     func start(format: AudioFrameHeader) throws {

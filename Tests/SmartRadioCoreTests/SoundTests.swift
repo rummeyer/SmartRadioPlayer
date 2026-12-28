@@ -352,6 +352,28 @@ final class SoundTests: XCTestCase {
         }
     }
 
+    /// Verbindet sich jemand mitten in der Wiedergabe neu, kommt nur zurück, was noch niemand gehört hat – nicht alles seit dem Start.
+    func testReconnectReturnsOnlyWhatNobodyHeard() throws {
+        let frame = AudioFrame(header: AudioFrameHeader(0xFF, 0xFB, 0xB0, 0x00)!, data: Data([0xFF, 0xFB, 0xB0, 0x00] + [UInt8](repeating: 0, count: 622)))
+        let output = AVPlayerOutput { _, _ in Array(repeating: frame, count: 20) }
+        let discarded = Collected<Double>()
+        output.onDiscarded = { discarded.add($0) }
+        output.setVolume(0)
+        _ = try output.start(codec: .mp3, sample: [frame])
+        defer { output.stop() }
+        let end = Date().addingTimeInterval(20)
+        while output.server.served - output.unheard < 6, Date() < end { RunLoop.current.run(until: Date(timeIntervalSinceNow: 0.1)) }
+        let served = output.server.served
+        XCTAssertGreaterThan(served, 6)
+        let before = discarded.values.count
+        let task = URLSession.shared.dataTask(with: URL(string: "http://127.0.0.1:\(try output.server.start())/again.mp3")!)
+        task.resume()
+        while discarded.values.count == before, Date() < end { RunLoop.current.run(until: Date(timeIntervalSinceNow: 0.05)) }
+        XCTAssertEqual(discarded.values.count, before + 1)
+        XCTAssertLessThan(discarded.values.last ?? .infinity, 5)
+        task.cancel()
+    }
+
     /// Überblenden bei einem MP3-Sender mit dem echten Player (ohne Ton): Er bekommt AAC und spielt über den Schnitt hinweg.
     func testPlayerPlaysAcrossAnOverlap() throws {
         let frame = AudioFrame(header: AudioFrameHeader(0xFF, 0xFB, 0xB0, 0x00)!, data: Data([0xFF, 0xFB, 0xB0, 0x00] + [UInt8](repeating: 0, count: 622)))
@@ -361,7 +383,7 @@ final class SoundTests: XCTestCase {
         engine.fade = 1
         engine.startPlayback(delay: 10_000)
         let output = AVPlayerOutput { engine.nextFrames(maxBytes: $0, maxPackets: $1) }
-        output.server.onDiscardedServe = { engine.seek(by: -$0) }
+        output.onDiscarded = { engine.seek(by: -$0) }
         output.setVolume(0)
         output.server.setMixes(true)
         engine.overlaps = try output.start(codec: .mp3, sample: engine.recentFrames())

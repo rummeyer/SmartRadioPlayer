@@ -9,6 +9,8 @@ struct SmartRadioPlayerApp: App {
     private let nowPlaying: NowPlayingCenter
 
     init() {
+        // Tooltips nach gut einer halben Sekunde statt nach fast zwei: Die Knöpfe zeigen nur Symbole.
+        UserDefaults.standard.register(defaults: ["NSInitialToolTipDelay": 600])
         // Nicht erst mit dem Fenster: Es kann beim Start ausgeblendet sein.
         let radio = RadioController()
         _radio = StateObject(wrappedValue: radio)
