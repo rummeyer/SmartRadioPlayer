@@ -327,14 +327,14 @@ struct PlayerBar: View {
         }
         .keyboardShortcut(.space, modifiers: [])
         .disabled(radio.isPreloading)
-        .help("Pause puffert weiter und baut Vorlauf auf")
+        .help(radio.showsPause ? Text("Pause") : Text("Abspielen"))
         if !layoutWidth.isNarrow {
             Button { radio.seek(30) } label: { Image(systemName: "goforward.30").barTouchArea() }
                 .help("30 s vor")
         }
         Button { radio.nextTrack() } label: { Image(systemName: "forward.fill").accessibilityLabel(Text("Nächster Titel")).barTouchArea() }
             .disabled(radio.nextTrackStart == nil)
-            .help("Nächster Titel – nur, wenn er schon im Vorlauf liegt")
+            .help("Nächster Titel")
     }
 
     @ViewBuilder
@@ -416,7 +416,8 @@ struct PlayerBar: View {
         }
 
         #if os(macOS)
-        if radio.sleepTimer != nil { SleepTimerButton() }      // gestellt wird er im Menü daneben
+        // Im schmalen Fenster steht er im Menü daneben.
+        if radio.sleepTimer != nil || !layoutWidth.isNarrow { SleepTimerButton() }
         #else
         SleepTimerButton().barTouchArea()
         #endif
@@ -431,6 +432,7 @@ struct PlayerBar: View {
                     .controlSize(.mini)
                     .frame(width: 70)
                     .opacity(radio.isMuted ? 0.4 : 1)
+                    .help("Lautstärke")
             }
         }
         #endif
@@ -538,7 +540,7 @@ struct DelayBadge: View {
                 .foregroundStyle(radio.isLive ? Color.white : Color.primary)
         }
         .buttonStyle(.plain)
-        .help("Abstand zu Live – klicken springt zu Live")
+        .help("Zu Live springen")
         .accessibilityLabel(Text("Zu Live springen"))
         .accessibilityValue(radio.isLive ? Text("Live") : Text("\(formatDuration(radio.displayedDelay)) hinter Live"))
     }
@@ -922,7 +924,7 @@ struct StationSwitchQuestion: ViewModifier {
         let question = radio.pendingSwitch
         content.confirmation("Zu „\(question?.target.name ?? "")“ wechseln?", isPresented: Binding(
             get: { radio.pendingSwitch != nil }, set: { if !$0 { radio.pendingSwitch = nil } }),
-                             message: "Der Puffer von „\(radio.station.name)“ (\(formatDuration(question?.buffered ?? 0))) geht dabei verloren.") {
+                             message: "Der Puffer von „\(question?.lost ?? "")“ (\(formatDuration(question?.buffered ?? 0))) geht dabei verloren.") {
             if let question {
                 Button("Wechseln", role: .destructive) { radio.confirmSwitch(question) }
             }

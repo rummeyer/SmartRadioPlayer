@@ -105,7 +105,7 @@ final class LiveStationTests: ClickTest {
         deleteTestStation()
     }
 
-    /// „Gespielt“ folgt dem Stream: Ein übersprungener, später gehörter Song steht zwischen seinen Nachbarn.
+    /// „Gespielt“ folgt dem Stream: Ein übersprungener Song steht sofort zwischen seinen Nachbarn, nur einmal, auch wenn er später läuft.
     /// „Im Vorlauf“ zeigt nur, was noch kommt.
     /// Nah an Live steht der Song, der läuft und noch gepuffert wird, in beiden Listen.
     func testHistoryFollowsStream() {
@@ -129,12 +129,12 @@ final class LiveStationTests: ClickTest {
         wait("erster Song", timeout: 15) { songs().played.count == 1 && songs().ahead.count >= 2 }
         let first = songs().played[0]
         jump(first + 2)
-        wait("übernächster Song", timeout: 15) { songs().played == [first + 2, first] }
+        wait("übersprungener Song rückt gleich mit", timeout: 15) { songs().played == [first + 2, first + 1, first] }
         wait("übersprungener Song nicht mehr im Vorlauf") { !songs().ahead.contains(first + 1) }
         jump(first)
         wait("wieder im Vorlauf", timeout: 15) { songs().ahead.contains(first + 1) }
         jump(first + 1)
-        wait("übersprungener Song dazwischen", timeout: 15) { songs().played == [first + 2, first + 1, first] }
+        wait("dieselbe Folge", timeout: 15) { songs().played == [first + 2, first + 1, first] }
         picture("Reihenfolge")
         // Alle 40 s beginnt ein neuer Song; fällt das gerade dazwischen, zum nächsten springen.
         let buffering = app.descendants(matching: .any).matching(NSPredicate(format: "label CONTAINS 'wird gepuffert'")).firstMatch
@@ -153,6 +153,89 @@ final class LiveStationTests: ClickTest {
         deleteTestStation()      // sonst fände der nächste Test zwei
     }
 
+    /// Die Zeit in der Mitteilung zählt herunter, ohne neues Banner; eine weggewischte Mitteilung kommt nicht wieder.
+    func testNotificationCountsDownSilently() throws {
+        try XCTSkipIf(isPad, "nur iPhone")
+        launch(demo: false)
+        openSettings()
+        let system = XCUIApplication(bundleIdentifier: "com.apple.springboard")
+        tap(button("Musik"))
+        see(app.switches["Mitteilung senden"])
+        app.switches["Mitteilung senden"].firstMatch.coordinate(withNormalizedOffset: CGVector(dx: 1, dy: 0.5)).withOffset(CGVector(dx: -30, dy: 0)).tap()
+        let allow = system.alerts.buttons.matching(NSPredicate(format: "label IN {'Allow', 'Erlauben'}")).firstMatch
+        see(allow)
+        allow.tap()
+        sleep(8)      // das Beispiel zeigt sich und geht wieder
+        app.terminate()
+        extraArguments = ["-testFavorite", "Testband - Song 4"]
+        _ = playTestStation()
+        func notice(_ time: String) -> XCUIElement {
+            system.descendants(matching: .any).matching(NSPredicate(format: "label CONTAINS %@", "Lieblingssong \(time) auf Teststation")).firstMatch
+        }
+        see(notice("in etwa 2 min"), timeout: 30)
+        XCUIDevice.shared.press(.home)
+        let any = system.descendants(matching: .any).matching(NSPredicate(format: "label CONTAINS 'Lieblingssong '")).firstMatch
+        gone(any, timeout: 15)
+        let screen = system.coordinate(withNormalizedOffset: .zero)
+        let size = system.frame.size
+        func openNotifications() {
+            screen.withOffset(CGVector(dx: 60, dy: 2)).press(forDuration: 0.05, thenDragTo: screen.withOffset(CGVector(dx: 60, dy: size.height * 0.8)))
+        }
+        openNotifications()
+        see(notice("in etwa 2 min"))
+        // Im Simulator bleibt die Wiedergabe stehen: Näher kommt der Song hier durch Weiterschalten.
+        tap(system.buttons["Nächster Titel"].firstMatch)
+        see(notice("in etwa 1 min"))
+        picture("Mitteilung zählt herunter")
+        XCTAssertFalse(notice("in etwa 2 min").exists)
+        // Wegwischen: Auch wenn sich die Zeit wieder ändert, bleibt sie weg.
+        let row = any.frame
+        screen.withOffset(CGVector(dx: row.maxX - 20, dy: row.midY)).press(forDuration: 0.05, thenDragTo: screen.withOffset(CGVector(dx: row.minX - 10, dy: row.midY)))
+        let clear = system.buttons.matching(NSPredicate(format: "label IN {'Clear', 'Löschen', 'Entfernen'}")).firstMatch
+        if clear.waitForExistence(timeout: 2) { clear.tap() }
+        gone(any)
+        XCUIDevice.shared.press(.home)
+        app.activate()
+        tap(button("Nächster Titel"))
+        tap(button("goforward.30"))
+        XCUIDevice.shared.press(.home)
+        sleep(2)
+        openNotifications()
+        sleep(2)
+        XCTAssertFalse(any.exists, "weggewischt und wieder da")
+        XCUIDevice.shared.press(.home)
+        app.activate()
+        see(app.buttons.matching(identifier: "pause.fill").firstMatch)
+        deleteTestStation()
+    }
+
+    /// Während ein Sender spielt, darf kein Tipp ins offene ⋯-Menü verloren gehen, egal wann er kommt.
+    func testMoreMenuKeepsEveryTap() {
+        _ = playTestStation()
+        if !isPad { swipeSheetAway() }
+        tap(isPad ? button("Wiedergabeverlauf") : app.tabBars.buttons["Verlauf"])
+        let screen = XCUIApplication(bundleIdentifier: "com.apple.springboard").coordinate(withNormalizedOffset: .zero)
+        let title = app.navigationBars["Statistik"]
+        var missed: [Int] = []
+        for i in 0 ..< 12 {
+            tap(button("Weitere"))
+            let entry = button("Statistik")
+            see(entry)
+            usleep(600_000 + UInt32(i) * 70_000)
+            screen.withOffset(CGVector(dx: entry.frame.midX, dy: entry.frame.midY)).press(forDuration: i % 2 == 0 ? 0.05 : 0.3)
+            if !title.waitForExistence(timeout: 4) {
+                missed.append(i)
+                if entry.exists { tap(entry) } else { continue }
+                see(title)
+            }
+            tap(title.buttons["Schließen"])
+            gone(title)
+        }
+        XCTAssertEqual(missed, [])
+        tap(isPad ? button("Startseite") : app.tabBars.buttons["Sender"])
+        deleteTestStation()
+    }
+
     /// Drei Sender dürfen puffern: Beim vierten hört der auf, der am längsten nicht lief. Zurück geht es ohne neue Verbindung.
     func testBuffersThreeStations() throws {
         try XCTSkipIf(isPad, "nur iPhone")
@@ -167,8 +250,14 @@ final class LiveStationTests: ClickTest {
         }
         tap(app.tabBars.buttons["Sender"])
         func row(_ name: String) -> XCUIElement { app.cells.buttons[name].firstMatch }
-        func choose(_ name: String, buffering others: [String], connected: Int) {
+        /// `losing`: Sender, dessen Puffer der Wechsel kostet. Danach fragt die App erst.
+        func choose(_ name: String, losing lost: String? = nil, buffering others: [String], connected: Int) {
             tap(row(name))
+            if let lost {
+                see(app.alerts.staticTexts.matching(NSPredicate(format: "label BEGINSWITH %@", "Der Puffer von „\(lost)“")).firstMatch)
+                picture("Frage vor \(name)")
+                tap(app.alerts.buttons["Wechseln"])
+            }
             wait("\(name) gewählt") { row(name).isSelected }
             XCTAssertFalse(app.alerts.firstMatch.exists)
             wait("\(others) puffern weiter") {
@@ -181,9 +270,12 @@ final class LiveStationTests: ClickTest {
         choose("Eins", buffering: [], connected: 1)
         choose("Zwei", buffering: ["Eins"], connected: 2)
         choose("Drei", buffering: ["Eins", "Zwei"], connected: 3)
-        choose("Vier", buffering: ["Zwei", "Drei"], connected: 4)
+        tap(row("Vier"))
+        tap(app.alerts.buttons["Abbrechen"])
+        XCTAssertTrue(row("Drei").isSelected)
+        choose("Vier", losing: "Eins", buffering: ["Zwei", "Drei"], connected: 4)
         choose("Zwei", buffering: ["Drei", "Vier"], connected: 4)
-        choose("Eins", buffering: ["Vier", "Zwei"], connected: 5)
+        choose("Eins", losing: "Drei", buffering: ["Vier", "Zwei"], connected: 5)
         for name in names {
             row(name).swipeLeft()
             tap(button("Löschen"))

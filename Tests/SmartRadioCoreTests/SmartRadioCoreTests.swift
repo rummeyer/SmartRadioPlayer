@@ -1513,6 +1513,13 @@ final class EngineTests: XCTestCase {
         })
     }
 
+    func testBufferSoundIsTheGrooveUnlessChosenOtherwise() {
+        XCTAssertEqual(BufferSound.chosen(nil, beeps: nil), .sound)
+        XCTAssertEqual(BufferSound.chosen("off", beeps: true), .off)
+        XCTAssertEqual(BufferSound.chosen(nil, beeps: true), .beep)
+        XCTAssertEqual(BufferSound.chosen(nil, beeps: false), .off)
+    }
+
     /// Steht die Wiedergabe, kommt der Ton im Strom selbst: gleich nach der Musik, danach Stille.
     func testBeepsWhenTheMusicStops() {
         let heard = [true, false].map { beeps in
@@ -1631,6 +1638,23 @@ final class EngineTests: XCTestCase {
         XCTAssertTrue(play(15).allSatisfy { $0 })
         XCTAssertFalse(engine.snapshot().isWaiting)
         XCTAssertEqual(engine.snapshot().skippedCount, 2)
+    }
+
+    /// Ein Songanfang liegt meist mitten in einem Frame. Ein Sprung dorthin darf nicht kurz den Song davor (und sein Cover) zeigen.
+    func testSeekingToASongShowsThatSong() {
+        let d = 1152.0 / 44100
+        let engine = TimeShiftEngine(profile: StationProfile(id: "t", name: "T", streamURL: URL(string: "http://t")!), mode: .skip)
+        for (title, count) in [("A - Eins", 1000), ("B - Zwei", 1000), ("C - Drei", 1000)] {
+            engine.ingest(title: title)
+            engine.ingest(frames: Array(repeating: loudFrame(), count: count))
+        }
+        engine.moveTitle(at: engine.snapshot().titleEvents[1].time, to: 990.4 * d, located: true)
+        engine.startPlayback(delay: 5)
+        let start = engine.snapshot().titleEvents[1].time
+        XCTAssertEqual(start, 990.4 * d, accuracy: 0.001)
+        engine.seek(to: start)
+        XCTAssertEqual(engine.snapshot().currentTitle?.title, "B - Zwei")
+        XCTAssertEqual(engine.snapshot().playTime ?? 0, start, accuracy: 0.03)
     }
 
     /// Wer selbst springt, beendet das Warten.

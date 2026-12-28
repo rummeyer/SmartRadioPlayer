@@ -323,17 +323,7 @@ struct SearchStationsView: View {
                             Text(result.details).font(.caption).foregroundStyle(.secondary).lineLimit(1)
                         }
                         Spacer()
-                        if result.isContained(in: radio.stations) {
-                            Image(systemName: "checkmark.circle.fill").foregroundStyle(.green)
-                        } else if result.isSupported {
-                            Button {
-                                if let profile = result.makeProfile(folder: nil) { radio.addStation(profile) }
-                            } label: { Image(systemName: "plus.circle.fill").font(.title2).accessibilityLabel(Text("Hinzufügen")) }
-                            .buttonStyle(.plain)
-                            .foregroundStyle(.tint)
-                        } else {
-                            Text("nicht unterstützt").font(.caption).foregroundStyle(.secondary)
-                        }
+                        AddOrRemoveButton(result: result, folder: nil).font(.title2)
                     }
                 }
             }

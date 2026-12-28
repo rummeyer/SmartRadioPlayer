@@ -199,9 +199,17 @@ enum HistorySort: String {
 }
 
 extension RadioController {
-    /// Was der Verlauf mit diesem Filter zeigt (und was zur Playlist kommt).
+    /// Was unter „Gespielt“ mit diesem Filter steht.
     func history(_ filter: HistoryFilter) -> [HistoryItem] {
         filter == .all ? history : history.filter { isFavorite($0) }
+    }
+
+    /// Was davon in die Playlist kommt: Übersprungenes nur, wenn es gefällt.
+    func playlistSongs(_ filter: HistoryFilter) -> [HistoryItem] { history(filter).filter { $0.skipped != true || isFavorite($0) } }
+
+    /// „Im Vorlauf“ mit diesem Filter.
+    func upcoming(_ filter: HistoryFilter) -> [TitleInfo] {
+        filter == .all ? upcomingTitles : upcomingTitles.filter { isFavorite($0) }
     }
 }
 

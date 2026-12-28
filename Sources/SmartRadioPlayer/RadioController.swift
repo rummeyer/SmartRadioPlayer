@@ -20,6 +20,8 @@ struct HistoryItem: Codable, Identifiable, Hashable {
     var session: UUID?
     /// Länge des Titels in Sekunden, sobald der nächste Titel begonnen hat.
     var duration: Double?
+    /// Übersprungen, also nicht gehört. Steht trotzdem hier: Die Liste folgt dem Sender.
+    var skipped: Bool?
 
     var title: String { track?.title ?? splitStreamTitle(streamTitle).main }
     var subtitle: String {
@@ -205,6 +207,8 @@ final class RadioController: ObservableObject {
 
     /// Offene Frage vor dem Senderwechsel: Der Puffer des laufenden Senders ginge dabei verloren.
     struct StationSwitch {
+        /// Sender, dessen Puffer dabei verloren geht.
+        let lost: String
         let target: StationProfile
         let buffered: Double
     }
@@ -306,8 +310,7 @@ final class RadioController: ObservableObject {
         let songEnd = defaults.object(forKey: SettingsKey.cutMargin) as? Double ?? 1
         cutMargin = CutMargin(songEnd: songEnd, songStart: defaults.object(forKey: SettingsKey.cutMarginStart) as? Double ?? songEnd)
         cutFade = defaults.double(forKey: SettingsKey.cutFade)
-        // Bis Build 124 ein Schalter.
-        bufferSound = defaults.string(forKey: SettingsKey.bufferSound).flatMap(BufferSound.init) ?? (defaults.bool(forKey: "beepsWhenBuffering") ? .beep : .off)
+        bufferSound = SettingsKey.chosenBufferSound
         // Neuer Schlüssel: „startDelayMinutes“ früherer Versionen ließ nicht warten, meist stand es auf 30 min.
         initialBufferMinutes = max(Self.shortestInitialBuffer, defaults.double(forKey: SettingsKey.initialBufferMinutes))
         let maxBuffer = defaults.object(forKey: SettingsKey.maxBufferMinutes) as? Double ?? 120
@@ -358,6 +361,11 @@ final class RadioController: ObservableObject {
         skipList = SkipList(entries: load(Self.skipListURL) ?? [])
         stats = load(Self.statsURL) ?? ListeningStats()
         favoriteSongs = load(Self.favoritesURL) ?? FavoriteSongs()
+        #if DEBUG
+        if let title = defaults.string(forKey: "testFavorite") {      // für die Klicktests
+            favoriteSongs = FavoriteSongs(songs: [FavoriteSong(song: SongName(streamTitle: title), track: nil, added: Date())])
+        }
+        #endif
         favoriteNotifier.onOpen = { [weak self] session, time in self?.openFavorite(session: session, time: time) }
         attachBufferer()
         if station.id != StationProfile.none.id { bufferer.start() } else { playWhenReady = false }
@@ -832,6 +840,11 @@ final class RadioController: ObservableObject {
             guard let other = parked.first(where: { $0.sessionID == notice.session }) else { return false }
             return other.engine.snapshot().titleEvents.contains { !$0.isAd && abs($0.time - notice.time) < 60 }
         }
+        favoriteNotifier.refresh { notice in
+            guard notice.session == sessionID else { return .buffered }      // anderer Sender gewählt
+            guard isPlaying, let now = audibleTime, let song = Self.favorite(near: notice.time, in: favorites) else { return nil }
+            return song.time <= now && !notice.whilePlaying ? .buffered : .ahead(song.time - now)
+        }
         guard notifiesFavorites, isPlaying, let now = audibleTime else { return }
         for song in favoriteAlerts.update(favorites: favorites, now: now, session: sessionID) {
             engine.note(String(localized: "Mitteilung für Lieblingssong: \(song.name.title)"))
@@ -1231,6 +1244,7 @@ final class RadioController: ObservableObject {
             history[keep].streamTitle = event.title
             history[keep].duration = nil
             history[keep].track = track ?? history[keep].track
+            if entries.contains(where: { history[$0].skipped != true }) { history[keep].skipped = nil }
             for i in entries.dropLast().reversed() { history.remove(at: i) }
         }
         // Die Länge des vorigen Titels ändert sich mit.
@@ -1697,29 +1711,45 @@ final class RadioController: ObservableObject {
               history[0].date.timeIntervalSince(history[1].date) < 15 * 60 else { return }
         history[1].eventTime = history[0].eventTime
         history[1].duration = nil
+        if history[0].skipped != true { history[1].skipped = nil }
         history.removeFirst()
     }
 
     private func updateHistory() {
-        guard isPlaying, let current = snapshot.currentTitle, !current.isAd,
-              current.time != sessionState.lastHistoryEventTime else { return }
+        guard isPlaying, let current = snapshot.currentTitle, current.time != sessionState.lastHistoryEventTime else { return }
+        // Was seit dem vorigen Song übersprungen wurde, rückt sofort mit: So zeigen beide Listen zusammen die Folge des Senders.
+        if let last = sessionState.lastHistoryEventTime {
+            for event in snapshot.titleEvents where event.time > last && event.time < current.time && !event.isAd && !isLateAnnouncement(event) {
+                addToHistory(event, skipped: true)
+            }
+        }
+        guard !current.isAd else { return }
         sessionState.lastHistoryEventTime = current.time
+        addToHistory(current, skipped: false)
+    }
+
+    private func addToHistory(_ event: TitleInfo, skipped: Bool) {
         // Beim Zurückspringen keinen zweiten Eintrag für denselben Titel anlegen.
-        guard !history.contains(where: { $0.session == sessionID && $0.eventTime == current.time }) else { return }
-        // Reihenfolge wie im Stream: Ein übersprungener, später gehörter Song kommt zwischen seine Nachbarn.
-        let position = streamPosition(of: current.time, newestFirst: history.map { $0.session == sessionID ? $0.eventTime : nil })
+        if let i = history.firstIndex(where: { $0.session == sessionID && $0.eventTime == event.time }) {
+            guard !skipped, history[i].skipped == true else { return }
+            history[i].skipped = nil      // jetzt doch gehört
+            history[i].date = Date()
+            return saveHistory()
+        }
+        let position = streamPosition(of: event.time, newestFirst: history.map { $0.session == sessionID ? $0.eventTime : nil })
         // Derselbe Titel direkt daneben, etwa kurz nach einem Neustart oder Senderwechsel: Eintrag weiterverwenden statt doppeln.
-        if let i = [position, position - 1].first(where: { history.indices.contains($0) && isSameTitle(history[$0], as: current) }) {
+        if let i = [position, position - 1].first(where: { history.indices.contains($0) && isSameTitle(history[$0], as: event) }) {
+            guard !skipped else { return }
             history[i].session = sessionID
-            history[i].eventTime = current.time
+            history[i].eventTime = event.time
             history[i].duration = nil
-            if history[i].track == nil { history[i].track = recognized[current.time] }
-            saveHistory()
-            return
+            history[i].skipped = nil
+            if history[i].track == nil { history[i].track = recognized[event.time] }
+            return saveHistory()
         }
         history.insert(HistoryItem(date: Date(), stationID: station.id, stationName: station.name,
-                                   streamTitle: current.title, eventTime: current.time,
-                                   track: recognized[current.time], session: sessionID), at: position)
+                                   streamTitle: event.title, eventTime: event.time,
+                                   track: recognized[event.time], session: sessionID, skipped: skipped ? true : nil), at: position)
         if history.count > 500 { history.removeLast(history.count - 500) }
         saveHistory()
     }
@@ -1770,22 +1800,33 @@ final class RadioController: ObservableObject {
     /// Leert den Verlauf bis auf den Titel, der gerade läuft.
     func clearHistory() {
         history.removeAll { !isCurrent($0) }
+        // Läuft gerade keine Musik, kämen die übersprungenen Songs davor sonst gleich wieder.
+        if let current = snapshot.currentTitle, current.isAd { sessionState.lastHistoryEventTime = current.time }
         saveHistory()
         writeHistory()
     }
 
     // MARK: Steuerung
 
-    /// Vom Nutzer angetippt: Geht dabei mindestens eine Minute Puffer verloren, fragt die App erst nach –
-    /// nicht, wenn schon andere Sender weiter puffern.
+    /// Vom Nutzer angetippt: Geht dabei mindestens eine Minute Puffer verloren, fragt die App erst nach.
     func choose(_ newStation: StationProfile) {
-        let buffered = snapshot.bufferedDuration
-        let keepsBuffer = buffersPrevious && !isStreamingPaused || parked.contains { !$0.isStopped }
-        if hasStation, newStation.id != station.id, !keepsBuffer, buffered >= 60 {
-            pendingSwitch = StationSwitch(target: newStation, buffered: buffered)
+        if let lost = bufferLost(choosing: newStation), lost.buffered >= 60 {
+            pendingSwitch = StationSwitch(lost: lost.station.name, target: newStation, buffered: lost.buffered)
         } else {
             select(newStation)
         }
+    }
+
+    /// Wessen Puffer der Wechsel kostet: den des laufenden Senders oder, wenn schon so viele puffern wie eingestellt,
+    /// den des am längsten nicht gehörten.
+    private func bufferLost(choosing new: StationProfile) -> (station: StationProfile, buffered: Double)? {
+        guard hasStation, new.id != station.id else { return nil }
+        guard buffersPrevious, !isStreamingPaused else {
+            return parked.contains { !$0.isStopped } ? nil : (station, snapshot.bufferedDuration)
+        }
+        guard !parked.contains(where: { !$0.isStopped && $0.matches(new) }), parked.count >= bufferedStations - 1,
+              let oldest = parked.first else { return nil }
+        return (oldest.station, oldest.engine.snapshot().bufferedDuration)
     }
 
     /// Antwort „Wechseln“ auf die Frage.
@@ -2242,29 +2283,8 @@ final class RadioController: ObservableObject {
 
     // MARK: Titel überspringen
 
-    /// Beginn des nächsten Titels (keine Werbung), sofern er schon im Puffer liegt.
-    var nextTrackStart: Double? {
-        let s = snapshot
-        guard let now = s.playTime else { return nil }
-        return s.titleEvents.first {
-            !$0.isAd && !willSkip($0) && $0.time > now + 0.5 && $0.time < s.liveTime - 1 && !isLateAnnouncement($0)
-        }?.time
-    }
-
-    /// Ab so vielen Sekunden im Titel springt „Zurück“ an dessen Anfang, davor zum vorherigen Titel.
-    static let restartThreshold = 10.0
-
-    /// Ziel für „Zurück“: Läuft der Titel länger als 10 s, sein Anfang; sonst der Anfang des vorherigen Titels.
-    var previousTrackStart: Double? {
-        let s = snapshot
-        guard let now = s.playTime else { return nil }
-        let songs = s.titleEvents.filter { !$0.isAd && !willSkip($0) }
-        guard let current = songs.last(where: { $0.time <= now }) else { return nil }
-        let start = max(current.time, s.oldestTime)
-        if now - start > Self.restartThreshold { return start }
-        return songs.last(where: { $0.time < current.time - 0.5 }).map { max($0.time, s.oldestTime) }
-            ?? (now - s.oldestTime > 3 ? s.oldestTime : nil)
-    }
+    var nextTrackStart: Double? { snapshot.nextSong { willSkip($0) || isLateAnnouncement($0) } }
+    var previousTrackStart: Double? { snapshot.previousSong { willSkip($0) || isLateAnnouncement($0) } }
 
     /// `mergeAnnouncedSongs` fasst beide zusammen, sobald Shazam nicht mehr beschäftigt ist.
     private func isLateAnnouncement(_ event: TitleInfo) -> Bool {
@@ -2302,7 +2322,8 @@ final class RadioController: ObservableObject {
 
     /// Springt an den Anfang eines Titels (Streamzeit) und spielt ab.
     func jump(to time: Double) {
-        let target = max(time, snapshot.oldestTime)
+        let song = snapshot.titleEvents.first { $0.time == time }
+        let target = song.flatMap(snapshot.musicStart) ?? max(time, snapshot.oldestTime)
         allow(at: target)
         if isPlaying {
             seek(to: target)
@@ -2742,7 +2763,7 @@ final class PlaybackOutput {
     /// iPhone und iPad rechnen AAC nur um, wenn eine Einstellung es braucht; gilt ab dem nächsten Ansetzen.
     func updateFormat() {
         let defaults = UserDefaults.standard
-        av.server.setMixes(defaults.double(forKey: SettingsKey.cutFade) > 0 || defaults.string(forKey: SettingsKey.bufferSound) == BufferSound.sound.rawValue)
+        av.server.setMixes(defaults.double(forKey: SettingsKey.cutFade) > 0 || SettingsKey.chosenBufferSound == .sound)
         #if os(iOS)
         av.server.setConvertsAAC(defaults.bool(forKey: SettingsKey.evenVolume) || defaults.double(forKey: SettingsKey.cutFade) > 0)
         #endif

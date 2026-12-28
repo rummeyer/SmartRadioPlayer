@@ -34,9 +34,9 @@ public struct RadioBrowserStation: Decodable, Identifiable, Hashable, Sendable {
         return parts.joined(separator: " · ")
     }
 
-    /// Schon in der Senderliste; nach dem Löschen lässt er sich wieder hinzufügen.
-    public func isContained(in stations: [StationProfile]) -> Bool {
-        stations.contains { $0.streamURL == streamURL || $0.id == "rb-\(stationuuid)" }
+    /// Derselbe Sender in der Senderliste; nach dem Löschen lässt er sich wieder hinzufügen.
+    public func station(in stations: [StationProfile]) -> StationProfile? {
+        stations.first { $0.id == "rb-\(stationuuid)" } ?? stations.first { $0.streamURL == streamURL }
     }
 
     public func makeProfile(folder: String?) -> StationProfile? {

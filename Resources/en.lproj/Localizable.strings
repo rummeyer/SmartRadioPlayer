@@ -62,7 +62,7 @@
 "Keine Sender gefunden." = "No stations found.";
 "Suche fehlgeschlagen: %@" = "Search failed: %@";
 "nicht unterstützt" = "not supported";
-"Schon in deiner Liste" = "Already in your list";
+"Aus deiner Liste entfernen" = "Remove from your list";
 "In „%@“ hinzufügen" = "Add to “%@”";
 "Zur Startseite hinzufügen" = "Add to Home";
 "Name des Senders" = "Station name";
@@ -77,9 +77,7 @@
 "Angehalten" = "Paused";
 "30 s zurück" = "Back 30 s";
 "30 s vor" = "Forward 30 s";
-"Pause puffert weiter und baut Vorlauf auf" = "Pausing keeps buffering and builds up a head start";
 "Sprache: Stumm, bis sie zu Ende ist" = "Speech: Muted until it ends";
-"Abstand zu Live – klicken springt zu Live" = "Distance to live – click to jump to live";
 "Von Shazam erkannt" = "Recognized by Shazam";
 "Mit Shazam erkennen" = "Recognize with Shazam";
 "Shazam nicht verfügbar: %@" = "Shazam unavailable: %@";
@@ -187,8 +185,8 @@
 "Großes Fenster" = "Full Window";
 "Immer im Vordergrund" = "Keep on Top";
 "Vorheriger Titel" = "Previous Track";
+"Lautstärke" = "Volume";
 "Nächster Titel" = "Next Track";
-"Nächster Titel – nur, wenn er schon im Vorlauf liegt" = "Next track – only if it is already buffered ahead";
 "Im Vorlauf" = "Buffered Ahead";
 "Gespielt" = "Played";
 "Hierhin springen" = "Jump here";
@@ -358,6 +356,7 @@
 "Mitteilung senden" = "Send Notification";
 "Mitteilung für Lieblingssong: %@" = "Notification for favorite song: %@";
 "Lieblingssong läuft jetzt auf %@" = "Favorite song playing now on %@";
+"Lieblingssong im Puffer von %@" = "Favorite song in the buffer of %@";
 "Lieblingssong gleich auf %@" = "Favorite song coming up on %@";
 "Lieblingssong in etwa %lld min auf %@" = "Favorite song in about %lld min on %@";
 "Einstellungen öffnen" = "Open Settings";

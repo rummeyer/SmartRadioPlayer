@@ -143,18 +143,7 @@ struct LibraryView: View {
                 Text("\(radio.stations.count)").foregroundStyle(.secondary)
             }
             Spacer()
-            #if os(macOS)
-            PillGroup {
-                PillButton(title: "", icon: "square.grid.2x2", selected: layout == .grid) { layout = .grid }
-                    .help("Kacheln")
-                    .accessibilityLabel(Text("Kacheln"))
-                PillButton(title: "", icon: "list.bullet", selected: layout == .list) { layout = .list }
-                    .help("Liste")
-                    .accessibilityLabel(Text("Liste"))
-            }
-            #else
             SteadyView(key: [openFolder]) { addMenu }
-            #endif
             SteadyView(key: [filter.rawValue]) { filterMenu }
             SteadyView(key: [sort.rawValue, layout.rawValue, openFolder, filter.rawValue]) { moreMenu }
         }
@@ -170,7 +159,6 @@ struct LibraryView: View {
         }
     }
 
-    #if os(iOS)
     /// Wie auf dem iPhone.
     private var addMenu: some View {
         RoundMenuButton(icon: "plus", help: "Hinzufügen") {
@@ -180,20 +168,12 @@ struct LibraryView: View {
             Button(action: onAdd) { Label("Sender hinzufügen", systemImage: "radio") }
         }
     }
-    #endif
 
-    /// Auf dem Mac oben „Neuer Ordner“, auf dem iPad wie auf dem iPhone die Darstellung; darunter die Reihenfolge.
+    /// Oben die Darstellung, darunter die Reihenfolge.
     private var moreMenu: some View {
         RoundMenuButton(icon: "ellipsis", help: "Weitere") {
-            #if os(macOS)
-            if openFolder == nil && filter == .all {
-                Button(action: promptNewFolder) { Label("Neuer Ordner", systemImage: "folder.badge.plus") }
-                Divider()
-            }
-            #else
             LibraryLayoutItems(layout: $layout)
             Divider()
-            #endif
             Toggle("Eigene Reihenfolge", isOn: $sort.chosen(.custom))
             Toggle("Name", isOn: $sort.chosen(.name))
             Toggle("Hinzugefügt am", isOn: $sort.chosen(.added))
@@ -887,23 +867,48 @@ struct SearchResultRow: View {
                 Text(result.details).font(.system(size: pt(11))).foregroundStyle(.secondary)
             }
             Spacer()
-            if !result.isSupported {
-                Text("nicht unterstützt").font(.caption).foregroundStyle(.secondary)
-            } else if result.isContained(in: radio.stations) {
-                Image(systemName: "checkmark.circle.fill").foregroundStyle(.green).help("Schon in deiner Liste")
-            } else {
-                Button {
-                    if let profile = result.makeProfile(folder: folder) { radio.addStation(profile) }
-                } label: {
-                    Image(systemName: "plus.circle.fill").font(.system(size: pt(18)))
-                        .accessibilityLabel(Text("Hinzufügen"))
-                }
-                .buttonStyle(.plain)
-                .foregroundStyle(Color.accentColor)
-                .help(folder.map { Text("In „\($0)“ hinzufügen") } ?? Text("Zur Startseite hinzufügen"))
-            }
+            AddOrRemoveButton(result: result, folder: folder).font(.system(size: pt(18)))
         }
         .padding(.vertical, 3)
+    }
+}
+
+/// Plus oder Häkchen hinter einem Treffer der Suche: Ein Tipp fügt den Sender hinzu, noch einer nimmt ihn wieder heraus.
+struct AddOrRemoveButton: View {
+    @EnvironmentObject private var radio: RadioController
+    let result: RadioBrowserStation
+    let folder: String?
+    @State private var confirms = false
+
+    var body: some View {
+        if let station = result.station(in: radio.stations) {
+            Button {
+                // Eben erst hinzugefügt: weg damit. An älteren hängen Ordner und Favorit, dort fragt die App.
+                if isNew(station) { radio.deleteStation(station.id) } else { confirms = true }
+            } label: {
+                Image(systemName: "checkmark.circle.fill").accessibilityLabel(Text("Aus deiner Liste entfernen")).contentShape(Rectangle())
+            }
+            .buttonStyle(.plain)
+            .foregroundStyle(.green)
+            .help("Aus deiner Liste entfernen")
+            .confirmation("„\(station.name)“ löschen?", isPresented: $confirms, message: "Der Sender wird aus deiner Liste entfernt.") {
+                Button("Löschen", role: .destructive) { radio.deleteStation(station.id) }
+            }
+        } else if result.isSupported {
+            Button {
+                if let profile = result.makeProfile(folder: folder) { radio.addStation(profile) }
+            } label: { Image(systemName: "plus.circle.fill").accessibilityLabel(Text("Hinzufügen")).contentShape(Rectangle()) }
+            .buttonStyle(.plain)
+            .foregroundStyle(Color.accentColor)
+            .help(folder.map { Text("In „\($0)“ hinzufügen") } ?? Text("Zur Startseite hinzufügen"))
+        } else {
+            Text("nicht unterstützt").font(.caption).foregroundStyle(.secondary)
+        }
+    }
+
+    private func isNew(_ station: StationProfile) -> Bool {
+        let isPlaying = radio.isPlaying && radio.station.id == station.id
+        return !isPlaying && station.added.map { Date().timeIntervalSince($0) < 600 } ?? false
     }
 }
 
@@ -997,8 +1002,7 @@ struct LibraryFilterItems: View {
     }
 }
 
-#if os(iOS)
-/// Kacheln oder Liste, auf iPhone und iPad gleich.
+/// Kacheln oder Liste, überall gleich.
 struct LibraryLayoutItems: View {
     @Binding var layout: LibraryLayout
 
@@ -1007,7 +1011,6 @@ struct LibraryLayoutItems: View {
         Toggle(isOn: $layout.chosen(.list)) { Label("Liste", systemImage: "list.bullet") }
     }
 }
-#endif
 
 /// Runder Menü-Knopf wie in Apple Music, gefüllt, sobald ein Filter aktiv ist. Für Sender und Verlauf.
 struct RoundMenuButton<Items: View>: View {

@@ -438,6 +438,8 @@ public final class TimeShiftEngine: @unchecked Sendable {
             guard cursor != nil else { return }
             let target = min(max(buffer.oldestTime, time), buffer.liveTime)
             place(at: target)
+            // Nicht der Frame, in dem die Stelle liegt: Er beginnt knapp davor, und bis der Player wieder Ton holt, stünde dort der vorige Song.
+            cursor = buffer.index(atOrAfter: target)
         }
     }
 

@@ -15,10 +15,8 @@ struct HistoryView: View {
 
     /// Titel im Vorlauf; läuft am Live-Ende gerade keine Musik, trotzdem zeigen, wo gepuffert wird.
     private var upcomingWithBuffering: [TitleInfo] {
-        // Lieblingssongs: nur, was schon lief.
-        guard filter == .all else { return [] }
-        var upcoming = radio.upcomingTitles
-        if let live = radio.snapshot.titleEvents.last, live.isAd, let play = radio.snapshot.playTime,
+        var upcoming = radio.upcoming(filter)
+        if filter == .all, let live = radio.snapshot.titleEvents.last, live.isAd, let play = radio.snapshot.playTime,
            live.time > play + 0.5 {
             upcoming.insert(live, at: 0)
         }
@@ -45,9 +43,9 @@ struct HistoryView: View {
             SteadyView(key: [filter.rawValue]) {
                 RoundMenuButton(active: filter != .all) { HistoryFilterItems(filter: $filter) }
             }
-            SteadyView(key: [songLink, export.running, !PlaylistExport.hasSongs(filtered), sort.rawValue, filter.rawValue]) {
+            SteadyView(key: [songLink, export.running, !PlaylistExport.hasSongs(radio.playlistSongs(filter)), sort.rawValue, filter.rawValue]) {
                 RoundMenuButton(icon: "ellipsis", help: "Weitere") {
-                    HistoryMoreItems(filter: filter, hasSongs: PlaylistExport.hasSongs(filtered), export: export, sort: $sort, showsStatistics: $showsStatistics)
+                    HistoryMoreItems(radio: radio, filter: filter, hasSongs: PlaylistExport.hasSongs(radio.playlistSongs(filter)), export: export, sort: $sort, showsStatistics: $showsStatistics)
                 }
             }
         }
@@ -78,12 +76,8 @@ struct HistoryView: View {
             if layoutWidth.isFlat {
                 // Flaches Fenster: ohne Überschrift, nur die Titel.
                 playedRows(filtered)
-            } else {
-                Section {
-                    playedRows(filtered)
-                } header: {
-                    Text(filter == .liked ? "Lieblingssongs" : "Gespielt")
-                }
+            } else if filter == .all || upcoming.isEmpty || !filtered.isEmpty {
+                Section("Gespielt") { playedRows(filtered) }
             }
         }
         .libraryListStyle()
@@ -162,7 +156,8 @@ struct HistoryFilterItems: View {
 
 /// Das ⋯-Menü des Verlaufs, überall gleich: oben, was man tun kann, darunter die Reihenfolge.
 struct HistoryMoreItems: View {
-    @EnvironmentObject private var radio: RadioController
+    /// Nicht beobachtet: Sonst baute jeder Takt des Players das offene Menü neu auf, und mancher Tipp ginge verloren.
+    let radio: RadioController
     @AppStorage(SettingsKey.songLinkTarget) private var songLink: SongLinkTarget = .appleMusic
     /// Nicht die Songs selbst: Das Menü baut sich nicht bei jedem neuen auf, sie wären beim Tippen veraltet.
     let filter: HistoryFilter
@@ -174,7 +169,7 @@ struct HistoryMoreItems: View {
     var body: some View {
         // Nur mit Apple Music als Musik-App: Die Playlist liegt dort.
         if songLink == .appleMusic {
-            Button { export.add(radio.history(filter)) } label: { Label("Songs zur Playlist hinzufügen", systemImage: "text.badge.plus") }
+            Button { export.add(radio.playlistSongs(filter)) } label: { Label("Songs zur Playlist hinzufügen", systemImage: "text.badge.plus") }
                 .disabled(export.running || !hasSongs)
         }
         Button { showsStatistics = true } label: { Label("Statistik", systemImage: "chart.bar") }

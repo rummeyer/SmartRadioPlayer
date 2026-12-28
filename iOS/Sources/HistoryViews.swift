@@ -15,7 +15,7 @@ struct PhoneHistoryView: View {
     var body: some View {
         NavigationStack {
             List {
-                let upcoming = filter == .all ? radio.upcomingTitles : []
+                let upcoming = radio.upcoming(filter)
                 if !upcoming.isEmpty {
                     Section("Im Vorlauf") {
                         ForEach(upcoming) { event in
@@ -44,15 +44,17 @@ struct PhoneHistoryView: View {
                         }
                     }
                 }
-                Section(filter == .liked ? "Lieblingssongs" : "Gespielt") {
-                    if radio.history.isEmpty {
-                        Text("Gespielte Titel erscheinen hier – mit Shazam-Infos, sobald erkannt.")
-                            .foregroundStyle(.secondary)
-                    } else if filtered.isEmpty {
-                        Text("Noch keine Lieblingssongs").foregroundStyle(.secondary)
-                    }
-                    ForEach(sort.sorted(filtered)) { item in
-                        historyRow(item)
+                if filter == .all || upcoming.isEmpty || !filtered.isEmpty {
+                    Section("Gespielt") {
+                        if radio.history.isEmpty {
+                            Text("Gespielte Titel erscheinen hier – mit Shazam-Infos, sobald erkannt.")
+                                .foregroundStyle(.secondary)
+                        } else if filtered.isEmpty {
+                            Text("Noch keine Lieblingssongs").foregroundStyle(.secondary)
+                        }
+                        ForEach(sort.sorted(filtered)) { item in
+                            historyRow(item)
+                        }
                     }
                 }
             }
@@ -64,7 +66,7 @@ struct PhoneHistoryView: View {
                 // Wie bei den Sendern.
                 ToolbarItemGroup(placement: .topBarTrailing) {
                     SteadyView(key: [filter.rawValue]) { filterMenu }
-                    SteadyView(key: [songLink, export.running, !PlaylistExport.hasSongs(filtered), sort.rawValue, filter.rawValue]) { moreMenu }
+                    SteadyView(key: [songLink, export.running, !PlaylistExport.hasSongs(radio.playlistSongs(filter)), sort.rawValue, filter.rawValue]) { moreMenu }
                 }
             }
         }
@@ -78,7 +80,7 @@ struct PhoneHistoryView: View {
 
     private var moreMenu: some View {
         Menu {
-            HistoryMoreItems(filter: filter, hasSongs: PlaylistExport.hasSongs(filtered), export: export, sort: $sort, showsStatistics: $showsStatistics)
+            HistoryMoreItems(radio: radio, filter: filter, hasSongs: PlaylistExport.hasSongs(radio.playlistSongs(filter)), export: export, sort: $sort, showsStatistics: $showsStatistics)
         } label: { Image(systemName: "ellipsis").accessibilityLabel(Text("Weitere")) }
     }
 

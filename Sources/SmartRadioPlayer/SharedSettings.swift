@@ -107,6 +107,10 @@ enum SettingsKey {
     static let evenVolume = "evenVolume"
     static let cutFade = "cutFade"
     static let bufferSound = "bufferSound"
+    static var chosenBufferSound: BufferSound {
+        let defaults = UserDefaults.standard
+        return .chosen(defaults.string(forKey: bufferSound), beeps: defaults.object(forKey: "beepsWhenBuffering") as? Bool)
+    }
     static let skipsDisliked = "skipsDisliked"
     static let buffersPrevious = "buffersPrevious"
     static let bufferedStations = "bufferedStations"

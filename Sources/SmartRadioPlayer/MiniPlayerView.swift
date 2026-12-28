@@ -162,7 +162,7 @@ struct MiniPlayerView: View {
             Spacer(minLength: 0)
             Button { radio.nextTrack() } label: { Image(systemName: "forward.fill").accessibilityLabel(Text("Nächster Titel")) }
                 .disabled(radio.nextTrackStart == nil)
-                .help("Nächster Titel – nur, wenn er schon im Vorlauf liegt")
+                .help("Nächster Titel")
         }
         .font(.system(size: 20))
         .frame(maxWidth: 260)

@@ -4,6 +4,11 @@ import Foundation
 /// Was zu hören ist, während die Musik steht, weil nachgepuffert wird.
 public enum BufferSound: String, CaseIterable, Sendable {
     case off, beep, sound
+
+    /// Die gespeicherte Wahl, normal `sound`. `beeps`: der Schalter bis Build 124, falls ihn jemand benutzt hat.
+    public static func chosen(_ stored: String?, beeps: Bool?) -> BufferSound {
+        stored.flatMap(BufferSound.init) ?? beeps.map { $0 ? .beep : .off } ?? .sound
+    }
 }
 
 /// Kurze Musik in Endlosschleife beim Nachpuffern (Resources/BufferLoop.m4a, das Original liegt als WAV daneben).

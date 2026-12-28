@@ -15,6 +15,9 @@ class ClickTest: XCTestCase {
         super.record(issue)
     }
 
+    /// Gelten zusätzlich bei jedem Start in diesem Test.
+    var extraArguments: [String] = []
+
     private static var isWarm = false
 
     /// Ein frisch gestarteter iPad-Simulator verschluckt manchmal den allerersten Tipp in ein Menü, danach keinen mehr,
@@ -39,7 +42,7 @@ class ClickTest: XCTestCase {
         app.launchArguments = ["-AppleLanguages", "(de)", "-AppleLocale", "de_DE", "-mode", "skip",
                                "-shazamEnabled", "<false/>"]
             + (sorts ? [] : ["-stationSort", "lastPlayed"])
-            + (demo ? ["-demoArtwork", "/tmp/keine-bilder"] : []) + arguments
+            + (demo ? ["-demoArtwork", "/tmp/keine-bilder"] : []) + arguments + extraArguments
         app.launch()
     }
 

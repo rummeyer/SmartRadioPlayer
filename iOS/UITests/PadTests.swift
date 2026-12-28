@@ -135,6 +135,8 @@ final class PadTests: ClickTest {
         let before = plus.count
         plus.firstMatch.tap()
         wait("hinzugefügt") { plus.count == before - 1 }
+        tap(button("Aus deiner Liste entfernen"))      // eben erst hinzugefügt: ohne Rückfrage
+        wait("wieder entfernt") { plus.count == before }
         tap(button("Suche leeren"))
         gone(text("Slow Piano Kettle"))
         picture("Suche leer")

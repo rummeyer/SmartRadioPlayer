@@ -9,7 +9,13 @@ final class FavoriteNotifier: NSObject, UNUserNotificationCenterDelegate {
     /// Sitzung und Anfang des Songs, auf dessen Mitteilung getippt wurde.
     var onOpen: ((UUID, Double) -> Void)?
 
-    struct Shown { let id: String; let session: UUID; let time: Double; let whilePlaying: Bool }
+    struct Shown {
+        let id: String; let session: UUID; let time: Double; let whilePlaying: Bool
+        let song: String; let station: String
+        fileprivate(set) var text: String
+    }
+    /// Wann der Song kommt: in so vielen Sekunden, oder er wurde übersprungen und liegt noch im Puffer.
+    enum Arrival { case ahead(Double), buffered }
     private var shown: [Shown] = []
 
     /// Ohne App-Paket (`swift run`) gibt es keine Mitteilungen, der Aufruf stürzte ab.
@@ -63,21 +69,52 @@ final class FavoriteNotifier: NSObject, UNUserNotificationCenterDelegate {
     }
 
     func show(title: String, artist: String?, lead: Double, station: String, session: UUID, time: Double) {
-        let content = UNMutableNotificationContent()
-        content.title = Self.appName
-        content.subtitle = [title, artist].compactMap { $0 }.joined(separator: " – ")
+        let notice = Shown(id: UUID().uuidString, session: session, time: time, whilePlaying: lead <= 0,
+                           song: [title, artist].compactMap { $0 }.joined(separator: " – "), station: station,
+                           text: Self.text(.ahead(lead), station: station))
+        shown.append(notice)
+        Self.center?.add(Self.request(notice))
+    }
+
+    private static func text(_ arrival: Arrival, station: String) -> String {
+        guard case .ahead(let lead) = arrival else { return String(localized: "Lieblingssong im Puffer von \(station)") }
         let minutes = Int((lead / 60).rounded())
-        content.body = if lead < 5 {
-            String(localized: "Lieblingssong läuft jetzt auf \(station)")
-        } else if minutes < 1 {
-            String(localized: "Lieblingssong gleich auf \(station)")
-        } else {
-            String(localized: "Lieblingssong in etwa \(minutes) min auf \(station)")
+        if lead < 5 { return String(localized: "Lieblingssong läuft jetzt auf \(station)") }
+        if minutes < 1 { return String(localized: "Lieblingssong gleich auf \(station)") }
+        return String(localized: "Lieblingssong in etwa \(minutes) min auf \(station)")
+    }
+
+    private static func request(_ notice: Shown) -> UNNotificationRequest {
+        let content = UNMutableNotificationContent()
+        content.title = appName
+        content.subtitle = notice.song
+        content.body = notice.text
+        content.userInfo = ["session": notice.session.uuidString, "time": notice.time]
+        return UNNotificationRequest(identifier: notice.id, content: content, trigger: nil)
+    }
+
+    /// Schreibt die Zeit in den Mitteilungen fort, sobald sich der Text ändert (`nil`: bleibt, wie er ist).
+    /// Dieselbe Kennung ersetzt die alte Mitteilung, „passiv“ heißt: ohne Banner, und das Display bleibt dunkel.
+    func refresh(_ arrival: (Shown) -> Arrival?) {
+        var changed: [Shown] = []
+        for i in shown.indices {
+            guard let new = arrival(shown[i]).map({ Self.text($0, station: shown[i].station) }), new != shown[i].text else { continue }
+            shown[i].text = new
+            changed.append(shown[i])
         }
-        content.userInfo = ["session": session.uuidString, "time": time]
-        let id = UUID().uuidString
-        shown.append(Shown(id: id, session: session, time: time, whilePlaying: lead <= 0))
-        Self.center?.add(UNNotificationRequest(identifier: id, content: content, trigger: nil))
+        guard !changed.isEmpty, let center = Self.center else { return }
+        Task {
+            // Weggewischte sollen nicht wiederkommen.
+            let visible: Set<String> = await withCheckedContinuation { done in
+                center.getDeliveredNotifications { done.resume(returning: Set($0.map(\.request.identifier))) }
+            }
+            for notice in changed where visible.contains(notice.id) && shown.contains(where: { $0.id == notice.id }) {
+                let request = Self.request(notice)
+                let content = request.content.mutableCopy() as! UNMutableNotificationContent
+                content.interruptionLevel = .passive
+                try? await center.add(UNNotificationRequest(identifier: notice.id, content: content, trigger: nil))
+            }
+        }
     }
 
     /// Räumt Mitteilungen weg, deren Song gespielt wurde oder nicht mehr im Puffer ist: Bis dahin lässt er sich mit einem Tipp spielen.
@@ -91,10 +128,10 @@ final class FavoriteNotifier: NSObject, UNUserNotificationCenterDelegate {
     // Beide mit `completionHandler` statt `async`: Dort käme die Rückmeldung an iOS von einem Nebenthread, und die App
     // stürzte beim Tippen auf eine Mitteilung ab. iOS ruft sie auf dem Hauptthread auf.
 
-    /// Auch zeigen, wenn die App gerade offen ist.
+    /// Auch zeigen, wenn die App gerade offen ist; eine fortgeschriebene Zeit ohne Banner.
     nonisolated func userNotificationCenter(_ center: UNUserNotificationCenter, willPresent notification: UNNotification,
                                             withCompletionHandler completionHandler: @escaping (UNNotificationPresentationOptions) -> Void) {
-        completionHandler([.banner, .list])
+        completionHandler(notification.request.content.interruptionLevel == .passive ? .list : [.banner, .list])
     }
 
     nonisolated func userNotificationCenter(_ center: UNUserNotificationCenter, didReceive response: UNNotificationResponse,

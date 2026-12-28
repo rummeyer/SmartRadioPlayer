@@ -145,6 +145,22 @@ final class PhoneTests: ClickTest {
         tap(button(entry))
     }
 
+    func testSearchResultCanBeRemovedAgain() {
+        launch("-screenshotTab", "add")
+        let remove = button("Aus deiner Liste entfernen")
+        see(text("Slow Piano Kettle"))
+        XCTAssertFalse(remove.exists)
+        let plus = app.cells.buttons.matching(NSPredicate(format: "label == 'Hinzufügen'"))
+        let before = plus.count
+        plus.firstMatch.tap()
+        see(remove)
+        XCTAssertEqual(plus.count, before - 1)
+        picture("Hinzugefügt")
+        tap(remove)
+        gone(remove)
+        XCTAssertEqual(plus.count, before)
+    }
+
     func testClearingTheSearchEmptiesTheResults() {
         launch("-screenshotTab", "add")
         see(text("Slow Piano Kettle"))
@@ -172,8 +188,11 @@ final class PhoneTests: ClickTest {
         see(text("Im Vorlauf"))
         menu(button(startingWith: "Kaffee um drei"), "Gefällt mir")
         choose("Filter", "Lieblingssongs")
-        gone(text("Im Vorlauf"))
-        see(text("Noch keine Lieblingssongs"))      // gemerkt, aber noch nicht gespielt
+        gone(text("Gespielt"))                      // gemerkt, aber noch nicht gespielt
+        see(text("Im Vorlauf"))
+        see(button(startingWith: "Kaffee um drei"))
+        XCTAssertFalse(app.cells.buttons.matching(NSPredicate(format: "label BEGINSWITH 'Papierflieger'")).firstMatch.exists)
+        picture("Lieblingssongs")
         choose("Filter", "Alle Songs")
         picture("Verlauf")
         // In der Liste, nicht im Mini-Player.
