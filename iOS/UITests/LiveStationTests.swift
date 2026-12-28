@@ -184,12 +184,11 @@ final class LiveStationTests: ClickTest {
             if let live = songs().ahead.max() { jump(live) }
             _ = buffering.waitForExistence(timeout: 5)
         }
-        see(buffering)
         // Was läuft und noch gepuffert wird, steht in beiden Listen, alles andere Gespielte nur unter „Gespielt“.
         wait("in beiden Listen", timeout: 25) {      // beginnt gerade ein neuer Song, dauert es bis Live
             let (ahead, played) = songs()
             if let live = ahead.max(), !played.contains(live) { jump(live); return false }      // inzwischen begann der nächste
-            return ahead.last == played.first && played == played.sorted(by: >) && Set(ahead).intersection(played).count == 1
+            return buffering.exists && ahead.last == played.first && played == played.sorted(by: >) && Set(ahead).intersection(played).count == 1
         }
         picture("In beiden Listen")
         tap(isPad ? button("Startseite") : app.tabBars.buttons["Sender"])

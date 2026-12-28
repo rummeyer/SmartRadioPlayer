@@ -93,14 +93,20 @@ struct PlayerView: View {
     @EnvironmentObject private var radio: RadioController
     @ScaledMetric(relativeTo: .title2) private var megaphoneSize = 19.0
     @ScaledMetric(relativeTo: .title2) private var airPlaySize = 22.0
+    /// Platz für alles außer dem Cover auf dem iPad, mit Shazams Statuszeile; wächst mit der Schrift.
+    @ScaledMetric(relativeTo: .body) private var padControlsHeight = 366.0
+    /// Auf dem iPad sind die Knöpfe kleiner und enger, damit das Cover groß wird.
+    private let isPad = UIDevice.current.userInterfaceIdiom == .pad
     /// Nach dem Umschalten steht kurz da, was jetzt gilt.
     @State private var modeHint: Task<Void, Never>?
 
     var body: some View {
         let now = radio.nowPlaying
         GeometryReader { geo in
-            VStack(spacing: 22) {
-                Spacer(minLength: 12)
+            // Hochkant ist auf dem iPad Platz für Luft um das Cover und zwischen den Reihen.
+            let isTall = geo.size.height > max(geo.size.width, 850)
+            VStack(spacing: isPad ? (isTall ? 18 : 8) : 22) {
+                Spacer(minLength: isPad ? 8 : 12)
                 HStack(spacing: 8) {
                     Artwork(url: radio.station.artworkURL, size: 26, placeholder: "radio", corner: 6, isLogo: true)
                         .accessibilityHidden(true)
@@ -117,12 +123,13 @@ struct PlayerView: View {
                         .buttonStyle(.plain)
                         .padding(.horizontal, -12)
                 }
-                Artwork(url: now.artworkURL ?? radio.station.artworkURL, size: Self.coverSize(in: geo.size),
+                Artwork(url: now.artworkURL ?? radio.station.artworkURL, size: coverSize(in: geo.size, isTall: isTall),
                         placeholder: now.isAd ? "megaphone" : "music.note", corner: 14,
                         isLogo: now.artworkURL == nil)
                     .shadow(color: .black.opacity(0.25), radius: 20, y: 10)
                     .scaleEffect(radio.isPlaying ? 1 : 0.88)
                     .animation(.spring(duration: 0.4), value: radio.isPlaying)
+                    .padding(.vertical, isPad && isTall ? 14 : 0)
                     .accessibilityHidden(true)
 
                 HStack(alignment: .center) {
@@ -157,11 +164,11 @@ struct PlayerView: View {
                 }
 
                 HStack {
-                    control("backward.fill", "Vorheriger Titel", size: 28, disabled: radio.previousTrackStart == nil) { radio.previousTrack() }
-                    control("gobackward.30", "30 s zurück", size: 26) { radio.seek(-30) }
-                    control(radio.showsPause ? "pause.fill" : "play.fill", radio.showsPause ? "Pause" : "Abspielen", size: 46, disabled: radio.isPreloading) { radio.togglePlay() }
-                    control("goforward.30", "30 s vor", size: 26) { radio.seek(30) }
-                    control("forward.fill", "Nächster Titel", size: 28, disabled: radio.nextTrackStart == nil) { radio.nextTrack() }
+                    control("backward.fill", "Vorheriger Titel", size: isPad ? 21 : 28, disabled: radio.previousTrackStart == nil) { radio.previousTrack() }
+                    control("gobackward.30", "30 s zurück", size: isPad ? 20 : 26) { radio.seek(-30) }
+                    control(radio.showsPause ? "pause.fill" : "play.fill", radio.showsPause ? "Pause" : "Abspielen", size: isPad ? 34 : 46, disabled: radio.isPreloading) { radio.togglePlay() }
+                    control("goforward.30", "30 s vor", size: isPad ? 20 : 26) { radio.seek(30) }
+                    control("forward.fill", "Nächster Titel", size: isPad ? 21 : 28, disabled: radio.nextTrackStart == nil) { radio.nextTrack() }
                 }
 
                 // Gleiche Abstände statt gleich breiter Felder: Das Megafon ist breiter als die anderen.
@@ -170,18 +177,20 @@ struct PlayerView: View {
                         ShazamButton()
                         Spacer(minLength: 0)
                     }
-                    NoMusicModeButton(size: megaphoneSize) { showModeHint() }
+                    NoMusicModeButton(size: isPad ? megaphoneSize * 0.85 : megaphoneSize) { showModeHint() }
                     Spacer(minLength: 0)
                     if let link = now.link {
                         Link(destination: link.url) { Image(systemName: "music.note.list") }
+                            .tip(link.label)
                             .accessibilityLabel(link.label)
                         Spacer(minLength: 0)
                     }
-                    AirPlayButton(size: airPlaySize)
+                    AirPlayButton(size: isPad ? airPlaySize * 0.85 : airPlaySize)
+                        .tip("AirPlay und Audioausgabe")
                     Spacer(minLength: 0)
                     SleepTimerButton()
                 }
-                .font(.title2)
+                .font(isPad ? .title3 : .title2)
                 .foregroundStyle(.secondary)
                 .overlay(alignment: .bottom) {
                     if modeHint != nil {
@@ -201,7 +210,7 @@ struct PlayerView: View {
                 if let status = radio.shazamStatus {
                     Text(status).font(.caption).foregroundStyle(.secondary).multilineTextAlignment(.center)
                 }
-                Spacer(minLength: 12)
+                Spacer(minLength: isPad ? 8 : 12)
             }
             .padding(.horizontal, 28)
             .frame(width: geo.size.width)
@@ -230,9 +239,8 @@ struct PlayerView: View {
     }
 
     /// So groß wie möglich, aber alle Knöpfe darunter und der Sender darüber (rund 490 pt) bleiben sichtbar: iPad-Fenster, kleine iPhones.
-    private static func coverSize(in size: CGSize) -> CGFloat {
-        let limit: CGFloat = UIDevice.current.userInterfaceIdiom == .pad ? 560 : 380
-        return max(120, min(size.width - 56, limit, size.height - 490))
+    private func coverSize(in size: CGSize, isTall: Bool) -> CGFloat {
+        max(120, min(size.width - 56, isPad ? 640 : 380, size.height - (isPad ? padControlsHeight + (isTall ? 118 : 0) : 490)))
     }
 
     private func control(_ symbol: String, _ label: LocalizedStringKey, size: CGFloat, disabled: Bool = false,
@@ -241,19 +249,44 @@ struct PlayerView: View {
             Image(systemName: symbol)
                 .font(.system(size: size))
                 .contentTransition(.symbolEffect(.replace))
-                .frame(width: 56, height: 56)
+                .frame(width: 56, height: isPad ? 44 : 56)
         }
         .buttonStyle(TransportButtonStyle(inset: 4))
         .frame(maxWidth: .infinity)
         .disabled(disabled)
+        .tip(label)
         .accessibilityLabel(Text(label))
     }
 }
 
 /// Der große Player als Blatt; auf dem iPad so groß wie eine Seite statt der kleinen Standardgröße.
 struct PlayerSheet: View {
+    @Environment(\.isLandscape) private var isLandscape
+
     var body: some View {
-        let player = PlayerView().presentationDragIndicator(.visible)
-        if #available(iOS 18, *) { player.presentationSizing(.page) } else { player }
+        let player = PlayerView().showsTips().presentationDragIndicator(.visible)
+        if #available(iOS 18, *) { player.presentationSizing(PlayerSizing(isLandscape: isLandscape)) } else { player }
+    }
+}
+
+/// Quer schmaler als eine Seite: Neben dem Cover wäre sonst nur leere Fläche.
+@available(iOS 18, *)
+private struct PlayerSizing: PresentationSizing {
+    let isLandscape: Bool
+
+    func proposedSize(for root: PresentationSizingRoot, context: PresentationSizingContext) -> ProposedViewSize {
+        var size = PagePresentationSizing.page.proposedSize(for: root, context: context)
+        if isLandscape { size.width = 600 }
+        return size
+    }
+}
+
+private struct IsLandscapeKey: EnvironmentKey { static let defaultValue = false }
+
+extension EnvironmentValues {
+    /// Ist das Fenster der App breiter als hoch? Ein Blatt sieht nur seine eigene Größe.
+    var isLandscape: Bool {
+        get { self[IsLandscapeKey.self] }
+        set { self[IsLandscapeKey.self] = newValue }
     }
 }

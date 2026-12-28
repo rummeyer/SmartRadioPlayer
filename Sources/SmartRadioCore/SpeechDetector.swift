@@ -265,6 +265,22 @@ public final class SpeechDetector: @unchecked Sendable {
 
     private static let bridge = 3.5
 
+    /// Liegt `time` mitten in einer Stelle, die nach Sprache klingen könnte: deren Anfang (samt dem Fenster davor), sonst `time`.
+    /// Nur ganz lässt sich so eine Stelle beurteilen; das Ende einer gerappten klingt allein oft nach Sprache.
+    static func passageStart(at time: Double, in windows: [Window]) -> Double {
+        var start = time
+        var next = Double.infinity
+        for w in windows.sorted(by: { $0.start > $1.start }) where w.mayBeSpeech {
+            // Von hinten her: Fenster nach `time`, dann alle davor, die ohne größere Lücke anschließen.
+            if w.start < time {
+                guard next - w.end <= bridge || w.end >= time else { break }
+                start = w.start - windowDuration
+            }
+            next = w.start
+        }
+        return start
+    }
+
     /// Ersetzt die Fenster einer Durchsage durch ein einziges. Von angeschnittenen Fenstern bleibt der Rest nur, wenn er
     /// überwiegt: Sonst gälte die Wertung der Durchsage auch für den Song daneben.
     private static func mark(_ announcements: [ClosedRange<Double>], in windows: [Window]) -> [Window] {

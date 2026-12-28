@@ -174,6 +174,8 @@ private struct Wait {
     var isCutShort = false
     /// Hier ging es weiter; nil, solange sie steht.
     var end: Double?
+    /// Der Puffer ist leer gespielt, weil nichts mehr ankommt. Sobald wieder etwas da ist, geht es weiter.
+    var isStarved = false
 }
 
 /// Herzstück: nimmt Frames und Titel vom Stream entgegen, verwaltet den Wiedergabecursor
@@ -637,6 +639,21 @@ public final class TimeShiftEngine: @unchecked Sendable {
 
     // MARK: Ausgang (Audio-Thread)
 
+    /// Stille, wenn der Puffer leer gespielt ist: Bekäme der Player gar nichts mehr, hielte iOS die App im Hintergrund an,
+    /// und das Radio bliebe stumm, auch wenn das Netz zurückkommt. Die Wiedergabestelle bleibt, wo sie ist.
+    public func silenceAtLiveEnd(seconds: Double) -> [AudioFrame] {
+        lock.withLock {
+            guard let c = cursor, c >= buffer.endIndex, let last = buffer.frame(at: buffer.endIndex - 1), last.duration > 0 else { return [] }
+            if wait?.isStarved != true || wait?.end != nil {
+                wait = Wait(start: buffer.liveTime)
+                wait?.isStarved = true
+            }
+            let count = Int((seconds / last.duration).rounded(.up))
+            wait?.silence += Double(count) * last.duration
+            return Array(repeating: last.silenced(), count: count)
+        }
+    }
+
     public func nextFrames(maxBytes: Int, maxPackets: Int) -> [AudioFrame] {
         lock.withLock { () -> [AudioFrame] in
             guard var c = cursor else { return [] }
@@ -682,7 +699,7 @@ public final class TimeShiftEngine: @unchecked Sendable {
                                                  mode: modeValue, margin: cutMarginValue)
                 if modeValue == .skip, decision == .mute {
                     // Nicht weiterrücken, sonst käme die Wiedergabe mit kaum Vorlauf aus der Pause.
-                    if wait == nil || wait?.end != nil { wait = Wait(start: t, tone: tone(like: frame)) }
+                    if wait == nil || wait?.end != nil || wait?.isStarved == true { wait = Wait(start: t, tone: tone(like: frame)) }
                     wait?.isCutShort = false
                     muted = false
                     break
@@ -729,12 +746,12 @@ public final class TimeShiftEngine: @unchecked Sendable {
     /// Die Pause ließe sich überspringen, danach bliebe aber weniger als der halbe Vorlauf. Besser jetzt auffüllen
     /// als mitten in der nächsten Pause stehen, die dann nicht mehr ganz im Puffer liegt.
     private func needsRefill(at time: Double) -> Bool {
-        refillsValue && (wait == nil || wait?.end != nil) && time >= refillsFrom && playable(from: time) < waitTargetValue / 2
+        refillsValue && (wait == nil || wait?.end != nil || wait?.isStarved == true) && time >= refillsFrom && playable(from: time) < waitTargetValue / 2
     }
 
     /// Es geht weiter, sobald hinter der Pause genug Musik liegt – oder wenn sich herausstellt, dass es keine war.
     private func isWaitOver(_ wait: Wait, at index: Int) -> Bool {
-        guard modeValue == .skip, !wait.isCutShort, let t = buffer.time(at: index) else { return true }
+        guard modeValue == .skip, !wait.isCutShort, !wait.isStarved, let t = buffer.time(at: index) else { return true }
         let decision = SkipPolicy.decide(time: t, segments: tracker.segments, liveTime: buffer.liveTime, mode: .skip, margin: cutMarginValue)
         return decision == .play || playable(from: t) >= waitTargetValue - 0.1
     }
@@ -770,7 +787,7 @@ public final class TimeShiftEngine: @unchecked Sendable {
             s.titleEvents = buffer.titles.map { TitleInfo(time: $0.time, title: $0.title, isAd: isAd($0), recognized: $0.recognized,
                                                            announced: $0.announced, located: $0.located, postponed: $0.postponed) }
             s.isMuted = muted && cursor != nil
-            s.isWaiting = cursor != nil && wait != nil && wait?.end == nil
+            s.isWaiting = cursor != nil && wait != nil && wait?.end == nil && wait?.isStarved != true
             s.segments = tracker.segments
             s.skippedCount = skippedCount
             s.skippedSeconds = skippedSeconds

@@ -74,8 +74,12 @@ public struct SpeechTimeline: Sendable {
         sections += additional(besides: runs, openSince: openSince)
 
         let keepFrom = min(openSince ?? until, until - Self.memory)
-        windows.removeAll { $0.end < keepFrom }
-        for i in shifted.indices { shifted[i].removeAll { $0.end < keepFrom } }
+        let windowsFrom = SpeechDetector.passageStart(at: keepFrom, in: windows)
+        windows.removeAll { $0.end < windowsFrom }
+        for i in shifted.indices {
+            let from = SpeechDetector.passageStart(at: keepFrom, in: shifted[i])
+            shifted[i].removeAll { $0.end < from }
+        }
         extras.removeAll { $0.upperBound < keepFrom }
         signals.removeAll { $0.range.upperBound < keepFrom }
         return sections

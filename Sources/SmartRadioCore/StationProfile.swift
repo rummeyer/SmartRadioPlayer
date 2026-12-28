@@ -145,7 +145,11 @@ extension StationProfile {
             try? FileManager.default.moveItem(at: url, to: kept)
             return []
         }
-        return (load(stationsFile(in: directory)), load(foldersFile(in: directory)))
+        let stations: [StationProfile] = load(stationsFile(in: directory))
+        var folders: [String] = load(foldersFile(in: directory))
+        // Von Hand eingetragener Ordner: Ohne ihn in der Liste wäre der Sender nirgends zu sehen.
+        for folder in stations.compactMap(\.folder) where !folders.contains(folder) { folders.append(folder) }
+        return (stations, folders)
     }
 
     public static func saveLibrary(stations: [StationProfile], folders: [String], in directory: URL = supportDirectory) {

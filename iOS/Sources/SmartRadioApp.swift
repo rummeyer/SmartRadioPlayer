@@ -23,6 +23,7 @@ struct RootView: View {
     @EnvironmentObject private var radio: RadioController
     @Environment(\.horizontalSizeClass) private var sizeClass
     @State private var showPlayer = LaunchOption.value("screenshotPlayer") == "1"
+    @State private var isLandscape = false
 
     var body: some View {
         content
@@ -35,9 +36,12 @@ struct RootView: View {
     private var content: some View {
         if UIDevice.current.userInterfaceIdiom == .pad && sizeClass == .regular {
             ContentView()
+                .showsTips()
                 .statusBarHidden()
                 .sheet(isPresented: $showPlayer) { PlayerSheet() }
                 .onOpenURL { _ in showPlayer = radio.hasStation }
+                .environment(\.isLandscape, isLandscape)
+                .onGeometryChange(for: Bool.self) { $0.size.width > $0.size.height } action: { isLandscape = $0 }
         } else {
             PhoneRootView()
         }

@@ -129,6 +129,9 @@ public struct AdSegmentTracker {
             certain.removeAll { $0.lowerBound == start && $0.upperBound <= end }
             certain.append(range)
             confirmedMusic = confirmedMusic.flatMap { Self.subtract([range], from: $0) }
+            // Vorher galt der Anfang noch als Musik, der offene Abschnitt begann also später. Der neue deckt ihn ab;
+            // bliebe er stehen, schlösse ihn niemand mehr, und alles danach wäre stumm.
+            segments.removeAll { $0.end == nil && $0.start > start && $0.start <= end }
         }
         return Self.subtract(confirmedMusic, from: range).flatMap {
             // Endlos lange nicht stumm bleiben (Wortsendung): Dann gilt nur, was schon geprüft ist.

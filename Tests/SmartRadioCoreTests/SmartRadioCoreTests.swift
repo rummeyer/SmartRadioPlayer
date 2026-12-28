@@ -582,6 +582,17 @@ final class DetectionTests: XCTestCase {
         }
     }
 
+    /// Ein gerapptes Stück, das als Ganzes nicht zählt, darf auch dann nicht zählen, wenn es langsam aus dem Gedächtnis fällt.
+    func testOldRapIsNotTakenForTalk() {
+        var timeline = SpeechTimeline()
+        let rap = (0..<20).map { SpeechDetector.Window(start: Double($0) * 3, duration: 3, speech: $0 < 17 ? 0.7 : 0.8, music: 0.7, vocals: $0 < 17 ? 0.65 : 0) }
+        XCTAssertEqual(timeline.add(rap, signals: [], until: 60), [])
+        for start in stride(from: 60.0, to: 600, by: 9) {
+            XCTAssertEqual(timeline.add(pieces([0.1, 0.1, 0.1], from: start), signals: [], until: start + 9), [], "\(start)")
+        }
+        XCTAssertLessThan(timeline.windows.count, 80)      // danach ist es vergessen
+    }
+
     /// Als laufend gemeldet, dann doch Rap: wird abgeschlossen, bleibt also nicht stumm.
     func testRunningTalkThatTurnsOutToBeRapIsClosed() {
         var timeline = SpeechTimeline()
@@ -1729,6 +1740,97 @@ final class EngineTests: XCTestCase {
         _ = t.addDetected(start: 723, end: 768)
         XCTAssertFalse(t.segments.contains { $0.end == nil })
         XCTAssertEqual(SkipPolicy.decide(time: 800, segments: t.segments, liveTime: 900, mode: .skip), .play)
+    }
+
+    /// Moderation beginnt über dem Ende eines Songs und gilt erst später als eindeutig: Der zuerst gemeldete Abschnitt fing
+    /// später an und darf nicht offen zurückbleiben.
+    func testSpeechThatTurnsCertainLeavesNothingOpen() {
+        var t = AdSegmentTracker(profile: klassikRadio)
+        t.musicHeard(from: 50, to: 103)
+        _ = t.addDetected(start: 100, end: 112, ongoing: true)
+        XCTAssertEqual(t.segments.map(\.start), [103])
+        _ = t.addDetected(start: 100, end: 121, ongoing: true, certain: true)
+        _ = t.addDetected(start: 100, end: 130, certain: true)
+        XCTAssertEqual(t.segments.map(\.start), [100])
+        XCTAssertEqual(t.segments.map(\.end), [130])
+        XCTAssertEqual(SkipPolicy.decide(time: 140, segments: t.segments, liveTime: 300, mode: .skip), .play)
+    }
+
+    func testTitleMatchesOnlyWholeWords() {
+        func matches(_ title: String, _ stream: String) -> Bool { RecognizedTrack(title: title, artist: nil, artworkURL: nil, appleMusicURL: nil, webURL: nil, shazamID: nil).matches(stream) }
+        XCTAssertFalse(matches("One", "Rolling Stones - Angie"))
+        XCTAssertFalse(matches("If", "Jennifer Rush - Destiny"))
+        XCTAssertTrue(matches("One", "U2 - One"))
+        XCTAssertTrue(matches("One", "Rolling Stones - One"))
+        XCTAssertTrue(matches("One (Remastered)", "U2 – ONE!"))
+        XCTAssertTrue(matches("Bohemian Rhapsody", "Queen - Bohemian Rhapsody"))       // gekürzt auf 12 Zeichen
+        XCTAssertTrue(matches("Für Elise", "Beethoven: Für Elise"))
+    }
+
+    /// Das Update kommt an die Stelle der alten App; klappt das Kopieren nicht, bleibt die alte. Übrig bleibt nichts.
+    func testUpdateSwapsTheAppOrKeepsTheOldOne() throws {
+        let folder = FileManager.default.temporaryDirectory.appendingPathComponent("swap '\(UUID().uuidString)")
+        defer { try? FileManager.default.removeItem(at: folder) }
+        let old = folder.appendingPathComponent("My App.app"), new = folder.appendingPathComponent("download/My App.app")
+        func write(_ text: String, to app: URL) throws {
+            try FileManager.default.createDirectory(at: app, withIntermediateDirectories: true)
+            try text.write(to: app.appendingPathComponent("version"), atomically: true, encoding: .utf8)
+        }
+        func swap() throws -> String {
+            let p = try Updates.startSwap(old: old, new: new, pid: 99_999_999, cleanup: new.deletingLastPathComponent(), relaunch: false)
+            p.waitUntilExit()
+            XCTAssertEqual(try FileManager.default.contentsOfDirectory(atPath: folder.path), ["My App.app"])
+            return try String(contentsOf: old.appendingPathComponent("version"), encoding: .utf8)
+        }
+        try write("1", to: old)
+        XCTAssertEqual(try swap(), "1")      // kein Download da
+        try write("2", to: new)
+        XCTAssertEqual(try swap(), "2")
+    }
+
+    /// Nach einem Verbindungsabriss meldet der Sender den laufenden Titel noch einmal: Der Song bleibt ein Eintrag.
+    func testSameTitleAfterReconnectIsOneSong() {
+        let engine = TimeShiftEngine(profile: StationProfile(id: "t", name: "T", streamURL: URL(string: "http://t")!), mode: .skip)
+        let titles = { engine.snapshot().titleEvents.map(\.title) }
+        engine.ingest(title: "A - Eins")
+        engine.ingest(frames: Array(repeating: loudFrame(), count: 1000))
+        engine.ingest(title: "A - Eins")
+        XCTAssertEqual(titles(), ["A - Eins"])
+        engine.ingest(frames: Array(repeating: loudFrame(), count: 1000))
+        engine.ingest(title: "B - Zwei")
+        XCTAssertEqual(titles(), ["A - Eins", "B - Zwei"])
+    }
+
+    /// Puffer leer, weil das Netz weg ist: Es kommt Stille, damit iOS die App nicht anhält, und danach geht es genau dort weiter.
+    func testSilenceAtTheLiveEndKeepsThePlace() throws {
+        let second = Int(44100 / 1152.0)
+        let engine = TimeShiftEngine(profile: StationProfile(id: "t", name: "T", streamURL: URL(string: "http://t")!), mode: .skip)
+        XCTAssertTrue(engine.silenceAtLiveEnd(seconds: 2).isEmpty)
+        engine.ingest(frames: Array(repeating: loudFrame(), count: 10 * second))
+        engine.startPlayback(delay: 5)
+        XCTAssertTrue(engine.silenceAtLiveEnd(seconds: 2).isEmpty)               // es ist noch Musik da
+        let music = { engine.nextFrames(maxBytes: .max, maxPackets: 100 * second).count }
+        XCTAssertGreaterThan(music(), 0)
+        let end = try XCTUnwrap(engine.snapshot().playTime)
+        let silent = loudFrame().silenced().data
+        for _ in 0..<3 {
+            let silence = engine.silenceAtLiveEnd(seconds: 2)
+            XCTAssertEqual(silence.reduce(0) { $0 + $1.duration }, 2, accuracy: 0.05)
+            XCTAssertTrue(silence.allSatisfy { $0.data == silent })
+        }
+        XCTAssertFalse(engine.snapshot().isWaiting)                              // der Pause-Knopf bleibt bedienbar
+        XCTAssertEqual(try XCTUnwrap(engine.playTime(before: 3)), end, accuracy: 0.05)
+        engine.seek(by: -3)                                                      // ungehörte Stille: nichts doppelt
+        XCTAssertEqual(try XCTUnwrap(engine.snapshot().playTime), end, accuracy: 0.05)
+        engine.ingest(frames: Array(repeating: loudFrame(), count: 5 * second))
+        XCTAssertEqual(music(), 5 * second)
+        XCTAssertEqual(try XCTUnwrap(engine.playTime(before: 5)), end, accuracy: 0.1)
+        // Beginnt danach eine Pause, wartet sie wie immer.
+        engine.addSpeechSegment(start: engine.snapshot().liveTime - 0.1, end: engine.snapshot().liveTime + 1, ongoing: true)
+        _ = engine.silenceAtLiveEnd(seconds: 2)
+        engine.ingest(frames: Array(repeating: loudFrame(), count: second))
+        _ = music()
+        XCTAssertTrue(engine.snapshot().isWaiting)
     }
 
     /// Dieselbe Pause, zweimal erkannt, zählt in „Keine Musik“ einmal; was noch kommt, zählt schon mit.

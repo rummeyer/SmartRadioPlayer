@@ -51,6 +51,37 @@ final class PadTests: ClickTest {
         gone(button("30 min"))
     }
 
+    /// Hinweise am Zeiger von Maus oder Trackpad. Mit Klicks: `hover()` kommt im Simulator oft nicht an.
+    func testTooltips() {
+        launch("-tipsStay", "1")
+        let tip = app.staticTexts["tip"]
+        func click(_ element: XCUIElement, _ expected: String, line: UInt = #line) {
+            see(element, line: line)
+            element.click()
+            wait("Hinweis „\(expected)“, ist „\(tip.exists ? tip.label : "")“", line: line) { tip.exists && tip.label == expected }
+            XCTAssertTrue(app.windows.firstMatch.frame.contains(tip.frame), "ragt hinaus: \(tip.frame)", line: line)
+            picture("Hinweis \(expected)")
+        }
+        // Den allerersten Klick meldet der Simulator noch ohne Zeiger.
+        button("Startseite").click()
+        button("Sprache").click()
+        click(button("Wiedergabeverlauf"), "Wiedergabeverlauf")
+        click(button("Startseite"), "Startseite")
+        click(button("Sleep-Timer"), "Sleep-Timer")
+        tap(button("30 min"))
+        gone(button("30 min"))
+        // Stimmt der Hinweis nach dem Klick nicht mehr, verschwindet er.
+        button("Sender ist Favorit").click()
+        waitValue(button("Sender ist Favorit"), "Aus")
+        gone(tip)
+        // Im großen Player liegen sie über dem Blatt.
+        let bar = text("Papierflieger").frame.minY
+        var next: XCUIElement { app.buttons.matching(NSPredicate(format: "label == 'Nächster Titel'")).allElementsBoundByIndex.last! }
+        tap(text("Papierflieger"))
+        wait("Player offen") { next.frame.maxY < bar }
+        click(next, "Nächster Titel")
+    }
+
     func testFilterListAndGrid() {
         launch()
         for layout in ["Liste", "Kacheln"] {

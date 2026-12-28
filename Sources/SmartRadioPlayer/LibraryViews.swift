@@ -129,12 +129,12 @@ struct LibraryView: View {
                     radio.move(ids, to: nil)
                     return true
                 }
-                .help("Zurück – Sender hierher ziehen, um sie aus dem Ordner zu nehmen")
+                .tip("Zurück – Sender hierher ziehen, um sie aus dem Ordner zu nehmen")
                 Text(folder).font(.headline)
                 Button { promptRename(folder) } label: { Image(systemName: "pencil") }
                     .buttonStyle(.plain)
                     .foregroundStyle(.secondary)
-                    .help("Ordner umbenennen")
+                    .tip("Ordner umbenennen")
             } else if filter == .favorites {
                 Text("Favoriten").font(.headline)
                 Text("\(radio.favoriteStations.count)").foregroundStyle(.secondary)
@@ -314,7 +314,7 @@ struct StationTile: View {
                                   spot: $dropSpot, onDrop: { dragged, spot in
             if case .station(let id) = dragged { actions.dropOnStation(id, station, spot) }
         }) { ArtworkView(url: station.artworkURL, size: pt(56), placeholder: "radio") })
-        .help(isCurrent ? Text("Wiedergabe starten/pausieren") : Text("\(station.name) hören"))
+        .tip(isCurrent ? Text("Wiedergabe starten/pausieren") : Text("\(station.name) hören"))
     }
 }
 
@@ -399,7 +399,7 @@ struct FolderTile: View {
         .modifier(LibraryDragDrop(item: .folder(name), axis: .horizontal, gap: 0, spot: $dropSpot, onDrop: drop) {
             FolderArtwork(stations: stations, size: pt(56))
         })
-        .help("Ordner „\(name)“ öffnen – Sender hierher ziehen zum Einsortieren")
+        .tip("Ordner „\(name)“ öffnen – Sender hierher ziehen zum Einsortieren")
     }
 }
 
@@ -446,7 +446,7 @@ struct CircleIconButton: View {
                 .overlay(Circle().strokeBorder(Color.primary.opacity(0.1)))
         }
         .buttonStyle(.plain)
-        .help(help)
+        .tip(help)
     }
 }
 
@@ -691,11 +691,11 @@ struct AddStationView: View {
                 PillGroup {
                     PillButton(title: layoutWidth.isCompact ? "" : "Suche", icon: "magnifyingglass",
                                selected: mode == .search) { mode = .search }
-                        .help("Suche")
+                        .tip("Suche")
                         .accessibilityLabel(Text("Suche"))
                     PillButton(title: layoutWidth.isCompact ? "" : "Manuell hinzufügen", icon: "plus",
                                selected: mode == .manual) { mode = .manual }
-                        .help("Manuell hinzufügen")
+                        .tip("Manuell hinzufügen")
                         .accessibilityLabel(Text("Manuell hinzufügen"))
                 }
             }
@@ -731,7 +731,7 @@ struct AddStationView: View {
                 if !query.isEmpty {
                     Button { query = "" } label: { Image(systemName: "xmark.circle.fill").foregroundStyle(.secondary) }
                         .buttonStyle(.plain)
-                        .help("Suche leeren")
+                        .tip("Suche leeren")
                         .accessibilityLabel(Text("Suche leeren"))
                 }
             }
@@ -752,6 +752,7 @@ struct AddStationView: View {
                         ForEach(recent, id: \.self) { term in
                             Button(term) { query = term; search() }
                                 .buttonStyle(.plain)
+                                .lineLimit(1)
                                 .font(.system(size: pt(12)))
                                 .padding(.horizontal, 12)
                                 .padding(.vertical, 6)
@@ -890,7 +891,7 @@ struct AddOrRemoveButton: View {
             }
             .buttonStyle(.plain)
             .foregroundStyle(.green)
-            .help("Aus deiner Liste entfernen")
+            .tip("Aus deiner Liste entfernen")
             .confirmation("„\(station.name)“ löschen?", isPresented: $confirms, message: "Der Sender wird aus deiner Liste entfernt.") {
                 Button("Löschen", role: .destructive) { radio.deleteStation(station.id) }
             }
@@ -900,7 +901,7 @@ struct AddOrRemoveButton: View {
             } label: { Image(systemName: "plus.circle.fill").accessibilityLabel(Text("Hinzufügen")).contentShape(Rectangle()) }
             .buttonStyle(.plain)
             .foregroundStyle(Color.accentColor)
-            .help(folder.map { Text("In „\($0)“ hinzufügen") } ?? Text("Zur Startseite hinzufügen"))
+            .tip(folder.map { Text("In „\($0)“ hinzufügen") } ?? Text("Zur Startseite hinzufügen"))
         } else {
             Text("nicht unterstützt").font(.caption).foregroundStyle(.secondary)
         }
@@ -1027,9 +1028,9 @@ struct RoundMenuButton<Items: View>: View {
         }
         .menuIndicator(.hidden)
         #if os(iOS)
-        button.roundButtonMargins()
+        button.roundButtonMargins().tip(help)
         #else
-        button.menuStyle(.button).buttonStyle(.plain).fixedSize().help(help)
+        button.menuStyle(.button).buttonStyle(.plain).fixedSize().tip(help)
         #endif
     }
 }

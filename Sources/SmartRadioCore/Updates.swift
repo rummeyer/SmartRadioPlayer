@@ -167,16 +167,19 @@ public enum Updates {
     public static func swapScript(old: URL, new: URL, pid: Int32, cleanup: URL?, relaunch: Bool = true) -> String {
         func q(_ s: String) -> String { "'" + s.replacingOccurrences(of: "'", with: "'\\''") + "'" }
         let backup = old.deletingLastPathComponent().appendingPathComponent(".\(old.lastPathComponent).old")
+        // Erst fertig danebenlegen, dann nur noch umbenennen: Geht der Mac beim Kopieren aus, ist die alte App noch da.
+        let ready = old.deletingLastPathComponent().appendingPathComponent(".\(old.lastPathComponent).new")
         return """
         while kill -0 \(pid) 2>/dev/null; do sleep 0.2; done
-        rm -rf \(q(backup.path))
-        if mv \(q(old.path)) \(q(backup.path)); then
-          if ditto \(q(new.path)) \(q(old.path)); then
+        rm -rf \(q(backup.path)) \(q(ready.path))
+        if ditto \(q(new.path)) \(q(ready.path)) && mv \(q(old.path)) \(q(backup.path)); then
+          if mv \(q(ready.path)) \(q(old.path)); then
             rm -rf \(q(backup.path))
           else
-            rm -rf \(q(old.path)); mv \(q(backup.path)) \(q(old.path))
+            mv \(q(backup.path)) \(q(old.path))
           fi
         fi
+        rm -rf \(q(ready.path))
         \(cleanup.map { "rm -rf \(q($0.path))" } ?? "true")
         \(relaunch ? "open \(q(old.path))" : "true")
         """

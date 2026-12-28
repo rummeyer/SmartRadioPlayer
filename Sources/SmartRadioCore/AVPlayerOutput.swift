@@ -15,7 +15,8 @@ public final class LoopbackStreamServer: @unchecked Sendable {
     private var timer: DispatchSourceTimer?
     private var sendInFlight = false
     private var streaming = false
-    private var startDate: Date?
+    /// Seit wann der Client in Echtzeit spielt (`systemUptime`).
+    private var startTime: Double?
     private var servedDuration = 0.0
     private var gain: Float = 1
     private var codec = AudioCodec.mp3
@@ -40,8 +41,18 @@ public final class LoopbackStreamServer: @unchecked Sendable {
     /// mit einer Probe-Verbindung): so viele Sekunden waren schon ausgeliefert und müssen zurück.
     public var onDiscardedServe: ((Double) -> Void)?
 
+    /// Liefert Stille für so viele Sekunden, wenn der Player nichts mehr hat und auch nichts nachkommt; siehe
+    /// `TimeShiftEngine.silenceAtLiveEnd`.
+    public var silence: ((Double) -> [AudioFrame])?
+
     public init(source: @escaping Source) {
         self.source = source
+    }
+
+    deinit {
+        timer?.cancel()
+        connection?.cancel()
+        listener?.cancel()
     }
 
     /// Startet den Server und liefert den Port.
@@ -120,14 +131,14 @@ public final class LoopbackStreamServer: @unchecked Sendable {
         connection = nil
         streaming = false
         sendInFlight = false
-        startDate = nil
+        startTime = nil
         mixer = nil
     }
 
     private func accept(_ c: NWConnection) {
-        // Nur ein Client: ein neuer ersetzt den alten (z. B. nach Neuverbindung des Players). Seine Probe-Verbindung schließt
-        // der Player oft schon vorher; auch deren Ton hat niemand gehört.
-        if servedDuration > 0, connection != nil || servedDuration < lead + 2 { onDiscardedServe?(servedDuration) }
+        // Nur ein Client: ein neuer ersetzt den alten (z. B. nach Neuverbindung des Players), auch wenn dessen Verbindung schon
+        // zu ist. Was davon noch niemand gehört hat, muss zurück.
+        if servedDuration > 0 { onDiscardedServe?(servedDuration) }
         resetLocked()
         connection = c
         c.stateUpdateHandler = { [weak self, weak c] state in
@@ -155,12 +166,16 @@ public final class LoopbackStreamServer: @unchecked Sendable {
 
     private func pump() {
         guard streaming, let c = connection, !sendInFlight else { return }
-        let elapsed = startDate.map { Date().timeIntervalSince($0) } ?? 0
+        // Nicht `Date()`: Stellt jemand die Uhr zurück, stünde sonst die Wiedergabe.
+        let now = ProcessInfo.processInfo.systemUptime
+        let elapsed = startTime.map { now - $0 } ?? 0
         guard servedDuration - elapsed < lead else { return }
-        let frames = source(16384, 64)
+        var frames = source(16384, 64)
+        // Erst wenn der Player alles gespielt hat: Kurze Aussetzer überbrückt er besser selbst.
+        if frames.isEmpty, startTime != nil, elapsed >= servedDuration { frames = silence?(2) ?? [] }
         guard !frames.isEmpty else { return }
         // War nichts da, stand auch der Player: Das holt er nicht auf. Sonst käme beim nächsten Nachpuffern so viel Stille zu viel.
-        if startDate == nil || elapsed > servedDuration { startDate = Date().addingTimeInterval(-servedDuration) }
+        if startTime == nil || elapsed > servedDuration { startTime = now - servedDuration }
         let data = encoded(frames)
         servedDuration += frames.reduce(0) { $0 + $1.duration }
         guard !data.isEmpty else { return }
@@ -215,8 +230,10 @@ public final class AVPlayerOutput: @unchecked Sendable {
             guard let self else { return }
             let clock = clockSeconds
             let heard = lock.withLock { () -> Double in
-                let heard = clock >= self.playedBefore ? clock - self.playedBefore : clock
+                // Beim Neuverbinden meldet der Player evtl. 0: dann zählt die zuletzt gesehene Position.
+                let heard = max(clock >= self.playedBefore ? clock - self.playedBefore : clock, self.lastPlayed)
                 self.playedBefore = clock
+                self.lastPlayed = 0
                 return heard
             }
             onDiscarded?(max(0, served - heard))
@@ -231,7 +248,8 @@ public final class AVPlayerOutput: @unchecked Sendable {
     /// Bloß angehalten (z. B. Kopfhörer abgezogen) zählt nicht: Sonst ginge es am Lautsprecher weiter.
     public func checkFailed() -> Bool {
         if ended || player.status == .failed || player.currentItem?.status == .failed { return true }
-        lastPlayed = max(lastPlayed, playedSeconds)
+        let played = playedSeconds
+        lock.withLock { lastPlayed = max(lastPlayed, played) }
         return false
     }
 
@@ -285,8 +303,7 @@ public final class AVPlayerOutput: @unchecked Sendable {
         let item = AVPlayerItem(url: url)
         item.preferredForwardBufferDuration = 2
         ended = false
-        lastPlayed = 0
-        lock.withLock { playedBefore = 0 }
+        lock.withLock { (playedBefore, lastPlayed) = (0, 0) }
         observeEnd(of: item)
         player.replaceCurrentItem(with: item)
         player.play()
@@ -325,8 +342,11 @@ public final class AVPlayerOutput: @unchecked Sendable {
     @discardableResult
     public func interrupt() -> Double {
         // Ein ausgefallener Player meldet evtl. 0: dann zählt die zuletzt gesehene Position.
-        let played = max(playedSeconds, lastPlayed)
-        lastPlayed = 0
+        let clock = playedSeconds
+        let played = lock.withLock { () -> Double in
+            defer { lastPlayed = 0 }
+            return max(clock, lastPlayed)
+        }
         removeEndObservers()
         #if os(macOS)
         routeTimer?.invalidate()

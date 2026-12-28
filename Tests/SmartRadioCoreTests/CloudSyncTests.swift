@@ -183,6 +183,126 @@ final class CloudSyncTests: XCTestCase {
         XCTAssertEqual(mac.others.count, 1)
     }
 
+    /// Ein Gerät mit seiner Liste, wie der Player sie hält.
+    @MainActor private final class Device {
+        var list = SkipList()
+        var received = 0
+        private(set) var sync: SkipListSync!
+
+        init(_ store: Store) {
+            sync = SkipListSync(store: store, local: { [weak self] in self?.list ?? SkipList() }) { [weak self] in
+                self?.list = $0
+                self?.received += 1
+            }
+        }
+
+        func change(_ edit: (inout SkipList) -> Void) {
+            edit(&list)
+            sync.reconcile()
+        }
+    }
+
+    func testDislikedSongsMeetOnBothDevices() {
+        let store = Store()
+        let mac = Device(store), phone = Device(store)
+        let one = SongName(title: "Eins", artist: "A"), two = SongName(title: "Zwei", artist: "B"), three = SongName(title: "Drei", artist: "C")
+        // Beide haben schon Songs, bevor sie sich das erste Mal sehen.
+        mac.list.mark(one)
+        phone.list.mark(two)
+        mac.sync.start()
+        phone.sync.start()
+        store.changed()
+        XCTAssertEqual(mac.list, phone.list)
+        XCTAssertEqual(Set(mac.list.blocked.map(\.song)), [one, two])
+
+        // Beide ändern gleichzeitig etwas: Nichts geht verloren.
+        mac.list.forget(one)
+        phone.list.mark(three)
+        mac.sync.reconcile()
+        phone.sync.reconcile()
+        store.changed()
+        XCTAssertEqual(mac.list, phone.list)
+        XCTAssertEqual(Set(phone.list.blocked.map(\.song)), [two, three])
+
+        // Danach ist Ruhe.
+        let received = (mac.received, phone.received)
+        store.changed()
+        store.changed()
+        XCTAssertEqual(mac.received, received.0)
+        XCTAssertEqual(phone.received, received.1)
+    }
+
+    /// Titel ohne Buchstaben („÷“, kaputte Umlaute) dürfen sich beim Abgleich nicht vermehren.
+    func testTitlesWithoutLettersStayOneEntry() {
+        let store = Store()
+        let mac = Device(store), phone = Device(store)
+        for title in ["???", "÷"] {
+            for device in [mac, phone] {
+                device.change { $0.skipped(SongName(title: title, artist: "A")) }
+                store.changed()
+            }
+        }
+        for i in 1...5 { mac.change { $0.skipped(SongName(title: "Lied \(i)", artist: "B")) } }
+        store.changed()
+        XCTAssertEqual(mac.list.entries.count, 7)
+        XCTAssertEqual(mac.list, phone.list)
+        XCTAssertFalse(SongName(title: "???", artist: "A").isSameSong(as: SongName(title: "÷", artist: "A")))
+        mac.change { $0.skipped(SongName(title: "÷", artist: "A")) }
+        XCTAssertTrue(mac.list.blocks(SongName(title: "÷", artist: "A")))
+    }
+
+    func testSkipsOnTwoDevicesAddUp() {
+        let store = Store()
+        let mac = Device(store), phone = Device(store)
+        let song = SongName(title: "Lied", artist: "A")
+        mac.change { $0.skipped(song) }
+        store.changed()
+        phone.change { $0.skipped(SongName(title: "Lied (Remix)", artist: "A & B")) }
+        store.changed()
+        XCTAssertFalse(mac.list.blocks(song))
+        mac.change { $0.skipped(song) }
+        store.changed()
+        XCTAssertTrue(phone.list.blocks(song))
+        XCTAssertEqual(phone.list.entries.count, 1)
+    }
+
+    /// Das Gerät, dessen Uhr nachgeht, darf einen Song trotzdem zurückholen.
+    func testPlayAgainWinsDespiteAWrongClock() {
+        let store = Store()
+        let mac = Device(store), phone = Device(store)
+        let song = SongName(title: "Lied", artist: "A")
+        mac.change { $0.mark(song, now: Date(timeIntervalSinceNow: 3600)) }
+        store.changed()
+        phone.change { $0.forget(song) }
+        store.changed()
+        XCTAssertFalse(mac.list.blocks(song))
+        XCTAssertFalse(phone.list.blocks(song))
+    }
+
+    func testUnreadableSkipListInTheCloudIsKept() {
+        let store = Store()
+        store.values["skipList"] = Data("neuer".utf8)
+        let mac = Device(store)
+        mac.change { $0.mark(SongName(title: "Lied", artist: "A")) }
+        XCTAssertEqual(store.values["skipList"] as? Data, Data("neuer".utf8))
+        XCTAssertEqual(mac.list.blocked.count, 1)
+    }
+
+    /// Einträge aus 1.2: ohne Zeitpunkt. Was auf einem Gerät galt, gilt weiter; volle Listen dürfen nicht hängen.
+    func testOldAndFullSkipLists() throws {
+        func old(_ range: Range<Int>, marked: Bool) throws -> SkipList {
+            let json = range.map { #"{"song":{"title":"Lied \#($0)","artist":"A"},"marked":\#(marked),"skips":1}"# }.joined(separator: ",")
+            return SkipList(entries: try JSONDecoder().decode([SkipList.Entry].self, from: Data("[\(json)]".utf8)))
+        }
+        let mac = try old(0..<1000, marked: false), phone = try old(500..<1500, marked: true)
+        let start = Date()
+        let merged = mac.merged(with: phone)
+        XCTAssertLessThan(Date().timeIntervalSince(start), 2)
+        XCTAssertEqual(merged, phone.merged(with: mac))
+        XCTAssertEqual(merged.entries.count, 1000)
+        XCTAssertEqual(merged.blocked.count, 1000)      // die nur einmal weggedrückten müssen zuerst weichen
+    }
+
     /// Ohne das Objekt darf keine Meldung mehr ankommen.
     func testNoCallsAfterTheSyncIsGone() {
         let store = Store()

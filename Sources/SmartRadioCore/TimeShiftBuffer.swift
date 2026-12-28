@@ -62,7 +62,9 @@ public struct TimeShiftBuffer {
     /// Der Sender blendet mitten im Song kurz etwas anderes ein, meist seinen Namen, und meldet dann wieder `title`:
     /// Liegt zwischen beiden nur so eine Einblendung (`isInterlude`) und begann sie vor höchstens `within` Sekunden,
     /// läuft der Song einfach weiter. Die Einblendung entfällt; Ergebnis `true`, dann kommt `title` nicht noch einmal dazu.
+    /// Nach jedem Verbindungsaufbau meldet der Sender den laufenden Titel noch einmal: Auch das ist kein neuer Song.
     public mutating func resumeTitle(_ title: String, within: Double, isInterlude: (TitleEvent) -> Bool) -> Bool {
+        if let last = titles.last, !last.recognized, last.title == title { return true }
         guard let song = titles.lastIndex(where: { !isInterlude($0) }), song < titles.count - 1,
               titles[song].title == title, liveTime - titles[song + 1].time <= within else {
             return resumeAfterFlash(title, isInterlude: isInterlude)

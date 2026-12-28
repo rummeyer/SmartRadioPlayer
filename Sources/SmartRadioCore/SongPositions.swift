@@ -33,7 +33,8 @@ public struct SongPositions: Sendable {
         let heard: Double
     }
 
-    private static let limit = 200
+    /// Reicht für den größten Puffer (2 h): etwa 15 Treffer pro Song.
+    private static let limit = 600
     private var points: [Point] = []
 
     public init() {}

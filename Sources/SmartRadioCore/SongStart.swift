@@ -114,6 +114,17 @@ extension RecognizedTrack {
     public func matches(_ streamTitle: String) -> Bool {
         let core = title.components(separatedBy: " (").first?.lowercased() ?? ""
         let key = String(core.prefix(12)).trimmingCharacters(in: .whitespaces)
-        return key.isEmpty || streamTitle.lowercased().contains(key)
+        guard !key.isEmpty else { return true }
+        // Nur ganze Wörter: „One“ steckt sonst auch in „Rolling Stones“. Ein gekürzter Titel darf mitten im Wort enden.
+        let stream = streamTitle.lowercased(), isWhole = core.count <= 12
+        func isWordPart(_ c: Character?) -> Bool { c.map { $0.isLetter || $0.isNumber } ?? false }
+        var from = stream.startIndex
+        while let found = stream.range(of: key, range: from..<stream.endIndex) {
+            let before = found.lowerBound > stream.startIndex ? stream[stream.index(before: found.lowerBound)] : nil
+            let after = found.upperBound < stream.endIndex ? stream[found.upperBound] : nil
+            if !(isWordPart(before) && isWordPart(key.first)), !(isWhole && isWordPart(after) && isWordPart(key.last)) { return true }
+            from = stream.index(after: found.lowerBound)
+        }
+        return false
     }
 }

@@ -64,6 +64,15 @@ struct SongProgressView<Center: View>: View {
         }
     }
 
+    /// In der Player-Leiste des iPads steht der Interpret gleich darüber: Tippen darauf öffnet den Player, statt im Song zu springen.
+    private var touchTop: CGFloat {
+        #if os(macOS)
+        -6
+        #else
+        layout == .inline ? 4 : -6
+        #endif
+    }
+
     private func bar(_ progress: SongProgress, _ times: SongTimes) -> some View {
         let active = hovering || dragged != nil
         return GeometryReader { geo in
@@ -86,7 +95,8 @@ struct SongProgressView<Center: View>: View {
                     dragged = ended ? nil : position
                     if ended { radio.seekInSong(to: position) }
                 }
-                .padding(.vertical, -6)
+                .padding(.top, touchTop)
+                .padding(.bottom, -6)
             }
         }
         .frame(height: barHeight * 2)

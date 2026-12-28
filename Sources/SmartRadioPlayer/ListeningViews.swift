@@ -35,10 +35,11 @@ struct SleepTimerButton: View {
             .menuStyle(.borderlessButton)
             .menuIndicator(.hidden)
             .fixedSize()
-            .help("Sleep-Timer")
+            .tip("Sleep-Timer")
         #else
         // Kein `Menu`: Das verschluckt in der ständig neu gezeichneten Leiste manchmal die Berührung.
         Button { choosing = true } label: { label }
+            .tip("Sleep-Timer")
             .confirmationDialog("Sleep-Timer", isPresented: $choosing, titleVisibility: .visible) { SleepTimerChoices(radio: radio) }
         #endif
     }
@@ -87,7 +88,7 @@ struct ShazamButton: View {
                 .symbolEffect(.pulse, isActive: radio.isShazamBusy)
                 .barTouchArea()
         }
-        .help(radio.shazamStatus.map { Text($0) } ?? (radio.nowPlaying.recognized ? Text("Von Shazam erkannt") : Text("Mit Shazam erkennen")))
+        .tip(radio.shazamStatus.map { Text($0) } ?? (radio.nowPlaying.recognized ? Text("Von Shazam erkannt") : Text("Mit Shazam erkennen")))
         .accessibilityLabel(Text("Mit Shazam erkennen"))
     }
 }
@@ -100,7 +101,7 @@ struct SongRatingButtons: View {
         if let song = radio.currentSong {
             let liked = radio.isFavorite(song)
             Button { radio.toggleFavorite(song) } label: { icon("hand.thumbsup", on: liked) }
-                .help(liked ? Text("Gefällt mir nicht mehr") : Text("Gefällt mir"))
+                .tip(liked ? Text("Gefällt mir nicht mehr") : Text("Gefällt mir"))
                 .accessibilityLabel(Text("Gefällt mir"))
                 .accessibilityValue(liked ? Text("Ein") : Text("Aus"))
             if radio.skipsDisliked {
@@ -109,7 +110,7 @@ struct SongRatingButtons: View {
                     radio.toggleDislike(song)
                     if !disliked { radio.nextTrack() }
                 } label: { icon("hand.thumbsdown", on: disliked) }
-                    .help("Gefällt mir nicht")
+                    .tip("Gefällt mir nicht")
                     .accessibilityLabel(Text("Gefällt mir nicht"))
                     .accessibilityValue(disliked ? Text("Ein") : Text("Aus"))
             }
@@ -341,7 +342,7 @@ struct StatisticsView: View {
     private var deleteButton: some View {
         Button { confirmReset = true } label: { Image(systemName: "trash").accessibilityLabel(Text("Statistik löschen")) }
             .disabled(radio.allStats.isEmpty)
-            .help("Statistik löschen")
+            .tip("Statistik löschen")
     }
 
     private func tile(_ label: LocalizedStringKey, _ value: String) -> some View {

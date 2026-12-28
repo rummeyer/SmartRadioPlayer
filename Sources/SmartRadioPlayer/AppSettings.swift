@@ -73,6 +73,12 @@ enum AppControl {
         task.executableURL = URL(fileURLWithPath: "/bin/sh")
         task.arguments = ["-c", "sleep 1; /usr/bin/open \"\(path)\""]
         try? task.run()
+        quit()
+    }
+
+    /// Beendet die App auch, wenn noch ein Blatt offen ist (Sender bearbeiten): Sonst lehnte macOS das ab.
+    static func quit() {
+        for window in NSApp.windows { window.preventsApplicationTerminationWhenModal = false }
         NSApp.terminate(nil)
     }
 

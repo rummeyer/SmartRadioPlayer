@@ -372,6 +372,31 @@ final class ConnectionTests: XCTestCase {
         server.shutDown()
     }
 
+    /// Kommt nichts mehr, liefert der Server Stille – aber erst, wenn der Player alles gespielt hat.
+    func testLoopbackServerFillsGapsWithSilence() throws {
+        let frame = AudioFrame(header: AudioFrameHeader(0xFF, 0xFB, 0xB0, 0x00)!, data: Self.mp3(1))
+        let left = Collected<Int>()
+        let server = LoopbackStreamServer { _, _ in
+            guard left.values.isEmpty else { return [] }
+            left.add(1)
+            return Array(repeating: frame, count: 40)
+        }
+        let asked = Collected<Double>()
+        server.silence = { seconds in
+            asked.add(seconds)
+            return Array(repeating: frame.silenced(), count: 77)
+        }
+        let client = ICYStreamClient(url: URL(string: "http://127.0.0.1:\(try server.start())/stream.mp3")!)
+        let heard = Listener(client)
+        client.start()
+        waitUntil("Audio") { !heard.bytes.isEmpty }
+        XCTAssertTrue(asked.values.isEmpty)
+        waitUntil("Stille") { server.served > 3 }
+        XCTAssertEqual(asked.values.first, 2)
+        client.stop()
+        server.shutDown()
+    }
+
     /// Reißt die Verbindung ab, muss die App noch wissen, wie viel der Player nicht mehr gespielt hat.
     func testLoopbackServerRemembersWhatItServedAfterADrop() throws {
         let frame = AudioFrame(header: AudioFrameHeader(0xFF, 0xFB, 0xB0, 0x00)!, data: Self.mp3(1))

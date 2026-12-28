@@ -168,7 +168,7 @@ struct TopBar: View {
                 ForEach(MainTab.allCases) { t in
                     // Im kleinen Fenster nur Symbole; der Name steht dann im Tooltip.
                     PillButton(title: layoutWidth.isCompact ? "" : t.rawValue, icon: t.icon, selected: tab == t) { tab = t }
-                        .help(LocalizedStringKey(t.rawValue))
+                        .tip(LocalizedStringKey(t.rawValue))
                         .accessibilityLabel(Text(LocalizedStringKey(t.rawValue)))
                 }
             }
@@ -314,10 +314,10 @@ struct PlayerBar: View {
     private var transportButtons: some View {
         Button { radio.previousTrack() } label: { Image(systemName: "backward.fill").accessibilityLabel(Text("Vorheriger Titel")).barTouchArea() }
             .disabled(radio.previousTrackStart == nil)
-            .help("Vorheriger Titel")
+            .tip("Vorheriger Titel")
         if !layoutWidth.isNarrow {
             Button { radio.seek(-30) } label: { Image(systemName: "gobackward.30").barTouchArea() }
-                .help("30 s zurück")
+                .tip("30 s zurück")
         }
         Button { radio.togglePlay() } label: {
             Image(systemName: radio.showsPause ? "pause.fill" : "play.fill")
@@ -328,14 +328,14 @@ struct PlayerBar: View {
         }
         .keyboardShortcut(.space, modifiers: [])
         .disabled(radio.isPreloading)
-        .help(radio.showsPause ? Text("Pause") : Text("Abspielen"))
+        .tip(radio.showsPause ? Text("Pause") : Text("Abspielen"))
         if !layoutWidth.isNarrow {
             Button { radio.seek(30) } label: { Image(systemName: "goforward.30").barTouchArea() }
-                .help("30 s vor")
+                .tip("30 s vor")
         }
         Button { radio.nextTrack() } label: { Image(systemName: "forward.fill").accessibilityLabel(Text("Nächster Titel")).barTouchArea() }
             .disabled(radio.nextTrackStart == nil)
-            .help("Nächster Titel")
+            .tip("Nächster Titel")
     }
 
     @ViewBuilder
@@ -345,7 +345,7 @@ struct PlayerBar: View {
                         placeholder: now.isAd ? "megaphone" : "music.note")
         }
         #if os(macOS)
-        .help("Mini-Player öffnen")
+        .tip("Mini-Player öffnen")
         .accessibilityLabel(Text("Mini-Player öffnen"))
         #endif
 
@@ -364,7 +364,7 @@ struct PlayerBar: View {
         }
         .frame(maxWidth: .infinity, minHeight: pt(46), alignment: .leading)
         #if os(macOS)
-        .help(Text(verbatim: [radio.station.name, radio.streamFormat].compactMap { $0 }.joined(separator: "\n")))
+        .tip(Text(verbatim: [radio.station.name, radio.streamFormat].compactMap { $0 }.joined(separator: "\n")))
         #endif
         #if os(iOS)
         .contentShape(Rectangle())
@@ -374,7 +374,7 @@ struct PlayerBar: View {
         if radio.isPlaying && radio.snapshot.isMuted {
             Image(systemName: "speaker.slash.fill")
                 .foregroundStyle(.orange)
-                .help("Sprache: Stumm, bis sie zu Ende ist")
+                .tip("Sprache: Stumm, bis sie zu Ende ist")
         }
     }
 
@@ -406,14 +406,14 @@ struct PlayerBar: View {
 
         if let link = now.link, !layoutWidth.isNarrow {
             Link(destination: link.url) { Image(systemName: "music.note.list").barTouchArea() }
-                .help(link.label)
+                .tip(link.label)
                 .accessibilityLabel(Text(link.label))
         }
 
         if audioOutput == PlaybackOutput.Kind.airplay.rawValue {
             AirPlayButton()
                 .barTouchArea()
-                .help("AirPlay und Audioausgabe")
+                .tip("AirPlay und Audioausgabe")
         }
 
         SleepTimerButton().barTouchArea()
@@ -426,7 +426,7 @@ struct PlayerBar: View {
                     .controlSize(.mini)
                     .frame(width: 70)
                     .opacity(radio.isMuted ? 0.4 : 1)
-                    .help("Lautstärke")
+                    .tip("Lautstärke")
             }
         }
         #endif
@@ -447,7 +447,7 @@ struct StationStarButton: View {
                 .contentTransition(.symbolEffect(.replace))
                 .barTouchArea(minWidth: touchWidth)
         }
-        .help(radio.isCurrentFavorite ? Text("Aus Favoriten entfernen") : Text("Als Favorit markieren"))
+        .tip(radio.isCurrentFavorite ? Text("Aus Favoriten entfernen") : Text("Als Favorit markieren"))
         .accessibilityLabel(Text("Sender ist Favorit"))
         .accessibilityValue(radio.isCurrentFavorite ? Text("Ein") : Text("Aus"))
     }
@@ -467,7 +467,7 @@ struct MuteButton: View {
                 .frame(width: width)
                 .contentTransition(.symbolEffect(.replace))
         }
-        .help(radio.isMuted ? Text("Ton einschalten") : Text("Stummschalten"))
+        .tip(radio.isMuted ? Text("Ton einschalten") : Text("Stummschalten"))
     }
 }
 #endif
@@ -505,7 +505,7 @@ struct NoMusicModeButton: View {
                 .frame(minHeight: touchPadding > 0 ? 44 : nil)
                 .contentShape(Rectangle())
         }
-        .help(Text("Sprache: \(radio.mode.localizedLabel)"))
+        .tip(Text("Sprache: \(radio.mode.localizedLabel)"))
         .accessibilityLabel(Text("Sprache:"))
         .accessibilityValue(Text(LocalizedStringKey(radio.mode.label)))
     }
@@ -534,7 +534,7 @@ struct DelayBadge: View {
                 .foregroundStyle(radio.isLive ? Color.white : Color.primary)
         }
         .buttonStyle(.plain)
-        .help("Zu Live springen")
+        .tip("Zu Live springen")
         .accessibilityLabel(Text("Zu Live springen"))
         .accessibilityValue(radio.isLive ? Text("Live") : Text("\(formatDuration(radio.displayedDelay)) hinter Live"))
     }
@@ -550,7 +550,7 @@ struct SettingsButton: View {
     var body: some View {
         SettingsLink { label }
             .buttonStyle(.plain)
-            .help("Einstellungen")
+            .tip("Einstellungen")
     }
     #else
     @State private var showSettings = false
@@ -559,6 +559,7 @@ struct SettingsButton: View {
         Button { showSettings = true } label: { label }
             .buttonStyle(.plain)
             .roundButtonMargins()
+            .tip("Einstellungen")
             .sheet(isPresented: $showSettings) { SettingsView() }
     }
     #endif

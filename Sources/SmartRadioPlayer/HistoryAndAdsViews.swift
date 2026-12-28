@@ -32,7 +32,7 @@ struct HistoryView: View {
         }
         .playlistExport(export)
         // Nicht im Menü selbst: Mit ihm verschwände auch das Blatt.
-        .sheet(isPresented: $showsStatistics) { StatisticsView() }
+        .sheet(isPresented: $showsStatistics) { StatisticsView().showsTips() }
     }
 
     /// Wie bei den Sendern: bleibt beim Blättern oben stehen.
@@ -68,7 +68,7 @@ struct HistoryView: View {
                                     skipped: radio.willSkip(event), recognized: radio.canRate(event), rating: event.isAd ? .none : radio.rating(event))
                             .contentShape(Rectangle())
                             .onTapGesture { radio.jump(to: event.time) }
-                            .help("Hierhin springen")
+                            .tip("Hierhin springen")
                             .songMenu(event, radio: radio, songLink: songLink, export: export)
                     }
                 }
@@ -102,7 +102,7 @@ struct HistoryView: View {
                        rating: radio.rating(item), showsStation: !layoutWidth.isCompact)
                 .contentShape(Rectangle())
                 .onTapGesture { if radio.canJump(to: item) { radio.jump(to: item.eventTime) } }
-                .help(radio.canJump(to: item) ? Text("Hierhin springen") : Text("Nicht mehr im Puffer"))
+                .tip(radio.canJump(to: item) ? Text("Hierhin springen") : Text("Nicht mehr im Puffer"))
                 .songMenu(item, radio: radio, songLink: songLink, export: export)
         }
     }
@@ -306,7 +306,7 @@ struct BufferingDot: View {
             .fill(Color.red)
             .frame(width: pt(7), height: pt(7))
             .modifier(Pulsing())
-            .help("Wird gerade gepuffert")
+            .tip("Wird gerade gepuffert")
     }
 }
 
@@ -317,7 +317,7 @@ struct PlayingSymbol: View {
             .font(.system(size: pt(9)))
             .foregroundStyle(.primary)      // schwarz, im dunklen Modus weiß
             .modifier(Pulsing())
-            .help("Läuft")
+            .tip("Läuft")
             .accessibilityHidden(true)
     }
 }
@@ -341,7 +341,7 @@ struct ShazamMark: View {
         if !RadioController.isDemo {
             Image(systemName: "shazam.logo.fill")
                 .foregroundStyle(Color.shazam)
-                .help("Von Shazam erkannt")
+                .tip("Von Shazam erkannt")
                 .accessibilityLabel(Text("Von Shazam erkannt"))
         }
     }
@@ -383,7 +383,7 @@ private struct HistoryRow: View {
                 if let link = item.track.flatMap(songLink.link) {
                     Link(destination: link.url) { Image(systemName: "arrow.up.right.square").accessibilityLabel(Text(link.label)) }
                         .buttonStyle(.borderless)     // sonst löst auf dem iPad die ganze Zeile den Link aus
-                        .help(link.label)
+                        .tip(link.label)
                 }
             }
         }

@@ -48,6 +48,7 @@ struct RadioWidget: Widget {
     var body: some WidgetConfiguration {
         StaticConfiguration(kind: "Radio", provider: ContentProvider()) { entry in
             RadioWidgetView(content: entry.content).containerBackground(.background, for: .widget)
+                .widgetURL(URL(string: "smartradio://player"))      // öffnet den Player, siehe `onOpenURL`
         }
         .configurationDisplayName("Radio")
         .description("Was gerade läuft, mit Wiedergabe und deinen Sendern.")

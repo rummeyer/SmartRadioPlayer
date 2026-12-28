@@ -141,7 +141,7 @@ struct BufferButton: View {
         .buttonStyle(.plain)
         .disabled(!radio.hasStation)
         .accessibilityLabel(Text(radio.isStreamingPaused ? LocalizedStringKey("Puffern fortsetzen") : LocalizedStringKey("Puffern anhalten")))
-        .help(Text(radio.isStreamingPaused ? LocalizedStringKey("Puffern fortsetzen") : LocalizedStringKey("Puffern anhalten")))
+        .tip(Text(radio.isStreamingPaused ? LocalizedStringKey("Puffern fortsetzen") : LocalizedStringKey("Puffern anhalten")))
     }
 }
 
