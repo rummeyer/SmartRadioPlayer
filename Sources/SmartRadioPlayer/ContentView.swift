@@ -262,6 +262,13 @@ struct PlayerBar: View {
     private let spacing: CGFloat = 6        // die Knöpfe bringen ihre Tippfläche selbst mit
     #endif
 
+    /// Zusätzlicher Abstand links und rechts von Cover und Titel. Auf dem Mac stimmt er schon durch `spacing`.
+    #if os(macOS)
+    private let titleGaps = (leading: 0.0, trailing: 0.0)
+    #else
+    private let titleGaps = (leading: 11.0, trailing: 7.0)
+    #endif
+
     var body: some View {
         let now = radio.nowPlaying
         VStack(spacing: pt(6)) {
@@ -280,7 +287,10 @@ struct PlayerBar: View {
                 } else {
                     HStack(spacing: spacing) {
                         transport
-                        coverAndTitle(now)
+                        // Gleich viel Abstand zu „Nächster Titel“ und zum Aufnahmeknopf.
+                        HStack(spacing: spacing) { coverAndTitle(now) }
+                            .padding(.leading, titleGaps.leading)
+                            .padding(.trailing, titleGaps.trailing)
                         BufferButton().barTouchArea()
                         DelayBadge()
                         extras(now)
@@ -360,7 +370,6 @@ struct PlayerBar: View {
             SongProgressView()
                 .font(.system(size: pt(10)))
                 .foregroundStyle(.secondary)
-                .frame(maxWidth: 320)
         }
         .frame(maxWidth: .infinity, minHeight: pt(46), alignment: .leading)
         #if os(macOS)
