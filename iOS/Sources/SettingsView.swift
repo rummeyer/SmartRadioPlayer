@@ -68,7 +68,7 @@ private struct PlaybackSettings: View {
                     Text("Pausiert puffert die App im Hintergrund nicht weiter.")
                 }
                 .font(.caption).foregroundStyle(.secondary)
-                SettingPicker("Ton beim Nachpuffern", "speaker.wave.1", selection: $radio.bufferSound) { BufferSoundOptions() }
+                SettingPicker("Ton beim Puffern", "speaker.wave.1", selection: $radio.bufferSound) { BufferSoundOptions() }
             }
             Section("Darstellung") {
                 Toggle(isOn: $radio.showsStreamFormat) { SettingLabel("Format und Bitrate anzeigen", "waveform") }

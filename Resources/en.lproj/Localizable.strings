@@ -226,7 +226,7 @@
 "Sicherheitsabstand am Songanfang" = "Safety Margin at Song Start";
 "Sicherheitsabstand am Songende" = "Safety Margin at Song End";
 "Überblenden" = "Crossfade";
-"Ton beim Nachpuffern" = "Tone When Rebuffering";
+"Ton beim Puffern" = "Tone When Buffering";
 "Piep" = "Beep";
 "Sound" = "Sound";
 "Schneidet um Werbung und Moderation etwas mehr weg." = "Cuts a little more around ads and talk.";

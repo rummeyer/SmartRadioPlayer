@@ -1602,6 +1602,49 @@ final class EngineTests: XCTestCase {
         XCTAssertTrue(next(400).allSatisfy { $0.data == silent && $0.loopTime == nil })
     }
 
+    /// Vor dem ersten Start: Der Ton läuft schon, und die Musik schließt ohne neues Ansetzen daran an.
+    func testSoundPlaysBeforeTheStart() throws {
+        let silent = loudFrame().silenced().data, d = loudFrame().duration
+        func engine() -> TimeShiftEngine {
+            let engine = TimeShiftEngine(profile: StationProfile(id: "t", name: "T", streamURL: URL(string: "http://t")!), mode: .skip)
+            engine.waitSound = .sound
+            engine.overlaps = true
+            engine.beginInitialWait()
+            XCTAssertTrue(engine.nextFrames(maxBytes: .max, maxPackets: 10).isEmpty)      // noch nichts gepuffert
+            engine.ingest(frames: Array(repeating: loudFrame(), count: Int(40 / d)))
+            XCTAssertTrue(engine.nextFrames(maxBytes: .max, maxPackets: 10).isEmpty)      // niemand wartet
+            engine.beginInitialWait()
+            return engine
+        }
+        let waiting = engine()
+        _ = waiting.nextFrames(maxBytes: .max, maxPackets: 300)
+        waiting.seek(by: -100 * d)      // Probe-Verbindung des Players
+        let next = waiting.nextFrames(maxBytes: .max, maxPackets: 100)
+        XCTAssertEqual(try XCTUnwrap(next.first?.loopTime), 200 * d - BufferLoop.delay, accuracy: 0.001)
+        XCTAssertTrue(next.allSatisfy { $0.data == silent })
+        XCTAssertFalse(waiting.isPlaybackActive)
+        XCTAssertFalse(waiting.snapshot().isWaiting)
+
+        waiting.startPlayback(delay: 30, continuing: true)
+        let start = try XCTUnwrap(waiting.snapshot().playTime)
+        XCTAssertFalse(waiting.snapshot().isWaiting)
+        XCTAssertTrue(waiting.nextFrames(maxBytes: .max, maxPackets: 100).allSatisfy { $0.data != silent && $0.loopTime == nil })
+        // Pause: 2 s Musik und 3 s Ton waren noch nicht zu hören. Zurück geht es nur bis zum Anfang der Musik.
+        XCTAssertEqual(try XCTUnwrap(waiting.playTime(before: 100 * d + 3)), start, accuracy: 0.03)
+        waiting.seek(by: -(100 * d + 3))
+        XCTAssertEqual(try XCTUnwrap(waiting.snapshot().playTime), start, accuracy: 0.03)
+        XCTAssertTrue(waiting.nextFrames(maxBytes: .max, maxPackets: 10).allSatisfy { $0.data != silent })
+
+        let pressed = engine()      // „Abspielen“ gedrückt: neu angesetzt, gleich Musik
+        _ = pressed.nextFrames(maxBytes: .max, maxPackets: 100)
+        pressed.startPlayback(delay: 30)
+        XCTAssertTrue(pressed.nextFrames(maxBytes: .max, maxPackets: 10).allSatisfy { $0.data != silent })
+
+        let ended = engine()
+        ended.endInitialWait()
+        XCTAssertTrue(ended.nextFrames(maxBytes: .max, maxPackets: 10).isEmpty)
+    }
+
     /// Solange nachgepuffert wird, kommt der Ton alle 5 s wieder.
     func testBeepIsRepeatedWhileBuffering() {
         let (engine, play) = engineAtShortBreak()

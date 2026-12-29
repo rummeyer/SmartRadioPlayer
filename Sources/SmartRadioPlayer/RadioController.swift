@@ -98,12 +98,13 @@ final class RadioController: ObservableObject {
         }
     }
 
-    /// Was zu hören ist, sobald die Musik anhält, um nachzupuffern.
+    /// Was beim Puffern zu hören ist: vor dem Start und sobald die Musik anhält, um nachzupuffern.
     @Published var bufferSound: BufferSound {
         didSet {
             engine.waitSound = bufferSound
             UserDefaults.standard.set(bufferSound.rawValue, forKey: SettingsKey.bufferSound)
             updateFormat()
+            endBufferSound()      // `tick()` beginnt ihn neu
             if isPlaying, bufferSound == .sound, oldValue != .sound { reposition { _ in } }      // erst danach kann die Ausgabe mischen
         }
     }
@@ -232,6 +233,8 @@ final class RadioController: ObservableObject {
     private var shazamErrors = 0
     /// Wiedergabe gewünscht, aber es ist noch nicht genug gepuffert.
     @Published private var playWhenReady = false
+    /// Der Player läuft schon vor dem Start und spielt den Ton beim Puffern.
+    private var playsBufferSound = false
     /// Der Start wartet auf die eingestellte Pufferzeit: beim Starten der App und nach einem Senderwechsel.
     /// „Abspielen“ beginnt schon nach `minimumBuffer`.
     private var isAutostarting = false
@@ -666,7 +669,8 @@ final class RadioController: ObservableObject {
             recentEvents = Array((events.reversed() + recentEvents).prefix(300))
         }
         // Ein weiter gepufferter Sender hat seine Stelle schon und spielt gleich dort weiter.
-        if playWhenReady, !isAutostarting || engine.isPlaybackActive || hasInitialBuffer { play() }
+        if playWhenReady, !isAutostarting || engine.isPlaybackActive || hasInitialBuffer { play(continuing: true) }
+        updateBufferSound()
         playOnWithoutConnection()
         if isPlaying, player.checkFailed(), Date() >= nextPlayerRecovery {
             nextPlayerRecovery = Date().addingTimeInterval(5)
@@ -698,6 +702,34 @@ final class RadioController: ObservableObject {
         }
         updateSleepTimer()
         updateStats()
+    }
+
+    /// Vor dem Start: Ton beim Puffern, solange auch etwas ankommt. Die erste Sekunde zeigt der Ausgabe das Format.
+    private func updateBufferSound() {
+        if playsBufferSound, player.checkFailed() {
+            endBufferSound()
+            nextPlayerRecovery = Date().addingTimeInterval(5)
+        }
+        let wanted = playWhenReady && !isPlaying && !engine.isPlaybackActive && bufferSound != .off && connection == .streaming
+            && snapshot.bufferedDuration >= 1
+        guard wanted != playsBufferSound else { return }
+        guard wanted else { return endBufferSound() }
+        guard Date() >= nextPlayerRecovery, let format = engine.format else { return }
+        engine.beginInitialWait()
+        do {
+            try player.start(format: format)
+            playsBufferSound = true
+        } catch {
+            engine.endInitialWait()
+            nextPlayerRecovery = Date().addingTimeInterval(5)
+        }
+    }
+
+    private func endBufferSound() {
+        guard playsBufferSound else { return }
+        playsBufferSound = false
+        player.pause()
+        engine.endInitialWait()
     }
 
     /// Beim Nachpuffern ist die Verbindung weg: Der Puffer füllt sich nicht mehr, also mit der Musik weiter, die schon da ist.
@@ -1997,6 +2029,7 @@ final class RadioController: ObservableObject {
     private func park() {
         // Das Puffern ist angehalten: Auch den anderen fehlt inzwischen etwas.
         if isStreamingPaused { dropParked { _ in true } }
+        endBufferSound()
         guard buffersPrevious, hasStation, !isStreamingPaused,
               stations.contains(where: { $0.id == station.id && $0.streamURL == station.streamURL }) else {
             player.stop()
@@ -2049,6 +2082,7 @@ final class RadioController: ObservableObject {
 
     /// Verwirft den Puffer und beginnt für den aktuellen Sender einen neuen. Die Wiedergabe endet dabei.
     private func startNewBuffer() {
+        endBufferSound()
         player.stop()
         bufferer.stop()
         replacePipeline()
@@ -2098,7 +2132,7 @@ final class RadioController: ObservableObject {
     }
 
     func startEarlyInBackground() {
-        if startsEarlyInBackground, hasMinimumBuffer { play() }
+        if startsEarlyInBackground, hasMinimumBuffer { play(continuing: true) }
     }
 
     /// Der automatische Start kann im Hintergrund nicht beginnen: Er wartet beim nächsten Öffnen von vorn.
@@ -2134,9 +2168,13 @@ final class RadioController: ObservableObject {
     private var canEndWait: Bool { isWaitingForMusic && !isPreloading }
 
     /// Für die eine Taste an Kopfhörer oder Tastatur: Sie kann nicht inaktiv sein wie der Knopf in der App.
-    var pausesOnToggle: Bool { isPlaying ? !canEndWait : showsPause }
+    /// Ist nur der Ton beim Puffern zu hören, hält sie ihn an, bis genug für den Anfang da ist.
+    var pausesOnToggle: Bool { isPlaying ? !canEndWait : showsPause || playsBufferSound && isPreloading }
 
-    func play() {
+    func play() { play(continuing: false) }
+
+    /// `continuing`: Beginnt sie von selbst, klingt der Ton beim Puffern unter der Musik aus. Wer drückt, will sie sofort hören.
+    private func play(continuing: Bool) {
         guard hasStation else { return }
         // Der Sleep-Timer lief ab, während iOS die App angehalten hatte: Er gilt nicht für das, was jetzt beginnt.
         if let sleepTimer, sleepTimer.remaining() <= 0 { setSleepTimer(minutes: nil) }
@@ -2158,22 +2196,28 @@ final class RadioController: ObservableObject {
             return
         }
         playWhenReady = false
+        let continues = continuing && playsBufferSound && !engine.isPlaybackActive
         if !engine.isPlaybackActive {
-            engine.startPlayback(delay: startDelay)
+            engine.startPlayback(delay: startDelay, continuing: continues)
             snapshot = engine.snapshot()      // sonst käme der Song am Live-Ende in den Verlauf
         }
-        startPlayer(format)
+        if continues { playerStarted() } else { startPlayer(format) }
     }
 
     private func startPlayer(_ format: AudioFrameHeader) {
         do {
             try player.start(format: format)
-            isPlaying = true
-            UserDefaults.standard.set(true, forKey: Self.wasPlayingKey)
-            notePlayed()
+            playerStarted()
         } catch {
             engine.note(String(localized: "Wiedergabe fehlgeschlagen: \(error.localizedDescription)"))
         }
+    }
+
+    private func playerStarted() {
+        playsBufferSound = false
+        isPlaying = true
+        UserDefaults.standard.set(true, forKey: Self.wasPlayingKey)
+        notePlayed()
     }
 
     private func notePlayed() {
@@ -2186,6 +2230,7 @@ final class RadioController: ObservableObject {
     func pause() {
         playWhenReady = false
         autostartsWhenOpened = false
+        endBufferSound()
         player.pause()
         isPlaying = false
         UserDefaults.standard.set(false, forKey: Self.wasPlayingKey)
@@ -2194,6 +2239,7 @@ final class RadioController: ObservableObject {
 
     /// Neuer Player an derselben Stelle: nach einem Ausfall oder wenn iOS seinen Audiodienst neu gestartet hat.
     func rebuildPlayer() {
+        endBufferSound()
         player.rebuild()
         parked.forEach { $0.player.rebuild() }
         if isPlaying, let format = engine.format { startPlayer(format) }      // nicht `play()`: Das beendete ein Warten auf Musik
@@ -2466,6 +2512,7 @@ final class RadioController: ObservableObject {
 
     /// Nach Wechsel der Audioausgabe in den Einstellungen neu ansetzen.
     func applyAudioOutput() {
+        endBufferSound()
         guard isPlaying else { return }
         player.pause()
         player.stop()

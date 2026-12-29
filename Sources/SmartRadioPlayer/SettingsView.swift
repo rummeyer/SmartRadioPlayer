@@ -153,7 +153,7 @@ private struct PlaybackSettings: View {
                 Picker(selection: $radio.bufferSound) {
                     BufferSoundOptions()
                 } label: {
-                    Label("Ton beim Nachpuffern", systemImage: "speaker.wave.1")
+                    Label("Ton beim Puffern", systemImage: "speaker.wave.1")
                 }
             }
 

@@ -162,9 +162,10 @@ private struct Crossing {
 /// Beim Überspringen kommt eine Pause des Senders, deren Ende noch nicht gepuffert ist: Die Wiedergabe bleibt stehen,
 /// bis dahinter genug Musik liegt. So lange liefert die Engine Stille; ohne laufenden Ton hielte iOS die App im
 /// Hintergrund an, und sie ginge nie von selbst weiter.
+/// Auch vor dem ersten Start, siehe `beginInitialWait`: Dann gibt es noch keine Wiedergabestelle.
 private struct Wait {
     /// Hier steht die Wiedergabe (Streamzeit).
-    let start: Double
+    var start: Double
     /// Gelieferte Stille, die der Player noch zurückgeben kann.
     var silence = 0.0
     /// Mit Piepton beginnt sie damit, und alle `BufferTone.interval` Sekunden kommt er wieder. Gibt der Player davon etwas
@@ -453,10 +454,28 @@ public final class TimeShiftEngine: @unchecked Sendable {
         refillsFrom = time + 10
     }
 
-    public func startPlayback(delay: TimeInterval) {
+    /// `continuing`: Der Player läuft schon und spielt den Ton beim Puffern; die Musik schließt ohne neues Ansetzen daran an.
+    public func startPlayback(delay: TimeInterval, continuing: Bool = false) {
         lock.withLock {
+            let initial = cursor == nil && continuing ? wait : nil
             place(at: max(buffer.oldestTime, buffer.liveTime - delay))
+            if var initial, let start = cursor.flatMap(buffer.time(at:)) {
+                (initial.start, initial.end) = (start, start)
+                wait = initial
+            }
         }
+    }
+
+    /// Vor dem ersten Start: `nextFrames` liefert den Ton beim Puffern, bis `startPlayback` kommt.
+    public func beginInitialWait() {
+        lock.withLock {
+            guard cursor == nil, let last = buffer.frame(at: buffer.endIndex - 1) else { return }
+            wait = Wait(start: 0, tone: tone(like: last))
+        }
+    }
+
+    public func endInitialWait() {
+        lock.withLock { if cursor == nil { wait = nil } }
     }
 
     /// Wie viele Sekunden zu hören wären, begänne die Wiedergabe jetzt `delay` hinter Live.
@@ -513,6 +532,7 @@ public final class TimeShiftEngine: @unchecked Sendable {
     /// Sie wurden nie ausgeliefert.
     public func seek(by delta: TimeInterval) {
         lock.withLock {
+            if cursor == nil, let silence = wait?.silence { wait?.silence = max(0, silence + delta) }
             guard let target = target(byDelivered: delta) else { return }
             if let current = wait, let t = cursor.flatMap(buffer.time(at:)) {
                 // Zuerst kommt der Ton seit der Pause zurück, dann ihre Stille.
@@ -656,26 +676,14 @@ public final class TimeShiftEngine: @unchecked Sendable {
 
     public func nextFrames(maxBytes: Int, maxPackets: Int) -> [AudioFrame] {
         lock.withLock { () -> [AudioFrame] in
-            guard var c = cursor else { return [] }
+            guard var c = cursor else {
+                return buffer.frame(at: buffer.endIndex - 1).map { waitFrames(like: $0, maxBytes: maxBytes, maxPackets: maxPackets) } ?? []
+            }
             var out: [AudioFrame] = []
             var bytes = 0
             var tries = 0
             if let current = wait, current.end == nil, !isWaitOver(current, at: c), let frame = buffer.frame(at: c) {
-                let count = min(maxPackets, maxBytes / max(1, frame.data.count, current.tone.map(\.data.count).max() ?? 0))
-                let first = Int((current.silence / frame.duration).rounded())
-                let silent = frame.silenced(), period = max(1, Int(BufferTone.interval / frame.duration))
-                wait?.silence += Double(count) * frame.header.duration
-                return (first..<first + count).map { position in
-                    // Der Sound braucht eine Ausgabe, die mischen kann.
-                    if waitSoundValue == .sound, overlapsValue {
-                        var frame = silent
-                        let time = Double(position) * frame.duration - BufferLoop.delay
-                        if time >= 0 { frame.loopTime = time }
-                        return frame
-                    }
-                    let i = position % period
-                    return waitSoundValue != .off && i < current.tone.count ? current.tone[i] : silent
-                }
+                return waitFrames(like: frame, maxBytes: maxBytes, maxPackets: maxPackets)
             }
             let cuts = self.cuts
             while out.count < maxPackets, var frame = buffer.frame(at: c), let t = buffer.time(at: c) {
@@ -735,6 +743,26 @@ public final class TimeShiftEngine: @unchecked Sendable {
             }
             cursor = c
             return out
+        }
+    }
+
+    /// Stille mit dem gewählten Ton, solange die Wiedergabe wartet.
+    private func waitFrames(like frame: AudioFrame, maxBytes: Int, maxPackets: Int) -> [AudioFrame] {
+        guard let current = wait, frame.duration > 0 else { return [] }
+        let count = min(maxPackets, maxBytes / max(1, frame.data.count, current.tone.map(\.data.count).max() ?? 0))
+        let first = Int((current.silence / frame.duration).rounded())
+        let silent = frame.silenced(), period = max(1, Int(BufferTone.interval / frame.duration))
+        wait?.silence += Double(count) * frame.duration
+        return (first..<first + count).map { position in
+            // Der Sound braucht eine Ausgabe, die mischen kann.
+            if waitSoundValue == .sound, overlapsValue {
+                var frame = silent
+                let time = Double(position) * frame.duration - BufferLoop.delay
+                if time >= 0 { frame.loopTime = time }
+                return frame
+            }
+            let i = position % period
+            return waitSoundValue != .off && i < current.tone.count ? current.tone[i] : silent
         }
     }
 
