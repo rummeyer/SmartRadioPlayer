@@ -195,18 +195,18 @@ private struct AboutSettings: View {
 
     var body: some View {
         SettingsPage("Info", close: close) {
-            Section {
-                AboutBanner().listRowInsets(EdgeInsets())
-                Text("Smart Radio Player puffert deinen Sender voraus und spielt ihn ein Stück hinter live ab. Wird gesprochen oder läuft keine Musik, springt er direkt zum nächsten Song – ohne Lücke, ohne dass du etwas tun musst.")
-                    .padding(.vertical, 4)
-            }
-            Section {
-                FeedbackButton { SettingLabel("Feedback senden …", "envelope") }
-                Link(destination: AppLinks.website) { SettingLabel("Website", "globe") }
-                Link(destination: AppLinks.manual) { SettingLabel("Anleitung", "book") }
-                Link(destination: AppLinks.privacy) { SettingLabel("Datenschutz", "hand.raised") }
-            } footer: {
-                AboutFooter().padding(.top, 12)
+            if UIDevice.current.userInterfaceIdiom == .pad {
+                Section { AboutPage().listRowInsets(EdgeInsets()).listRowBackground(Color.clear) }
+            } else {
+                Section { AboutBanner().listRowInsets(EdgeInsets()) }
+                Section {
+                    FeedbackButton { SettingLabel("Feedback senden …", "envelope") }
+                    Link(destination: AppLinks.website) { SettingLabel("Website", "globe") }
+                    Link(destination: AppLinks.manual) { SettingLabel("Anleitung", "book") }
+                    Link(destination: AppLinks.privacy) { SettingLabel("Datenschutz", "hand.raised") }
+                } footer: {
+                    AboutFooter().padding(.top, 12)
+                }
             }
         }
     }

@@ -81,10 +81,10 @@ final class SettingsTests: ClickTest {
 
     func testAbout() {
         open("Info")
-        see(app.staticTexts.matching(NSPredicate(format: "label BEGINSWITH 'Version 1.'")).firstMatch)
         for link in ["Website", "Anleitung", "Datenschutz"] { see(button(link)) }
-        see(text("Designed with ❤️"))
         picture("Info")
+        see(app.staticTexts.matching(NSPredicate(format: "label BEGINSWITH 'Version 1.'")).firstMatch)
+        see(text("Designed with ❤️"))
         // Im Simulator fehlt Mail: Die Adresse steht dann im Hinweis.
         tap(button("Feedback senden …"))
         see(app.staticTexts.matching(NSPredicate(format: "label CONTAINS 'info@rummeyer.com'")).firstMatch)

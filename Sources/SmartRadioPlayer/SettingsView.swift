@@ -339,31 +339,8 @@ private struct DataSettings: View {
 
 private struct AboutView: View {
     var body: some View {
-        VStack(spacing: 14) {
-            AboutBanner()
-                .frame(width: 320)
-                .clipShape(RoundedRectangle(cornerRadius: 12))
-            Text("Smart Radio Player puffert deinen Sender voraus und spielt ihn ein Stück hinter live ab. Wird gesprochen oder läuft keine Musik, springt er direkt zum nächsten Song – ohne Lücke, ohne dass du etwas tun musst.")
-                .multilineTextAlignment(.center)
-            VStack(spacing: 8) {
-                FeedbackButton { Label("Feedback senden …", systemImage: "envelope") }
-                HStack(spacing: 8) {
-                    Link("Website", destination: AppLinks.website)
-                    diamond
-                    Link("Anleitung", destination: AppLinks.manual)
-                    diamond
-                    Link("Datenschutz", destination: AppLinks.privacy)
-                }
-                .font(.caption)
-            }
-            AboutFooter()
-        }
-        .fixedSize(horizontal: false, vertical: true)
-        .frame(maxWidth: .infinity, maxHeight: .infinity)
-        .padding(.horizontal, 40)
-    }
-
-    private var diamond: some View {
-        Image(systemName: "diamond.fill").font(.system(size: 5)).foregroundStyle(.tertiary).accessibilityHidden(true)
+        AboutPage()
+            .frame(maxHeight: .infinity)
+            .padding(.horizontal, 40)
     }
 }

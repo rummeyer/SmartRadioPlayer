@@ -159,7 +159,7 @@
 "Version %@" = "Version %@";
 "Radio, das bei\nder **Musik** bleibt." = "Radio that stays\nwith the **music.**";
 "Vorlauf · Überspringen · Shazam" = "Head start · Skipping · Shazam";
-"Smart Radio Player puffert deinen Sender voraus und spielt ihn ein Stück hinter live ab. Wird gesprochen oder läuft keine Musik, springt er direkt zum nächsten Song – ohne Lücke, ohne dass du etwas tun musst." = "Smart Radio Player buffers your station ahead and plays it a little behind live. When people talk or there is no music, it jumps straight to the next song – without a gap, and without you doing anything.";
+"Die App puffert deinen Sender voraus.\nWird gesprochen, springt sie direkt zum nächsten Song." = "The app buffers your station ahead.\nWhen people talk, it jumps straight to the next song.";
 "Feedback senden …" = "Send Feedback …";
 "Website" = "Website";
 "Anleitung" = "Manual";
