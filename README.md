@@ -88,7 +88,8 @@ The app buffers from the moment it starts, so it downloads all the time, also wh
 
 - **What you hear doesn't change.** Play and pause work as before, from what is already in the buffer. The head start shrinks as you listen.
 - **It stays off** until you turn it on again. At the end of the buffer, playback pauses; press play there, or **LIVE** at any time, to start buffering again. If you stop buffering while listening at **LIVE**, playback pauses within moments.
-- **Press the button again** to go on buffering. What was buffered before stays and can still be played; the piece in between, while nothing was buffered, is missing. Choosing another station starts buffering too.
+- **Press the button again** to go on buffering. What was buffered before stays and can still be played; the piece in between, while nothing was buffered, is missing.
+- **Choosing another station** starts buffering again too, unless you use *Buffer Multiple Stations* and that station still has a buffer: then it plays from there, and buffering stays off.
 
 ### Home
 
@@ -182,6 +183,7 @@ Closing the window only hides it: buffering goes on. The radio icon in the menu 
   - **They share the buffer:** every station gets the same part of *Maximum Buffer*, rounded down to 10 minutes. 2 hours make 60 minutes each for two stations, 40 for three and 30 for four. Turning this on or raising the number shortens the buffer at once. *Buffer on Launch* is limited to half of a station's part.
   - **What it costs:** no more memory than one station, but data for every station that buffers: about 86 MB per hour each at 192 kbit/s, so about 345 MB for four.
   - **CPU:** the waiting stations are only downloaded and stored; talk detection and Shazam work only on the selected one. On a Mac, buffering four MP3 stations takes less than 1 % of one core, one station 0.3 %. Ogg and FLAC stations take more, as they are converted. When you switch back, the app catches up on what it hasn't checked yet, at about a second for each minute of audio.
+  - **Stop buffering** and it stops for all stations, but each keeps its buffer. You can still switch between them, and each plays on from what it has. A station without a buffer turns buffering on again, for all of them; the piece in between is missing.
   - **Turn it off** and the waiting stations stop at once.
 - **Skip**:
   - **Play** plays everything, ads and talk included.

@@ -281,11 +281,13 @@ final class LiveStationTests: ClickTest {
         deleteTestStation()
     }
 
-    /// Drei Sender dürfen puffern: Beim vierten hört der auf, der am längsten nicht lief. Zurück geht es ohne neue Verbindung.
-    func testBuffersThreeStations() throws {
-        try XCTSkipIf(isPad, "nur iPhone")
+    private let names = ["Eins", "Zwei", "Drei", "Vier"]
+
+    private func row(_ name: String) -> XCUIElement { app.cells.buttons[name].firstMatch }
+
+    /// Vier Sender anlegen, von denen drei puffern dürfen.
+    private func addFourStations() {
         launch(demo: false, "-clearHistoryOnLaunch", "<true/>", "-playOnLaunch", "<false/>", "-buffersPrevious", "<true/>", "-bufferedStations", "3")
-        let names = ["Eins", "Zwei", "Drei", "Vier"]
         tap(app.tabBars.buttons["Hinzufügen"])
         for name in names {
             tap(button("plus"))
@@ -294,24 +296,39 @@ final class LiveStationTests: ClickTest {
             gone(app.navigationBars["Manuell hinzufügen"])
         }
         tap(app.tabBars.buttons["Sender"])
-        func row(_ name: String) -> XCUIElement { app.cells.buttons[name].firstMatch }
-        /// `losing`: Sender, dessen Puffer der Wechsel kostet. Danach fragt die App erst.
-        func choose(_ name: String, losing lost: String? = nil, buffering others: [String], connected: Int) {
-            tap(row(name))
-            if let lost {
-                see(app.alerts.staticTexts.matching(NSPredicate(format: "label BEGINSWITH %@", "Der Puffer von „\(lost)“")).firstMatch)
-                picture("Frage vor \(name)")
-                tap(app.alerts.buttons["Wechseln"])
-            }
-            wait("\(name) gewählt") { row(name).isSelected }
-            XCTAssertFalse(app.alerts.firstMatch.exists)
-            wait("\(others) puffern weiter") {
-                names.allSatisfy { ((row($0).value as? String)?.contains("Puffert weiter") == true) == others.contains($0) }
-            }
-            wait("Verbindungen: \(station.connected), offen \(station.open)", timeout: 15) {
-                station.open.sorted() == ([name] + others).map { "/live" + $0 }.sorted() && station.connected.count == connected
-            }
+    }
+
+    /// `losing`: Sender, dessen Puffer der Wechsel kostet. Danach fragt die App erst. `stopped`: Das Puffern ist und bleibt aus.
+    private func choose(_ name: String, losing lost: String? = nil, buffering others: [String], connected: Int, stopped: Bool = false) {
+        tap(row(name))
+        if let lost {
+            see(app.alerts.staticTexts.matching(NSPredicate(format: "label BEGINSWITH %@", "Der Puffer von „\(lost)“")).firstMatch)
+            picture("Frage vor \(name)")
+            tap(app.alerts.buttons["Wechseln"])
         }
+        wait("\(name) gewählt") { self.row(name).isSelected }
+        XCTAssertFalse(app.alerts.firstMatch.exists)
+        wait("\(others) puffern weiter") {
+            self.names.allSatisfy { ((self.row($0).value as? String)?.contains("Puffert weiter") == true) == others.contains($0) }
+        }
+        let open = stopped ? [] : ([name] + others).map { "/live" + $0 }.sorted()
+        wait("Verbindungen: \(station.connected), offen \(station.open)", timeout: 15) {
+            self.station.open.sorted() == open && self.station.connected.count == connected
+        }
+    }
+
+    private func deleteFourStations() {
+        for name in names {
+            row(name).swipeLeft()
+            tap(button("Löschen"))
+            gone(row(name))
+        }
+    }
+
+    /// Drei Sender dürfen puffern: Beim vierten hört der auf, der am längsten nicht lief. Zurück geht es ohne neue Verbindung.
+    func testBuffersThreeStations() throws {
+        try XCTSkipIf(isPad, "nur iPhone")
+        addFourStations()
         choose("Eins", buffering: [], connected: 1)
         choose("Zwei", buffering: ["Eins"], connected: 2)
         choose("Drei", buffering: ["Eins", "Zwei"], connected: 3)
@@ -321,11 +338,41 @@ final class LiveStationTests: ClickTest {
         choose("Vier", losing: "Eins", buffering: ["Zwei", "Drei"], connected: 4)
         choose("Zwei", buffering: ["Drei", "Vier"], connected: 4)
         choose("Eins", losing: "Drei", buffering: ["Vier", "Zwei"], connected: 5)
-        for name in names {
-            row(name).swipeLeft()
-            tap(button("Löschen"))
-            gone(row(name))
-        }
+        deleteFourStations()
+    }
+
+    /// Bei angehaltenem Puffern behalten alle Sender ihren Puffer: kein Hinweis, keine neue Verbindung, es spielt aus dem Puffer.
+    /// Erst ein Sender ohne Puffer schaltet es wieder ein, für alle.
+    func testSwitchingKeepsStoppedBuffers() throws {
+        try XCTSkipIf(isPad, "nur iPhone")
+        addFourStations()
+        let pause = app.buttons.matching(identifier: "pause.fill").firstMatch
+        choose("Eins", buffering: [], connected: 1)
+        see(pause, timeout: 20)
+        choose("Zwei", buffering: ["Eins"], connected: 2)
+        see(pause, timeout: 20)
+        choose("Drei", buffering: ["Eins", "Zwei"], connected: 3)
+        see(pause, timeout: 20)
+        sleep(2)      // der Mini-Player schiebt sich gerade erst herein
+        func openPlayer() { button(startingWith: "Song ").coordinate(withNormalizedOffset: CGVector(dx: 0.5, dy: 0.5)).tap() }
+        openPlayer()
+        tap(button("Puffern anhalten"))
+        see(button("Puffern fortsetzen"))
+        swipeSheetAway()
+        wait("keine Verbindung mehr offen: \(station.open)", timeout: 15) { self.station.open.isEmpty }
+        choose("Zwei", buffering: [], connected: 3, stopped: true)
+        see(pause)
+        choose("Eins", buffering: [], connected: 3, stopped: true)
+        see(pause)
+        openPlayer()
+        see(button("Puffern fortsetzen"))
+        let live = button("Zu Live springen")
+        wait("spielt aus dem Puffer: \(live.value ?? "")") { (live.value as? String)?.hasPrefix("1:") == true || (live.value as? String)?.hasPrefix("2:") == true }
+        swipeSheetAway()
+        // Drei haben noch einen Puffer, der vierte kostet den am längsten nicht gehörten; die anderen puffern wieder mit.
+        choose("Vier", losing: "Drei", buffering: ["Zwei", "Eins"], connected: 6)
+        choose("Zwei", buffering: ["Eins", "Vier"], connected: 6)
+        deleteFourStations()
     }
 
     /// Kein Sender hinter der Adresse: Die App bleibt bedienbar und versucht es weiter.

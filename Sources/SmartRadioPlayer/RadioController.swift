@@ -957,7 +957,6 @@ final class RadioController: ObservableObject {
     private func openFavorite(session: UUID, time: Double) {
         if session != sessionID, let other = parked.first(where: { $0.sessionID == session }),
            let target = stations.first(where: other.matches) {
-            resumeStreaming()      // angehalten gälten alle Puffer als lückenhaft und würden verworfen
             select(target)
             snapshot = engine.snapshot()
         }
@@ -1943,10 +1942,8 @@ final class RadioController: ObservableObject {
     /// den des am längsten nicht gehörten.
     private func bufferLost(choosing new: StationProfile) -> (station: StationProfile, buffered: Double)? {
         guard hasStation, new.id != station.id else { return nil }
-        guard buffersPrevious, !isStreamingPaused else {
-            return parked.contains { !$0.isStopped } ? nil : (station, snapshot.bufferedDuration)
-        }
-        guard !parked.contains(where: { !$0.isStopped && $0.matches(new) }), parked.count >= bufferedStations - 1,
+        guard buffersPrevious else { return (station, snapshot.bufferedDuration) }
+        guard !parked.contains(where: { $0.matches(new) }), parked.count >= bufferedStations - 1,
               let oldest = parked.first else { return nil }
         return (oldest.station, oldest.engine.snapshot().bufferedDuration)
     }
@@ -1981,7 +1978,8 @@ final class RadioController: ObservableObject {
         waitsAfterSelect = true
         autostartsWhenOpened = false
         playWhenReady = true
-        resumeStreaming()      // ohne Puffern füllt sich der Puffer nicht
+        // Von Hand angehalten bleibt es aus, solange der Puffer für den Anfang reicht; sonst füllte er sich nicht.
+        if !staysStopped || !(engine.isPlaybackActive || hasInitialBuffer) { resumeStreaming() }
     }
 
     // MARK: Vorige Sender puffern weiter
@@ -2020,7 +2018,8 @@ final class RadioController: ObservableObject {
         let player: PlaybackOutput
         let sessionID: UUID
         var connection: StreamState
-        var isStopped = false
+        /// Das Puffern ist angehalten.
+        var isStopped: Bool
         let recognized: [Double: RecognizedTrack]
         var state: SessionState
     }
@@ -2028,11 +2027,10 @@ final class RadioController: ObservableObject {
     func isBufferingInBackground(_ station: StationProfile) -> Bool { parked.contains { !$0.isStopped && $0.station.id == station.id } }
 
     /// Hält die Wiedergabe an und lässt den aktuellen Sender im Hintergrund weiter puffern, sofern so eingestellt.
+    /// Ist das Puffern angehalten, behält er, was er hat.
     private func park() {
-        // Das Puffern ist angehalten: Auch den anderen fehlt inzwischen etwas.
-        if isStreamingPaused { dropParked { _ in true } }
         endBufferSound()
-        guard buffersPrevious, hasStation, !isStreamingPaused,
+        guard buffersPrevious, hasStation,
               stations.contains(where: { $0.id == station.id && $0.streamURL == station.streamURL }) else {
             player.stop()
             bufferer.stop()
@@ -2040,13 +2038,13 @@ final class RadioController: ObservableObject {
         }
         player.pause()
         parked.append(ParkedStation(station: station, engine: engine, bufferer: bufferer, player: player, sessionID: sessionID, connection: connection,
-                                    recognized: recognized, state: sessionState))
+                                    isStopped: isStreamingPaused, recognized: recognized, state: sessionState))
         trimParked()
     }
 
-    /// Der wartende Sender, sofern er gemeint ist und noch lückenlos puffert.
+    /// Der wartende Sender, sofern er gemeint ist.
     private func takeParked(for new: StationProfile) -> ParkedStation? {
-        guard let i = parked.firstIndex(where: { !$0.isStopped && $0.matches(new) }) else { return nil }
+        guard let i = parked.firstIndex(where: { $0.matches(new) }) else { return nil }
         return parked.remove(at: i)
     }
 
@@ -2072,12 +2070,17 @@ final class RadioController: ObservableObject {
     }
 
     private func resume(_ p: ParkedStation) {
+        let byHand = staysStopped
         (engine, bufferer, player) = (p.engine, p.bufferer, p.player)
         resetSession()
         sessionID = p.sessionID
         connection = p.connection
         recognized = p.recognized
         sessionState = p.state
+        if p.isStopped {
+            isStreamingPaused = true
+            staysStopped = byHand
+        }
         engine.mode = mode
         logger.write(engine.drainEvents())
     }
@@ -2107,6 +2110,7 @@ final class RadioController: ObservableObject {
         sessionID = UUID()
         player.setVolume(effectiveVolume)
         isStreamingPaused = false
+        bufferEnds = nil
         analysisRun += 1
         sessionState = SessionState(titleDelay: TitleDelay(samples: station.titleDelays ?? []))
         levelBusy = false
