@@ -28,6 +28,8 @@ struct HistoryItem: Codable, Identifiable, Hashable {
         if let artist = track?.artist { return artist }
         return splitStreamTitle(streamTitle).secondary ?? stationName
     }
+    /// Der Sender als eigene Zeile; nil, wenn er mangels Interpret schon in `subtitle` steht.
+    var stationLine: String? { subtitle == stationName ? nil : stationName }
 }
 
 struct NowPlaying {
@@ -310,9 +312,9 @@ final class RadioController: ObservableObject {
         self.folders = library.folders
         self.station = station
         mode = .skip      // bei jedem Start; eine andere Wahl gilt, bis die App beendet wird
-        // Früher galt ein Wert für beides.
-        let songEnd = defaults.object(forKey: SettingsKey.cutMargin) as? Double ?? 1
-        cutMargin = CutMargin(songEnd: songEnd, songStart: defaults.object(forKey: SettingsKey.cutMarginStart) as? Double ?? songEnd)
+        // Früher galt ein Wert für beides, und es ging auch weniger als 1 s.
+        let songEnd = max(1, defaults.double(forKey: SettingsKey.cutMargin))
+        cutMargin = CutMargin(songEnd: songEnd, songStart: max(1, defaults.object(forKey: SettingsKey.cutMarginStart) as? Double ?? songEnd))
         cutFade = defaults.double(forKey: SettingsKey.cutFade)
         bufferSound = SettingsKey.chosenBufferSound
         // Neuer Schlüssel: „startDelayMinutes“ früherer Versionen ließ nicht warten, meist stand es auf 30 min.
@@ -2827,9 +2829,11 @@ extension RadioController {
             }
             sessionState.songPositions.add(ShazamMatch(track: track, offset: 0, skew: 0), window: times[i])
             guard i <= 5 else { continue }
-            history.insert(HistoryItem(date: heard.addingTimeInterval(times[i] - times[5] - 74), stationID: station.id,
-                                       stationName: station.name, streamTitle: "\(song.artist) - \(song.title)",
-                                       eventTime: times[i], track: track, session: sessionID, duration: i < 5 ? song.length : nil), at: 0)
+            // Die beiden ältesten liefen auf einem anderen Sender.
+            let heardOn = i < 2 ? stations[1] : station
+            history.insert(HistoryItem(date: heard.addingTimeInterval(times[i] - times[5] - 74), stationID: heardOn.id,
+                                       stationName: heardOn.name, streamTitle: "\(song.artist) - \(song.title)",
+                                       eventTime: times[i], track: track, session: i < 2 ? nil : sessionID, duration: i < 5 ? song.length : nil), at: 0)
         }
         let calendar = Calendar.current
         for day in 0..<30 {

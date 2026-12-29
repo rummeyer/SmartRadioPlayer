@@ -148,13 +148,16 @@ final class LiveStationTests: ClickTest {
         if !isPad { swipeSheetAway() }
         tap(isPad ? button("Wiedergabeverlauf") : app.tabBars.buttons["Verlauf"])
         see(text("Im Vorlauf"), timeout: 20)
-        /// Songnummern unter „Im Vorlauf“ und „Gespielt“, von oben nach unten.
+        /// Songnummern unter „Im Vorlauf“ und „Gespielt“, von oben nach unten. Alles aus einem einzigen Abbild: Einzeln
+        /// gelesen, verrutschen die Zeilen dazwischen, und wiederverwendete Zellen liefern noch ihren alten Text.
         func songs() -> (ahead: [Int], played: [Int]) {
-            let border = app.staticTexts.matching(NSPredicate(format: "label ==[c] 'Gespielt'")).firstMatch.frame.minY
-            let rows = app.cells.allElementsBoundByIndex.compactMap { cell -> (y: CGFloat, song: Int)? in
-                let label = cell.descendants(matching: .any).matching(NSPredicate(format: "label BEGINSWITH 'Song '")).firstMatch
-                // In einem Zug lesen: Zwischen zwei Abfragen kann die Zeile verschwinden.
-                guard let name = try? label.snapshot().label, let song = Int(name.dropFirst(5).prefix { $0.isNumber }) else { return nil }
+            guard let screen = try? app.snapshot() else { return ([], []) }
+            func all(in element: any XCUIElementSnapshot) -> [any XCUIElementSnapshot] { [element] + element.children.flatMap(all) }
+            let elements = all(in: screen)
+            guard let border = elements.first(where: { $0.label.lowercased() == "gespielt" })?.frame.minY else { return ([], []) }
+            let rows = elements.filter { $0.elementType == .cell }.compactMap { cell -> (y: CGFloat, song: Int)? in
+                guard let name = all(in: cell).first(where: { $0.label.hasPrefix("Song ") })?.label,
+                      let song = Int(name.dropFirst(5).prefix { $0.isNumber }) else { return nil }
                 return (cell.frame.minY, song)
             }.sorted { $0.y < $1.y }
             return (rows.filter { $0.y < border }.map(\.song), rows.filter { $0.y > border }.map(\.song))

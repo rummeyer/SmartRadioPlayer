@@ -1201,10 +1201,18 @@ final class EngineTests: XCTestCase {
         XCTAssertEqual(gains[400..<480].sorted(), Array(gains[400..<480]))
     }
 
-    /// Überblenden: Der nächste Song beginnt 2 s vor dem Schnitt, der vorige klingt darunter aus.
+    /// Überblenden: Der nächste Song beginnt vor dem Schnitt, der vorige klingt darunter aus.
     func testSongsOverlapAtACut() throws {
-        let d = 1152.0 / 44100, length = 2.0
-        let engine = makeEngine(.skip)
+        try assertOverlap(2)
+        try assertOverlap(10)
+    }
+
+    private func assertOverlap(_ length: Double) throws {
+        let d = 1152.0 / 44100
+        let music = 600      // Frames vor und nach der Sprache, gut 15 s
+        let engine = TimeShiftEngine(profile: klassikRadio, mode: .skip)
+        engine.ingest(frames: Array(repeating: loudFrame(), count: music + 400 + music))
+        engine.addNoMusic(start: Double(music) * d, end: Double(music + 400) * d)
         engine.fade = length
         engine.overlaps = true
         engine.setGains([], usual: 0.5)
@@ -1212,9 +1220,9 @@ final class EngineTests: XCTestCase {
         let frames = drain(engine)
         let mixed = frames.indices.filter { !frames[$0].underneath.isEmpty }
         XCTAssertEqual(Double(mixed.count) * d, length, accuracy: 2 * d)
-        XCTAssertEqual(frames.count, 800 - mixed.count, accuracy: 1)            // um den Übergang kürzer, sonst fehlt nichts
+        XCTAssertEqual(frames.count, 2 * music - mixed.count, accuracy: 1)            // um den Übergang kürzer, sonst fehlt nichts
         XCTAssertEqual(mixed, Array(mixed.first!...mixed.last!))
-        XCTAssertEqual(mixed.last!, 399, accuracy: 1)                           // endet mit dem vorigen Song
+        XCTAssertEqual(mixed.last!, music - 1, accuracy: 1)                           // endet mit dem vorigen Song
         XCTAssertTrue(frames.indices.allSatisfy { mixed.contains($0) || abs(frames[$0].gain - 0.5) < 0.01 })
         for i in mixed {                                                        // zusammen gleich laut
             XCTAssertEqual(pow(frames[i].gain, 2) + pow(try XCTUnwrap(frames[i].underneath.first).gain, 2), 0.25, accuracy: 0.001)

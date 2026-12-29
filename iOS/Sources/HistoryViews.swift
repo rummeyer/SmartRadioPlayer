@@ -17,7 +17,7 @@ struct PhoneHistoryView: View {
             List {
                 let upcoming = radio.upcoming(filter)
                 if !upcoming.isEmpty {
-                    Section("Im Vorlauf") {
+                    Section {
                         ForEach(upcoming) { event in
                             let song = radio.song(at: event.time)
                             Button { radio.jump(to: event.time) } label: {
@@ -42,19 +42,27 @@ struct PhoneHistoryView: View {
                             .buttonStyle(.plain)
                             .songMenu(event, radio: radio, songLink: songLink, export: export)
                         }
+                    } header: {
+                        StationHeader(title: "Im Vorlauf", station: radio.station.name)
                     }
                 }
-                if filter == .all || upcoming.isEmpty || !filtered.isEmpty {
-                    Section("Gespielt") {
+                let (here, elsewhere) = radio.bySelectedStation(filtered)
+                if !here.isEmpty || elsewhere.isEmpty && (filter == .all || upcoming.isEmpty) {
+                    Section {
                         if radio.history.isEmpty {
                             Text("Gespielte Titel erscheinen hier – mit Shazam-Infos, sobald erkannt.")
                                 .foregroundStyle(.secondary)
-                        } else if filtered.isEmpty {
+                        } else if here.isEmpty {
                             Text("Noch keine Lieblingssongs").foregroundStyle(.secondary)
                         }
-                        ForEach(sort.sorted(filtered)) { item in
-                            historyRow(item)
-                        }
+                        ForEach(sort.sorted(here)) { historyRow($0, namesStation: false) }
+                    } header: {
+                        StationHeader(title: "Gespielt", station: radio.station.name)
+                    }
+                }
+                if !elsewhere.isEmpty {
+                    Section("Andere Sender") {
+                        ForEach(sort.sorted(elsewhere)) { historyRow($0, namesStation: true) }
                     }
                 }
             }
@@ -87,7 +95,7 @@ struct PhoneHistoryView: View {
     /// Gespielte Songs mit dem gewählten Filter, in zeitlicher Folge (so kommen sie auch in die Playlist).
     private var filtered: [HistoryItem] { radio.history(filter) }
 
-    private func historyRow(_ item: HistoryItem) -> some View {
+    private func historyRow(_ item: HistoryItem, namesStation: Bool) -> some View {
         let jumpable = radio.canJump(to: item)
         let current = radio.isCurrent(item)
         let playing = radio.isPlayingSong(item)
@@ -100,6 +108,9 @@ struct PhoneHistoryView: View {
                         Text(item.title).fontWeight(current ? .semibold : .regular).lineLimit(large ? 4 : 1)
                     }
                     ArtistLine(artist: item.subtitle, recognized: item.track != nil, large: large)
+                    if namesStation, let station = item.stationLine {
+                        Text(station).font(.caption).foregroundStyle(.secondary).lineLimit(large ? 3 : 1)
+                    }
                 }
                     .frame(maxWidth: .infinity, alignment: .leading)
                 RatingAndTime(rating: radio.rating(item), large: large) {

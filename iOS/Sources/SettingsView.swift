@@ -196,16 +196,17 @@ private struct AboutSettings: View {
     var body: some View {
         SettingsPage("Info", close: close) {
             Section {
-                Text("Internetradio mit Timeshift, das alles außer Musik erkennt und überspringt – Werbung, Jingles, Moderation. Titelerkennung per Shazam, Sender aus radio-browser.info.")
-                    .font(.subheadline).foregroundStyle(.secondary)
+                AboutBanner().listRowInsets(EdgeInsets())
+                Text("Smart Radio Player puffert deinen Sender voraus und spielt ihn ein Stück hinter live ab. Wird gesprochen oder läuft keine Musik, springt er direkt zum nächsten Song – ohne Lücke, ohne dass du etwas tun musst.")
+                    .padding(.vertical, 4)
+            }
+            Section {
+                FeedbackButton { SettingLabel("Feedback senden …", "envelope") }
+                Link(destination: AppLinks.website) { SettingLabel("Website", "globe") }
+                Link(destination: AppLinks.manual) { SettingLabel("Anleitung", "book") }
                 Link(destination: AppLinks.privacy) { SettingLabel("Datenschutz", "hand.raised") }
-            } header: {
-                Text(verbatim: "Smart Radio Player")
             } footer: {
-                VStack(alignment: .leading, spacing: 2) {
-                    Text("Version \(AppInfo.version)")
-                    Text("© 2026 Rummeyer Consulting GmbH")
-                }
+                AboutFooter().padding(.top, 12)
             }
         }
     }

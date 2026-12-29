@@ -45,21 +45,17 @@ struct SongLink: Equatable {
     }
 }
 
-/// Auswahl für den Sicherheitsabstand: „Aus“, 250 ms … 10 s.
+/// Auswahl für den Sicherheitsabstand: 1 bis 10 s.
 struct CutMarginOptions: View {
     var body: some View {
-        ForEach([0.0, 0.25, 0.5, 1, 2, 3, 5, 10], id: \.self) { s in
-            if s == 0 { Text("Aus").tag(s) }
-            else if s < 1 { Text(verbatim: "\(Int(s * 1000)) ms").tag(s) }
-            else { Text(verbatim: "\(Int(s)) s").tag(s) }
-        }
+        ForEach([1.0, 2, 3, 5, 10], id: \.self) { Text(verbatim: "\(Int($0)) s").tag($0) }
     }
 }
 
 struct CutFadeOptions: View {
     var body: some View {
         Text("Aus").tag(0.0)
-        ForEach([1.0, 2, 3, 5], id: \.self) { Text(verbatim: "\(Int($0)) s").tag($0) }
+        ForEach([1.0, 2, 3, 5, 10], id: \.self) { Text(verbatim: "\(Int($0)) s").tag($0) }
     }
 }
 
@@ -72,8 +68,25 @@ struct BufferSoundOptions: View {
 }
 
 enum AppLinks {
-    /// Deutsch und Englisch; die Seite richtet sich nach der Sprache des Geräts.
+    /// Deutsch und Englisch; die Seiten richten sich nach der Sprache des Geräts.
+    static let website = URL(string: "https://rummeyer.github.io/SmartRadioPlayer/")!
+    static let manual = URL(string: "https://rummeyer.github.io/SmartRadioPlayer/manual.html")!
     static let privacy = URL(string: "https://rummeyer.github.io/SmartRadioPlayer/privacy.html")!
+    static let feedbackAddress = "info@rummeyer.com"
+
+    static var feedback: URL {
+        let system = ProcessInfo.processInfo.operatingSystemVersion
+        #if os(macOS)
+        let name = "macOS"
+        #else
+        let name = "iOS"
+        #endif
+        var mail = URLComponents()
+        mail.scheme = "mailto"
+        mail.path = feedbackAddress
+        mail.queryItems = [URLQueryItem(name: "subject", value: "Smart Radio Player \(AppInfo.version), \(name) \(system.majorVersion).\(system.minorVersion)")]
+        return mail.url!
+    }
 }
 
 enum AppInfo {

@@ -24,7 +24,7 @@ swift scripts/demo-art.swift "$ART" $LANGUAGE
 rm -rf "$OUT"
 mkdir -p "$DOCS" "$APP/Contents/MacOS" "$APP/Contents/Resources" "$OUT/home"
 cp .build/debug/SmartRadioPlayer "$APP/Contents/MacOS/"
-cp -R Resources/*.lproj "$APP/Contents/Resources/"
+cp -R Resources/*.lproj Resources/AboutRadio.jpg "$APP/Contents/Resources/"
 PLIST="$APP/Contents/Info.plist"
 sed -n '/^<?xml/,/^<\/plist>/p' scripts/make-app.sh > "$PLIST"
 plutil -replace CFBundleIdentifier -string com.rummeyer.SmartRadioPlayer.demo "$PLIST"

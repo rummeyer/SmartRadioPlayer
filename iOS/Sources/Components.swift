@@ -136,7 +136,7 @@ struct BufferBar: View {
                         .offset(x: x(start))
                 }
                 if let playX = dragX ?? snapshot.playTime.map(x) {
-                    let size: CGFloat = dragX == nil ? 12 : 18
+                    let size: CGFloat = 12
                     Circle().fill(Color.primary)
                         .frame(width: size, height: size)
                         .offset(x: playX - size / 2)

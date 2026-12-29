@@ -157,7 +157,14 @@
 "Protokolle" = "Logs";
 "Wiedergabeverlauf löschen?" = "Clear playback history?";
 "Version %@" = "Version %@";
-"Internetradio mit Timeshift, das alles außer Musik erkennt und überspringt – Werbung, Jingles, Moderation. Titelerkennung per Shazam, Sender aus radio-browser.info." = "Internet radio with timeshift that detects and skips everything that isn’t music – ads, jingles, talk. Song recognition via Shazam, stations from radio-browser.info.";
+"Radio, das bei\nder **Musik** bleibt." = "Radio that stays\nwith the **music.**";
+"Vorlauf · Überspringen · Shazam" = "Head start · Skipping · Shazam";
+"Smart Radio Player puffert deinen Sender voraus und spielt ihn ein Stück hinter live ab. Wird gesprochen oder läuft keine Musik, springt er direkt zum nächsten Song – ohne Lücke, ohne dass du etwas tun musst." = "Smart Radio Player buffers your station ahead and plays it a little behind live. When people talk or there is no music, it jumps straight to the next song – without a gap, and without you doing anything.";
+"Feedback senden …" = "Send Feedback …";
+"Website" = "Website";
+"Anleitung" = "Manual";
+"Keine Mail-App gefunden" = "No Mail App Found";
+"Schreib uns an %@." = "Write to us at %@.";
 "© 2026 Rummeyer Consulting GmbH" = "© 2026 Rummeyer Consulting GmbH";
 
 /* Favoriten, Filter, AirPlay */
@@ -189,6 +196,7 @@
 "Nächster Titel" = "Next Track";
 "Im Vorlauf" = "Buffered Ahead";
 "Gespielt" = "Played";
+"Andere Sender" = "Other Stations";
 "Hierhin springen" = "Jump here";
 "Nicht mehr im Puffer" = "No longer buffered";
 "in %@" = "in %@";

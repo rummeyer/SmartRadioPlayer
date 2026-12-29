@@ -205,6 +205,11 @@ extension RadioController {
         filter == .all ? history : history.filter { isFavorite($0) }
     }
 
+    /// Aufgeteilt für die Anzeige: erst der gewählte Sender, so folgt der Verlauf beim Wechseln seinem Stand, dann alle anderen.
+    func bySelectedStation(_ items: [HistoryItem]) -> (here: [HistoryItem], elsewhere: [HistoryItem]) {
+        (items.filter { $0.stationID == station.id }, items.filter { $0.stationID != station.id })
+    }
+
     /// Was davon in die Playlist kommt: Übersprungenes nur, wenn es gefällt.
     func playlistSongs(_ filter: HistoryFilter) -> [HistoryItem] { history(filter).filter { $0.skipped != true || isFavorite($0) } }
 

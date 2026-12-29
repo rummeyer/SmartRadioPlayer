@@ -42,7 +42,7 @@ for lproj in Resources/*.lproj; do
     [ -d "$lproj" ] && cp -R "$lproj" "$APP/Contents/Resources/"
 done
 
-cp Resources/BufferLoop.m4a "$APP/Contents/Resources/"
+cp Resources/BufferLoop.m4a Resources/AboutRadio.jpg "$APP/Contents/Resources/"
 
 cat > "$APP/Contents/Info.plist" <<'PLIST'
 <?xml version="1.0" encoding="UTF-8"?>
@@ -58,8 +58,8 @@ cat > "$APP/Contents/Info.plist" <<'PLIST'
     <key>CFBundleIconFile</key><string>AppIcon</string>
     <key>CFBundleIconName</key><string>AppIcon</string>
     <key>CFBundlePackageType</key><string>APPL</string>
-    <key>CFBundleShortVersionString</key><string>1.3.0.132</string>
-    <key>CFBundleVersion</key><string>132</string>
+    <key>CFBundleShortVersionString</key><string>1.3.0.133</string>
+    <key>CFBundleVersion</key><string>133</string>
     <key>LSMinimumSystemVersion</key><string>14.0</string>
     <key>LSApplicationCategoryType</key><string>public.app-category.music</string>
     <key>NSHighResolutionCapable</key><true/>

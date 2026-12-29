@@ -33,8 +33,8 @@ final class SettingsTests: ClickTest {
         open("Überspringen")
         pick("Sprache:", "Stumm", back: "Überspringen")
         pick("Sicherheitsabstand am Songanfang", "5 s", back: "1 s")
-        pick("Sicherheitsabstand am Songende", "250 ms", back: "1 s")
-        pick("Überblenden", "2 s", back: "Aus")
+        pick("Sicherheitsabstand am Songende", "10 s", back: "1 s")
+        pick("Überblenden", "10 s", back: "Aus")
         flip("Unbeliebte Songs überspringen")
         close()
     }
@@ -82,7 +82,13 @@ final class SettingsTests: ClickTest {
     func testAbout() {
         open("Info")
         see(app.staticTexts.matching(NSPredicate(format: "label BEGINSWITH 'Version 1.'")).firstMatch)
-        see(button("Datenschutz"))
+        for link in ["Website", "Anleitung", "Datenschutz"] { see(button(link)) }
+        see(text("Designed with ❤️"))
+        picture("Info")
+        // Im Simulator fehlt Mail: Die Adresse steht dann im Hinweis.
+        tap(button("Feedback senden …"))
+        see(app.staticTexts.matching(NSPredicate(format: "label CONTAINS 'info@rummeyer.com'")).firstMatch)
+        tap(button("OK"))
         close()
     }
 

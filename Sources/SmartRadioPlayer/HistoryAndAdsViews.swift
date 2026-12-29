@@ -58,7 +58,7 @@ struct HistoryView: View {
     private func list(upcoming: [TitleInfo], filtered: [HistoryItem]) -> some View {
         List {
             if !upcoming.isEmpty && !layoutWidth.isFlat {
-                Section("Im Vorlauf") {
+                Section {
                     // Nächster Titel zuletzt, direkt über „Gespielt“.
                     ForEach(upcoming) { event in
                         UpcomingRow(event: event, song: radio.song(at: event.time), playTime: radio.snapshot.playTime ?? 0,
@@ -71,13 +71,25 @@ struct HistoryView: View {
                             .tip("Hierhin springen")
                             .songMenu(event, radio: radio, songLink: songLink, export: export)
                     }
+                } header: {
+                    StationHeader(title: "Im Vorlauf", station: radio.station.name)
                 }
             }
             if layoutWidth.isFlat {
                 // Flaches Fenster: ohne Überschrift, nur die Titel.
-                playedRows(filtered)
-            } else if filter == .all || upcoming.isEmpty || !filtered.isEmpty {
-                Section("Gespielt") { playedRows(filtered) }
+                if filtered.isEmpty { emptyText } else { playedRows(filtered, namesStation: true) }
+            } else {
+                let (here, elsewhere) = radio.bySelectedStation(filtered)
+                if !here.isEmpty || elsewhere.isEmpty && (filter == .all || upcoming.isEmpty) {
+                    Section {
+                        if here.isEmpty { emptyText } else { playedRows(here, namesStation: false) }
+                    } header: {
+                        StationHeader(title: "Gespielt", station: radio.station.name)
+                    }
+                }
+                if !elsewhere.isEmpty {
+                    Section("Andere Sender") { playedRows(elsewhere, namesStation: true) }
+                }
             }
         }
         .libraryListStyle()
@@ -90,16 +102,15 @@ struct HistoryView: View {
         #endif
     }
 
-    @ViewBuilder
-    private func playedRows(_ filtered: [HistoryItem]) -> some View {
-        if radio.history.isEmpty {
-            Text("Gespielte Titel erscheinen hier – mit Shazam-Infos, sobald erkannt.").foregroundStyle(.secondary)
-        } else if filtered.isEmpty {
-            Text("Noch keine Lieblingssongs").foregroundStyle(.secondary)
-        }
-        ForEach(sort.sorted(filtered)) { item in
+    private var emptyText: some View {
+        Text(radio.history.isEmpty ? "Gespielte Titel erscheinen hier – mit Shazam-Infos, sobald erkannt." : "Noch keine Lieblingssongs")
+            .foregroundStyle(.secondary)
+    }
+
+    private func playedRows(_ items: [HistoryItem], namesStation: Bool) -> some View {
+        ForEach(sort.sorted(items)) { item in
             HistoryRow(item: item, jumpable: radio.canJump(to: item), current: radio.isCurrent(item), playing: radio.isPlayingSong(item),
-                       rating: radio.rating(item), showsStation: !layoutWidth.isCompact)
+                       rating: radio.rating(item), showsStation: !layoutWidth.isCompact, namesStation: namesStation)
                 .contentShape(Rectangle())
                 .onTapGesture { if radio.canJump(to: item) { radio.jump(to: item.eventTime) } }
                 .tip(radio.canJump(to: item) ? Text("Hierhin springen") : Text("Nicht mehr im Puffer"))
@@ -237,6 +248,19 @@ struct ArtistLine: View {
 
 private let artistFont = Font.system(size: pt(11))
 
+/// Überschrift über den Songs des gewählten Senders: Er steht einmal hier statt in jeder Zeile.
+struct StationHeader: View {
+    let title: LocalizedStringKey
+    let station: String
+
+    var body: some View {
+        HStack(spacing: 4) {
+            Text(title).layoutPriority(1)
+            Text(verbatim: "· \(station)").lineLimit(1)
+        }
+    }
+}
+
 /// Wann der Titel drankommt; liegt sein Anfang hinter der Wiedergabe, läuft er schon und wird noch gepuffert.
 func upcomingLabel(_ event: TitleInfo, playTime: Double, skipped: Bool = false) -> String {
     if skipped { return String(localized: "wird übersprungen") }
@@ -354,8 +378,10 @@ private struct HistoryRow: View {
     /// Ist jetzt zu hören, also nicht angehalten.
     var playing = false
     var rating: SongRating = .none
-    /// In schmalen Fenstern gehört der Platz dem Titel.
+    /// Eigene Spalte für den Sender; in schmalen Fenstern steht er unter dem Interpreten.
     var showsStation = true
+    /// Falsch, wo die Überschrift den Sender schon nennt. Die Spalte bleibt frei, damit alles untereinander steht.
+    var namesStation = true
     @AppStorage(SettingsKey.songLinkTarget) private var songLink: SongLinkTarget = .appleMusic
 
     var body: some View {
@@ -367,10 +393,13 @@ private struct HistoryRow: View {
                     Text(item.title).font(.system(size: pt(13), weight: current ? .semibold : .medium)).lineLimit(1)
                 }
                 ArtistLine(artist: item.subtitle, recognized: item.track != nil, font: artistFont)
+                if namesStation, !showsStation, let station = item.stationLine {
+                    Text(station).font(artistFont).foregroundStyle(.secondary).lineLimit(1)
+                }
             }
             Spacer(minLength: 0)
             if showsStation {
-                Text(item.stationName)
+                Text(namesStation ? item.stationName : "")
                     .font(artistFont)
                     .foregroundStyle(.secondary)
                     .lineLimit(1)

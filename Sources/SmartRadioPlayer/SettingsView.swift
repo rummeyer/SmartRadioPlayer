@@ -339,20 +339,31 @@ private struct DataSettings: View {
 
 private struct AboutView: View {
     var body: some View {
-        VStack(spacing: 12) {
-            Image(nsImage: NSApp.applicationIconImage)
-                .resizable()
-                .frame(width: 128, height: 128)
-            Text("Smart Radio Player").font(.title2.bold())
-            Text("Version \(AppInfo.version)").foregroundStyle(.secondary)
-            Text("Internetradio mit Timeshift, das alles außer Musik erkennt und überspringt – Werbung, Jingles, Moderation. Titelerkennung per Shazam, Sender aus radio-browser.info.")
+        VStack(spacing: 14) {
+            AboutBanner()
+                .frame(width: 320)
+                .clipShape(RoundedRectangle(cornerRadius: 12))
+            Text("Smart Radio Player puffert deinen Sender voraus und spielt ihn ein Stück hinter live ab. Wird gesprochen oder läuft keine Musik, springt er direkt zum nächsten Song – ohne Lücke, ohne dass du etwas tun musst.")
                 .multilineTextAlignment(.center)
-                .foregroundStyle(.secondary)
-                .frame(maxWidth: 360)
-            Link("Datenschutz", destination: AppLinks.privacy).font(.caption)
-            Text("© 2026 Rummeyer Consulting GmbH").font(.caption).foregroundStyle(.tertiary)
+            VStack(spacing: 8) {
+                FeedbackButton { Label("Feedback senden …", systemImage: "envelope") }
+                HStack(spacing: 8) {
+                    Link("Website", destination: AppLinks.website)
+                    diamond
+                    Link("Anleitung", destination: AppLinks.manual)
+                    diamond
+                    Link("Datenschutz", destination: AppLinks.privacy)
+                }
+                .font(.caption)
+            }
+            AboutFooter()
         }
+        .fixedSize(horizontal: false, vertical: true)
         .frame(maxWidth: .infinity, maxHeight: .infinity)
-        .padding(30)
+        .padding(.horizontal, 40)
+    }
+
+    private var diamond: some View {
+        Image(systemName: "diamond.fill").font(.system(size: 5)).foregroundStyle(.tertiary).accessibilityHidden(true)
     }
 }
