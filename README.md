@@ -115,7 +115,7 @@ Your stations as tiles or as a list. The buttons on the top right are the same a
   <img src="docs/screenshot-history.png" alt="History: the songs buffered ahead with how soon they come, the one being buffered right now with a small red dot; below them the songs played, the current one with a small black play symbol, with cover, title, performer, time and length, and the filter and more buttons" width="780">
 </p>
 
-Everything you actually heard, with the time, the station, the length and, once recognized, the cover and a link to the song.
+Everything you actually heard, with the time, the station, the length and, once recognized, the cover and a link to the song. Long titles and artists wrap, so you can read them in full.
 
 - **Buffered Ahead.** When you listen behind live, the songs already buffered but not yet heard are listed on top, with how soon they come. The next song is at the bottom, right above *Played*, so it moves there without jumping. When a station briefly shows something else during a song, such as its own promotion, the song stays one entry. *Played* keeps the order of the station: a song you skip moves there right away too, and playing it later doesn't change its place. When you jump back, the songs after it stay under *Played* and aren't listed ahead a second time. Skipped songs only go into the playlist if you like them.
 - **Several stations.** *Buffered Ahead* and *Played* belong to the selected station and switch with it. Every song shows its station. What you heard on other stations is listed below under *Other Stations*.
