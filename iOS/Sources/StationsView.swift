@@ -172,11 +172,12 @@ struct StationsView: View {
             HStack(spacing: 12) {
                 Artwork(url: station.artworkURL, size: 44, placeholder: "radio", corner: 8, isLogo: true)
                 HStack(spacing: 4) {
-                    Text(station.name).fontWeight(isCurrent ? .semibold : .regular).lineLimit(large ? 3 : 1)
+                    StationName(name: station.name).fontWeight(isCurrent ? .semibold : .regular)
                     if station.isFavorite {
                         Image(systemName: "star.fill").font(.caption2).foregroundStyle(.yellow)
                     }
                 }
+                .layoutPriority(1)
                 Spacer()
                 if isCurrent && radio.isPlaying { PlayingMark() } else if radio.isBufferingInBackground(station) { BufferingDot() }
             }
@@ -319,9 +320,10 @@ struct SearchStationsView: View {
                     HStack(spacing: 12) {
                         Artwork(url: result.artworkURL, size: 40, placeholder: "radio", corner: 8, isLogo: true)
                         VStack(alignment: .leading, spacing: 2) {
-                            Text(result.name).lineLimit(1)
+                            StationName(name: result.name)
                             Text(result.details).font(.caption).foregroundStyle(.secondary).lineLimit(1)
                         }
+                        .layoutPriority(1)
                         Spacer()
                         AddOrRemoveButton(result: result, folder: nil).font(.title2)
                     }

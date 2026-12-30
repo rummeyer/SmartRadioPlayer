@@ -2743,7 +2743,7 @@ extension RadioController {
     static var demoSearchResults: [RadioBrowserStation] {
         guard let folder = UserDefaults.standard.string(forKey: SettingsKey.demoArtwork) else { return [] }
         let found: [(name: String, codec: String, bitrate: Int, logo: String)] = [
-            ("Velvet Piano Drizzle", "MP3", 192, "s2"), ("Moonlit Piano Harbor", "AAC", 128, "s7"),
+            ("Velvet Piano Drizzle", "MP3", 192, "s2"), ("Moonlit Piano - Songs from the Harbor", "AAC", 128, "s7"),
             ("Piano & Pinecones", "MP3", 320, "s3"), ("Slow Piano Kettle", "AAC+", 64, "s8"),
             ("Paper Lantern Piano", "MP3", 128, "s5"), ("Piano Under the Stairs", "MP3", 256, "s4")]
         let json: [[String: Any]] = found.enumerated().map { i, s in

@@ -17,6 +17,12 @@ final class StationSearchTests: XCTestCase {
         XCTAssertFalse(try hit("MP3", url: "").isSupported)
     }
 
+    func testLongNamesBreakAtTheDash() {
+        XCTAssertEqual(stationNameInTwoLines("Klassik Radio - Klassik am Morgen"), "Klassik Radio -\nKlassik am Morgen")
+        XCTAssertEqual(stationNameInTwoLines("SWR – Kultur – Das ganze Programm"), "SWR – Kultur –\nDas ganze Programm")
+        XCTAssertNil(stationNameInTwoLines("Mitteldeutscher Rundfunk Klassik-Radio"))
+    }
+
     func testDetailsNameFormatBitrateAndCountry() throws {
         XCTAssertEqual(try hit("MP3").details, "MP3 · 128 kbit/s · Germany")
         XCTAssertEqual(try hit("AAC", bitrate: 0, hls: 1).details, "AAC HLS · Germany")

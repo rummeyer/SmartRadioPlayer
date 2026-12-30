@@ -62,3 +62,14 @@ public enum RadioBrowser {
         return try JSONDecoder().decode([RadioBrowserStation].self, from: data)
     }
 }
+
+/// Ein Sendername auf zwei Zeilen, umbrochen hinter dem Strich, der ihn am gleichmäßigsten teilt:
+/// „Klassik Radio -“, darunter „Klassik am Morgen“. `nil` ohne Strich.
+public func stationNameInTwoLines(_ name: String) -> String? {
+    let breaks = [" - ", " – ", " — ", " | "].flatMap { name.ranges(of: $0) }
+    let middle = name.count / 2
+    func offset(_ range: Range<String.Index>) -> Int { abs(name.distance(from: name.startIndex, to: range.lowerBound) - middle) }
+    guard let best = breaks.min(by: { offset($0) < offset($1) }) else { return nil }
+    let end = name.index(before: best.upperBound)      // das Leerzeichen hinter dem Strich
+    return name[..<end] + "\n" + name[best.upperBound...]
+}

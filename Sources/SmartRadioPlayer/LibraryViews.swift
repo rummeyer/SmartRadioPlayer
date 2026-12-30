@@ -494,7 +494,7 @@ struct StationRow: View {
             ArtworkView(url: station.artworkURL, size: pt(34), placeholder: "radio")
             VStack(alignment: .leading, spacing: 2) {
                 HStack(spacing: 5) {
-                    Text(station.name).font(.system(size: pt(13), weight: .medium)).lineLimit(1)
+                    StationName(name: station.name).font(.system(size: pt(13), weight: .medium))
                     if station.isFavorite {
                         Image(systemName: "star.fill").font(.system(size: pt(9))).foregroundStyle(.yellow)
                     }
@@ -504,6 +504,7 @@ struct StationRow: View {
                     .foregroundStyle(.secondary)
                     .lineLimit(1)
             }
+            .layoutPriority(1)
             Spacer()
             if isCurrent && radio.isPlaying {
                 Image(systemName: "waveform").foregroundStyle(.red)
@@ -864,13 +865,28 @@ struct SearchResultRow: View {
         HStack(spacing: 12) {
             ArtworkView(url: result.artworkURL, size: pt(34), placeholder: "radio")
             VStack(alignment: .leading, spacing: 2) {
-                Text(result.name).font(.system(size: pt(13), weight: .medium)).lineLimit(1)
+                StationName(name: result.name).font(.system(size: pt(13), weight: .medium))
                 Text(result.details).font(.system(size: pt(11))).foregroundStyle(.secondary)
             }
+            .layoutPriority(1)
             Spacer()
             AddOrRemoveButton(result: result, folder: folder).font(.system(size: pt(18)))
         }
         .padding(.vertical, 3)
+    }
+}
+
+/// Name eines Senders in Listen, immer ganz zu lesen: Passt er nicht in eine Zeile, bricht er am Strich um, sonst zwischen Wörtern.
+struct StationName: View {
+    let name: String
+
+    var body: some View {
+        ViewThatFits(in: .horizontal) {
+            Text(name).lineLimit(1)
+            if let lines = stationNameInTwoLines(name) { Text(lines).lineLimit(2) }
+            Text(name).fixedSize(horizontal: false, vertical: true)
+        }
+        .accessibilityLabel(Text(name))
     }
 }
 
