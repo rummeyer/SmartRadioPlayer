@@ -10,7 +10,7 @@ For **Smart Radio Player on iPhone and iPad**, version 1.3.0 (139), as a paid ap
 4. **Screenshots**: replace the pictures in both languages and for both devices (step 9). All of them are new.
 5. **Description** in both languages: paste again from step 9. New are the section about Favorite Songs and the lines about several stations at once, crossfade, Ogg, FLAC and HLS, Siri, the sleep timer, statistics and VoiceOver.
 6. **Build**: add **139 (1.3.0)**.
-7. **App Review Information → Notes**: paste again from step 10. Only the name of one setting changed (*Play* instead of *Off*).
+7. **App Review Information → Notes**: paste again from step 10. They now also cover what is new in 1.3 and the sound while buffering in the background.
 8. **App Store Version Release**: *Automatically release this version* puts the update out as soon as it is approved. Then **Save → Add for Review → Draft Submissions → Submit for Review**.
 
 1.2.47 stays on sale during the review, also if Apple has questions about the update. Price, contract, age rating and privacy stay as they are.
@@ -398,25 +398,31 @@ WHAT THE APP DOES
 Smart Radio Player plays public internet radio stations that the user adds, either from the open directory radio-browser.info or by entering a stream address. It ships with no stations. The stream is buffered in memory (time shift), so the user can pause, go back, and skip talk and commercials that are already in the buffer.
 
 NO RECORDING OR DOWNLOADING
-The buffer is limited to 2 hours, is never written to a file, and is gone when the app closes or the station changes (optionally, up to three previous stations keep buffering so the user can switch back). No audio can be saved, converted, exported or shared. The stream is played directly from the station's own public server. We do not host, re-stream or sell any content. The one-time price of the app is for the player software; access to the stations is not sold, and the same streams are publicly available free of charge. There are no ads, in-app purchases, subscriptions or accounts.
+The buffer is limited to 2 hours in total, is never written to a file, and is gone when the app closes. Changing the station discards it too, unless the user turns on Buffer Multiple Stations (up to four stations then share the 2 hours). No audio can be saved, converted, exported or shared. The stream is played directly from the station's own public server. We do not host, re-stream or sell any content. The one-time price is for the player software; access to the stations is not sold. There are no ads, in-app purchases, subscriptions or accounts.
 
 HOW TO TEST
 1. Open Add (iPad: Add Station), search for any station, for example "jazz", and tap the plus button.
-2. Open Stations (iPad: Home) and tap the station. Playback starts after about two minutes of music are buffered; press play after 30 seconds to start sooner.
-3. Sections without music appear red in the buffer bar of the full player (iPad: also in the bar at the bottom). The app skips them when playback reaches them. This can be changed in Settings (Play, Mute, Skip).
-4. The song time with its slider appears once Shazam has recognized the song.
+2. Open Stations (iPad: Home) and tap the station. Playback starts once two minutes are buffered; press play after about 30 seconds to start sooner. Until then you hear a short music loop, so the user knows the app is working.
+3. Sections without music are red in the buffer bar of the full player (iPad: also in the bar at the bottom). The app skips them. The megaphone button changes this: Skip, Mute or Play.
+4. Cover, song time and thumbs appear once Shazam has recognized the song.
 
-WHY NSAllowsArbitraryLoads IS SET
-The user can add any internet radio station, so server addresses are not known in advance and cannot be listed as exception domains. Many stations offer their stream over plain HTTP only. The app always tries HTTPS first and falls back to HTTP only if the station does not answer over HTTPS. NSAllowsArbitraryLoadsForMedia is not sufficient, because the app receives the stream with URLSession to buffer it, not with AVFoundation. No personal data is sent over these connections. The station search, Shazam and iCloud use HTTPS.
+NEW IN 1.3
+Favorite songs, several stations buffering at once, crossfade, more stream formats (HLS, Ogg, FLAC), and export and import of the station list (names and addresses only, no audio).
 
 BACKGROUND AUDIO
-The audio background mode keeps the radio playing when the screen is locked or another app is open. When paused in the background, the app stops loading the stream after about 30 seconds.
+The audio background mode keeps the radio playing when the screen is locked or another app is open. If the app has to refill its buffer before playback can start or continue, it plays the music loop until then (Settings > Playback > Tone When Buffering: Sound, Beep or Off; with Off, this short wait is silent). Playback then continues by itself. When the user pauses in the background, the app stops loading the stream after about 30 seconds.
+
+NOTIFICATIONS (OPTIONAL)
+Off by default. If turned on in Settings > Music > Send Notification, a local notification tells the user that one of their favorite songs is coming up. No push server, no marketing.
 
 SHAZAM
 Songs are identified with ShazamKit from the buffered stream. The microphone is not used.
 
 APPLE MUSIC (OPTIONAL)
-Open History, tap the menu at the top right and choose Add Songs to Playlist (iPad: the button next to Played). Only then does the app ask for access to Apple Music. It adds the songs recognized in the history to one playlist in the user's library, as catalog entries, not as audio from the radio. This needs an Apple Music subscription with library syncing. Everything else works without it.
+In History, open the "..." menu at the top right and choose Add Songs to Playlist. Only then does the app ask for access to Apple Music. It adds recognized songs to a playlist in the user's library as catalog entries, not as audio from the radio. This needs an Apple Music subscription with library syncing.
+
+WHY NSAllowsArbitraryLoads IS SET
+The user can add any station, so server addresses are not known in advance, and many stations offer plain HTTP only. The app tries HTTPS first and falls back to HTTP only if that fails. NSAllowsArbitraryLoadsForMedia is not sufficient, because the app receives the stream with URLSession, not AVFoundation. No personal data is sent over these connections. Station search, Shazam and iCloud use HTTPS.
 ```
 
 ## Step 11: Release and submit
