@@ -65,7 +65,8 @@ struct HistoryView: View {
                                     duration: radio.titleDuration(at: event.time)
                                         ?? (radio.snapshot.liveTime - event.time),
                                     buffering: radio.isBuffering(event),
-                                    skipped: radio.willSkip(event), recognized: radio.canRate(event), rating: event.isAd ? .none : radio.rating(event),
+                                    skipped: radio.willSkip(event), recognized: radio.canRate(event),
+                                    link: radio.recognized[event.time].flatMap(songLink.link), rating: event.isAd ? .none : radio.rating(event),
                                     station: radio.station.name, showsStation: !layoutWidth.isCompact)
                             .contentShape(Rectangle())
                             .onTapGesture { radio.jump(to: event.time) }
@@ -195,20 +196,16 @@ struct HistoryMoreItems: View {
 /// Cover in „Im Vorlauf“ und „Gespielt“; das Symbol für „Sprache“ ist gleich breit, damit die Titel bündig stehen.
 private let historyCoverSize: CGFloat = pt(60)
 
-/// Rechts in der Zeile, wie auf dem iPhone: der Daumen, daneben die Zeit über der Länge und der Link. Feste Breiten,
-/// damit alles in „Im Vorlauf“ und „Gespielt“ genau untereinander steht. Ohne Daumen gehört der Platz dem Titel.
-private struct RowEnd<Times: View, LinkButton: View>: View {
-    let rating: SongRating
-    /// Links davon steht der Sender; auch er soll untereinander stehen.
-    var keepsRating = false
+/// Rechts in der Zeile: die Zeit über der Länge, daneben die Zeichen des Songs, in schmalen Fenstern wie auf dem iPhone
+/// darunter. Feste Breiten, damit alles in „Im Vorlauf“ und „Gespielt“ genau untereinander steht.
+private struct RowEnd<Times: View>: View {
+    let icons: SongIcons
+    let wide: Bool
     @ViewBuilder let times: Times
-    @ViewBuilder let link: LinkButton
 
     var body: some View {
-        HStack(spacing: 8) {
-            if rating != .none || keepsRating {
-                ZStack { SongRatingMark(rating: rating).font(.system(size: pt(12))) }.frame(width: pt(18))
-            }
+        let layout = wide ? AnyLayout(HStackLayout(spacing: 10)) : AnyLayout(VStackLayout(alignment: .trailing, spacing: 6))
+        layout {
             VStack(alignment: .trailing, spacing: 2) { times }
                 .font(.system(size: pt(11)).monospacedDigit())
                 .foregroundStyle(.secondary)
@@ -216,33 +213,103 @@ private struct RowEnd<Times: View, LinkButton: View>: View {
                 .multilineTextAlignment(.trailing)
                 .lineLimit(2)
                 .frame(width: pt(70), alignment: .trailing)
-            ZStack { link }.frame(width: pt(18))      // `Group` fiele leer samt Breite weg
+            icons.font(.system(size: pt(13)))
         }
     }
 }
 
-/// Zeichen vor dem Titel, so breit wie das Shazam-Zeichen in der Zeile darunter: Beide stehen mittig übereinander, die Texte bündig.
-struct AboveShazam<Symbol: View>: View {
-    var font: Font = .caption
+/// Die Zeichen eines Songs nebeneinander, überall gleich: Daumen, Shazam und die Note, die ihn in der Musik-App öffnet.
+/// Schriftgröße von außen.
+struct SongIcons: View {
+    let rating: SongRating
+    let recognized: Bool
+    let link: SongLink?
+    /// Jedes Zeichen behält seinen Platz, auch wenn es fehlt: So stehen die Zeiten daneben untereinander.
+    var keepsPlaces = false
+    /// Hält der Note nur den Platz frei; sie liegt mit `songNote` über der Zeile.
+    var linkOnTop = false
+    @ScaledMetric(relativeTo: .caption) private var width = pt(18)
+
+    var body: some View {
+        if keepsPlaces || rating != .none || recognized {
+            HStack(spacing: linkOnTop ? 0 : 6) {      // auf dem iPhone enger: Der Platz fehlt sonst dem Titel
+                if keepsPlaces || rating != .none { place { SongRatingMark(rating: rating) } }
+                if keepsPlaces || recognized {
+                    // Auf Bildern fehlt das Zeichen, dann auch sein Platz.
+                    if !RadioController.isDemo { place { if recognized { ShazamMark() } } }
+                    place {
+                        if let link {
+                            if linkOnTop {
+                                Image(systemName: "music.note.list").hidden().anchorPreference(key: NotePlace.self, value: .bounds) { $0 }
+                            } else {
+                                SongNote(link: link)
+                            }
+                        }
+                    }
+                }
+            }
+        }
+    }
+
+    private func place(@ViewBuilder _ icon: () -> some View) -> some View {
+        ZStack { icon() }.frame(width: width)      // `Group` fiele leer samt Breite weg
+    }
+}
+
+/// Die Note, wie im Player: öffnet den Song in der Musik-App.
+private struct SongNote: View {
+    let link: SongLink
+
+    var body: some View {
+        Link(destination: link.url) {
+            Image(systemName: "music.note.list")
+                .foregroundStyle(Color.secondary)     // `.secondary` allein wäre im Link ein blasses Blau
+                .accessibilityLabel(Text(link.label))
+                // Größer als das Zeichen: Daneben getippt spränge der Player zum Song.
+                .padding(10)
+                .contentShape(Rectangle())
+        }
+        .buttonStyle(.borderless)     // sonst löst auf dem iPad die ganze Zeile den Link aus
+        .padding(-10)
+        .tip(link.label)
+    }
+}
+
+private struct NotePlace: PreferenceKey {
+    static var defaultValue: Anchor<CGRect>? { nil }
+    static func reduce(value: inout Anchor<CGRect>?, nextValue: () -> Anchor<CGRect>?) { value = value ?? nextValue() }
+}
+
+extension View {
+    /// Legt die Note über eine Zeile, die selbst ein Knopf ist: In ihm bekäme sie keinen Tipp ab.
+    func songNote(_ link: SongLink?) -> some View {
+        overlayPreferenceValue(NotePlace.self) { place in
+            if let link, let place {
+                GeometryReader { geo in
+                    let frame = geo[place]
+                    SongNote(link: link).font(.footnote).position(x: frame.midX, y: frame.midY)
+                }
+            }
+        }
+    }
+}
+
+/// Zeichen vor dem Titel, mittig auf seiner Zeile.
+struct BeforeTitle<Symbol: View>: View {
     @ViewBuilder let symbol: Symbol
 
     var body: some View {
-        Image(systemName: "shazam.logo.fill").font(font).hidden().overlay { symbol }
+        Image(systemName: "play.fill").font(.system(size: pt(11))).hidden().overlay { symbol }
     }
 }
 
-/// Künstler, davor das Shazam-Zeichen, wenn der Song erkannt ist. Nicht in einer eigenen Spalte: Dort fiele jede Lücke auf.
+/// Der Interpret unter dem Titel.
 struct ArtistLine: View {
     let artist: String
-    let recognized: Bool
     var font: Font = .caption
 
     var body: some View {
-        HStack(alignment: .firstTextBaseline, spacing: 4) {
-            if recognized { ShazamMark() }
-            FullName(name: artist).foregroundStyle(.secondary)
-        }
-        .font(font)
+        FullName(name: artist).font(font).foregroundStyle(.secondary)
     }
 }
 
@@ -287,6 +354,7 @@ private struct UpcomingRow: View {
     /// Auf „Gefällt mir nicht“.
     var skipped = false
     var recognized = false
+    var link: SongLink?
     var rating: SongRating = .none
     let station: String
     /// Wie bei `HistoryRow`.
@@ -304,19 +372,19 @@ private struct UpcomingRow: View {
             }
             VStack(alignment: .leading, spacing: 2) {
                 HStack(alignment: .firstTextBaseline, spacing: 4) {
-                    if buffering { AboveShazam(font: artistFont) { BufferingDot() } }
+                    if buffering { BeforeTitle { BufferingDot() } }
                     FullName(name: song?.title ?? String(localized: "Sprache")).font(.system(size: pt(13), weight: .medium))
                 }
-                ArtistLine(artist: song?.subtitle ?? event.title, recognized: recognized, font: artistFont)
+                ArtistLine(artist: song?.subtitle ?? event.title, font: artistFont)
                 if !showsStation, song?.subtitle != station { StationLine(station: station, font: artistFont) }
             }
             .layoutPriority(1)
             Spacer(minLength: 0)
             if showsStation { StationColumn(station: station) }
-            RowEnd(rating: rating, keepsRating: showsStation) {
+            RowEnd(icons: SongIcons(rating: rating, recognized: recognized, link: link, keepsPlaces: showsStation), wide: showsStation) {
                 Text(upcomingLabel(event, playTime: playTime, skipped: skipped))
                 DurationLabel(seconds: duration, running: buffering)
-            } link: {}
+            }
         }
         .opacity(skipped ? 0.5 : 1)
         .padding(.vertical, 2)
@@ -400,24 +468,19 @@ private struct HistoryRow: View {
             ArtworkView(url: item.track?.artworkURL, size: historyCoverSize)
             VStack(alignment: .leading, spacing: 2) {
                 HStack(alignment: .firstTextBaseline, spacing: 4) {
-                    if playing { AboveShazam(font: artistFont) { PlayingSymbol() } }
+                    if playing { BeforeTitle { PlayingSymbol() } }
                     FullName(name: item.title).font(.system(size: pt(13), weight: current ? .semibold : .medium))
                 }
-                ArtistLine(artist: item.subtitle, recognized: item.track != nil, font: artistFont)
+                ArtistLine(artist: item.subtitle, font: artistFont)
                 if !showsStation, let station = item.stationLine { StationLine(station: station, font: artistFont) }
             }
             .layoutPriority(1)
             Spacer(minLength: 0)
             if showsStation { StationColumn(station: item.stationName) }
-            RowEnd(rating: rating, keepsRating: showsStation) {
+            RowEnd(icons: SongIcons(rating: rating, recognized: item.track != nil, link: item.track.flatMap(songLink.link), keepsPlaces: showsStation),
+                   wide: showsStation) {
                 Text(item.date.formatted(date: .omitted, time: .shortened))
                 DurationLabel(seconds: item.duration)
-            } link: {
-                if let link = item.track.flatMap(songLink.link) {
-                    Link(destination: link.url) { Image(systemName: "arrow.up.right.square").accessibilityLabel(Text(link.label)) }
-                        .buttonStyle(.borderless)     // sonst löst auf dem iPad die ganze Zeile den Link aus
-                        .tip(link.label)
-                }
             }
         }
         .padding(.vertical, 2)

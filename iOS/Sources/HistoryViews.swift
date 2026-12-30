@@ -20,19 +20,21 @@ struct PhoneHistoryView: View {
                     Section {
                         ForEach(upcoming) { event in
                             let song = radio.song(at: event.time)
+                            let link = radio.recognized[event.time].flatMap(songLink.link)
                             Button { radio.jump(to: event.time) } label: {
                                 AdaptiveRow(large: large) {
                                     Artwork(url: song?.artworkURL, size: 66, corner: 9)
                                     VStack(alignment: .leading, spacing: 2) {
                                         HStack(alignment: .firstTextBaseline, spacing: 4) {
-                                            if radio.isBuffering(event) { AboveShazam { BufferingDot() } }
+                                            if radio.isBuffering(event) { BeforeTitle { BufferingDot() } }
                                             FullName(name: song?.title ?? event.title)
                                         }
-                                        ArtistLine(artist: song?.subtitle ?? "", recognized: radio.canRate(event))
+                                        ArtistLine(artist: song?.subtitle ?? "")
                                         if song?.subtitle != radio.station.name { StationLine(station: radio.station.name, large: large) }
                                     }
                                         .frame(maxWidth: .infinity, alignment: .leading)
-                                    RatingAndTime(rating: event.isAd ? .none : radio.rating(event), large: large) {
+                                    TimesAndIcons(icons: SongIcons(rating: event.isAd ? .none : radio.rating(event), recognized: radio.canRate(event),
+                                                                   link: link, linkOnTop: true), large: large) {
                                         Text(upcomingLabel(event, playTime: radio.snapshot.playTime ?? 0,
                                                           skipped: radio.willSkip(event)))
                                     }
@@ -41,6 +43,7 @@ struct PhoneHistoryView: View {
                                 .contentShape(Rectangle())
                             }
                             .buttonStyle(.plain)
+                            .songNote(link)
                             .songMenu(event, radio: radio, songLink: songLink, export: export)
                         }
                     } header: {
@@ -100,19 +103,21 @@ struct PhoneHistoryView: View {
         let jumpable = radio.canJump(to: item)
         let current = radio.isCurrent(item)
         let playing = radio.isPlayingSong(item)
+        let link = item.track.flatMap(songLink.link)
         return Button { if jumpable { radio.jump(to: item.eventTime) } } label: {
             AdaptiveRow(large: large) {
                 Artwork(url: item.track?.artworkURL ?? (current ? radio.nowPlaying.artworkURL : nil), size: 66, corner: 9)
                 VStack(alignment: .leading, spacing: 2) {
                     HStack(alignment: .firstTextBaseline, spacing: 4) {
-                        if playing { AboveShazam { PlayingSymbol() } }
+                        if playing { BeforeTitle { PlayingSymbol() } }
                         FullName(name: item.title).fontWeight(current ? .semibold : .regular)
                     }
-                    ArtistLine(artist: item.subtitle, recognized: item.track != nil)
+                    ArtistLine(artist: item.subtitle)
                     if let station = item.stationLine { StationLine(station: station, large: large) }
                 }
                     .frame(maxWidth: .infinity, alignment: .leading)
-                RatingAndTime(rating: radio.rating(item), large: large) {
+                TimesAndIcons(icons: SongIcons(rating: radio.rating(item), recognized: item.track != nil,
+                                               link: link, linkOnTop: true), large: large) {
                     Text(item.date.formatted(date: .omitted, time: .shortened))
                     if let d = item.duration { Text(formatDuration(d)) }
                 }
@@ -122,23 +127,21 @@ struct PhoneHistoryView: View {
         }
         .buttonStyle(.plain)
         .accessibilityValue(playing ? Text("Läuft") : Text(verbatim: ""))
+        .songNote(link)
         .songMenu(item, radio: radio, songLink: songLink, export: export)
     }
 
 }
 
-/// Rechts in der Zeile: der Daumen und die Zeiten, in festen Spalten, damit sie in beiden Listen genau untereinander stehen.
-private struct RatingAndTime<Times: View>: View {
-    let rating: SongRating
+/// Rechts in der Zeile: die Zeiten und darunter die Zeichen des Songs. Daneben bliebe dem Titel zu wenig Platz.
+private struct TimesAndIcons<Times: View>: View {
+    let icons: SongIcons
     let large: Bool
     @ViewBuilder let times: Times
-    @ScaledMetric(relativeTo: .caption) private var ratingWidth = 16.0
     @ScaledMetric(relativeTo: .caption) private var timeWidth = 48.0
 
     var body: some View {
-        HStack(spacing: 6) {
-            // Ohne Daumen gehört der Platz dem Titel.
-            if rating != .none { SongRatingMark(rating: rating).font(.footnote).frame(width: ratingWidth) }
+        VStack(alignment: large ? .leading : .trailing, spacing: 6) {
             VStack(alignment: large ? .leading : .trailing, spacing: 2) { times }
                 .font(.caption.monospacedDigit())
                 .foregroundStyle(.secondary)
@@ -147,6 +150,7 @@ private struct RatingAndTime<Times: View>: View {
                 .lineLimit(2)
                 .minimumScaleFactor(0.75)
                 .frame(width: large ? nil : timeWidth, alignment: .trailing)
+            icons.font(.footnote)
         }
     }
 }

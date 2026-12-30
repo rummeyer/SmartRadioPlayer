@@ -52,7 +52,7 @@ struct ContentView: View {
                 .environment(\.layoutWidth, width)
         }
         #if os(macOS)
-        .frame(minWidth: 540, minHeight: 206)
+        .frame(minWidth: 640, minHeight: 206)       // so passen in der Player-Leiste alle Knöpfe neben den Titel
         .background(Color.windowSurface)
         .background(WindowAccessor { MainWindowTracker.shared.attach($0) })
         .onAppear { MainWindowTracker.shared.openWindow = { openWindow(id: "main") } }
@@ -128,10 +128,11 @@ struct LayoutWidth: Equatable {
     /// Sehr flaches Fenster: Senderliste zeigt nur noch den laufenden Sender.
     var isFlat: Bool { height < 400 }
     #if os(macOS)
-    /// Unter ~760 pt: Icons ohne Beschriftung, Lautstärkeregler ausgeblendet.
+    /// Unter ~760 pt: Icons ohne Beschriftung.
     var isCompact: Bool { value < 760 }
-    /// Unter ~600 pt: auch ±30 s und Nebenknöpfe ausgeblendet.
-    var isNarrow: Bool { value < 600 }
+    /// Player-Leiste, auch mit allen Knöpfen: Erst weicht der Lautstärkeregler, dann ±30 s und der Songlink.
+    var showsVolumeSlider: Bool { value >= 860 }
+    var isNarrow: Bool { value < 780 }
     /// Player-Leiste zweizeilig.
     let isStacked = false
     /// Platz, den die Player-Leiste unten braucht.
@@ -405,13 +406,11 @@ struct PlayerBar: View {
 
         if radio.showsShazamButton { ShazamButton() }
 
-        if !layoutWidth.isNarrow {
-            #if os(macOS)
-            NoMusicModeButton()
-            #else
-            NoMusicModeButton(touchPadding: 8)
-            #endif
-        }
+        #if os(macOS)
+        NoMusicModeButton()
+        #else
+        NoMusicModeButton(touchPadding: 8)
+        #endif
 
         if let link = now.link, !layoutWidth.isNarrow {
             Link(destination: link.url) { Image(systemName: "music.note.list").barTouchArea() }
@@ -430,7 +429,7 @@ struct PlayerBar: View {
         #if os(macOS)      // auf dem iPad regeln die Tasten am Gerät die Lautstärke
         HStack(spacing: 6) {
             MuteButton(symbol: "speaker.wave.2.fill", mutedColor: .accentColor, width: 20)
-            if !layoutWidth.isCompact {
+            if layoutWidth.showsVolumeSlider {
                 Slider(value: $radio.volume, in: 0...1)
                     .controlSize(.mini)
                     .frame(width: 70)

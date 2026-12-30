@@ -115,7 +115,7 @@ Your stations as tiles or as a list. The buttons on the top right are the same a
   <img src="docs/screenshot-history.png" alt="History: the songs buffered ahead with how soon they come, the one being buffered right now with a small red dot; below them the songs played, the current one with a small black play symbol, with cover, title, performer, time and length, and the filter and more buttons" width="780">
 </p>
 
-Everything you actually heard, with the time, the station, the length and, once recognized, the cover and a link to the song. Long titles and artists wrap, so you can read them in full.
+Everything you actually heard, with the time, the station, the length and, once recognized, the cover and a link to the song. Long titles and artists wrap, so you can read them in full. The symbols on the right show your rating and that Shazam recognized the song; ♫ opens it in your music app.
 
 - **Buffered Ahead.** When you listen behind live, the songs already buffered but not yet heard are listed on top, with how soon they come. The next song is at the bottom, right above *Played*, so it moves there without jumping. When a station briefly shows something else during a song, such as its own promotion, the song stays one entry. *Played* keeps the order of the station: a song you skip moves there right away too, and playing it later doesn't change its place. When you jump back, the songs after it stay under *Played* and aren't listed ahead a second time. Skipped songs only go into the playlist if you like them.
 - **Several stations.** *Buffered Ahead* and *Played* belong to the selected station and switch with it. Every song shows its station. What you heard on other stations is listed below under *Other Stations*.
@@ -146,10 +146,10 @@ What the app found and did: how far you are behind live, how much is buffered, a
 ### Compact window
 
 <p align="center">
-  <img src="docs/screenshot-compact.png" alt="The main window at its smallest: icon-only tabs, only the current station, and the full player bar" width="540">
+  <img src="docs/screenshot-compact.png" alt="The main window at its smallest: icon-only tabs, only the current station, and the full player bar" width="640">
 </p>
 
-The main window scales down to 540 × 234 points. When narrow, the tabs and buttons show only their icons and the volume slider steps aside. When low, Home shows only the station that is playing.
+The main window scales down to 640 × 234 points. When narrow, the tabs and buttons show only their icons and the volume slider steps aside. When low, Home shows only the station that is playing.
 
 ### Menu bar and keys
 
@@ -217,7 +217,7 @@ The same radio also runs on the iPhone and iPad (iOS or iPadOS 17 or later), bui
 
 - **Stations.** Three menus at the top, as in Apple Music: **+** adds a folder or a station, the filter shows all stations (folders first, then the stations on Home) or only your favorites, and **⋯** switches between tiles and a list and sorts by name, date added or last played. Folders always come first; by date, the folder with the newest or last played station is on top. The app notes when you last played a station on each device separately. The app remembers the choices. A tap plays a station, or pauses the one already playing. Before a switch that would lose the buffer, the app asks, [as on the Mac](#home). The selected station has a light red background, as on the Mac, also while it is paused or buffering; so does the folder it is in. In the list, swipe right to star a station, left to delete it. Its context menu has *Move to*, with *New Folder*. Swipe a folder to the left to delete it with all the stations in it; the app asks first. The gear opens Settings.
 - **Add.** Searches [radio-browser.info](https://www.radio-browser.info), the open station directory. ⊕ adds a station, and a tap on the green checkmark removes it again; formats the app cannot play (video streams) are marked *not supported*. The + at the top adds a station by hand: name, stream URL and an optional cover URL. The first station you add is selected right away and starts buffering.
-- **History.** *Buffered Ahead* lists the songs already buffered on the selected station, with how soon they come. *Played* lists what has already been on there, including songs you skipped, with cover and Shazam details, and *Other Stations* what you heard elsewhere. Every song shows its station, and a small pulsing play symbol marks the current song. The context menu jumps to a song while it is still in the buffer or opens it in the music app you chose. Two menus at the top right, as for the stations: the filter shows all songs or only your favorites, and **⋯** adds the songs to your [Apple Music playlist](#history), opens the [statistics](#history), sorts by recently played or title and has *Clear History*, which keeps the song playing now.
+- **History.** *Buffered Ahead* lists the songs already buffered on the selected station, with how soon they come. *Played* lists what has already been on there, including songs you skipped, with cover and Shazam details, and *Other Stations* what you heard elsewhere. Every song shows its station, and a small pulsing play symbol marks the current song. Below the time are the thumb you gave, the Shazam symbol and ♫, which opens the song in the music app you chose. The context menu jumps to a song while it is still in the buffer or opens it there too. Two menus at the top right, as for the stations: the filter shows all songs or only your favorites, and **⋯** adds the songs to your [Apple Music playlist](#history), opens the [statistics](#history), sorts by recently played or title and has *Clear History*, which keeps the song playing now.
 - **Speech.** The sections without music found in the buffer, and the event log: titles, ads, talk found by the sound analysis, Shazam matches.
 
 ### Player

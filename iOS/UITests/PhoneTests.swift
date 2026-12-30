@@ -222,6 +222,28 @@ final class PhoneTests: ClickTest {
         see(played("Zwischen den Wellen"))      // was gerade läuft, bleibt
     }
 
+    /// Die Note rechts in der Zeile öffnet den Song, auch knapp daneben getippt; der Rest der Zeile springt zu ihm.
+    func testHistoryOpensSong() {
+        launch("-screenshotTab", "history")
+        let row = app.cells.buttons.matching(NSPredicate(format: "label BEGINSWITH 'Zwischen den Wellen'")).firstMatch
+        let current = button("Zwischen den Wellen, Arvid Moosgrün")      // im Mini-Player
+        let safari = XCUIApplication(bundleIdentifier: "com.apple.mobilesafari")      // Apple Music fehlt im Simulator
+        for offset in [CGVector.zero, CGVector(dx: 6, dy: 14)] {
+            see(row)
+            let notes = app.cells.buttons.matching(identifier: "music.note.list").allElementsBoundByIndex
+            guard let note = notes.first(where: { row.frame.contains(CGPoint(x: $0.frame.midX, y: $0.frame.midY)) }) else { return XCTFail("Keine Note") }
+            app.coordinate(withNormalizedOffset: .zero).withOffset(CGVector(dx: note.frame.midX + offset.dx, dy: note.frame.midY + offset.dy)).tap()
+            let opened = safari.wait(for: .runningForeground, timeout: 40)
+            picture("Song geöffnet")
+            XCTAssertTrue(opened, "Öffnet den Song nicht")
+            app.activate()
+            see(row)
+            XCTAssertFalse(current.exists)
+        }
+        tap(row)
+        wait("springt hin") { current.exists }
+    }
+
     func testStatistics() {
         launch("-screenshotTab", "history")
         tap(button("Weitere"))
