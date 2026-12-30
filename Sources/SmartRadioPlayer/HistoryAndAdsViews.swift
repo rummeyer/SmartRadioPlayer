@@ -235,13 +235,12 @@ struct AboveShazam<Symbol: View>: View {
 struct ArtistLine: View {
     let artist: String
     let recognized: Bool
-    var large = false
     var font: Font = .caption
 
     var body: some View {
-        HStack(spacing: 4) {
+        HStack(alignment: .firstTextBaseline, spacing: 4) {
             if recognized { ShazamMark() }
-            Text(artist).foregroundStyle(.secondary).lineLimit(large ? 3 : 1)
+            FullName(name: artist).foregroundStyle(.secondary)
         }
         .font(font)
     }
@@ -304,13 +303,14 @@ private struct UpcomingRow: View {
                     .frame(width: historyCoverSize, height: pt(40))
             }
             VStack(alignment: .leading, spacing: 2) {
-                HStack(spacing: 4) {
+                HStack(alignment: .firstTextBaseline, spacing: 4) {
                     if buffering { AboveShazam(font: artistFont) { BufferingDot() } }
-                    Text(song?.title ?? String(localized: "Sprache")).font(.system(size: pt(13), weight: .medium)).lineLimit(1)
+                    FullName(name: song?.title ?? String(localized: "Sprache")).font(.system(size: pt(13), weight: .medium))
                 }
                 ArtistLine(artist: song?.subtitle ?? event.title, recognized: recognized, font: artistFont)
                 if !showsStation, song?.subtitle != station { StationLine(station: station, font: artistFont) }
             }
+            .layoutPriority(1)
             Spacer(minLength: 0)
             if showsStation { StationColumn(station: station) }
             RowEnd(rating: rating, keepsRating: showsStation) {
@@ -399,13 +399,14 @@ private struct HistoryRow: View {
         HStack(spacing: 12) {
             ArtworkView(url: item.track?.artworkURL, size: historyCoverSize)
             VStack(alignment: .leading, spacing: 2) {
-                HStack(spacing: 4) {
+                HStack(alignment: .firstTextBaseline, spacing: 4) {
                     if playing { AboveShazam(font: artistFont) { PlayingSymbol() } }
-                    Text(item.title).font(.system(size: pt(13), weight: current ? .semibold : .medium)).lineLimit(1)
+                    FullName(name: item.title).font(.system(size: pt(13), weight: current ? .semibold : .medium))
                 }
                 ArtistLine(artist: item.subtitle, recognized: item.track != nil, font: artistFont)
                 if !showsStation, let station = item.stationLine { StationLine(station: station, font: artistFont) }
             }
+            .layoutPriority(1)
             Spacer(minLength: 0)
             if showsStation { StationColumn(station: item.stationName) }
             RowEnd(rating: rating, keepsRating: showsStation) {

@@ -494,7 +494,7 @@ struct StationRow: View {
             ArtworkView(url: station.artworkURL, size: pt(34), placeholder: "radio")
             VStack(alignment: .leading, spacing: 2) {
                 HStack(spacing: 5) {
-                    StationName(name: station.name).font(.system(size: pt(13), weight: .medium))
+                    FullName(name: station.name).font(.system(size: pt(13), weight: .medium))
                     if station.isFavorite {
                         Image(systemName: "star.fill").font(.system(size: pt(9))).foregroundStyle(.yellow)
                     }
@@ -865,7 +865,7 @@ struct SearchResultRow: View {
         HStack(spacing: 12) {
             ArtworkView(url: result.artworkURL, size: pt(34), placeholder: "radio")
             VStack(alignment: .leading, spacing: 2) {
-                StationName(name: result.name).font(.system(size: pt(13), weight: .medium))
+                FullName(name: result.name).font(.system(size: pt(13), weight: .medium))
                 Text(result.details).font(.system(size: pt(11))).foregroundStyle(.secondary)
             }
             .layoutPriority(1)
@@ -876,14 +876,15 @@ struct SearchResultRow: View {
     }
 }
 
-/// Name eines Senders in Listen, immer ganz zu lesen: Passt er nicht in eine Zeile, bricht er am Strich um, sonst zwischen Wörtern.
-struct StationName: View {
+/// Name eines Senders, Titel oder Künstler in Listen, immer ganz zu lesen: Passt er nicht in eine Zeile,
+/// bricht er an einer passenden Stelle um (siehe `nameInTwoLines`), sonst zwischen Wörtern.
+struct FullName: View {
     let name: String
 
     var body: some View {
         ViewThatFits(in: .horizontal) {
             Text(name).lineLimit(1)
-            if let lines = stationNameInTwoLines(name) { Text(lines).lineLimit(2) }
+            if let lines = nameInTwoLines(name) { Text(lines).lineLimit(2) }
             Text(name).fixedSize(horizontal: false, vertical: true)
         }
         .accessibilityLabel(Text(name))

@@ -83,7 +83,9 @@ final class SettingsTests: ClickTest {
         open("Info")
         for link in ["Website", "Anleitung", "Datenschutz"] { see(button(link)) }
         picture("Info")
-        see(app.staticTexts.matching(NSPredicate(format: "label BEGINSWITH 'Version 1.'")).firstMatch)
+        let version = app.staticTexts.matching(NSPredicate(format: "label BEGINSWITH 'Version 1.'")).firstMatch
+        see(version)
+        XCTAssertLessThan(version.frame.maxY, app.windows.firstMatch.frame.maxY, "nur mit Scrollen zu sehen")
         see(text("Designed with ❤️"))
         // Im Simulator fehlt Mail: Die Adresse steht dann im Hinweis.
         tap(button("Feedback senden …"))

@@ -198,7 +198,7 @@ private struct AboutSettings: View {
             if UIDevice.current.userInterfaceIdiom == .pad {
                 Section { AboutPage().listRowInsets(EdgeInsets()).listRowBackground(Color.clear) }
             } else {
-                Section { AboutBanner().listRowInsets(EdgeInsets()) }
+                Section { AboutPicture().listRowInsets(EdgeInsets()).listRowBackground(Color.clear) }
                 Section {
                     FeedbackButton { SettingLabel("Feedback senden …", "envelope") }
                     Link(destination: AppLinks.website) { SettingLabel("Website", "globe") }

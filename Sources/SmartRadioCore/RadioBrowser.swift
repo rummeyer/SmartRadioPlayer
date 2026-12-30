@@ -63,13 +63,15 @@ public enum RadioBrowser {
     }
 }
 
-/// Ein Sendername auf zwei Zeilen, umbrochen hinter dem Strich, der ihn am gleichmäßigsten teilt:
-/// „Klassik Radio -“, darunter „Klassik am Morgen“. `nil` ohne Strich.
-public func stationNameInTwoLines(_ name: String) -> String? {
-    let breaks = [" - ", " – ", " — ", " | "].flatMap { name.ranges(of: $0) }
+/// Ein Name auf zwei Zeilen, umbrochen an der Stelle, die ihn am gleichmäßigsten teilt: hinter einem Strich
+/// („Klassik Radio -“, darunter „Klassik am Morgen“) oder vor Klammer und „feat.“ („Song“, darunter „(Radio Edit)“).
+/// `nil` ohne solche Stelle.
+public func nameInTwoLines(_ name: String) -> String? {
+    // Das Leerzeichen, das dem Umbruch weicht.
+    let spaces = [" - ", " – ", " — ", " | "].flatMap { name.ranges(of: $0) }.map { name.index(before: $0.upperBound) }
+        + [" (", " [", " feat. ", " Feat. ", " ft. ", " Ft. "].flatMap { name.ranges(of: $0) }.map(\.lowerBound)
     let middle = name.count / 2
-    func offset(_ range: Range<String.Index>) -> Int { abs(name.distance(from: name.startIndex, to: range.lowerBound) - middle) }
-    guard let best = breaks.min(by: { offset($0) < offset($1) }) else { return nil }
-    let end = name.index(before: best.upperBound)      // das Leerzeichen hinter dem Strich
-    return name[..<end] + "\n" + name[best.upperBound...]
+    func offset(_ space: String.Index) -> Int { abs(name.distance(from: name.startIndex, to: space) - middle) }
+    guard let best = spaces.min(by: { offset($0) < offset($1) }) else { return nil }
+    return name[..<best] + "\n" + name[name.index(after: best)...]
 }

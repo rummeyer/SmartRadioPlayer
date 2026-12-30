@@ -24,11 +24,11 @@ struct PhoneHistoryView: View {
                                 AdaptiveRow(large: large) {
                                     Artwork(url: song?.artworkURL, size: 66, corner: 9)
                                     VStack(alignment: .leading, spacing: 2) {
-                                        HStack(spacing: 4) {
+                                        HStack(alignment: .firstTextBaseline, spacing: 4) {
                                             if radio.isBuffering(event) { AboveShazam { BufferingDot() } }
-                                            Text(song?.title ?? event.title).lineLimit(large ? 4 : 1)
+                                            FullName(name: song?.title ?? event.title)
                                         }
-                                        ArtistLine(artist: song?.subtitle ?? "", recognized: radio.canRate(event), large: large)
+                                        ArtistLine(artist: song?.subtitle ?? "", recognized: radio.canRate(event))
                                         if song?.subtitle != radio.station.name { StationLine(station: radio.station.name, large: large) }
                                     }
                                         .frame(maxWidth: .infinity, alignment: .leading)
@@ -104,11 +104,11 @@ struct PhoneHistoryView: View {
             AdaptiveRow(large: large) {
                 Artwork(url: item.track?.artworkURL ?? (current ? radio.nowPlaying.artworkURL : nil), size: 66, corner: 9)
                 VStack(alignment: .leading, spacing: 2) {
-                    HStack(spacing: 4) {
+                    HStack(alignment: .firstTextBaseline, spacing: 4) {
                         if playing { AboveShazam { PlayingSymbol() } }
-                        Text(item.title).fontWeight(current ? .semibold : .regular).lineLimit(large ? 4 : 1)
+                        FullName(name: item.title).fontWeight(current ? .semibold : .regular)
                     }
-                    ArtistLine(artist: item.subtitle, recognized: item.track != nil, large: large)
+                    ArtistLine(artist: item.subtitle, recognized: item.track != nil)
                     if let station = item.stationLine { StationLine(station: station, large: large) }
                 }
                     .frame(maxWidth: .infinity, alignment: .leading)

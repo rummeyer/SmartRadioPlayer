@@ -172,7 +172,7 @@ struct StationsView: View {
             HStack(spacing: 12) {
                 Artwork(url: station.artworkURL, size: 44, placeholder: "radio", corner: 8, isLogo: true)
                 HStack(spacing: 4) {
-                    StationName(name: station.name).fontWeight(isCurrent ? .semibold : .regular)
+                    FullName(name: station.name).fontWeight(isCurrent ? .semibold : .regular)
                     if station.isFavorite {
                         Image(systemName: "star.fill").font(.caption2).foregroundStyle(.yellow)
                     }
@@ -320,7 +320,7 @@ struct SearchStationsView: View {
                     HStack(spacing: 12) {
                         Artwork(url: result.artworkURL, size: 40, placeholder: "radio", corner: 8, isLogo: true)
                         VStack(alignment: .leading, spacing: 2) {
-                            StationName(name: result.name)
+                            FullName(name: result.name)
                             Text(result.details).font(.caption).foregroundStyle(.secondary).lineLimit(1)
                         }
                         .layoutPriority(1)

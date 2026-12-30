@@ -17,10 +17,13 @@ final class StationSearchTests: XCTestCase {
         XCTAssertFalse(try hit("MP3", url: "").isSupported)
     }
 
-    func testLongNamesBreakAtTheDash() {
-        XCTAssertEqual(stationNameInTwoLines("Klassik Radio - Klassik am Morgen"), "Klassik Radio -\nKlassik am Morgen")
-        XCTAssertEqual(stationNameInTwoLines("SWR – Kultur – Das ganze Programm"), "SWR – Kultur –\nDas ganze Programm")
-        XCTAssertNil(stationNameInTwoLines("Mitteldeutscher Rundfunk Klassik-Radio"))
+    func testLongNamesBreakAtTheDashOrBeforeTheBracket() {
+        XCTAssertEqual(nameInTwoLines("Paper Lanterns (Extended Midnight Mix)"), "Paper Lanterns\n(Extended Midnight Mix)")
+        XCTAssertEqual(nameInTwoLines("The Velvet Otters feat. Marlow Finch"), "The Velvet Otters\nfeat. Marlow Finch")
+        XCTAssertNil(nameInTwoLines("(Untitled)"))
+        XCTAssertEqual(nameInTwoLines("Klassik Radio - Klassik am Morgen"), "Klassik Radio -\nKlassik am Morgen")
+        XCTAssertEqual(nameInTwoLines("SWR – Kultur – Das ganze Programm"), "SWR – Kultur –\nDas ganze Programm")
+        XCTAssertNil(nameInTwoLines("Mitteldeutscher Rundfunk Klassik-Radio"))
     }
 
     func testDetailsNameFormatBitrateAndCountry() throws {

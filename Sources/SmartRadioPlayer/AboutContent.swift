@@ -1,14 +1,11 @@
 import SwiftUI
 
 /// Das Radio mit dem Satz darüber, wie oben auf der Website, und darunter, was die App macht.
-struct AboutBanner: View {
-    /// Schmal auf Mac und iPad: Dort soll die ganze Seite ohne Scrollen ins Fenster passen.
-    var isCompact = false
-
+struct AboutPicture: View {
     var body: some View {
         VStack(spacing: 6) {
             Text(headline)
-                .font(.system(size: isCompact ? 22 : 25, weight: .heavy))
+                .font(.system(size: 22, weight: .heavy))
                 .foregroundStyle(cream)
                 .multilineTextAlignment(.center)
                 .minimumScaleFactor(0.6)
@@ -28,17 +25,20 @@ struct AboutBanner: View {
                 .accessibilityHidden(true)
             // Geschützte Leerzeichen im Text: So steht am Ende kein Wort allein.
             Text("Die App puffert deinen Sender voraus.\nWird gesprochen, springt sie direkt zum nächsten Song.")
-                .font(isCompact ? .system(size: 13, weight: .semibold) : .callout.weight(.semibold))
-                .lineSpacing(isCompact ? 2 : 3)
+                .font(.system(size: 13, weight: .semibold))
+                .lineSpacing(2)
                 .foregroundStyle(cream)
                 .multilineTextAlignment(.center)
                 .fixedSize(horizontal: false, vertical: true)
-                .padding(.horizontal, isCompact ? 10 : 20)
+                .padding(.horizontal, 10)
         }
-        .padding(.top, isCompact ? 14 : 18)
-        .padding(.bottom, isCompact ? 16 : 22)
+        .padding(.top, 14)
+        .padding(.bottom, 16)
         .frame(maxWidth: .infinity)
         .background(Color(red: 0.11, green: 0.024, blue: 0.008))
+        .clipShape(RoundedRectangle(cornerRadius: 12))
+        .frame(width: 280)      // schmal, damit die ganze Seite ohne Scrollen zu sehen ist
+        .frame(maxWidth: .infinity)
     }
 
     private let cream = Color(red: 0.98, green: 0.88, blue: 0.70)
@@ -84,9 +84,7 @@ struct FeedbackButton<Label: View>: View {
 struct AboutPage: View {
     var body: some View {
         VStack(spacing: 14) {
-            AboutBanner(isCompact: true)
-                .frame(width: 280)
-                .clipShape(RoundedRectangle(cornerRadius: 12))
+            AboutPicture()
             VStack(spacing: 8) {
                 FeedbackButton { Label("Feedback senden …", systemImage: "envelope") }
                     .buttonStyle(.bordered)
