@@ -8,7 +8,7 @@ For **Smart Radio Player on iPhone and iPad**, version 1.3.0 (138), as a paid ap
 2. In App Store Connect, click the **+** next to *iOS App* in the sidebar and enter `1.3.0`. Texts, pictures and review details are carried over from 1.2.47.
 3. **What's New**: paste the texts below, one per language.
 4. **Screenshots**: replace the pictures in both languages and for both devices (step 9). All of them are new.
-5. **Description** in both languages: paste again from step 9. New are the lines about Favorite Songs, Ogg, FLAC and HLS, Siri, the sleep timer, statistics and VoiceOver.
+5. **Description** in both languages: paste again from step 9. New are the section about Favorite Songs and the lines about several stations at once, crossfade, Ogg, FLAC and HLS, Siri, the sleep timer, statistics and VoiceOver.
 6. **Build**: add **138 (1.3.0)**.
 7. **App Review Information → Notes**: paste again from step 10. Only the name of one setting changed (*Play* instead of *Off*).
 8. **App Store Version Release**: *Automatically release this version* puts the update out as soon as it is approved. Then **Save → Add for Review → Draft Submissions → Submit for Review**.
@@ -18,61 +18,75 @@ For **Smart Radio Player on iPhone and iPad**, version 1.3.0 (138), as a paid ap
 **What's New, German**
 
 ```text whatsnew
-NEU
-• Daumen hoch: Lieblingssongs markieren, über iCloud abgeglichen. Der Verlauf zeigt auf Wunsch nur sie
-• Auf Wunsch eine Mitteilung, wenn ein Lieblingssong kommt. Ein Tipp darauf springt hin
-• Mehr Sender: HLS-Streams, wie sie viele öffentlich-rechtliche Sender nutzen (WDR, hr, MDR, SWR, BR …), dazu Ogg und FLAC
-• „Gefällt mir“ auch im Widget, über Siri und als Knopf im Kontrollzentrum (ab iOS 18), dort auch Abspielen und Pause
-• Die Statistik zählt über iCloud die Hörzeit aller deiner Geräte zusammen
-• Bedienbar mit VoiceOver, und alle Ansichten passen sich großer Schrift an
-• Schon beim Puffern siehst du den Song, mit dem es losgeht
-• Sicherheitsabstand am Anfang und Ende eines Songs bis 10 Sekunden
+Version 1.3 ist das bisher größte Update: Lieblingssongs, mehrere Sender gleichzeitig und viel mehr Sender, die funktionieren.
+
+LIEBLINGSSONGS
+• Daumen hoch für Songs, die du magst: im Player, im Widget, mit Siri oder im Kontrollzentrum (ab iOS 18)
+• Auf Wunsch eine Mitteilung, wenn einer davon kommt. Ein Tipp darauf spielt ihn
+• Songs, die dir nicht gefallen, überspringt die App auf Wunsch
+• Alles über iCloud abgeglichen
+
+MEHRERE SENDER GLEICHZEITIG
+• Bis zu vier Sender puffern zugleich: Du schaltest um und hörst weiter, ohne neu zu warten
+• Der Verlauf zeigt zuerst den gewählten Sender und nennt bei jedem Song, wo er lief
+
+MEHR SENDER
+• HLS-Streams, wie sie viele öffentlich-rechtliche Sender nutzen, dazu Ogg und FLAC
 • Senderliste als Datei exportieren und importieren, auch zwischen Mac und iPhone
-• Der Player zeigt Format und Bitrate des Senders, und ein Knopf schaltet um: ohne Musik überspringen, stumm schalten oder spielen
-• Kommt eine Pause zu nah an Live, um sie zu überspringen, wartet die Wiedergabe, bis wieder genug Musik gepuffert ist
+
+SCHÖNER HÖREN
+• Überblenden: Der nächste Song beginnt, während der letzte ausklingt (1 bis 10 Sekunden)
+• Beim Puffern auf Wunsch ein leiser Ton statt Stille
+• Ein Knopf im Player wählt, was ohne Musik passiert: überspringen, stumm schalten oder spielen
+• Am Pufferbalken ziehen: Eine Blase zeigt, welcher Song dort läuft
+• Lange Titel laufen im Player durch und stehen im Verlauf ganz da
 
 BESSER
-• Werbung, Nachrichten und Moderation werden zuverlässiger erkannt, auch kurze Ansagen und bei gesperrtem Bildschirm
-• Beim Öffnen prüft die App noch einmal nach, was sie bei gesperrtem Bildschirm gepuffert hat und du noch nicht gehört hast
-• Rap und Gesang werden seltener für Sprache gehalten
-• „Puffern beim Start“ gilt jetzt auch beim Senderwechsel
-• Der Puffer behält immer seine volle Länge, bis zu 2 Stunden
-• „Sprache“ zeigt jede Pause nur einmal, mit der gesamten Dauer
-• Weniger doppelte Songs im Verlauf
-• Übersichtlichere Einstellungen, nach Bereichen sortiert
+• Werbung, Nachrichten und Moderation werden zuverlässiger erkannt, Rap und Gesang seltener für Sprache gehalten
+• Reicht der Vorlauf für eine Pause nicht, puffert die App nach und spielt dann von selbst weiter
+• Größerer Player auf dem iPad
+• Die Statistik zählt die Hörzeit aller deiner Geräte zusammen
+• Bedienbar mit VoiceOver und großer Schrift
+• Übersichtlichere Einstellungen und eine ausführliche Anleitung im Web
 
-BEHOBEN
-• Nach einer Pause ohne Musik konnte in seltenen Fällen auch die folgende Musik als Pause gelten
+Dazu viele Fehlerbehebungen, vor allem bei Verbindungsabbrüchen.
 ```
 
 **What's New, English**
 
 ```text whatsnew
-NEW
-• Thumbs up: mark your favorite songs, synced through iCloud. The history can show only those
-• Get a notification when a favorite song is coming up, if you like. Tap it to jump there
-• More stations: HLS streams, as many public broadcasters use them (BBC, FIP, WDR …), plus Ogg and FLAC
-• Like songs from the widget, with Siri and with a button in Control Center (iOS 18 and later), which also has play and pause
-• Statistics add up the listening time of all your devices through iCloud
-• Works with VoiceOver, and every view adapts to large text
-• While buffering, you already see the song playback will start with
-• Safety margins of up to 10 seconds at the start and end of a song
+Version 1.3 is the biggest update so far: favorite songs, several stations at once, and many more stations that work.
+
+FAVORITE SONGS
+• Give songs you like a thumb up: in the player, in the widget, with Siri or in Control Center (iOS 18 and later)
+• Get a notification when one of them is coming up, if you like. Tap it to play the song
+• The app can skip songs you dislike, if you want
+• All of it synced through iCloud
+
+SEVERAL STATIONS AT ONCE
+• Up to four stations buffer at the same time: switch over and keep listening without waiting again
+• The history shows the selected station first and names the station of every song
+
+MORE STATIONS
+• HLS streams, as many public broadcasters use them, plus Ogg and FLAC
 • Export your station list to a file and import it, also between Mac and iPhone
-• The player shows the station’s format and bitrate, and a button sets what happens without music: skip, mute or play
-• When a break comes too close to live to be skipped, playback waits until enough music is buffered again
+
+NICER TO LISTEN TO
+• Crossfade: the next song begins while the last one fades out (1 to 10 seconds)
+• A quiet tone instead of silence while buffering, if you like
+• A button in the player sets what happens without music: skip, mute or play
+• Drag along the buffer bar: a bubble shows which song plays there
+• Long titles scroll in the player and are shown in full in the history
 
 BETTER
-• Ads, news and talk are recognized more reliably, including short announcements and with the screen locked
-• When you open the app, it checks again what it buffered with the screen locked and you haven't heard yet
-• Rap and singing are less often mistaken for talk
-• Buffer on Launch now also applies when you switch stations
-• The buffer always keeps its full length, up to 2 hours
-• Speech lists every break only once, with the total time
-• Fewer repeated songs in the history
-• Clearer settings, sorted into categories
+• Ads, news and talk are recognized more reliably, and rap and singing are less often mistaken for talk
+• If the head start is too short for a break, the app buffers more and then plays on by itself
+• A larger player on iPad
+• Statistics add up the listening time of all your devices
+• Works with VoiceOver and large text
+• Clearer settings and a detailed manual on the web
 
-FIXED
-• In rare cases, the music after a break could be treated as part of the break
+Plus many fixes, above all for dropped connections.
 ```
 
 Every grey box is one field: copy it as it is. Menu names are those of the English App Store Connect; small differences are possible.
@@ -214,6 +228,10 @@ Delete the old pictures first, then drag all five pictures of a folder in at onc
 
 The iPhone pictures are 1206 × 2622. That is what the slot *iPhone with Dynamic Island (medium display)* takes, the only iPhone size Apple requires. Larger ones (1320 × 2868) are refused there with "The file dimensions are invalid". Only upload from the `titled` folders: the pictures outside them have no title and are only the source for these and for the website. Pictures for iPhone Duo are optional until April 2027.
 
+### Header and search results
+
+Under **Header and Search Results**, one picture per language and place. Header: `appstore/poster/poster-de.png` and `poster-en.png` (3840 × 1646). Search results: `appstore/poster/search-de.png` and `search-en.png` (1920 × 1280, 3:2); the header pictures are refused there because of their shape.
+
 ### German
 
 **Promotional Text**
@@ -240,14 +258,21 @@ KEINE MUSIK? DU ENTSCHEIDEST
 JEDER SONG MIT COVER
 • Shazam erkennt die Songs aus dem Radiostrom, nicht über das Mikrofon
 • Laufzeit des Songs mit Regler: ziehen und an eine andere Stelle springen
+• Weiche Übergänge: Songs auf Wunsch überblenden
 • Verlauf mit allem, was du gehört hast, und den Songs, die schon gepuffert sind
 • Songs in Apple Music, Spotify oder Shazam öffnen
 • Gehörte Songs einer Playlist in Apple Music hinzufügen (mit Apple-Music-Abo)
-• Daumen hoch für Lieblingssongs; Songs, die dir nicht gefallen, auf Wunsch überspringen
+
+LIEBLINGSSONGS
+• Daumen hoch für Songs, die du magst
+• Auf Wunsch eine Mitteilung, wenn einer davon kommt; ein Tipp darauf spielt ihn
+• Songs, die dir nicht gefallen, auf Wunsch überspringen
+• Über iCloud auf allen deinen Geräten
 
 DEINE SENDER
 • Suche im freien Verzeichnis radio-browser.info
 • Eigene Stream-Adressen (MP3, AAC, Ogg und FLAC, auch per HLS)
+• Bis zu vier Sender puffern auf Wunsch gleichzeitig: umschalten und ohne Wartezeit weiterhören
 • Ordner und Favoriten, über iCloud auf iPhone, iPad und Mac abgeglichen
 
 ÜBERALL DABEI
@@ -298,14 +323,21 @@ NO MUSIC? YOU DECIDE
 EVERY SONG WITH ITS COVER
 • Shazam recognizes songs from the radio stream, not through the microphone
 • Song time with a slider: drag to jump to another part
+• Smooth transitions: crossfade songs if you like
 • A history of everything you heard, and the songs already buffered ahead
 • Open songs in Apple Music, Spotify or Shazam
 • Add songs you heard to a playlist in Apple Music (with an Apple Music subscription)
-• Thumbs up for favorite songs; skip songs you dislike, if you want
+
+FAVORITE SONGS
+• Give songs you like a thumb up
+• Get a notification when one of them is coming up, if you like; tap it to play the song
+• Skip songs you dislike, if you want
+• Synced through iCloud on all your devices
 
 YOUR STATIONS
 • Search the open directory radio-browser.info
 • Add your own stream addresses (MP3, AAC, Ogg and FLAC, HLS too)
+• Up to four stations can buffer at the same time: switch over and keep listening without waiting
 • Folders and favorites, synced through iCloud on iPhone, iPad and Mac
 
 WHEREVER YOU LISTEN
