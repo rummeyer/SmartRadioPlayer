@@ -202,7 +202,7 @@ final class PhoneTests: ClickTest {
         let first = played("Papierflieger"), later = played("Nachtzug nach Irgendwo")
         see(later)
         wait("jüngste zuerst") { first.frame.minY < later.frame.minY }
-        XCTAssertFalse(played("Papierflieger").label.contains("Kupferwelle"))      // steht in der Überschrift
+        XCTAssertTrue(played("Papierflieger").label.contains("Kupferwelle"))       // der Sender steht in jeder Zeile
         for _ in 0 ..< 4 where !text("Andere Sender").exists { app.swipeUp() }
         see(text("Andere Sender"))
         picture("Andere Sender")

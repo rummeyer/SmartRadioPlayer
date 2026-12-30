@@ -65,30 +65,31 @@ struct HistoryView: View {
                                     duration: radio.titleDuration(at: event.time)
                                         ?? (radio.snapshot.liveTime - event.time),
                                     buffering: radio.isBuffering(event),
-                                    skipped: radio.willSkip(event), recognized: radio.canRate(event), rating: event.isAd ? .none : radio.rating(event))
+                                    skipped: radio.willSkip(event), recognized: radio.canRate(event), rating: event.isAd ? .none : radio.rating(event),
+                                    station: radio.station.name, showsStation: !layoutWidth.isCompact)
                             .contentShape(Rectangle())
                             .onTapGesture { radio.jump(to: event.time) }
                             .tip("Hierhin springen")
                             .songMenu(event, radio: radio, songLink: songLink, export: export)
                     }
                 } header: {
-                    StationHeader(title: "Im Vorlauf", station: radio.station.name)
+                    Text("Im Vorlauf")
                 }
             }
             if layoutWidth.isFlat {
                 // Flaches Fenster: ohne Überschrift, nur die Titel.
-                if filtered.isEmpty { emptyText } else { playedRows(filtered, namesStation: true) }
+                if filtered.isEmpty { emptyText } else { playedRows(filtered) }
             } else {
                 let (here, elsewhere) = radio.bySelectedStation(filtered)
                 if !here.isEmpty || elsewhere.isEmpty && (filter == .all || upcoming.isEmpty) {
                     Section {
-                        if here.isEmpty { emptyText } else { playedRows(here, namesStation: false) }
+                        if here.isEmpty { emptyText } else { playedRows(here) }
                     } header: {
-                        StationHeader(title: "Gespielt", station: radio.station.name)
+                        Text("Gespielt")
                     }
                 }
                 if !elsewhere.isEmpty {
-                    Section("Andere Sender") { playedRows(elsewhere, namesStation: true) }
+                    Section("Andere Sender") { playedRows(elsewhere) }
                 }
             }
         }
@@ -107,10 +108,10 @@ struct HistoryView: View {
             .foregroundStyle(.secondary)
     }
 
-    private func playedRows(_ items: [HistoryItem], namesStation: Bool) -> some View {
+    private func playedRows(_ items: [HistoryItem]) -> some View {
         ForEach(sort.sorted(items)) { item in
             HistoryRow(item: item, jumpable: radio.canJump(to: item), current: radio.isCurrent(item), playing: radio.isPlayingSong(item),
-                       rating: radio.rating(item), showsStation: !layoutWidth.isCompact, namesStation: namesStation)
+                       rating: radio.rating(item), showsStation: !layoutWidth.isCompact)
                 .contentShape(Rectangle())
                 .onTapGesture { if radio.canJump(to: item) { radio.jump(to: item.eventTime) } }
                 .tip(radio.canJump(to: item) ? Text("Hierhin springen") : Text("Nicht mehr im Puffer"))
@@ -248,16 +249,23 @@ struct ArtistLine: View {
 
 private let artistFont = Font.system(size: pt(11))
 
-/// Überschrift über den Songs des gewählten Senders: Er steht einmal hier statt in jeder Zeile.
-struct StationHeader: View {
-    let title: LocalizedStringKey
+/// Der Sender unter dem Interpreten.
+struct StationLine: View {
+    let station: String
+    var large = false
+    var font: Font = .caption
+
+    var body: some View {
+        Text(station).font(font).foregroundStyle(.secondary).lineLimit(large ? 3 : 1)
+    }
+}
+
+/// Der Sender als eigene Spalte, wo genug Platz ist.
+private struct StationColumn: View {
     let station: String
 
     var body: some View {
-        HStack(spacing: 4) {
-            Text(title).layoutPriority(1)
-            Text(verbatim: "· \(station)").lineLimit(1)
-        }
+        StationLine(station: station, font: artistFont).frame(width: pt(130), alignment: .leading)
     }
 }
 
@@ -281,6 +289,9 @@ private struct UpcomingRow: View {
     var skipped = false
     var recognized = false
     var rating: SongRating = .none
+    let station: String
+    /// Wie bei `HistoryRow`.
+    var showsStation = true
 
     var body: some View {
         HStack(spacing: 12) {
@@ -298,9 +309,11 @@ private struct UpcomingRow: View {
                     Text(song?.title ?? String(localized: "Sprache")).font(.system(size: pt(13), weight: .medium)).lineLimit(1)
                 }
                 ArtistLine(artist: song?.subtitle ?? event.title, recognized: recognized, font: artistFont)
+                if !showsStation, song?.subtitle != station { StationLine(station: station, font: artistFont) }
             }
             Spacer(minLength: 0)
-            RowEnd(rating: rating) {
+            if showsStation { StationColumn(station: station) }
+            RowEnd(rating: rating, keepsRating: showsStation) {
                 Text(upcomingLabel(event, playTime: playTime, skipped: skipped))
                 DurationLabel(seconds: duration, running: buffering)
             } link: {}
@@ -380,8 +393,6 @@ private struct HistoryRow: View {
     var rating: SongRating = .none
     /// Eigene Spalte für den Sender; in schmalen Fenstern steht er unter dem Interpreten.
     var showsStation = true
-    /// Falsch, wo die Überschrift den Sender schon nennt. Die Spalte bleibt frei, damit alles untereinander steht.
-    var namesStation = true
     @AppStorage(SettingsKey.songLinkTarget) private var songLink: SongLinkTarget = .appleMusic
 
     var body: some View {
@@ -393,18 +404,10 @@ private struct HistoryRow: View {
                     Text(item.title).font(.system(size: pt(13), weight: current ? .semibold : .medium)).lineLimit(1)
                 }
                 ArtistLine(artist: item.subtitle, recognized: item.track != nil, font: artistFont)
-                if namesStation, !showsStation, let station = item.stationLine {
-                    Text(station).font(artistFont).foregroundStyle(.secondary).lineLimit(1)
-                }
+                if !showsStation, let station = item.stationLine { StationLine(station: station, font: artistFont) }
             }
             Spacer(minLength: 0)
-            if showsStation {
-                Text(namesStation ? item.stationName : "")
-                    .font(artistFont)
-                    .foregroundStyle(.secondary)
-                    .lineLimit(1)
-                    .frame(width: pt(130), alignment: .leading)
-            }
+            if showsStation { StationColumn(station: item.stationName) }
             RowEnd(rating: rating, keepsRating: showsStation) {
                 Text(item.date.formatted(date: .omitted, time: .shortened))
                 DurationLabel(seconds: item.duration)
