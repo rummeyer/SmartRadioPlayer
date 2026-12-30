@@ -63,8 +63,8 @@ final class AudioSupport {
             stoppedByLimit = false
             radio.resumeStreaming()
         }
-        if inBackground { radio.startEarlyInBackground() }
-        let idle = inBackground && radio.hasStation && !radio.isPlaying && !radio.isStreamingPaused
+        // Vor dem Start hält der Ton beim Puffern die App wach, bis genug da ist.
+        let idle = inBackground && radio.hasStation && !radio.isPlaying && !radio.playsBufferSound && !radio.isStreamingPaused
         if idle { beginBackgroundTask() }
         if idleLimit.isExceeded(idle: idle) {
             stopIdling()
@@ -73,17 +73,17 @@ final class AudioSupport {
         }
     }
 
-    /// Wartet eine Wiedergabe noch auf den Puffer, beginnt sie jetzt; sonst endet der Stream.
+    /// Hat jemand „Abspielen“ gedrückt, beginnt es jetzt mit dem, was da ist; sonst endet der Stream.
     private func stopIdling() {
         // Spielt sie inzwischen, ist nichts zu beenden.
-        if radio.startsEarlyInBackground, radio.playWithoutWaiting() {
-            // Der automatische Start beginnt mit dem, was da ist.
-        } else if !radio.isPlaying, radio.cancelWaitingLaunch() {
-            stoppedByLimit = true
-        } else if !radio.isPlaying, !(radio.isPlayingOrWaiting && radio.playWithoutWaiting()) {
-            radio.pause()
-            radio.pauseStreaming()
-            stoppedByLimit = true
+        if !radio.isPlaying, !radio.playsBufferSound {
+            if radio.cancelWaitingLaunch() {
+                stoppedByLimit = true
+            } else if !(radio.isPlayingOrWaiting && radio.playWithoutWaiting()) {
+                radio.pause()
+                radio.pauseStreaming()
+                stoppedByLimit = true
+            }
         }
         endBackgroundTask()
     }
@@ -113,7 +113,7 @@ final class AudioSupport {
 
     private func update() {
         enforceIdleLimit()
-        // Sperrte sich das iPhone vorher, bräche das Puffern für den automatischen Start ab.
+        // Bis der automatische Start beginnt, bleibt das Display an.
         // Ohne Verbindung käme der Start nie, und das Display bliebe an.
         let staysOn = radio.isLaunchWaiting && radio.connection == .streaming
         if UIApplication.shared.isIdleTimerDisabled != staysOn { UIApplication.shared.isIdleTimerDisabled = staysOn }

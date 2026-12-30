@@ -231,12 +231,14 @@ final class PhoneTests: ClickTest {
             tap(button(period))
             wait(period) { button(period).isSelected }
         }
-        see(text("Kupferwelle"))
+        // Nur im Blatt suchen: Im Verlauf dahinter steht der Sender auch.
+        let station = app.collectionViews.containing(NSPredicate(format: "label == '7 Tage'")).staticTexts["Kupferwelle"].firstMatch
+        see(station)
         picture("Statistik")
         tap(button("Statistik löschen"))
         see(text("Das lässt sich nicht rückgängig machen."))
         tap(app.alerts.buttons["Löschen"])
-        gone(text("Kupferwelle"))
+        gone(station)
         tap(app.navigationBars["Statistik"].buttons["Schließen"])
         gone(app.navigationBars["Statistik"])
     }

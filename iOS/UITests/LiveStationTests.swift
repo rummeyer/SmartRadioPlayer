@@ -209,7 +209,9 @@ final class LiveStationTests: ClickTest {
         app.switches["Mitteilung senden"].firstMatch.coordinate(withNormalizedOffset: CGVector(dx: 1, dy: 0.5)).withOffset(CGVector(dx: -30, dy: 0)).tap()
         let allow = system.alerts.buttons.matching(NSPredicate(format: "label IN {'Allow', 'Erlauben'}")).firstMatch
         see(allow)
+        sleep(1)      // schiebt sich noch herein; ein Tipp in diesem Moment geht ins Leere
         allow.tap()
+        gone(allow)
         sleep(8)      // das Beispiel zeigt sich und geht wieder
         app.terminate()
         extraArguments = ["-testFavorite", "Testband - Song 4"]
@@ -227,9 +229,9 @@ final class LiveStationTests: ClickTest {
             screen.withOffset(CGVector(dx: 60, dy: 2)).press(forDuration: 0.05, thenDragTo: screen.withOffset(CGVector(dx: 60, dy: size.height * 0.8)))
         }
         openNotifications()
-        see(notice("in etwa 2 min"))
-        // Im Simulator bleibt die Wiedergabe stehen: Näher kommt der Song hier durch Weiterschalten.
-        tap(system.buttons["Nächster Titel"].firstMatch)
+        see(any)
+        // Meist ist der Song noch zwei Minuten weg, dann bringt ihn Weiterschalten näher. Sonst hat sie schon von selbst heruntergezählt.
+        if notice("in etwa 2 min").exists { tap(system.buttons["Nächster Titel"].firstMatch) }
         see(notice("in etwa 1 min"))
         picture("Mitteilung zählt herunter")
         XCTAssertFalse(notice("in etwa 2 min").exists)
@@ -339,6 +341,40 @@ final class LiveStationTests: ClickTest {
         choose("Zwei", buffering: ["Drei", "Vier"], connected: 4)
         choose("Eins", losing: "Drei", buffering: ["Vier", "Zwei"], connected: 5)
         deleteFourStations()
+    }
+
+    /// Wer die App beim Puffern verlässt: Sie puffert mit Stille weiter und spielt erst, wenn die eingestellte Zeit da ist.
+    func testKeepsBufferingInTheBackground() throws {
+        try XCTSkipIf(isPad, "nur iPhone")
+        launch(demo: false, "-clearHistoryOnLaunch", "<true/>", "-playOnLaunch", "<false/>", "-initialBufferMinutes", "4", "-bufferSound", "off")
+        tap(app.tabBars.buttons["Hinzufügen"])
+        tap(button("plus"))
+        enterStation("Teststation", url: station.url)
+        tap(app.navigationBars["Manuell hinzufügen"].buttons["Hinzufügen"])
+        tap(app.tabBars.buttons["Sender"])
+        tap(button("Teststation"))
+        // 140 s sind sofort da, der Rest kommt in Echtzeit: Voll sind die vier Minuten nach 100 s.
+        let waiting = app.descendants(matching: .any).matching(NSPredicate(format: "label CONTAINS 'von 4:00'")).firstMatch
+        see(waiting, timeout: 20)
+        let connected = station.connected.count
+        XCUIDevice.shared.press(.home)
+        sleep(42)      // länger als die 30 s, die iOS einer stillen App lässt
+        XCTAssertEqual(station.connected.count, connected, "neu verbunden")
+        XCTAssertEqual(station.open.count, 1, "Puffern angehalten")
+        app.activate()
+        see(waiting)
+        let pause = app.buttons.matching(identifier: "pause.fill").firstMatch
+        XCTAssertFalse(pause.exists, "spielt schon")
+        // Der Start selbst kommt auch im Hintergrund.
+        XCUIDevice.shared.press(.home)
+        sleep(65)
+        app.activate()
+        see(pause)
+        XCTAssertEqual(station.connected.count, connected)
+        let row = app.cells.buttons["Teststation"].firstMatch
+        row.swipeLeft()
+        tap(button("Löschen"))
+        gone(row)
     }
 
     /// Bei angehaltenem Puffern behalten alle Sender ihren Puffer: kein Hinweis, keine neue Verbindung, es spielt aus dem Puffer.

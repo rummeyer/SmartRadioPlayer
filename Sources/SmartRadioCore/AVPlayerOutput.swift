@@ -59,9 +59,15 @@ public final class LoopbackStreamServer: @unchecked Sendable {
     public func start() throws -> UInt16 {
         if let port = listener?.port?.rawValue, port != 0 { return port }
         let params = NWParameters.tcp
+        #if targetEnvironment(simulator)
+        // Im Simulator kommt der Player über `requiredInterfaceType` je nach Netz des Macs nicht durch.
+        params.requiredLocalEndpoint = .hostPort(host: "127.0.0.1", port: .any)
+        let l = try NWListener(using: params)
+        #else
         params.requiredInterfaceType = .loopback
         params.acceptLocalOnly = true
         let l = try NWListener(using: params, on: .any)
+        #endif
         let ready = DispatchSemaphore(value: 0)
         l.stateUpdateHandler = { state in
             switch state {

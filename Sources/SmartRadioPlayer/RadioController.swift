@@ -96,6 +96,7 @@ final class RadioController: ObservableObject {
             engine.fade = cutFade
             UserDefaults.standard.set(cutFade, forKey: SettingsKey.cutFade)
             updateFormat()
+            endBufferSound()      // wie bei `bufferSound`: Die Musik schlösse sonst im alten Format an
             if isPlaying { reposition { _ in } }      // sonst spielte erst noch das schon Ausgelieferte
         }
     }
@@ -172,6 +173,7 @@ final class RadioController: ObservableObject {
         didSet {
             UserDefaults.standard.set(evenVolume, forKey: SettingsKey.evenVolume)
             updateFormat()
+            endBufferSound()
             updateEvenVolume()
             if isPlaying { reposition { _ in } }      // sonst spielte erst noch das schon Ausgelieferte
         }
@@ -235,13 +237,11 @@ final class RadioController: ObservableObject {
     private var shazamErrors = 0
     /// Wiedergabe gewünscht, aber es ist noch nicht genug gepuffert.
     @Published private var playWhenReady = false
-    /// Der Player läuft schon vor dem Start und spielt den Ton beim Puffern.
-    private var playsBufferSound = false
+    /// Der Player läuft schon vor dem Start und spielt den Ton beim Puffern, auf iPhone und iPad ohne Ton Stille.
+    private(set) var playsBufferSound = false
     /// Der Start wartet auf die eingestellte Pufferzeit: beim Starten der App und nach einem Senderwechsel.
     /// „Abspielen“ beginnt schon nach `minimumBuffer`.
     private var isAutostarting = false
-    /// Die Wartezeit begann mit einem Senderwechsel, nicht beim Start der App.
-    private var waitsAfterSelect = false
     /// iPhone und iPad: Siri, Kurzbefehle und Widgets wecken die App auch ohne Fenster. Von selbst spielt sie erst, wenn man sie öffnet.
     private var autostartsWhenOpened = false
     /// Sein Puffern brach im Hintergrund ab: Die eingestellte Pufferzeit beginnt beim Öffnen von vorn.
@@ -712,7 +712,12 @@ final class RadioController: ObservableObject {
             endBufferSound()
             nextPlayerRecovery = Date().addingTimeInterval(5)
         }
-        let wanted = playWhenReady && !isPlaying && !engine.isPlaybackActive && bufferSound != .off && connection == .streaming
+        #if os(iOS)
+        let isNeeded = true      // Stille: Im Hintergrund darf nur weiterpuffern, wer spielt.
+        #else
+        let isNeeded = bufferSound != .off
+        #endif
+        let wanted = playWhenReady && !isPlaying && !engine.isPlaybackActive && isNeeded && connection == .streaming
             && snapshot.bufferedDuration >= 1
         guard wanted != playsBufferSound else { return }
         guard wanted else { return endBufferSound() }
@@ -1975,7 +1980,6 @@ final class RadioController: ObservableObject {
     private func waitForInitialBuffer() {
         guard hasStation else { return }
         isAutostarting = true
-        waitsAfterSelect = true
         autostartsWhenOpened = false
         playWhenReady = true
         // Von Hand angehalten bleibt es aus, solange der Puffer für den Anfang reicht; sonst füllte er sich nicht.
@@ -2130,18 +2134,7 @@ final class RadioController: ObservableObject {
     /// Der Start wartet noch auf die eingestellte Pufferzeit.
     var isLaunchWaiting: Bool { isAutostarting && playWhenReady }
 
-    /// Im Hintergrund lässt iOS die App nicht so lange puffern, wie eingestellt ist; nur wer spielt, darf weiterladen.
-    /// Nach einem Senderwechsel, oder wenn der letzte Sender beim Start spielen soll, beginnt er dort deshalb schon
-    /// nach `minimumBuffer`.
-    var startsEarlyInBackground: Bool {
-        isLaunchWaiting && (waitsAfterSelect || UserDefaults.standard.object(forKey: SettingsKey.playOnLaunch) as? Bool ?? true)
-    }
-
-    func startEarlyInBackground() {
-        if startsEarlyInBackground, hasMinimumBuffer { play(continuing: true) }
-    }
-
-    /// Der automatische Start kann im Hintergrund nicht beginnen: Er wartet beim nächsten Öffnen von vorn.
+    /// Im Hintergrund kommt nichts mehr an, und iOS hält die App an: Der automatische Start wartet beim nächsten Öffnen von vorn.
     /// Falsch, wenn gar keiner wartet.
     func cancelWaitingLaunch() -> Bool {
         // Auch, wenn iOS die App nur im Hintergrund geweckt hat (Siri, Widget) und noch gar keiner begonnen hat.
@@ -2161,7 +2154,6 @@ final class RadioController: ObservableObject {
         if launchBufferIsStale { startNewBuffer() }
         launchBufferIsStale = false
         isAutostarting = true
-        waitsAfterSelect = false
         playWhenReady = true
     }
 
@@ -2175,7 +2167,7 @@ final class RadioController: ObservableObject {
 
     /// Für die eine Taste an Kopfhörer oder Tastatur: Sie kann nicht inaktiv sein wie der Knopf in der App.
     /// Ist nur der Ton beim Puffern zu hören, hält sie ihn an, bis genug für den Anfang da ist.
-    var pausesOnToggle: Bool { isPlaying ? !canEndWait : showsPause || playsBufferSound && isPreloading }
+    var pausesOnToggle: Bool { isPlaying ? !canEndWait : showsPause || playsBufferSound && bufferSound != .off && isPreloading }
 
     func play() { play(continuing: false) }
 
@@ -2203,6 +2195,8 @@ final class RadioController: ObservableObject {
         }
         playWhenReady = false
         let continues = continuing && playsBufferSound && !engine.isPlaybackActive
+        // Zuerst, sonst holte sich die alte Ausgabe noch den Anfang der Musik und verwürfe ihn.
+        if !continues { endBufferSound() }
         if !engine.isPlaybackActive {
             engine.startPlayback(delay: startDelay, continuing: continues)
             snapshot = engine.snapshot()      // sonst käme der Song am Live-Ende in den Verlauf
@@ -2254,7 +2248,10 @@ final class RadioController: ObservableObject {
     /// Beginnt mit dem, was da ist, statt weiter auf den Puffer zu warten. Falsch, wenn noch gar nichts da ist.
     func playWithoutWaiting() -> Bool {
         guard engine.format != nil else { return false }
-        if !engine.isPlaybackActive { engine.startPlayback(delay: startDelay) }
+        if !engine.isPlaybackActive {
+            endBufferSound()
+            engine.startPlayback(delay: startDelay)
+        }
         play()
         return isPlaying
     }
@@ -2334,6 +2331,7 @@ final class RadioController: ObservableObject {
     func goLive() {
         resumeStreaming()      // ohne Puffern wäre der Puffer gleich zu Ende
         guard engine.isPlaybackActive else {
+            endBufferSound()
             if snapshot.bufferedDuration > 0 { engine.startPlayback(delay: 2) }
             return play()
         }
@@ -2485,6 +2483,7 @@ final class RadioController: ObservableObject {
             play()
         } else {
             // Stelle ausdrücklich gewählt: dort beginnen, ohne auf den Puffer zu warten.
+            endBufferSound()
             engine.startPlayback(delay: 0)
             engine.seek(to: target)
             play()

@@ -1653,6 +1653,20 @@ final class EngineTests: XCTestCase {
         XCTAssertTrue(ended.nextFrames(maxBytes: .max, maxPackets: 10).isEmpty)
     }
 
+    /// Ohne Ton: Stille hält die App im Hintergrund wach, bis die Musik beginnt.
+    func testSilencePlaysBeforeTheStart() {
+        let silent = loudFrame().silenced().data
+        let engine = TimeShiftEngine(profile: StationProfile(id: "t", name: "T", streamURL: URL(string: "http://t")!), mode: .skip)
+        engine.waitSound = .off
+        engine.ingest(frames: Array(repeating: loudFrame(), count: Int(40 / loudFrame().duration)))
+        engine.beginInitialWait()
+        let waiting = engine.nextFrames(maxBytes: .max, maxPackets: 1000)
+        XCTAssertEqual(waiting.count, 1000)
+        XCTAssertTrue(waiting.allSatisfy { $0.data == silent && $0.loopTime == nil })
+        engine.startPlayback(delay: 30, continuing: true)
+        XCTAssertTrue(engine.nextFrames(maxBytes: .max, maxPackets: 100).allSatisfy { $0.data != silent })
+    }
+
     /// Solange nachgepuffert wird, kommt der Ton alle 5 s wieder.
     func testBeepIsRepeatedWhileBuffering() {
         let (engine, play) = engineAtShortBreak()
