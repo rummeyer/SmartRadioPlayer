@@ -62,6 +62,7 @@ final class SettingsTests: ClickTest {
         picture("Lieblingssongs")
         // Wie in Apple Music sortieren.
         let (paper, coffee) = (app.cells.staticTexts["Papierflieger"].firstMatch, app.cells.staticTexts["Kaffee um drei"].firstMatch)
+        see(app.cells.staticTexts["3:18"].firstMatch)
         picture("Liste")
         let more = app.navigationBars["Lieblingssongs"].buttons["Sortieren nach"].firstMatch
         tap(more)

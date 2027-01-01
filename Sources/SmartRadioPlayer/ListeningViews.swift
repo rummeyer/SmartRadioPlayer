@@ -254,19 +254,13 @@ struct DislikedSongsView: View {
 struct FavoriteSongsView: View {
     @EnvironmentObject private var radio: RadioController
     @AppStorage(SettingsKey.songLinkTarget) private var songLink: SongLinkTarget = .appleMusic
-    /// Auf dem iPhone fehlte der Platz den Titeln.
-    #if os(iOS)
-    private let showsLengths = UIDevice.current.userInterfaceIdiom == .pad
-    #else
-    private let showsLengths = true
-    #endif
 
     var body: some View {
         RatedSongsList(songs: radio.favoriteSongs.songs, name: \.song, sortKey: SettingsKey.favoriteSongsSort, addedTitle: "Favorisierungsdatum", emptyText: "Noch keine Lieblingssongs", emptyIcon: "hand.thumbsup",
                        remove: radio.unlike) { favorite in
             let link = favorite.track.flatMap(songLink.link)
-            if showsLengths, let length = favorite.track?.duration {
-                Text(formatDuration(length)).font(.callout.monospacedDigit()).foregroundStyle(.secondary)
+            if let length = favorite.track?.duration {
+                Text(formatDuration(length)).font(.callout.monospacedDigit()).foregroundStyle(.secondary).fixedSize()
             }
             SteadyView(key: [favorite.song, link?.url]) {
                 Menu {
@@ -380,7 +374,7 @@ private struct RatedSongsList<Song: Identifiable, Actions: View>: View {
             Toggle("Name", isOn: $sort.chosen(.title))
             Toggle("Künstler:in", isOn: $sort.chosen(.artist))
             Toggle("Letztes Abspieldatum", isOn: $sort.chosen(.lastPlayed))
-        } label: { Image(systemName: "line.3.horizontal.decrease").accessibilityLabel(Text("Sortieren nach")) }
+        } label: { Image(systemName: "arrow.up.arrow.down").accessibilityLabel(Text("Sortieren nach")) }
             .menuIndicator(.hidden)
     }
 }
