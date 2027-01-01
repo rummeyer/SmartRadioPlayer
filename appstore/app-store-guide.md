@@ -1,16 +1,16 @@
 # App Store release, step by step
 
-For **Smart Radio Player on iPhone and iPad**, version 1.3.1 (140), as a paid app, one-time purchase. Checked against Apple's help pages on December 18, 2026.
+For **Smart Radio Player on iPhone and iPad**, version 1.3.1 (141), as a paid app, one-time purchase. Checked against Apple's help pages on December 18, 2026.
 
 ## Updating from 1.3.0 to 1.3.1
 
 App Store Connect offers the **+** for a new version only once 1.3.0 is released.
 
-1. Try build **140 (1.3.1)** from TestFlight on a real iPhone first, also with the screen locked.
+1. Try build **141 (1.3.1)** from TestFlight on a real iPhone first, also with the screen locked.
 2. Click the **+** next to *iOS App* and enter `1.3.1`.
 3. **What's New**: paste the texts below, one per language.
 4. **Description** in both languages: paste again from step 9 (the start after 30 seconds is gone).
-5. **Build**: add **140 (1.3.1)**.
+5. **Build**: add **141 (1.3.1)**.
 6. **App Review Information → Notes**: paste again from step 10, for the same reason.
 7. **Save → Add for Review → Draft Submissions → Submit for Review**. Pictures stay as they are.
 
@@ -19,6 +19,7 @@ App Store Connect offers the **+** for a new version only once 1.3.0 is released
 ```text
 • Beim Puffern zeigt der Knopf jetzt überall Pause, auch auf dem Sperrbildschirm. Die Musik beginnt von selbst, sobald die eingestellte Zeit gepuffert ist
 • „Puffern beim Start“ geht jetzt ab 1 Minute
+• „Maximaler Puffer“: 30 Minuten, 1 Stunde oder 2 Stunden
 • Bevor alle Songs in die Playlist kommen, fragt die App nach. Bei einem einzelnen Song fragt sie nur, wenn er schon darin ist
 • Sender sortieren: „Zuletzt hinzugefügt“ und „Zuletzt gespielt“
 ```
@@ -28,6 +29,7 @@ App Store Connect offers the **+** for a new version only once 1.3.0 is released
 ```text
 • While a station buffers, the button now shows pause everywhere, also on the lock screen. The music starts by itself once the time you set is buffered
 • “Buffer on Launch” now starts at 1 minute
+• “Maximum Buffer”: 30 minutes, 1 hour or 2 hours
 • Before all songs go into the playlist, the app asks. For a single song it asks only if it is already there
 • Sort stations by “Recently Added” and “Recently Played”
 ```
@@ -414,7 +416,7 @@ https://rummeyer.github.io/SmartRadioPlayer/
 
 ### Build
 
-**Build → Add Build → 140 (1.3.1)**. If Apple asks about encryption: the app only uses the standard encryption built into iOS (HTTPS). The build already declares this, so the question normally does not appear.
+**Build → Add Build → 141 (1.3.1)**. If Apple asks about encryption: the app only uses the standard encryption built into iOS (HTTPS). The build already declares this, so the question normally does not appear.
 
 ## Step 10: App Review Information
 

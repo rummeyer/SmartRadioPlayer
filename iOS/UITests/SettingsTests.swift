@@ -18,7 +18,12 @@ final class SettingsTests: ClickTest {
     func testPlayback() {
         open("Wiedergabe")
         pick("Puffern beim Start", "5 min", back: "2 min")
+        pick("Puffern beim Start", "20 min", back: "20 min")
+        pick("Maximaler Puffer", "30 min", back: "30 min")
+        see(text("Beim Start puffert die App höchstens 15 min."))
+        picture("Halber Puffer")
         pick("Maximaler Puffer", "1 Stunde", back: "2 Stunden")
+        pick("Puffern beim Start", "5 min", back: "2 min")
         flip("Letzten Sender beim Start abspielen")
         toggle("Mehrere Sender puffern")
         pick("Anzahl der Sender", "3", back: "2")

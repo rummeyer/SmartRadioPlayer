@@ -5,10 +5,10 @@ public enum BufferShare {
     /// Mehr lohnt nicht: Schon bei vier bleiben von 2 Stunden nur 30 Minuten für jeden.
     public static let stationCounts = 2...4
 
-    /// Minuten für jeden Sender, abgerundet auf volle 10.
+    /// Minuten für jeden Sender, abgerundet auf volle 5.
     public static func minutes(of total: Double, stations: Int) -> Double {
         guard stations > 1 else { return total }
-        return max(10, (total / Double(stations) / 10).rounded(.down) * 10)
+        return max(5, (total / Double(stations) / 5).rounded(.down) * 5)
     }
 
     /// Vorlauf beim Start: höchstens der halbe Puffer. Sonst wäre er nie voll genug, und zurück ginge es gar nicht.

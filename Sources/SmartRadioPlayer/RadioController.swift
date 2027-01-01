@@ -317,7 +317,9 @@ final class RadioController: ObservableObject {
         // Neuer Schlüssel: „startDelayMinutes“ früherer Versionen ließ nicht warten, meist stand es auf 30 min.
         let initialBuffer = defaults.double(forKey: SettingsKey.initialBufferMinutes)
         initialBufferMinutes = initialBuffer == 0 ? 2 : max(Self.shortestInitialBuffer, initialBuffer)
-        let maxBuffer = defaults.object(forKey: SettingsKey.maxBufferMinutes) as? Double ?? 120
+        // 1,5 Stunden gab es früher auch.
+        let storedBuffer = defaults.object(forKey: SettingsKey.maxBufferMinutes) as? Double ?? 120
+        let maxBuffer = storedBuffer == 90 ? 60 : storedBuffer
         maxBufferMinutes = maxBuffer
         shazamEnabled = defaults.object(forKey: SettingsKey.shazamEnabled) as? Bool ?? true
         // Weiterspielen, wenn beim Beenden gespielt wurde – oder immer, falls so eingestellt.

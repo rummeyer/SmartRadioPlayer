@@ -2384,11 +2384,11 @@ final class AppleMusicPlaylistTests: XCTestCase {
 }
 
 final class BufferShareTests: XCTestCase {
-    func testSharedInTenMinuteSteps() {
+    func testSharedInFiveMinuteSteps() {
         func shares(_ total: Double) -> [Double] { ([1] + BufferShare.stationCounts).map { BufferShare.minutes(of: total, stations: $0) } }
         XCTAssertEqual(shares(120), [120, 60, 40, 30])
-        XCTAssertEqual(shares(90), [90, 40, 30, 20])
-        XCTAssertEqual(shares(60), [60, 30, 20, 10])
+        XCTAssertEqual(shares(60), [60, 30, 20, 15])
+        XCTAssertEqual(shares(30), [30, 15, 10, 5])
     }
 
     /// Ein längerer Vorlauf als der Puffer würde nie voll.

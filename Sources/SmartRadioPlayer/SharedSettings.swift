@@ -165,11 +165,11 @@ struct InitialBufferOptions: View {
     }
 }
 
-/// Gesamte Puffergröße. Nicht unter 1 h: Die Hälfte liegt hinter der Wiedergabe, und „Puffern beim Start“ geht bis 30 min.
+/// Gesamte Puffergröße. „Puffern beim Start“ geht höchstens bis zur Hälfte davon.
 struct MaxBufferOptions: View {
     var body: some View {
+        Text("\(30) min").tag(30.0)
         Text("1 Stunde").tag(60.0)
-        Text("1,5 Stunden").tag(90.0)
         Text("2 Stunden").tag(120.0)
     }
 }
@@ -194,6 +194,9 @@ struct MaxBufferHint: View {
                 Text("2 Stunden brauchen je nach Sender rund 200 bis 450 MB Speicher.")
             } else {
                 Text("So weit kannst du zurück. 2 Stunden brauchen je nach Sender rund 200 bis 450 MB Speicher.")
+                if radio.startDelayMinutes < radio.initialBufferMinutes {
+                    Text("Beim Start puffert die App höchstens \(Int(radio.startDelayMinutes)) min.")
+                }
             }
         }
         .font(.caption).foregroundStyle(.secondary)
@@ -202,7 +205,7 @@ struct MaxBufferHint: View {
 
 struct InitialBufferHint: View {
     var body: some View {
-        Text("Mehr Puffer überspringt mehr Werbung. Abspielen geht schon nach 30 s.")
+        Text("Mehr Puffer überspringt mehr Werbung.")
             .font(.caption).foregroundStyle(.secondary)
     }
 }
