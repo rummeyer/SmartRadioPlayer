@@ -2,6 +2,10 @@ import SwiftUI
 
 /// Das Radio mit dem Satz darüber, wie oben auf der Website, und darunter, was die App macht.
 struct AboutPicture: View {
+    /// Auf Mac und iPad schmal, damit die ganze Seite ohne Scrollen zu sehen ist; `nil`: so breit wie die Zeilen darunter.
+    var width: CGFloat? = 280
+    var corner: CGFloat = 12
+
     var body: some View {
         VStack(spacing: 6) {
             Text(headline)
@@ -36,8 +40,8 @@ struct AboutPicture: View {
         .padding(.bottom, 16)
         .frame(maxWidth: .infinity)
         .background(Color(red: 0.11, green: 0.024, blue: 0.008))
-        .clipShape(RoundedRectangle(cornerRadius: 12))
-        .frame(width: 280)      // schmal, damit die ganze Seite ohne Scrollen zu sehen ist
+        .clipShape(RoundedRectangle(cornerRadius: corner, style: .continuous))
+        .frame(width: width)
         .frame(maxWidth: .infinity)
     }
 

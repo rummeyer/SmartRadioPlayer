@@ -32,7 +32,6 @@ struct MiniPlayerBar: View {
                     .frame(width: 40, height: 40)
                     .overlay { progressRing }
             }
-            .disabled(radio.isPreloading)
             Button { radio.nextTrack() } label: {
                 Image(systemName: "forward.fill")
                     .accessibilityLabel(Text("Nächster Titel"))
@@ -166,7 +165,7 @@ struct PlayerView: View {
                 HStack {
                     control("backward.fill", "Vorheriger Titel", size: isPad ? 21 : 28, disabled: radio.previousTrackStart == nil) { radio.previousTrack() }
                     control("gobackward.30", "30 s zurück", size: isPad ? 20 : 26) { radio.seek(-30) }
-                    control(radio.showsPause ? "pause.fill" : "play.fill", radio.showsPause ? "Pause" : "Abspielen", size: isPad ? 34 : 46, disabled: radio.isPreloading) { radio.togglePlay() }
+                    control(radio.showsPause ? "pause.fill" : "play.fill", radio.showsPause ? "Pause" : "Abspielen", size: isPad ? 34 : 46) { radio.togglePlay() }
                     control("goforward.30", "30 s vor", size: isPad ? 20 : 26) { radio.seek(30) }
                     control("forward.fill", "Nächster Titel", size: isPad ? 21 : 28, disabled: radio.nextTrackStart == nil) { radio.nextTrack() }
                 }

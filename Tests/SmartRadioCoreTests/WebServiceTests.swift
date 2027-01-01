@@ -155,18 +155,55 @@ final class WebServiceTests: XCTestCase {
         ids.enumerated().map { .init(id: $1, date: Date(timeIntervalSince1970: Double($0))) }
     }
 
+    /// Nachsehen und gleich hinzufügen, wie nach der Antwort „Hinzufügen“.
+    private func addAll(_ songs: [AppleMusicPlaylist.Heard], names: [String], memory: AppleMusicPlaylist.Memory?) async throws -> AppleMusicPlaylist.Outcome {
+        try await AppleMusicPlaylist.add(AppleMusicPlaylist.plan(songs: songs, names: names, description: "", memory: memory))
+    }
+
+    func testPlaylistPlanCountsWithoutChangingAnything() async throws {
+        let library = Library(catalog: ["1", "2", "3"])
+        await library.add("p.alt", "Radio", songs: ["1"])
+        try await with(library) {
+            // „1“ steht schon darin, „9“ gibt es nicht.
+            let plan = try await AppleMusicPlaylist.plan(songs: heard(["1", "2", "3", "9"]), names: ["Radio"], description: "", memory: nil)
+            XCTAssertEqual(plan.count, 2)
+            let posts = await library.posts
+            XCTAssertEqual(posts, 0)
+            let outcome = try await AppleMusicPlaylist.add(plan)
+            XCTAssertEqual(outcome.added, 2)
+            XCTAssertEqual(outcome.unavailable, 1)
+            let nothing = try await AppleMusicPlaylist.plan(songs: heard(["1", "2", "3"]), names: ["Radio"], description: "", memory: outcome.memory)
+            XCTAssertEqual(nothing.count, 0)
+        }
+    }
+
+    func testSongIsAddedAgainOnlyWhenAsked() async throws {
+        let library = Library(catalog: ["1"])
+        await library.add("p.alt", "Radio", songs: ["1"])
+        try await with(library) {
+            let first = try await AppleMusicPlaylist.add(song: "1", names: ["Radio"], description: "", memory: nil)
+            XCTAssertFalse(first.added)
+            var songs = await library.playlists["p.alt"]?.songs
+            XCTAssertEqual(songs, ["1"])
+            let again = try await AppleMusicPlaylist.add(song: "1", again: true, names: ["Radio"], description: "", memory: first.memory)
+            XCTAssertTrue(again.added)
+            songs = await library.playlists["p.alt"]?.songs
+            XCTAssertEqual(songs, ["1", "1"])
+        }
+    }
+
     func testPlaylistIsCreatedOnceAndThenOnlyGrows() async throws {
         let library = Library(catalog: ["1", "2", "3"])
         try await with(library) {
-            let first = try await AppleMusicPlaylist.add(songs: heard(["1", "2", "1", "9"]), names: ["Radio"], description: "", memory: nil)
+            let first = try await addAll(heard(["1", "2", "1", "9"]), names: ["Radio"], memory: nil)
             XCTAssertEqual(first.added, 2)
             XCTAssertEqual(first.unavailable, 1)
             let songs = await library.playlists["p.neu"]?.songs
             XCTAssertEqual(songs, ["1", "2"])
 
-            let again = try await AppleMusicPlaylist.add(songs: heard(["1", "2"]), names: ["Radio"], description: "", memory: first.memory)
+            let again = try await addAll(heard(["1", "2"]), names: ["Radio"], memory: first.memory)
             XCTAssertEqual(again.added, 0)
-            let more = try await AppleMusicPlaylist.add(songs: heard(["1", "2", "3"]), names: ["Radio"], description: "", memory: again.memory)
+            let more = try await addAll(heard(["1", "2", "3"]), names: ["Radio"], memory: again.memory)
             XCTAssertEqual(more.added, 1)
             let all = await library.playlists
             XCTAssertEqual(all.count, 1)
@@ -178,7 +215,7 @@ final class WebServiceTests: XCTestCase {
         let library = Library(catalog: ["1", "2"])
         await library.add("p.alt", "My Radio Songs", songs: ["1"])
         try await with(library) {
-            let outcome = try await AppleMusicPlaylist.add(songs: heard(["1", "2"]), names: ["Radio", "My Radio Songs"], description: "", memory: nil)
+            let outcome = try await addAll(heard(["1", "2"]), names: ["Radio", "My Radio Songs"], memory: nil)
             XCTAssertEqual(outcome.memory?.id, "p.alt")
             XCTAssertEqual(outcome.added, 1)      // „1“ steht schon darin
             // Gelöscht, und das letzte Hinzufügen ist lange her: neu anlegen.
@@ -200,7 +237,7 @@ final class WebServiceTests: XCTestCase {
                     if single {
                         _ = try await AppleMusicPlaylist.add(song: "x", names: ["Radio"], description: "", memory: nil)
                     } else {
-                        _ = try await AppleMusicPlaylist.add(songs: heard(["x"]), names: ["Radio"], description: "", memory: nil)
+                        _ = try await addAll(heard(["x"]), names: ["Radio"], memory: nil)
                     }
                     XCTFail("kein Fehler")
                 } catch { XCTAssertEqual(error as? AppleMusicPlaylist.Failure, .noSongs) }
@@ -208,11 +245,11 @@ final class WebServiceTests: XCTestCase {
             // Nach den ersten 100 antwortet Apple nicht mehr: Die übrigen kommen beim nächsten Mal.
             await library.fail(from: 2)
             let all = heard((0..<150).map(String.init))
-            let part = try await AppleMusicPlaylist.add(songs: all, names: ["Radio"], description: "", memory: nil)
+            let part = try await addAll(all, names: ["Radio"], memory: nil)
             XCTAssertEqual(part.added, 100)
             XCTAssertFalse(part.complete)
             await library.fail(from: .max)
-            let rest = try await AppleMusicPlaylist.add(songs: all, names: ["Radio"], description: "", memory: part.memory)
+            let rest = try await addAll(all, names: ["Radio"], memory: part.memory)
             XCTAssertEqual(rest.added, 50)
             XCTAssertTrue(rest.complete)
         }

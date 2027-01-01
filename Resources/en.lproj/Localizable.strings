@@ -175,8 +175,7 @@
 "Markiere den laufenden Sender mit dem Stern in der Player-Leiste." = "Mark the playing station with the star in the player bar.";
 "Filter" = "Filter";
 "Alle Sender" = "All Stations";
-"Hinzugefügt am" = "Date Added";
-"Letztes Abspieldatum" = "Last Played";
+"Zuletzt hinzugefügt" = "Recently Added";
 "Eigene Reihenfolge" = "Custom Order";
 "Alle Songs" = "All Songs";
 "Zuletzt gespielt" = "Recently Played";
@@ -272,9 +271,12 @@
 "Songs zur Playlist hinzufügen" = "Add Songs to Playlist";
 "Zur Playlist hinzufügen" = "Add to Playlist";
 "Song hinzugefügt" = "Song Added";
-"Schon in der Playlist" = "Already in the Playlist";
+"%lld Songs hinzufügen?" = "Add %lld Songs?";
+"Einen Song hinzufügen?" = "Add One Song?";
+"In die Playlist „%@“ in Apple Music. Was schon darin ist, wird übersprungen." = "To the playlist “%@” in Apple Music. Songs already in it are skipped.";
+"Der Song ist schon in deiner Playlist." = "This song is already in your playlist.";
+"Erneut hinzufügen" = "Add Again";
 "„%@“ ist jetzt in „%@“. Es kann einen Moment dauern, bis er dort erscheint." = "“%@” is now in “%@”. It may take a moment to appear there.";
-"„%@“ steht schon in „%@“." = "“%@” is already in “%@”.";
 "Der Song ist in deinem Apple Music nicht verfügbar." = "This song isn’t available in your Apple Music.";
 "Meine Radio-Titel" = "My Radio Songs";
 "Im Radio gehört mit Smart Radio Player" = "Heard on the radio with Smart Radio Player";

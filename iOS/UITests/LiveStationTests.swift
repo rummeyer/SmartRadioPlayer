@@ -356,6 +356,22 @@ final class LiveStationTests: ClickTest {
         // 140 s sind sofort da, der Rest kommt in Echtzeit: Voll sind die vier Minuten nach 100 s.
         let waiting = app.descendants(matching: .any).matching(NSPredicate(format: "label CONTAINS 'von 4:00'")).firstMatch
         see(waiting, timeout: 20)
+        // Schon beim Puffern „Pause“, auch auf dem Sperrbildschirm. „Abspielen“ wartet wieder, statt früher zu beginnen.
+        let pause = app.buttons.matching(identifier: "pause.fill").firstMatch
+        let play = app.buttons.matching(identifier: "play.fill").firstMatch
+        see(pause)
+        pause.tap()
+        see(play)
+        play.tap()
+        see(pause)
+        see(waiting)
+        XCUIDevice.shared.perform(NSSelectorFromString("pressLockButton"))
+        sleep(2)
+        XCUIDevice.shared.press(.home)
+        let system = XCUIApplication(bundleIdentifier: "com.apple.springboard")
+        see(system.buttons["Anhalten"].firstMatch)      // so heißt dort die Pause-Taste
+        app.activate()
+        see(waiting)
         let connected = station.connected.count
         XCUIDevice.shared.press(.home)
         sleep(42)      // länger als die 30 s, die iOS einer stillen App lässt
@@ -363,13 +379,13 @@ final class LiveStationTests: ClickTest {
         XCTAssertEqual(station.open.count, 1, "Puffern angehalten")
         app.activate()
         see(waiting)
-        let pause = app.buttons.matching(identifier: "pause.fill").firstMatch
-        XCTAssertFalse(pause.exists, "spielt schon")
+        picture("Puffert")
         // Der Start selbst kommt auch im Hintergrund.
         XCUIDevice.shared.press(.home)
         sleep(65)
         app.activate()
         see(pause)
+        gone(waiting)
         XCTAssertEqual(station.connected.count, connected)
         let row = app.cells.buttons["Teststation"].firstMatch
         row.swipeLeft()

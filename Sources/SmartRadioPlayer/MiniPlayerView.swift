@@ -155,7 +155,6 @@ struct MiniPlayerView: View {
                     .frame(width: 34, height: 32)
             }
             .keyboardShortcut(.space, modifiers: [])
-            .disabled(radio.isPreloading)
             Spacer(minLength: 0)
             Button { radio.seek(30) } label: { Image(systemName: "goforward.30").font(.system(size: 17)) }
                 .help("30 s vor")

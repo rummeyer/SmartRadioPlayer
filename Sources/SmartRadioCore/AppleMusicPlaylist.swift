@@ -88,31 +88,51 @@ public enum AppleMusicPlaylist {
         public var complete = true
     }
 
-    /// Fügt der Playlist die Songs hinzu, die noch nicht dazukamen und nicht schon darin stehen; gibt es sie nicht,
-    /// wird sie mit allen angelegt.
+    /// Was `add` tun wird: geprüft, aber noch nichts geändert.
+    public struct Plan: Sendable {
+        fileprivate let names: [String], description: String
+        fileprivate let memory: Memory?
+        /// Noch nicht dazugekommen, auch was schon in der Playlist steht oder nicht zu haben ist.
+        fileprivate let new: [String]
+        fileprivate let wanted: [String]
+        fileprivate let unavailable: Int
+        /// So viele Songs kommen dazu.
+        public var count: Int { wanted.count }
+    }
+
+    /// Sucht die Songs heraus, die noch nicht dazukamen und nicht schon in der Playlist stehen; gibt es sie nicht, sind es alle.
     /// - Parameter songs: der Verlauf, in beliebiger Reihenfolge.
     /// - Parameter names: Der erste Name gilt beim Anlegen, gefunden wird sie unter jedem (z. B. vom iPhone in anderer Sprache).
-    public static func add(songs: [Heard], names: [String], description: String, memory: Memory?) async throws -> Outcome {
+    public static func plan(songs: [Heard], names: [String], description: String, memory: Memory?) async throws -> Plan {
         try await server.checkAccess()
         let existing = try await playlist(names, memory: memory)
         // Eine neue oder gelöschte Playlist fängt von vorn an.
-        var updated = existing.map { id in
+        let updated = existing.map { id in
             var known = memory ?? Memory(id: id)
             known.id = id
             return known
         }
         let new = new(songs, memory: updated)
-        guard !new.isEmpty else { return Outcome(memory: updated) }
+        guard !new.isEmpty else {
+            return Plan(names: names, description: description, memory: updated, new: [], wanted: [], unavailable: 0)
+        }
 
         // Eine einzige unbekannte Nummer ließe die ganze Anfrage scheitern: nur nehmen, was es im eigenen Land gibt.
         var known: [String: Entry] = [:]
         for group in batches(new) { for song in try await available(group) { known[song.id] = song } }
         guard !known.isEmpty else { throw Failure.noSongs }
 
-        var outcome = Outcome(unavailable: new.count - known.count)
         let there = if let existing { try await present(in: existing) } else { [Entry]() }
-        let wanted = missing(new.compactMap { known[$0] }, in: there)
-        for group in batches(wanted) {
+        return Plan(names: names, description: description, memory: updated, new: new,
+                    wanted: missing(new.compactMap { known[$0] }, in: there), unavailable: new.count - known.count)
+    }
+
+    /// Fügt die Songs hinzu; gibt es die Playlist noch nicht, wird sie angelegt.
+    public static func add(_ plan: Plan) async throws -> Outcome {
+        var updated = plan.memory
+        guard !plan.new.isEmpty else { return Outcome(memory: updated) }
+        var outcome = Outcome(unavailable: plan.unavailable)
+        for group in batches(plan.wanted) {
             if let id = updated?.id {
                 do { try await send("me/library/playlists/\(id)/tracks", body: Tracks(group)) } catch {
                     if outcome.added == 0 { throw error }
@@ -121,27 +141,28 @@ public enum AppleMusicPlaylist {
                     return outcome
                 }
             } else {
-                updated = Memory(id: try await create(names[0], description: description, songs: group))
+                updated = Memory(id: try await create(plan.names[0], description: plan.description, songs: group))
             }
             updated?.add(group, now: Date())
             outcome.added += group.count
             outcome.memory = updated
         }
-        updated?.add(new, now: Date())
+        updated?.add(plan.new, now: Date())
         outcome.memory = updated
         return outcome
     }
 
     /// Fügt einen einzelnen Song hinzu, auch wenn er schon einmal dazukam.
+    /// - Parameter again: auch, wenn er schon in der Playlist steht.
     /// - Returns: was sich das Gerät merkt; `added` ist falsch, wenn der Song schon in der Playlist steht.
-    public static func add(song: String, names: [String], description: String, memory: Memory?) async throws -> (memory: Memory, added: Bool) {
+    public static func add(song: String, again: Bool = false, names: [String], description: String, memory: Memory?) async throws -> (memory: Memory, added: Bool) {
         try await server.checkAccess()
         let known = try await available([song])
         guard !known.isEmpty else { throw Failure.noSongs }
         var updated: Memory
         var added = true
         if let id = try await playlist(names, memory: memory) {
-            added = !missing(known, in: try await present(in: id)).isEmpty
+            if !again { added = !missing(known, in: try await present(in: id)).isEmpty }
             if added { try await send("me/library/playlists/\(id)/tracks", body: Tracks([song])) }
             updated = memory ?? Memory(id: id)
             updated.id = id

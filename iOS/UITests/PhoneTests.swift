@@ -108,11 +108,11 @@ final class PhoneTests: ClickTest {
     func testTilesSortAndNewFolder() {
         launch(sorts: true)
         let quiet = button("Zum Arbeiten, 2"), evening = button("Abends, 1")
-        choose("Darstellung", "Letztes Abspieldatum")
+        choose("Darstellung", "Zuletzt gespielt")
         // „Zum Arbeiten“ enthält einen gespielten Sender, „Abends“ keinen.
         wait("Ordner nach Abspieldatum") { quiet.frame.minY < evening.frame.minY }
         wait("Sender nach Abspieldatum") { button("Kupferwelle").exists && button("Kupferwelle").frame.minY < button("Funkelfunk").frame.minY }
-        choose("Darstellung", "Hinzugefügt am")
+        choose("Darstellung", "Zuletzt hinzugefügt")
         wait("Ordner nach Datum") { evening.frame.minY < quiet.frame.minY }
         wait("Sender nach Datum") { button("Honigwabe").exists && button("Honigwabe").frame.minY < button("Glühwürmchen").frame.minY }
         choose("Darstellung", "Name")
@@ -220,6 +220,25 @@ final class PhoneTests: ClickTest {
         gone(first)
         gone(later)
         see(played("Zwischen den Wellen"))      // was gerade läuft, bleibt
+    }
+
+    /// Vor dem Hinzufügen zur Playlist wird gefragt (Beispieldaten: Der einzelne Song gilt immer als schon enthalten).
+    func testPlaylistQuestions() {
+        launch("-screenshotTab", "history")
+        for answer in ["Abbrechen", "Hinzufügen"] {
+            choose("Weitere", "Songs zur Playlist hinzufügen")
+            see(app.alerts.staticTexts.matching(NSPredicate(format: "label ENDSWITH 'Songs hinzufügen?'")).firstMatch)
+            picture("Alle hinzufügen")
+            tap(app.alerts.buttons[answer])
+            gone(app.alerts.firstMatch)
+        }
+        for answer in ["Überspringen", "Erneut hinzufügen"] {
+            menu(app.cells.buttons.matching(NSPredicate(format: "label BEGINSWITH 'Nachtzug'")).firstMatch, "Zur Playlist hinzufügen")
+            see(app.alerts.staticTexts["Der Song ist schon in deiner Playlist."])
+            picture("Schon in der Playlist")
+            tap(app.alerts.buttons[answer])
+            gone(app.alerts.firstMatch)
+        }
     }
 
     /// Die Note rechts in der Zeile öffnet den Song, auch knapp daneben getippt; der Rest der Zeile springt zu ihm.

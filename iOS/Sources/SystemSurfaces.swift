@@ -92,7 +92,7 @@ final class SystemSurfaces {
         state.isWaiting = state.isPlaying && !radio.isPlaying || radio.isWaitingForMusic
         // Der Zähler des Puffers änderte sich jede Sekunde.
         if state.isWaiting { state.subtitle = String(localized: "Puffert …") }
-        if !state.isPlaying, radio.isPreloading || radio.isFilling { state.subtitle = String(localized: "Angehalten") }
+        if !state.isPlaying, radio.isFilling { state.subtitle = String(localized: "Angehalten") }
         state.canSkip = radio.nextTrackStart != nil
         state.liked = radio.currentSong.map(radio.isFavorite)
         state.logo = image(radio.station.artworkURL)

@@ -73,17 +73,15 @@ final class AudioSupport {
         }
     }
 
-    /// Hat jemand „Abspielen“ gedrückt, beginnt es jetzt mit dem, was da ist; sonst endet der Stream.
+    /// Ein wartender Start beginnt beim nächsten Öffnen von vorn; sonst endet der Stream.
     private func stopIdling() {
         // Spielt sie inzwischen, ist nichts zu beenden.
         if !radio.isPlaying, !radio.playsBufferSound {
-            if radio.cancelWaitingLaunch() {
-                stoppedByLimit = true
-            } else if !(radio.isPlayingOrWaiting && radio.playWithoutWaiting()) {
+            if !radio.cancelWaitingLaunch() {
                 radio.pause()
                 radio.pauseStreaming()
-                stoppedByLimit = true
             }
+            stoppedByLimit = true
         }
         endBackgroundTask()
     }
@@ -113,7 +111,7 @@ final class AudioSupport {
 
     private func update() {
         enforceIdleLimit()
-        // Bis der automatische Start beginnt, bleibt das Display an.
+        // Bis der Start beginnt, bleibt das Display an.
         // Ohne Verbindung käme der Start nie, und das Display bliebe an.
         let staysOn = radio.isLaunchWaiting && radio.connection == .streaming
         if UIApplication.shared.isIdleTimerDisabled != staysOn { UIApplication.shared.isIdleTimerDisabled = staysOn }

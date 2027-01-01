@@ -338,7 +338,6 @@ struct PlayerBar: View {
                 .barTouchArea()
         }
         .keyboardShortcut(.space, modifiers: [])
-        .disabled(radio.isPreloading)
         .tip(radio.showsPause ? Text("Pause") : Text("Abspielen"))
         if !layoutWidth.isNarrow {
             Button { radio.seek(30) } label: { Image(systemName: "goforward.30").barTouchArea() }

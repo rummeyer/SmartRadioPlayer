@@ -74,7 +74,7 @@ final class NowPlayingCenter {
         }
         let progress = radio.songProgress
         let entry = Entry(title: now.title, artist: now.subtitle, station: radio.station.name,
-                          isPlaying: radio.isPlaying, artworkURL: url, hasArtwork: artwork != nil,
+                          isPlaying: radio.showsPause, artworkURL: url, hasArtwork: artwork != nil,
                           duration: progress?.duration)
         guard entry != published || hasJumped(to: progress?.position) else { return }
         published = entry
@@ -128,7 +128,7 @@ final class NowPlayingCenter {
         center.pauseCommand.addTarget { [weak self] _ in self?.radio.pause(); return .success }
         center.togglePlayPauseCommand.addTarget { [weak self] _ in
             guard let self else { return .commandFailed }
-            if radio.pausesOnToggle { radio.pause() } else { play() }
+            if radio.showsPause { radio.pause() } else { play() }
             return .success
         }
         center.nextTrackCommand.addTarget { [weak self] _ in self?.radio.nextTrack(); return .success }

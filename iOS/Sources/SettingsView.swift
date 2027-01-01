@@ -193,12 +193,15 @@ private struct DataSettings: View {
 private struct AboutSettings: View {
     let close: () -> Void
 
+    /// Wie die Ecken der Liste darunter.
+    private static var rowCorner: CGFloat { if #available(iOS 26, *) { 26 } else { 10 } }
+
     var body: some View {
         SettingsPage("Info", close: close) {
             if UIDevice.current.userInterfaceIdiom == .pad {
                 Section { AboutPage().listRowInsets(EdgeInsets()).listRowBackground(Color.clear) }
             } else {
-                Section { AboutPicture().listRowInsets(EdgeInsets()).listRowBackground(Color.clear) }
+                Section { AboutPicture(width: nil, corner: Self.rowCorner).listRowInsets(EdgeInsets()).listRowBackground(Color.clear) }
                 Section {
                     FeedbackButton { SettingLabel("Feedback senden …", "envelope") }
                     Link(destination: AppLinks.website) { SettingLabel("Website", "globe") }

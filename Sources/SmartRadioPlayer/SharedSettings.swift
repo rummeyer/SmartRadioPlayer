@@ -161,7 +161,7 @@ struct BufferButton: View {
 /// Auswahl der Pufferzeit vor dem Start.
 struct InitialBufferOptions: View {
     var body: some View {
-        ForEach([RadioController.shortestInitialBuffer, 5, 10, 15, 20, 30], id: \.self) { Text("\(Int($0)) min").tag($0) }
+        ForEach([RadioController.shortestInitialBuffer, 2, 5, 10, 15, 20, 30], id: \.self) { Text("\(Int($0)) min").tag($0) }
     }
 }
 

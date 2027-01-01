@@ -89,8 +89,8 @@ struct StationsView: View {
             LibraryLayoutItems(layout: $layout)
             Divider()
             Toggle("Name", isOn: $sort.chosen(.name))
-            Toggle("Hinzugefügt am", isOn: $sort.chosen(.added))
-            Toggle("Letztes Abspieldatum", isOn: $sort.chosen(.lastPlayed))
+            Toggle("Zuletzt hinzugefügt", isOn: $sort.chosen(.added))
+            Toggle("Zuletzt gespielt", isOn: $sort.chosen(.lastPlayed))
         } label: { Image(systemName: "ellipsis").accessibilityLabel(Text("Darstellung")) }
     }
 
