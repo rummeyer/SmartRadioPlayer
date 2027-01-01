@@ -174,7 +174,6 @@ private struct PlaybackSettings: View {
 
 private struct SkipSettings: View {
     @EnvironmentObject private var radio: RadioController
-    @State private var showsDisliked = false
 
     var body: some View {
         Form {
@@ -210,24 +209,35 @@ private struct SkipSettings: View {
                     Label("Unbeliebte Songs überspringen", systemImage: "hand.thumbsdown")
                 }
                 if radio.skipsDisliked {
-                    LabeledContent("Unbeliebte Songs") {
-                        Button { showsDisliked = true } label: {
-                            HStack(spacing: 4) {
-                                Text(radio.skipList.blocked.count.formatted())
-                                Image(systemName: "chevron.right").font(.caption.weight(.semibold))
-                            }
-                        }
-                        .buttonStyle(.borderless)
-                        .foregroundStyle(.secondary)
-                    }
+                    SongListRow(title: "Unbeliebte Songs", count: radio.skipList.blocked.count) { DislikedSongsView() }
                 }
             }
         }
         .formStyle(.grouped)
-        .sheet(isPresented: $showsDisliked) {
+    }
+}
+
+/// Zeile mit der Anzahl, die eine Songliste in einem eigenen Blatt öffnet.
+private struct SongListRow<Songs: View>: View {
+    let title: LocalizedStringKey
+    let count: Int
+    @ViewBuilder let songs: () -> Songs
+    @State private var isOpen = false
+
+    var body: some View {
+        LabeledContent(title) {
+            Button { isOpen = true } label: {
+                HStack(spacing: 4) {
+                    Text(count.formatted())
+                    Image(systemName: "chevron.right").font(.caption.weight(.semibold))
+                }
+            }
+            .buttonStyle(.borderless)
+            .foregroundStyle(.secondary)
+        }
+        .sheet(isPresented: $isOpen) {
             NavigationStack {
-                DislikedSongsView()
-                    .toolbar { ToolbarItem(placement: .confirmationAction) { Button("Fertig") { showsDisliked = false } } }
+                songs().toolbar { ToolbarItem(placement: .confirmationAction) { Button("Fertig") { isOpen = false } } }
             }
             .frame(width: 420, height: 400)
         }
@@ -256,6 +266,7 @@ private struct MusicSettings: View {
 
             Section("Lieblingssongs") {
                 FavoriteNotificationToggle { Label("Mitteilung senden", systemImage: "bell") }
+                SongListRow(title: "Lieblingssongs", count: radio.favoriteSongs.songs.count) { FavoriteSongsView() }
             }
 
             Section("Klang") {

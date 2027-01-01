@@ -20,14 +20,30 @@ public struct SongName: Codable, Hashable, Sendable {
     }
 
     /// Ohne Zusätze in Klammern, Groß-/Kleinschreibung, Akzente und Satzzeichen.
+    /// Gemerkt: Der Vergleich eines langen Verlaufs mit vielen Lieblingssongs fragt zehntausendfach nach denselben.
     static func key(_ text: String) -> String {
+        if let known = keys.object(forKey: text as NSString) { return known as String }
+        let key = makeKey(text)
+        keys.setObject(key as NSString, forKey: text as NSString)
+        return key
+    }
+
+    nonisolated(unsafe) private static let keys: NSCache<NSString, NSString> = {
+        let cache = NSCache<NSString, NSString>()
+        cache.countLimit = 10_000
+        return cache
+    }()
+
+    private static func makeKey(_ text: String) -> String {
         func plain(_ s: String) -> String {
             String(s.folding(options: [.caseInsensitive, .diacriticInsensitive], locale: Locale(identifier: "en"))
                 .unicodeScalars.filter(CharacterSet.alphanumerics.contains).map(Character.init))
         }
         let core = plain(text.replacingOccurrences(of: #"\s*[\(\[][^\)\]]*[\)\]]"#, with: "", options: .regularExpression))
+        if !core.isEmpty { return core }
         // „÷“, „???“ oder kaputte Umlaute: dann eben so, wie es dasteht.
-        return [core, plain(text)].first { !$0.isEmpty } ?? text.trimmingCharacters(in: .whitespaces).lowercased()
+        let whole = plain(text)
+        return !whole.isEmpty ? whole : text.trimmingCharacters(in: .whitespaces).lowercased()
     }
 
     /// Derselbe Song, auch wenn der Interpret einmal mit und einmal ohne Gäste genannt ist.

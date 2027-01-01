@@ -224,25 +224,46 @@ struct DislikedSongsView: View {
     @EnvironmentObject private var radio: RadioController
 
     var body: some View {
-        let songs = radio.skipList.blocked
-        Group {
-            if songs.isEmpty {
-                ContentUnavailableView("Keine Songs", systemImage: "hand.thumbsdown")
-            } else {
-                List(songs) { entry in
-                    HStack {
-                        VStack(alignment: .leading, spacing: 2) {
-                            Text(entry.song.title).lineLimit(1)
-                            Text(entry.song.artist ?? "").font(.caption).foregroundStyle(.secondary).lineLimit(1)
-                        }
-                        Spacer()
-                        Button("Wieder spielen") { radio.forgetDislike(entry.song) }
-                            .buttonStyle(.borderless)
+        RatedSongsList(songs: radio.skipList.blocked.map(\.song), emptyText: "Keine Songs", emptyIcon: "hand.thumbsdown",
+                       actionTitle: "Wieder spielen", action: radio.forgetDislike)
+            .navigationTitle("Unbeliebte Songs")
+    }
+}
+
+/// Alle Songs mit Daumen hoch, neueste zuerst, auch solche, die nicht mehr im Verlauf stehen.
+struct FavoriteSongsView: View {
+    @EnvironmentObject private var radio: RadioController
+
+    var body: some View {
+        RatedSongsList(songs: radio.favoriteSongs.songs.map(\.song), emptyText: "Noch keine Lieblingssongs", emptyIcon: "hand.thumbsup",
+                       actionTitle: "Entfernen", action: radio.unlike)
+            .navigationTitle("Lieblingssongs")
+    }
+}
+
+private struct RatedSongsList: View {
+    let songs: [SongName]
+    let emptyText: LocalizedStringKey
+    let emptyIcon: String
+    let actionTitle: LocalizedStringKey
+    let action: (SongName) -> Void
+
+    var body: some View {
+        if songs.isEmpty {
+            ContentUnavailableView(emptyText, systemImage: emptyIcon)
+        } else {
+            List(songs, id: \.self) { song in
+                HStack {
+                    VStack(alignment: .leading, spacing: 2) {
+                        Text(song.title).lineLimit(1)
+                        Text(song.artist ?? "").font(.caption).foregroundStyle(.secondary).lineLimit(1)
                     }
+                    Spacer()
+                    Button(actionTitle) { action(song) }
+                        .buttonStyle(.borderless)
                 }
             }
         }
-        .navigationTitle("Unbeliebte Songs")
     }
 }
 

@@ -229,6 +229,24 @@ final class WebServiceTests: XCTestCase {
         }
     }
 
+    /// Alles andere ist schon in der Playlist, und der eine neue Song ist hier nicht zu haben: kein Fehler, und er wird nicht wieder gesucht.
+    func testOnlyNewSongIsUnavailable() async throws {
+        let library = Library(catalog: ["1"])
+        try await with(library) {
+            let first = try await addAll(heard(["1"]), names: ["Radio"], memory: nil)
+            let second = try await addAll(heard(["1", "x"]), names: ["Radio"], memory: first.memory)
+            XCTAssertEqual(second.added, 0)
+            XCTAssertEqual(second.unavailable, 1)
+            let third = try await addAll(heard(["1", "x"]), names: ["Radio"], memory: second.memory)
+            XCTAssertEqual(third.unavailable, 0)
+        }
+    }
+
+    func testSearchKeepsSpecialCharacters() {
+        let url = RadioBrowser.searchURL("Radio+ R&B 90s", limit: 60).absoluteString
+        XCTAssertTrue(url.contains("name=Radio%2B%20R%26B%2090s&"), url)
+    }
+
     func testPlaylistErrors() async throws {
         let library = Library(catalog: (0..<150).map(String.init))
         try await with(library) {

@@ -38,6 +38,10 @@ final class AudioSupport {
             .receive(on: DispatchQueue.main)
             .sink { [weak self] _ in self?.handleMediaServicesReset() }
             .store(in: &cancellables)
+        // Beim Öffnen läuft an, was das Zeitlimit angehalten hat; sonst stieße das pausiert nichts an.
+        NotificationCenter.default.publisher(for: UIApplication.didBecomeActiveNotification)
+            .sink { [weak self] _ in self?.update() }
+            .store(in: &cancellables)
         NotificationCenter.default.publisher(for: UIApplication.didEnterBackgroundNotification)
             .sink { [weak self] _ in self?.update() }
             .store(in: &cancellables)

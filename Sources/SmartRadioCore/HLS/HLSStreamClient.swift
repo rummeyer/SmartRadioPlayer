@@ -127,8 +127,12 @@ public final class HLSStreamClient: RadioStream, @unchecked Sendable {
                 }
                 progressed()
                 emit {
-                    if !output.audio.isEmpty { self.onAudio?(output.audio) }
-                    for title in output.titles { self.onTitle?(title) }
+                    for event in output.events {
+                        switch event {
+                        case .audio(let data): self.onAudio?(data)
+                        case .title(let title): self.onTitle?(title)
+                        }
+                    }
                 }
                 position?.next = segment.sequence &+ 1
             }

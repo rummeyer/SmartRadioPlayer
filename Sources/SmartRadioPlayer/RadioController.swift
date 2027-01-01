@@ -39,6 +39,10 @@ struct NowPlaying {
     var link: SongLink?
     var isAd: Bool
     var recognized: Bool
+    var album: String?
+
+    /// Für den großen Player: „Interpret — Album“ wie bei Apple Music.
+    var subtitleWithAlbum: String { album.map { "\(subtitle) — \($0)" } ?? subtitle }
 }
 
 @MainActor
@@ -470,7 +474,7 @@ final class RadioController: ObservableObject {
 
     var nowPlaying: NowPlaying {
         var now = currentNowPlaying
-        if playWhenReady || isFilling, engine.format != nil { now.subtitle = bufferingText }
+        if playWhenReady || isFilling, engine.format != nil { (now.subtitle, now.album) = (bufferingText, nil) }
         if isWaitingForMusic {
             now = NowPlaying(title: String(localized: "Sprache"), subtitle: bufferingText,
                              artworkURL: nil, link: nil, isAd: true, recognized: false)
@@ -558,7 +562,7 @@ final class RadioController: ObservableObject {
         if let track = recognized[current.time] {
             return NowPlaying(title: track.title, subtitle: track.artist ?? station.name,
                               artworkURL: track.artworkURL, link: SongLinkTarget.current.link(to: track),
-                              isAd: false, recognized: true)
+                              isAd: false, recognized: true, album: track.artist == nil ? nil : track.shownAlbum)
         }
         let parts = splitStreamTitle(current.title)
         return NowPlaying(title: parts.main, subtitle: parts.secondary ?? station.name,
@@ -888,6 +892,12 @@ final class RadioController: ObservableObject {
         let name = SongName(wrong)
         guard !recognized.contains(where: { $0.key != time && SongName($0.value).isSameSong(as: name) }) else { return }
         if favoriteSongs.dropMistaken(SongName(wrong), now: CloudJSON.now()) { favoritesChanged() }
+    }
+
+    /// Aus der Liste der Lieblingssongs: wie der Daumen, der zurückgenommen wird. Sonst gälte er plötzlich als unbeliebt.
+    func unlike(_ song: SongName) {
+        removeFavorite(song)
+        changeSkipList { $0.forget(song) }
     }
 
     private func removeFavorite(_ song: SongName) {
@@ -2159,9 +2169,14 @@ final class RadioController: ObservableObject {
         // Der Sleep-Timer lief ab, während iOS die App angehalten hatte: Er gilt nicht für das, was jetzt beginnt.
         if let sleepTimer, sleepTimer.remaining() <= 0 { setSleepTimer(minutes: nil) }
         autostartsWhenOpened = false
-        // Puffern aus: Erst spielt, was noch da ist. Ist nichts mehr da, soll es weitergehen.
-        if isStreamingPaused, engine.isPlaybackActive {
-            if engine.playableAhead < 3 { resumeStreaming() } else { engine.endWait() }
+        // Puffern von Hand aus: Erst spielt, was noch da ist. Ist nichts mehr da, soll es weitergehen.
+        // Hat es der Sleep-Timer oder das Zeitlimit angehalten, geht es gleich weiter.
+        if isStreamingPaused {
+            if !staysStopped || engine.isPlaybackActive && engine.playableAhead < 3 {
+                resumeStreaming()
+            } else if engine.isPlaybackActive {
+                engine.endWait()
+            }
         }
         // Spielt schon, und der Player setzt neu an: Zurück zur hörbaren Stelle, sonst fehlten die Sekunden dazwischen.
         if isPlaying { player.pause() }
@@ -2793,7 +2808,8 @@ extension RadioController {
         for (i, song) in songs.enumerated() where !song.artist.isEmpty {
             let track = RecognizedTrack(title: song.title, artist: song.artist, artworkURL: image("c\(i)"),
                                         appleMusicURL: URL(string: "https://music.apple.com/us/song/demo/\(i + 1)"),
-                                        webURL: nil, shazamID: "demo\(i)", duration: song.length)
+                                        webURL: nil, shazamID: "demo\(i)", duration: song.length,
+                                        album: UserDefaults.standard.string(forKey: "demoAlbum"))
             recognized[times[i]] = track
             // Für die Bilder: der laufende und der nächste Song. Direkt gesetzt, damit nichts gespeichert wird.
             if UserDefaults.standard.bool(forKey: "demoLikes"), i == 5 || i == 7 {

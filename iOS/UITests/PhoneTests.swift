@@ -162,10 +162,51 @@ final class PhoneTests: ClickTest {
     }
 
     func testClearingTheSearchEmptiesTheResults() {
-        launch("-screenshotTab", "add")
+        launch("-screenshotTab", "add", "-recentSearches", "")
         see(text("Slow Piano Kettle"))
         tap(app.searchFields.firstMatch.buttons.firstMatch)      // das X
         gone(text("Slow Piano Kettle"))
+        see(text("Sender suchen"))
+    }
+
+    /// Sucht beim Tippen, ohne Eingabetaste (fragt das echte Verzeichnis).
+    func testSearchWhileTyping() {
+        launch("-screenshotTab", "add", "-recentSearches", "")
+        let field = app.searchFields.firstMatch
+        tap(field.buttons.firstMatch)
+        gone(text("Slow Piano Kettle"))
+        tap(field)
+        field.typeText("klassik radio")
+        let hit = app.staticTexts.matching(NSPredicate(format: "label CONTAINS[c] 'klassik radio'")).firstMatch
+        XCTAssertTrue(hit.waitForExistence(timeout: 20))
+        picture("Beim Tippen")
+        field.typeText(String(repeating: XCUIKeyboardKey.delete.rawValue, count: 12))      // bleibt „k“
+        see(text("Sender suchen"))
+    }
+
+    /// Ein hinzugefügter Treffer merkt sich die Suche; sie lässt sich wieder aufrufen und löschen.
+    func testRecentSearches() {
+        launch("-screenshotTab", "add")
+        tap(app.cells.buttons.matching(NSPredicate(format: "label == 'Hinzufügen'")).firstMatch)
+        see(button("Aus deiner Liste entfernen"))
+        let clear = app.searchFields.firstMatch.buttons.firstMatch
+        tap(clear)
+        let term = app.cells.buttons["piano"].firstMatch
+        see(term)
+        picture("Zuletzt gesucht")
+        tap(term)                                       // fragt das echte Verzeichnis
+        XCTAssertTrue(app.cells.buttons["Hinzufügen"].firstMatch.waitForExistence(timeout: 20))
+        // Auch ein einzelnes Zeichen, mit der Eingabetaste gesucht, lässt sich wieder aufrufen.
+        tap(clear)
+        tap(app.searchFields.firstMatch)
+        app.searchFields.firstMatch.typeText("x\n")
+        XCTAssertTrue(app.cells.buttons["Hinzufügen"].firstMatch.waitForExistence(timeout: 20))
+        tap(clear)
+        tap(app.cells.buttons["x"].firstMatch)
+        XCTAssertTrue(app.cells.buttons["Hinzufügen"].firstMatch.waitForExistence(timeout: 20))
+        tap(clear)
+        tap(button("Letzte Suchanfragen löschen"))
+        gone(term)
         see(text("Sender suchen"))
     }
 

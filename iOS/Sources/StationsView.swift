@@ -306,17 +306,15 @@ private struct PlayingMark: View {
 /// Neue Sender über radio-browser.info oder von Hand.
 struct SearchStationsView: View {
     @EnvironmentObject private var radio: RadioController
-    @State private var query = ""
-    @State private var results: [RadioBrowserStation] = []
-    @State private var search: Task<Void, Never>?
-    @State private var error: String?
+    @StateObject private var search = StationSearch()
     @State private var showManual = false
 
     var body: some View {
         NavigationStack {
             List {
-                if let error { Text(error).foregroundStyle(.secondary) }
-                ForEach(results) { result in
+                if let message = search.message { Text(message).foregroundStyle(.secondary) }
+                if isIdle && !search.recent.isEmpty { RecentSearchesSection(search: search) }
+                ForEach(search.results) { result in
                     HStack(spacing: 12) {
                         Artwork(url: result.artworkURL, size: 40, placeholder: "radio", corner: 8, isLogo: true)
                         VStack(alignment: .leading, spacing: 2) {
@@ -325,23 +323,20 @@ struct SearchStationsView: View {
                         }
                         .layoutPriority(1)
                         Spacer()
-                        AddOrRemoveButton(result: result, folder: nil).font(.title2)
+                        AddOrRemoveButton(result: result, folder: nil, onAdd: search.remember).font(.title2)
                     }
                 }
             }
             .overlay {
-                if search != nil { ProgressView() }
-                else if results.isEmpty && error == nil {
+                if search.isRunning && search.results.isEmpty {
+                    ProgressView()
+                } else if isIdle && search.recent.isEmpty {
                     ContentUnavailableView("Sender suchen", systemImage: "magnifyingglass")
                 }
             }
             .navigationTitle("Hinzufügen")
-            .searchable(text: $query, prompt: Text("Sender suchen"))
-            .onSubmit(of: .search, startSearch)
-            .onChange(of: query) { if query.isEmpty { clear() } }
-            #if DEBUG
-            .onAppear { if RadioController.isDemo { query = "piano"; results = RadioController.demoSearchResults } }
-            #endif
+            .searchable(text: $search.query, prompt: Text("Sender suchen"))
+            .onSubmit(of: .search) { search.submit() }
             .toolbar {
                 ToolbarItem(placement: .topBarTrailing) {
                     Button { showManual = true } label: { Image(systemName: "plus").accessibilityLabel(Text("Manuell hinzufügen")) }
@@ -351,31 +346,8 @@ struct SearchStationsView: View {
         }
     }
 
-    private func startSearch() {
-        let q = query.trimmingCharacters(in: .whitespaces)
-        guard !q.isEmpty else { return }
-        search?.cancel()
-        error = nil
-        search = Task {
-            let found = await Result { try await RadioBrowser.search(q) }
-            guard !Task.isCancelled else { return }
-            search = nil
-            switch found {
-            case .success(let stations):
-                results = stations
-                if stations.isEmpty { error = String(localized: "Keine Treffer") }
-            case .failure(let failure): error = failure.localizedDescription
-            }
-        }
-    }
-
-    /// Nach dem X im Suchfeld: Auch eine noch laufende Suche zeigt nichts mehr.
-    private func clear() {
-        search?.cancel()
-        search = nil
-        results = []
-        error = nil
-    }
+    /// Nichts gesucht: Platz für die letzten Suchanfragen.
+    private var isIdle: Bool { search.results.isEmpty && !search.isRunning && search.message == nil }
 }
 
 private struct ManualAddView: View {

@@ -667,14 +667,8 @@ struct AddStationView: View {
     @Environment(\.layoutWidth) private var layoutWidth
     private enum Mode { case search, manual }
     @State private var mode: Mode = .search
-    @State private var query = ""
-    @State private var results: [RadioBrowserStation] = []
-    @State private var running: Task<Void, Never>?
-    @State private var errorText: String?
+    @StateObject private var search = StationSearch()
     @State private var targetFolder: String?
-    @AppStorage("recentSearches") private var recentRaw = ""
-
-    private var recent: [String] { recentRaw.split(separator: "\n").map(String.init) }
 
     var body: some View {
         VStack(spacing: 14) {
@@ -706,11 +700,6 @@ struct AddStationView: View {
 
             if mode == .search {
                 searchView
-                    #if DEBUG
-                    .onAppear {
-                        if RadioController.isDemo { query = "piano"; results = RadioController.demoSearchResults }
-                    }
-                    #endif
             } else {
                 ScrollView { ManualAddForm(folder: targetFolder).frame(maxWidth: .infinity) }
             }
@@ -721,94 +710,46 @@ struct AddStationView: View {
         VStack(spacing: 12) {
             HStack(spacing: 8) {
                 Image(systemName: "magnifyingglass").foregroundStyle(.secondary)
-                TextField("Sender suchen", text: $query)
+                TextField("Sender suchen", text: $search.query)
                     .textFieldStyle(.plain)
-                    .onSubmit(search)
+                    .onSubmit { search.submit() }
                     #if os(iOS)
                     .submitLabel(.search)
                     .autocorrectionDisabled()
                     #endif
-                if running != nil { ProgressView().controlSize(.small) }
-                if !query.isEmpty {
-                    Button { query = "" } label: { Image(systemName: "xmark.circle.fill").foregroundStyle(.secondary) }
+                if search.isRunning { ProgressView().controlSize(.small) }
+                if !search.query.isEmpty {
+                    Button { search.query = "" } label: { Image(systemName: "xmark.circle.fill").foregroundStyle(.secondary) }
                         .buttonStyle(.plain)
                         .tip("Suche leeren")
                         .accessibilityLabel(Text("Suche leeren"))
                 }
             }
-            .onChange(of: query) { if query.isEmpty { clear() } }
             .padding(.horizontal, 14)
             .padding(.vertical, 9)
             .background(Capsule().fill(Color.barSurface))
             .frame(maxWidth: pt(480))
 
-            if let errorText {
-                Text(errorText).font(.caption).foregroundStyle(.red)
+            if let message = search.message {
+                Text(message).font(.caption).foregroundStyle(.red)
             }
 
-            if results.isEmpty && !recent.isEmpty {
-                VStack(spacing: 10) {
-                    Text("Letzte Suchanfragen").font(.caption).foregroundStyle(.secondary)
-                    HStack(spacing: 8) {
-                        ForEach(recent, id: \.self) { term in
-                            Button(term) { query = term; search() }
-                                .buttonStyle(.plain)
-                                .lineLimit(1)
-                                .font(.system(size: pt(12)))
-                                .padding(.horizontal, 12)
-                                .padding(.vertical, 6)
-                                .background(Capsule().fill(Color.barSurface))
-                        }
-                    }
-                    Button("Letzte Suchanfragen löschen") { recentRaw = "" }
-                        .buttonStyle(.plain)
-                        .font(.caption)
-                        .foregroundStyle(.red)
+            if search.results.isEmpty {
+                if !search.recent.isEmpty {
+                    List { RecentSearchesSection(search: search) }
+                        .libraryListStyle()
+                        .scrollContentBackground(.hidden)
                 }
-                .padding(.top, 10)
-            }
-
-            if results.isEmpty {
                 Spacer(minLength: 0)
             } else {
-                List(results) { result in
-                    SearchResultRow(result: result, folder: targetFolder)
+                List(search.results) { result in
+                    SearchResultRow(result: result, folder: targetFolder, onAdd: search.remember)
                 }
                 .libraryListStyle()
                 .scrollContentBackground(.hidden)
             }
         }
         .padding(.horizontal, 12)
-    }
-
-    private func search() {
-        let term = query.trimmingCharacters(in: .whitespaces)
-        guard !term.isEmpty else { return }
-        running?.cancel()
-        errorText = nil
-        var terms = recent.filter { $0.caseInsensitiveCompare(term) != .orderedSame }
-        terms.insert(term, at: 0)
-        recentRaw = terms.prefix(7).joined(separator: "\n")
-        running = Task {
-            let found = await Result { try await RadioBrowser.search(term) }
-            guard !Task.isCancelled else { return }
-            running = nil
-            switch found {
-            case .success(let stations):
-                results = stations
-                if stations.isEmpty { errorText = String(localized: "Keine Sender gefunden.") }
-            case .failure(let error):
-                errorText = String(localized: "Suche fehlgeschlagen: \(error.localizedDescription)")
-            }
-        }
-    }
-
-    /// Nach dem X im Suchfeld: Auch eine noch laufende Suche zeigt nichts mehr.
-    private func clear() {
-        running?.cancel()
-        running = nil
-        results = []
-        errorText = nil
     }
 }
 
@@ -860,6 +801,7 @@ struct SearchResultRow: View {
     @EnvironmentObject private var radio: RadioController
     let result: RadioBrowserStation
     let folder: String?
+    let onAdd: () -> Void
 
     var body: some View {
         HStack(spacing: 12) {
@@ -870,7 +812,7 @@ struct SearchResultRow: View {
             }
             .layoutPriority(1)
             Spacer()
-            AddOrRemoveButton(result: result, folder: folder).font(.system(size: pt(18)))
+            AddOrRemoveButton(result: result, folder: folder, onAdd: onAdd).font(.system(size: pt(18)))
         }
         .padding(.vertical, 3)
     }
@@ -896,6 +838,7 @@ struct AddOrRemoveButton: View {
     @EnvironmentObject private var radio: RadioController
     let result: RadioBrowserStation
     let folder: String?
+    var onAdd: () -> Void = {}
     @State private var confirms = false
 
     var body: some View {
@@ -915,6 +858,7 @@ struct AddOrRemoveButton: View {
         } else if result.isSupported {
             Button {
                 if let profile = result.makeProfile(folder: folder) { radio.addStation(profile) }
+                onAdd()
             } label: { Image(systemName: "plus.circle.fill").accessibilityLabel(Text("Hinzufügen")).contentShape(Rectangle()) }
             .buttonStyle(.plain)
             .foregroundStyle(Color.accentColor)

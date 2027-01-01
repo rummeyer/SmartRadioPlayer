@@ -6,6 +6,18 @@ final class FavoriteSongsTests: XCTestCase {
     private let b = SongName(title: "Flowers", artist: "Miley Cyrus")
     private func t(_ s: Double) -> Date { Date(timeIntervalSince1970: s) }
 
+    /// Ein langer Verlauf gegen viele Lieblingssongs: dauerte mehrere Sekunden, in denen die App stand.
+    func testManyComparisonsAreFast() {
+        let liked = (0..<200).map { FavoriteSong(song: SongName(title: "Liked Song \($0) (Live)", artist: "Band \($0)"), track: nil, added: Date()) }
+        let favorites = FavoriteSongs(songs: liked)
+        let start = Date()
+        let found = (0..<500).filter { favorites.contains(SongName(title: "Liked song \($0 * 2)", artist: "Band \($0 * 2)")) }
+        let seconds = Date().timeIntervalSince(start)
+        print("Vergleiche:", seconds)
+        XCTAssertEqual(found.count, 100)
+        XCTAssertLessThan(seconds, 1.5)
+    }
+
     func testToggleAddsNewestFirstAndRemovesSameSong() {
         var f = FavoriteSongs()
         f.toggle(a, track: nil, now: t(1))

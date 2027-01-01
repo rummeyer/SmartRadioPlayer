@@ -57,7 +57,8 @@
 "Suche" = "Search";
 "Manuell hinzufügen" = "Add Manually";
 "Einsortieren in" = "Add to";
-"Letzte Suchanfragen" = "Recent Searches";
+"Zuletzt gesucht" = "Recently Searched";
+"Suchanfragen löschen" = "Clear";
 "Letzte Suchanfragen löschen" = "Clear Recent Searches";
 "Keine Sender gefunden." = "No stations found.";
 "Suche fehlgeschlagen: %@" = "Search failed: %@";
@@ -216,7 +217,6 @@
 /* iPhone */
 "Verlauf" = "History";
 "Sender suchen" = "Search Stations";
-"Keine Treffer" = "No results";
 "Stream-URL" = "Stream URL";
 "Songs öffnen in" = "Open Songs in";
 "Letzten Sender beim Start abspielen" = "Play last station on launch";
@@ -363,6 +363,7 @@
 "%@ · weiter mit %@" = "%@ · then %@";
 "Gefällt mir" = "Like";
 "Gefällt mir nicht mehr" = "Remove Like";
+"Entfernen" = "Remove";
 "Lieblingssongs" = "Favorite Songs";
 "Mitteilung senden" = "Send Notification";
 "Mitteilung für Lieblingssong: %@" = "Notification for favorite song: %@";

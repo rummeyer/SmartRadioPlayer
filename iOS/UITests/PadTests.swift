@@ -157,8 +157,25 @@ final class PadTests: ClickTest {
         wait("wieder entfernt") { plus.count == before }
         tap(button("Suche leeren"))
         gone(text("Slow Piano Kettle"))
+        // Ein hinzugefügter Treffer merkt sich die Suche.
+        see(app.buttons["piano"])
         picture("Suche leer")
+        tap(button("Letzte Suchanfragen löschen"))
+        gone(app.buttons["piano"])
         XCTAssertFalse(button("Suche leeren").exists)
+    }
+
+    /// Sucht beim Tippen, ohne Eingabetaste (fragt das echte Verzeichnis).
+    func testSearchWhileTyping() {
+        launch("-screenshotTab", "add")
+        tap(button("Suche leeren"))
+        gone(text("Slow Piano Kettle"))
+        let field = app.textFields["Sender suchen"].firstMatch
+        tap(field)
+        field.typeText("klassik radio")
+        let hit = app.staticTexts.matching(NSPredicate(format: "label CONTAINS[c] 'klassik radio'")).firstMatch
+        XCTAssertTrue(hit.waitForExistence(timeout: 20))
+        picture("Beim Tippen")
     }
 
     func testHistoryAndStatistics() {

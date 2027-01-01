@@ -47,7 +47,7 @@ public struct RadioBrowserStation: Decodable, Identifiable, Hashable, Sendable {
 }
 
 public enum RadioBrowser {
-    public static func search(_ query: String, limit: Int = 60, session: URLSession = .shared) async throws -> [RadioBrowserStation] {
+    static func searchURL(_ query: String, limit: Int) -> URL {
         var components = URLComponents(string: "https://de1.api.radio-browser.info/json/stations/search")!
         components.queryItems = [
             URLQueryItem(name: "name", value: query),
@@ -56,7 +56,13 @@ public enum RadioBrowser {
             URLQueryItem(name: "order", value: "votes"),
             URLQueryItem(name: "reverse", value: "true"),
         ]
-        var request = URLRequest(url: components.url!)
+        // Ein Plus bliebe so stehen, und der Server läse es als Leerzeichen („Radio+“).
+        components.percentEncodedQuery = components.percentEncodedQuery?.replacingOccurrences(of: "+", with: "%2B")
+        return components.url!
+    }
+
+    public static func search(_ query: String, limit: Int = 60, session: URLSession = .shared) async throws -> [RadioBrowserStation] {
+        var request = URLRequest(url: searchURL(query, limit: limit))
         request.setValue("SmartRadioPlayer/0.3", forHTTPHeaderField: "User-Agent")
         let (data, _) = try await session.data(for: request)
         return try JSONDecoder().decode([RadioBrowserStation].self, from: data)

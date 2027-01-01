@@ -12,9 +12,11 @@ public struct RecognizedTrack: Codable, Hashable, Sendable {
     public var shazamID: String?
     /// Länge der Originalfassung in Sekunden.
     public var duration: Double?
+    /// Album laut Apple Music, so wie es dort heißt; zum Anzeigen `shownAlbum`.
+    public var album: String?
 
     public init(title: String, artist: String?, artworkURL: URL?, appleMusicURL: URL?, webURL: URL?, shazamID: String?,
-                duration: Double? = nil) {
+                duration: Double? = nil, album: String? = nil) {
         self.title = title
         self.artist = artist
         self.artworkURL = artworkURL
@@ -22,6 +24,14 @@ public struct RecognizedTrack: Codable, Hashable, Sendable {
         self.webURL = webURL
         self.shazamID = shazamID
         self.duration = duration
+        self.album = album
+    }
+
+    /// Das Album, wenn es mehr sagt als der Titel: nicht bei Singles („Song - Single“) und nicht, wenn es heißt wie der Song.
+    public var shownAlbum: String? {
+        guard let album, !album.isEmpty, !album.lowercased().hasSuffix(" - single"),
+              album.caseInsensitiveCompare(title) != .orderedSame else { return nil }
+        return album
     }
 
     /// Shazam nennt manche Aufnahmen nur unter ihrem Titel aus einem anderen Land (etwa auf Japanisch).
@@ -30,6 +40,7 @@ public struct RecognizedTrack: Codable, Hashable, Sendable {
         guard !Self.isForeignScript(streamTitle) else { return self }
         let station = splitStreamTitle(streamTitle)
         var track = self
+        if let album, Self.isForeignScript(album) { track.album = nil }
         if Self.isForeignScript(title), !station.main.isEmpty {
             track.title = station.main
             track.artist = station.secondary ?? artist
@@ -50,13 +61,14 @@ public struct RecognizedTrack: Codable, Hashable, Sendable {
     }
 
     /// Mehrere Stücke unter einem Titel des Senders: Er benennt alle zusammen; Cover und Links bleiben die des ersten Teils.
-    /// Ohne Länge, denn die des ersten Teils gilt nicht für das Ganze.
+    /// Ohne Länge und Album, denn die des ersten Teils gelten nicht für das Ganze.
     public func asSuite(named streamTitle: String) -> RecognizedTrack {
         let station = splitStreamTitle(streamTitle)
         var track = self
         track.title = station.main
         track.artist = station.secondary ?? artist
         track.duration = nil
+        track.album = nil
         return track
     }
 
@@ -112,7 +124,8 @@ public final class ShazamRecognizer: @unchecked Sendable {
             let track = RecognizedTrack(title: item.title ?? String(localized: "Unbekannter Titel"), artist: item.artist,
                                    artworkURL: item.artworkURL, appleMusicURL: item.appleMusicURL,
                                    webURL: item.webURL, shazamID: item.shazamID,
-                                   duration: item.songs.first?.duration ?? RecognizedTrack.length(in: item.webURL))
+                                   duration: item.songs.first?.duration ?? RecognizedTrack.length(in: item.webURL),
+                                   album: item.songs.first?.albumTitle)
             return ShazamMatch(track: track, offset: item.matchOffset, skew: Double(item.frequencySkew))
         case .noMatch:
             return nil

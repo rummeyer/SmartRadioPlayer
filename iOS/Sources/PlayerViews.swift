@@ -134,7 +134,7 @@ struct PlayerView: View {
                 HStack(alignment: .center) {
                     VStack(alignment: .leading, spacing: 4) {
                         ScrollingText(text: now.title, style: .title3, semibold: true)
-                        ScrollingText(text: now.subtitle, style: .body, secondary: true)
+                        ScrollingText(text: now.subtitleWithAlbum, style: .body, secondary: true)
                     }
                     .accessibilityElement(children: .combine)
                     SongRatingButtons().font(.title2)

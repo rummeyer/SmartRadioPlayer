@@ -11,9 +11,16 @@ struct HLSSegmentReader {
         case unsupported(String)
     }
 
+    enum Event: Equatable {
+        case audio(Data)
+        case title(String)
+    }
+
+    /// Ton und Titel in der Reihenfolge des Abschnitts: Ein Titel gilt ab dem Ton, der nach ihm kommt.
     struct Output: Equatable {
-        var audio = Data()
-        var titles: [String] = []
+        var events: [Event] = []
+        var audio: Data { events.reduce(into: Data()) { if case .audio(let data) = $1 { $0 += data } } }
+        var titles: [String] { events.compactMap { if case .title(let title) = $0 { title } else { nil } } }
     }
 
     private var pmtPID: Int?
@@ -31,10 +38,10 @@ struct HLSSegmentReader {
         var rest = segment[...]
         // Mehrere ID3-Tags hintereinander sind erlaubt.
         while let tag = ID3Tag(rest) {
-            if let title = tag.title { output.titles.append(title) }
+            if let title = tag.title { output.events.append(.title(title)) }
             rest = rest.dropFirst(tag.length)
         }
-        output.audio = Data(rest)
+        if !rest.isEmpty { output.events.append(.audio(Data(rest))) }
         return output
     }
 
@@ -48,6 +55,14 @@ struct HLSSegmentReader {
 
     private mutating func readTransportStream(_ data: Data) throws -> Output {
         var output = Output()
+        var audio = Data()
+        // Wo der Titel in `pendingID3` hingehört; ganz ist er erst später da.
+        var titlePosition = 0
+        func flushAudio() {
+            guard !audio.isEmpty else { return }
+            output.events.append(.audio(audio))
+            audio = Data()
+        }
         let bytes = [UInt8](data)
         var i = 0
         while i + 188 <= bytes.count {
@@ -71,18 +86,28 @@ struct HLSSegmentReader {
                 readPMT(payload, start: start)
                 if audioPID == nil, let unsupportedAudio { throw Failure.unsupported(unsupportedAudio) }
             } else if pid == audioPID {
-                output.audio.append(contentsOf: start ? Self.pesPayload(payload) : payload)
+                audio.append(contentsOf: start ? Self.pesPayload(payload) : payload)
             } else if pid == id3PID {
                 if start {
-                    if let title = ID3Tag(pendingID3)?.title { output.titles.append(title) }
+                    flushAudio()
+                    if let title = takePendingTitle() { output.events.insert(.title(title), at: titlePosition) }
+                    titlePosition = output.events.count
                     pendingID3 = Data(Self.pesPayload(payload))
                 } else {
                     pendingID3.append(contentsOf: payload)
                 }
             }
         }
-        if let title = ID3Tag(pendingID3)?.title, !output.titles.contains(title) { output.titles.append(title) }
+        flushAudio()
+        if let title = takePendingTitle() { output.events.insert(.title(title), at: titlePosition) }
         return output
+    }
+
+    /// Ein fertig gelesener Titel zählt einmal; ein angefangenes Tag geht im nächsten Abschnitt weiter.
+    private mutating func takePendingTitle() -> String? {
+        guard let title = ID3Tag(pendingID3)?.title else { return nil }
+        pendingID3 = Data()
+        return title
     }
 
     /// Nach dem `pointer_field` beginnt die Tabelle.

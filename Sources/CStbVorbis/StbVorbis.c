@@ -3,6 +3,8 @@
 #pragma clang diagnostic ignored "-Weverything"
 #define STB_VORBIS_NO_PULLDATA_API
 #define STB_VORBIS_NO_INTEGER_CONVERSION
+// Die Angaben zum Song liest die App selbst; hier könnte ein kaputter Strom damit 2 GB Speicher anfordern.
+#define STB_VORBIS_NO_COMMENTS
 #include "stb_vorbis.c"
 #pragma clang diagnostic pop
 

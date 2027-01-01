@@ -2493,6 +2493,24 @@ final class SongStartTests: XCTestCase {
         XCTAssertTrue(suite.isSameSong(as: part))
     }
 
+    func testAlbumIsShownOnlyWhenItSaysMoreThanTheTitle() {
+        func track(_ album: String?) -> RecognizedTrack {
+            RecognizedTrack(title: "Go Easy", artist: "Band", artworkURL: nil, appleMusicURL: nil, webURL: nil, shazamID: "1", album: album)
+        }
+        XCTAssertEqual(track("Blue Rooms").shownAlbum, "Blue Rooms")
+        XCTAssertEqual(track("Single Life").shownAlbum, "Single Life")
+        for album in [nil, "", "go easy", "Go Easy - Single", "Go Easy (feat. Someone) - Single"] { XCTAssertNil(track(album).shownAlbum) }
+        XCTAssertNil(track("Blue Rooms").asSuite(named: "Band - Suite").album)
+        XCTAssertNil(track("夜に駆ける").readable(for: "Band - Go Easy").album)
+        XCTAssertEqual(track("Blue Rooms").readable(for: "Band - Go Easy").album, "Blue Rooms")
+    }
+
+    /// Ein Verlauf aus einer älteren Version kennt kein Album.
+    func testTrackWithoutAlbumStillLoads() throws {
+        let old = Data(#"{"title":"Go Easy","artist":"Band","duration":180}"#.utf8)
+        XCTAssertNil(try JSONDecoder().decode(RecognizedTrack.self, from: old).album)
+    }
+
     func testLengthFromShazamLink() {
         func length(_ link: String) -> Double? { RecognizedTrack.length(in: URL(string: link)) }
         XCTAssertEqual(length("https://www.shazam.com/track/583512/the-rhythm-of-the-horse?co=DE&offsetInMilliseconds=56619&trackLength=195480"), 195.48)

@@ -120,7 +120,8 @@ public enum AppleMusicPlaylist {
         // Eine einzige unbekannte Nummer ließe die ganze Anfrage scheitern: nur nehmen, was es im eigenen Land gibt.
         var known: [String: Entry] = [:]
         for group in batches(new) { for song in try await available(group) { known[song.id] = song } }
-        guard !known.isEmpty else { throw Failure.noSongs }
+        // Gibt es die Playlist schon, ist das kein Fehler: Es kommt nur nichts dazu.
+        guard !known.isEmpty || existing != nil else { throw Failure.noSongs }
 
         let there = if let existing { try await present(in: existing) } else { [Entry]() }
         return Plan(names: names, description: description, memory: updated, new: new,

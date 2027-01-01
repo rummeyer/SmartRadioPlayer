@@ -343,6 +343,20 @@ final class LiveStationTests: ClickTest {
         deleteFourStations()
     }
 
+    /// Pausiert und die App verlassen: Nach 30 s endet das Puffern, beim Öffnen geht es weiter.
+    func testOpeningAfterAPauseBuffersAgain() {
+        let (_, pause) = playTestStation()
+        pause.tap()
+        see(app.buttons["play.fill"].firstMatch)
+        XCUIDevice.shared.press(.home)
+        wait("Puffern endet im Hintergrund", timeout: 45) { station.open.isEmpty }
+        sleep(4)      // noch wach, aber ohne Änderung, die etwas anstieße
+        app.activate()
+        see(button("Puffern anhalten"))
+        wait("neu verbunden") { !station.open.isEmpty }
+        deleteTestStation()
+    }
+
     /// Wer die App beim Puffern verlässt: Sie puffert mit Stille weiter und spielt erst, wenn die eingestellte Zeit da ist.
     func testKeepsBufferingInTheBackground() throws {
         try XCTSkipIf(isPad, "nur iPhone")

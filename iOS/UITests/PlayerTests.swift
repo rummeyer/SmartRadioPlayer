@@ -10,8 +10,8 @@ final class PlayerTests: ClickTest {
         return found.last(where: \.isHittable) ?? found.last ?? all.firstMatch
     }
 
-    private func openPlayer() {
-        launch()
+    private func openPlayer(album: String? = nil) {
+        if let album { launch("-demoAlbum", album) } else { launch() }
         tap(isPad ? button("Titel") : button(startingWith: "Papierflieger"))
         see(text("MP3 · 192 kbit/s · 44,1 kHz"))
     }
@@ -20,6 +20,16 @@ final class PlayerTests: ClickTest {
         openPlayer()
         swipeSheetAway()
         gone(text("MP3 · 192 kbit/s · 44,1 kHz"))
+    }
+
+    /// „Interpret — Album“ steht nur im großen Player.
+    func testAlbumBehindTheArtist() {
+        let withAlbum = app.descendants(matching: .any).matching(NSPredicate(format: "label CONTAINS ' — Papier und Wind'")).firstMatch
+        openPlayer(album: "Papier und Wind")
+        see(withAlbum)
+        picture("Album")
+        swipeSheetAway()
+        gone(withAlbum)
     }
 
     func testPlayPauseAndSongs() {

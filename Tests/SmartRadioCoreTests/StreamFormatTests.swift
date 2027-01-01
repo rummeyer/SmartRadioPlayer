@@ -118,6 +118,29 @@ final class StreamFormatTests: XCTestCase {
         XCTAssertThrowsError(try reader.read(Data([0, 0, 0, 24]) + Data("ftypmp42".utf8)))
     }
 
+    /// Ein Titel gilt ab der Stelle, an der er im Abschnitt steht, nicht erst ab dessen Ende.
+    func testTitlesKeepTheirPlaceInTheSegment() throws {
+        var packed = HLSSegmentReader()
+        XCTAssertEqual(try packed.read(Self.id3(artist: "Dunbar", title: "Sea") + Data([1, 2])).events, [.title("Dunbar - Sea"), .audio(Data([1, 2]))])
+
+        func packet(_ pid: Int, _ payload: [UInt8]) -> Data {
+            let stuffing = 184 - payload.count
+            var bytes: [UInt8] = [0x47, 0x40 | UInt8(pid >> 8), UInt8(pid & 0xFF), stuffing > 0 ? 0x30 : 0x10]
+            if stuffing > 0 { bytes += [UInt8(stuffing - 1)] + (stuffing > 1 ? [0] + [UInt8](repeating: 0xFF, count: stuffing - 2) : []) }
+            return Data(bytes + payload)
+        }
+        func pes(_ body: Data) -> [UInt8] { [0, 0, 1, 0xC0, 0, 0, 0x80, 0, 0] + body }
+        let pat: [UInt8] = [0, 0, 0xB0, 13, 0, 1, 0xC1, 0, 0, 0, 1, 0xE1, 0, 0, 0, 0, 0]
+        let pmt: [UInt8] = [0, 2, 0xB0, 23, 0, 1, 0xC1, 0, 0, 0xE1, 1, 0xF0, 0, 0x0F, 0xE1, 1, 0xF0, 0, 0x15, 0xE1, 2, 0xF0, 0, 0, 0, 0, 0]
+        let tables = packet(0, pat) + packet(0x100, pmt)
+        var reader = HLSSegmentReader()
+        let out = try reader.read(tables + packet(0x101, pes(Data([1, 2]))) + packet(0x102, pes(Self.id3(artist: "A", title: "Eins")))
+            + packet(0x101, pes(Data([3]))) + packet(0x102, pes(Self.id3(artist: "B", title: "Zwei"))) + packet(0x101, pes(Data([4]))))
+        XCTAssertEqual(out.events, [.audio(Data([1, 2])), .title("A - Eins"), .audio(Data([3])), .title("B - Zwei"), .audio(Data([4]))])
+        // Im nächsten Abschnitt nicht noch einmal.
+        XCTAssertEqual(try reader.read(tables + packet(0x101, pes(Data([5])))).events, [.audio(Data([5]))])
+    }
+
     func testTransportStreamAudio() throws {
         let audio = Data((0..<300).map { UInt8($0 % 251) })
         var reader = HLSSegmentReader()

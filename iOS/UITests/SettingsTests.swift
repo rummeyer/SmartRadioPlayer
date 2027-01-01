@@ -53,6 +53,23 @@ final class SettingsTests: ClickTest {
         close()
     }
 
+    /// Die Liste der Lieblingssongs zeigt den Daumen von eben und nimmt ihn wieder zurück.
+    func testFavoriteSongsList() {
+        launch("-demoLikes", "YES")
+        openSettings()
+        tap(button("Musik"))
+        tap(button(startingWith: "Lieblingssongs, "))
+        picture("Lieblingssongs")
+        let remove = app.buttons.matching(NSPredicate(format: "label == 'Entfernen'"))
+        see(remove.firstMatch)
+        let before = remove.count
+        for left in (0..<before).reversed() {
+            remove.firstMatch.tap()
+            wait("entfernt") { remove.count == left }
+        }
+        see(text("Noch keine Lieblingssongs"))
+    }
+
     func testDataExportImportAndHistory() {
         open("Daten")
         flip("Verlauf beim Start leeren")

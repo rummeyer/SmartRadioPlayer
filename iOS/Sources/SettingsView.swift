@@ -123,6 +123,9 @@ private struct MusicSettings: View {
             }
             Section("Lieblingssongs") {
                 FavoriteNotificationToggle { SettingLabel("Mitteilung senden", "bell") }
+                NavigationLink { FavoriteSongsView() } label: {
+                    LabeledContent { Text(radio.favoriteSongs.songs.count.formatted()) } label: { SettingLabel("Lieblingssongs", "list.bullet") }
+                }
             }
             Section("Klang") {
                 Toggle(isOn: $radio.evenVolume) { SettingLabel("Gleichmäßige Lautstärke", "speaker.wave.2") }
