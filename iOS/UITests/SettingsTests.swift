@@ -60,16 +60,36 @@ final class SettingsTests: ClickTest {
         tap(button("Musik"))
         tap(button(startingWith: "Lieblingssongs, "))
         picture("Lieblingssongs")
-        see(app.descendants(matching: .any).matching(NSPredicate(format: "label == 'In Apple Music öffnen'")).firstMatch)
-        let remove = app.buttons.matching(NSPredicate(format: "label == 'Entfernen'"))
-        see(remove.firstMatch)
-        let before = remove.count
-        app.cells.containing(.button, identifier: "xmark").firstMatch.swipeLeft()
-        tap(button("Löschen"))
-        wait("weggewischt") { remove.count == before - 1 }
+        // Wie in Apple Music sortieren.
+        let (paper, coffee) = (app.cells.staticTexts["Papierflieger"].firstMatch, app.cells.staticTexts["Kaffee um drei"].firstMatch)
+        let more = app.navigationBars["Lieblingssongs"].buttons["Weitere"].firstMatch
+        tap(more)
+        tap(button("Künstler:in"))      // „Titel“ heißt auf dem iPad auch das Cover im Player
+        wait("nach Künstler:in") { coffee.frame.minY < paper.frame.minY }
+        tap(more)
+        see(button("Letztes Abspieldatum"))
+        sleep(1)
+        picture("Sortieren")
+        tap(button("Favorisierungsdatum"))
+        wait("nach Datum") { paper.frame.minY < coffee.frame.minY }
+        tap(more)
+        see(button(startingWith: "Favorisierungsdatum"))
+        sleep(1)
+        picture("Sortieren nach Datum")
+        tap(button(startingWith: "Favorisierungsdatum"))      // schon gewählt: ändert nichts
+        // Jeder Song hat sein eigenes Menü.
+        let menus = app.cells.buttons.matching(NSPredicate(format: "label == 'Weitere'"))
+        let before = menus.count
+        tap(menus.firstMatch)
+        see(button("In Apple Music öffnen"))
+        sleep(1)
+        picture("Songmenü")
+        tap(button("Entfernen"))
+        wait("entfernt") { menus.count == before - 1 }
         for left in (0..<(before - 1)).reversed() {
-            remove.firstMatch.tap()
-            wait("entfernt") { remove.count == left }
+            app.cells.containing(NSPredicate(format: "label == 'Weitere'")).firstMatch.swipeLeft()
+            tap(button("Löschen"))
+            wait("weggewischt") { menus.count == left }
         }
         see(text("Noch keine Lieblingssongs"))
     }

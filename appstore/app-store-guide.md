@@ -1,16 +1,16 @@
 # App Store release, step by step
 
-For **Smart Radio Player on iPhone and iPad**, version 1.3.1 (143), as a paid app, one-time purchase. Checked against Apple's help pages on December 18, 2026.
+For **Smart Radio Player on iPhone and iPad**, version 1.3.1 (144), as a paid app, one-time purchase. Checked against Apple's help pages on December 18, 2026.
 
 ## Updating from 1.3.0 to 1.3.1
 
 App Store Connect offers the **+** for a new version only once 1.3.0 is released.
 
-1. Try build **143 (1.3.1)** from TestFlight on a real iPhone first, also with the screen locked.
+1. Try build **144 (1.3.1)** from TestFlight on a real iPhone first, also with the screen locked.
 2. Click the **+** next to *iOS App* and enter `1.3.1`.
 3. **What's New**: paste the texts below, one per language.
 4. **Description** in both languages: paste again from step 9 (the start after 30 seconds is gone).
-5. **Build**: add **143 (1.3.1)**.
+5. **Build**: add **144 (1.3.1)**.
 6. **App Review Information → Notes**: paste again from step 10, for the same reason.
 7. **Save → Add for Review → Draft Submissions → Submit for Review**. Pictures stay as they are.
 
@@ -22,9 +22,8 @@ App Store Connect offers the **+** for a new version only once 1.3.0 is released
 • „Maximaler Puffer“: 30 Minuten, 1 Stunde oder 2 Stunden
 • Bevor alle Songs in die Playlist kommen, fragt die App nach. Bei einem einzelnen Song fragt sie nur, wenn er schon darin ist
 • Im großen Player steht das Album hinter dem Interpreten, wenn Shazam es kennt
-• Einstellungen → Musik: eine Liste all deiner Lieblingssongs
+• Einstellungen → Musik: eine Liste all deiner Lieblingssongs, sortierbar und mit Link zur Musik-App
 • Sender suchen: Treffer schon beim Tippen, auf dem iPhone jetzt auch mit den letzten Suchanfragen
-• Sender sortieren: „Zuletzt hinzugefügt“ und „Zuletzt gespielt“
 • Nach einer Pause im Hintergrund oder dem Sleep-Timer geht das Puffern wieder zuverlässig weiter
 ```
 
@@ -36,9 +35,8 @@ App Store Connect offers the **+** for a new version only once 1.3.0 is released
 • “Maximum Buffer”: 30 minutes, 1 hour or 2 hours
 • Before all songs go into the playlist, the app asks. For a single song it asks only if it is already there
 • The full player shows the album after the artist if Shazam knows it
-• Settings → Music: a list of all your favorite songs
+• Settings → Music: a list of all your favorite songs, with sorting and links to the music app
 • Station search: results appear as you type, and the iPhone now lists recent searches too
-• Sort stations by “Recently Added” and “Recently Played”
 • Buffering reliably starts again after a pause in the background or the sleep timer
 ```
 
@@ -424,7 +422,7 @@ https://rummeyer.github.io/SmartRadioPlayer/
 
 ### Build
 
-**Build → Add Build → 143 (1.3.1)**. If Apple asks about encryption: the app only uses the standard encryption built into iOS (HTTPS). The build already declares this, so the question normally does not appear.
+**Build → Add Build → 144 (1.3.1)**. If Apple asks about encryption: the app only uses the standard encryption built into iOS (HTTPS). The build already declares this, so the question normally does not appear.
 
 ## Step 10: App Review Information
 
@@ -459,7 +457,7 @@ SHAZAM
 Songs are identified with ShazamKit from the buffered stream. The microphone is not used.
 
 APPLE MUSIC (OPTIONAL)
-In History, open the "..." menu at the top right and choose Add Songs to Playlist. Only then does the app ask for access to Apple Music. It adds recognized songs to a playlist in the user's library as catalog entries, not as audio from the radio. This needs an Apple Music subscription with library syncing.
+In History, open the "..." menu at the top right and choose Add to Playlist. Only then does the app ask for access to Apple Music. It adds recognized songs to a playlist in the user's library as catalog entries, not as audio from the radio. This needs an Apple Music subscription with library syncing.
 
 WHY NSAllowsArbitraryLoads IS SET
 The user can add any station, so server addresses are not known in advance, and many stations offer plain HTTP only. The app tries HTTPS first and falls back to HTTP only if that fails. NSAllowsArbitraryLoadsForMedia is not sufficient, because the app receives the stream with URLSession, not AVFoundation. No personal data is sent over these connections. Station search, Shazam and iCloud use HTTPS.

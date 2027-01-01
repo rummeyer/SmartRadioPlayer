@@ -25,7 +25,7 @@ class ClickTest: XCTestCase {
     private func warmUp() {
         launch()
         tap(button("Weitere"))
-        let current = button("Eigene Reihenfolge")      // schon gewählt: ändert nichts
+        let current = button("Kacheln")      // schon gewählt: ändert nichts
         tap(current)
         if !current.waitForNonExistence(timeout: 4) { current.tap() }
         gone(current)

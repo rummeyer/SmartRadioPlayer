@@ -9,6 +9,7 @@ struct HistoryView: View {
     @AppStorage(SettingsKey.historyFilter) private var filter: HistoryFilter = .all
     @AppStorage(SettingsKey.historySort) private var sort: HistorySort = .time
     @State private var showsStatistics = LaunchOption.value("screenshotStats") == "1"
+    @State private var asksToClear = false
 
     /// Gespielte Songs mit dem gewählten Filter, in zeitlicher Folge (so kommen sie auch in die Playlist).
     private var filtered: [HistoryItem] { radio.history(filter) }
@@ -45,9 +46,11 @@ struct HistoryView: View {
             }
             SteadyView(key: [songLink, export.running, !PlaylistExport.hasSongs(radio.playlistSongs(filter)), sort.rawValue, filter.rawValue]) {
                 RoundMenuButton(icon: "ellipsis", help: "Weitere") {
-                    HistoryMoreItems(radio: radio, filter: filter, hasSongs: PlaylistExport.hasSongs(radio.playlistSongs(filter)), export: export, sort: $sort, showsStatistics: $showsStatistics)
+                    HistoryMoreItems(radio: radio, filter: filter, hasSongs: PlaylistExport.hasSongs(radio.playlistSongs(filter)), export: export, sort: $sort, showsStatistics: $showsStatistics,
+                                     asksToClear: $asksToClear)
                 }
             }
+            .asksToClearHistory($asksToClear, radio: radio)
         }
         .font(.system(size: pt(12)))
         .padding(.horizontal, 22)
@@ -178,20 +181,83 @@ struct HistoryMoreItems: View {
     let export: PlaylistExport
     @Binding var sort: HistorySort
     @Binding var showsStatistics: Bool
+    @Binding var asksToClear: Bool
 
     var body: some View {
         // Nur mit Apple Music als Musik-App: Die Playlist liegt dort.
         if songLink == .appleMusic {
-            Button { export.add(radio.playlistSongs(filter)) } label: { Label("Songs zur Playlist hinzufügen", systemImage: "text.badge.plus") }
+            Button { export.add(radio.playlistSongs(filter)) } label: { Label("Zur Playlist hinzufügen", systemImage: "text.badge.plus") }
                 .disabled(export.running || !hasSongs)
         }
         Button { showsStatistics = true } label: { Label("Statistik", systemImage: "chart.bar") }
-        Button(role: .destructive) { radio.clearHistory() } label: { Label("Verlauf leeren", systemImage: "trash") }
         Divider()
-        Toggle("Zuletzt gespielt", isOn: $sort.chosen(.time))
-        Toggle("Titel", isOn: $sort.chosen(.title))
+        SortMenu {
+            Toggle("Name", isOn: $sort.chosen(.title))
+            Toggle("Künstler:in", isOn: $sort.chosen(.artist))
+            Toggle("Letztes Abspieldatum", isOn: $sort.chosen(.time))
+        }
+        Divider()
+        Button(role: .destructive) { asksToClear = true } label: { Label("Verlauf löschen", systemImage: "trash") }
     }
 }
+
+extension View {
+    /// Die Rückfrage zu „Verlauf löschen“, am Menüknopf: So erscheint sie ab iOS 26 wie in Apple Music als Blase darüber,
+    /// daneben tippen schließt sie.
+    @ViewBuilder
+    func asksToClearHistory(_ isPresented: Binding<Bool>, radio: RadioController) -> some View {
+        #if os(iOS)
+        if UIDevice.current.userInterfaceIdiom == .pad {
+            // Der Knopf liegt hier nicht in der Leiste des Systems, die Rückfrage erschiene daneben. Von knapp
+            // über dem Knopf aus nach unten geöffnet, verdeckt sie ihn.
+            popover(isPresented: isPresented, attachmentAnchor: .point(UnitPoint(x: 0.5, y: -0.35)), arrowEdge: .top) {
+                ClearHistoryQuestion { radio.clearHistory() }
+            }
+        } else {
+            clearHistoryDialog(isPresented, radio: radio)
+        }
+        #else
+        clearHistoryDialog(isPresented, radio: radio)
+        #endif
+    }
+
+    private func clearHistoryDialog(_ isPresented: Binding<Bool>, radio: RadioController) -> some View {
+        confirmationDialog("Möchtest du den Verlauf wirklich löschen?", isPresented: isPresented, titleVisibility: .visible) {
+            Button("Verlauf löschen", role: .destructive) { radio.clearHistory() }
+        }
+    }
+}
+
+#if os(iOS)
+/// Sieht aus wie die Rückfragen des Systems.
+private struct ClearHistoryQuestion: View {
+    let clear: () -> Void
+    @Environment(\.dismiss) private var dismiss
+
+    var body: some View {
+        VStack(alignment: .leading, spacing: 18) {
+            Text("Möchtest du den Verlauf wirklich löschen?")
+                .fixedSize(horizontal: false, vertical: true)
+                .padding(.horizontal, 14)
+            Button(role: .destructive) {
+                clear()
+                dismiss()
+            } label: {
+                Text("Verlauf löschen")
+                    .fontWeight(.medium)
+                    .foregroundStyle(.red)
+                    .frame(maxWidth: .infinity, minHeight: 48)
+                    .background(.fill.secondary, in: Capsule())
+                    .contentShape(Capsule())
+            }
+            .buttonStyle(.plain)
+        }
+        .padding(16)
+        .padding(.top, 6)
+        .frame(width: 270)
+    }
+}
+#endif
 
 /// Cover in „Im Vorlauf“ und „Gespielt“; das Symbol für „Sprache“ ist gleich breit, damit die Titel bündig stehen.
 private let historyCoverSize: CGFloat = pt(60)
@@ -257,7 +323,7 @@ struct SongIcons: View {
 }
 
 /// Die Note, wie im Player: öffnet den Song in der Musik-App.
-struct SongNote: View {
+private struct SongNote: View {
     let link: SongLink
 
     var body: some View {
@@ -375,7 +441,7 @@ private struct UpcomingRow: View {
                     if buffering { BeforeTitle { BufferingDot() } }
                     FullName(name: song?.title ?? String(localized: "Sprache")).font(.system(size: pt(13), weight: .medium))
                 }
-                ArtistLine(artist: song?.subtitle ?? event.title, font: artistFont)
+                ArtistLine(artist: (showsStation ? song?.subtitleWithAlbum : song?.subtitle) ?? event.title, font: artistFont)
                 if !showsStation, song?.subtitle != station { StationLine(station: station, font: artistFont) }
             }
             .layoutPriority(1)
@@ -459,7 +525,7 @@ private struct HistoryRow: View {
     /// Ist jetzt zu hören, also nicht angehalten.
     var playing = false
     var rating: SongRating = .none
-    /// Eigene Spalte für den Sender; in schmalen Fenstern steht er unter dem Interpreten.
+    /// Eigene Spalte für den Sender und das Album hinter dem Interpreten; in schmalen Fenstern steht der Sender unter ihm.
     var showsStation = true
     @AppStorage(SettingsKey.songLinkTarget) private var songLink: SongLinkTarget = .appleMusic
 
@@ -471,7 +537,7 @@ private struct HistoryRow: View {
                     if playing { BeforeTitle { PlayingSymbol() } }
                     FullName(name: item.title).font(.system(size: pt(13), weight: current ? .semibold : .medium))
                 }
-                ArtistLine(artist: item.subtitle, font: artistFont)
+                ArtistLine(artist: showsStation ? item.subtitleWithAlbum : item.subtitle, font: artistFont)
                 if !showsStation, let station = item.stationLine { StationLine(station: station, font: artistFont) }
             }
             .layoutPriority(1)

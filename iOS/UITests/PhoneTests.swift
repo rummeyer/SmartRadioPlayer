@@ -108,14 +108,14 @@ final class PhoneTests: ClickTest {
     func testTilesSortAndNewFolder() {
         launch(sorts: true)
         let quiet = button("Zum Arbeiten, 2"), evening = button("Abends, 1")
-        choose("Darstellung", "Zuletzt gespielt")
+        chooseOrder("Darstellung", "Letztes Abspieldatum")
         // „Zum Arbeiten“ enthält einen gespielten Sender, „Abends“ keinen.
         wait("Ordner nach Abspieldatum") { quiet.frame.minY < evening.frame.minY }
         wait("Sender nach Abspieldatum") { button("Kupferwelle").exists && button("Kupferwelle").frame.minY < button("Funkelfunk").frame.minY }
-        choose("Darstellung", "Zuletzt hinzugefügt")
+        chooseOrder("Darstellung", "Hinzugefügt am")
         wait("Ordner nach Datum") { evening.frame.minY < quiet.frame.minY }
         wait("Sender nach Datum") { button("Honigwabe").exists && button("Honigwabe").frame.minY < button("Glühwürmchen").frame.minY }
-        choose("Darstellung", "Name")
+        chooseOrder("Darstellung", "Name")
         wait("nach Name") { button("Blaue Stunde").exists && button("Blaue Stunde").frame.minY < button("Discokugel").frame.minY }
         choose("Darstellung", "Kacheln")
         wait("nebeneinander") { button("Funkelfunk").frame.width < 200 }
@@ -139,6 +139,14 @@ final class PhoneTests: ClickTest {
     }
 
     /// Menü oben in der Leiste öffnen und einen Eintrag wählen.
+    /// Im Untermenü „Sortieren nach“.
+    private func chooseOrder(_ name: String, _ order: String) {
+        choose(name, "Sortieren nach")
+        sleep(1)
+        picture("Sortieren nach")
+        tap(button(order))
+    }
+
     private func choose(_ name: String, _ entry: String) {
         tap(app.navigationBars.buttons[name].firstMatch)
         picture(name)
@@ -253,15 +261,31 @@ final class PhoneTests: ClickTest {
         picture("Andere Sender")
         app.swipeDown(velocity: .fast)
         see(first)
-        choose("Weitere", "Titel")
+        chooseOrder("Weitere", "Name")
         wait("nach Titel") { later.frame.minY < first.frame.minY }
-        choose("Weitere", "Zuletzt gespielt")
+        chooseOrder("Weitere", "Künstler:in")
+        wait("nach Künstler:in") { first.frame.minY < later.frame.minY }
+        chooseOrder("Weitere", "Name")
+        wait("wieder nach Titel") { later.frame.minY < first.frame.minY }
+        chooseOrder("Weitere", "Letztes Abspieldatum")
         wait("wieder nach Zeit") { first.frame.minY < later.frame.minY }
         tap(button(startingWith: "Zwischen den Wellen"))
         wait("springt hin") { button("Zwischen den Wellen, Arvid Moosgrün").exists }
         tap(button("Weitere"))
-        see(button("Songs zur Playlist hinzufügen"))
-        tap(button("Verlauf leeren"))
+        see(button("Zur Playlist hinzufügen"))
+        // Fragt erst; daneben tippen ändert nichts.
+        let question = text("Möchtest du den Verlauf wirklich löschen?")
+        tap(button("Verlauf löschen"))
+        see(question)
+        sleep(1)
+        picture("Verlauf löschen")
+        app.windows.firstMatch.coordinate(withNormalizedOffset: CGVector(dx: 0.5, dy: 0.6)).tap()
+        gone(question)
+        see(first)
+        tap(button("Weitere"))
+        tap(button("Verlauf löschen"))
+        see(question)
+        tap(button("Verlauf löschen"))
         gone(first)
         gone(later)
         see(played("Zwischen den Wellen"))      // was gerade läuft, bleibt
@@ -271,7 +295,7 @@ final class PhoneTests: ClickTest {
     func testPlaylistQuestions() {
         launch("-screenshotTab", "history")
         for answer in ["Abbrechen", "Hinzufügen"] {
-            choose("Weitere", "Songs zur Playlist hinzufügen")
+            choose("Weitere", "Zur Playlist hinzufügen")
             see(app.alerts.staticTexts.matching(NSPredicate(format: "label ENDSWITH 'Songs hinzufügen?'")).firstMatch)
             picture("Alle hinzufügen")
             tap(app.alerts.buttons[answer])

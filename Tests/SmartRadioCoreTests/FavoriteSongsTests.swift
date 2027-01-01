@@ -159,3 +159,29 @@ final class FavoriteSongsTests: XCTestCase {
         XCTAssertTrue(FavoriteAlerts.Song(name: song.name, time: 100).isPlaying(at: 9999))
     }
 }
+
+final class SongSortTests: XCTestCase {
+    func testSortsLikeAppleMusic() {
+        let songs = [SongName(title: "b", artist: "Zoe"), SongName(title: "C", artist: nil), SongName(title: "a", artist: "anna"),
+                     SongName(title: "D", artist: "Anna")]
+        func titles(_ sort: SongSort, _ played: [(song: SongName, date: Date)] = []) -> [String] {
+            sort.sorted(songs, name: { $0 }, played: { played }).map(\.title)
+        }
+        XCTAssertEqual(titles(.added), ["b", "C", "a", "D"])
+        XCTAssertEqual(titles(.title), ["a", "b", "C", "D"])
+        XCTAssertEqual(titles(.artist).last, "C", "ohne Interpret ans Ende")
+        XCTAssertEqual(titles(.artist)[2], "b")
+        // Der neueste zählt; nie Gespieltes bleibt in der bisherigen Folge am Ende.
+        let played = [(song: SongName(title: "B (Live)", artist: "Zoe"), date: Date(timeIntervalSince1970: 10)),
+                      (song: SongName(title: "D", artist: "Anna feat. Zoe"), date: Date(timeIntervalSince1970: 20)),
+                      (song: SongName(title: "b", artist: "Zoe"), date: Date(timeIntervalSince1970: 30)),
+                      (song: SongName(title: "a", artist: "Jemand anderes"), date: Date(timeIntervalSince1970: 40))]
+        XCTAssertEqual(titles(.lastPlayed, played), ["b", "D", "C", "a"])
+    }
+
+    func testLastPlayedFindsTheSongByItsShazamID() {
+        let songs = [SongName(title: "Eins", artist: "A"), SongName(title: "Zwei", artist: "B", shazamID: "7")]
+        let played = [(song: SongName(title: "Two", artist: "B", shazamID: "7"), date: Date())]
+        XCTAssertEqual(SongSort.lastPlayed.sorted(songs, name: { $0 }, played: { played }).map(\.title), ["Zwei", "Eins"])
+    }
+}

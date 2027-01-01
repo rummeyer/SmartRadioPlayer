@@ -97,7 +97,7 @@
 
 /* Verlauf & Werbung */
 "Gespielte Titel erscheinen hier – mit Shazam-Infos, sobald erkannt." = "Played tracks appear here – with Shazam info once recognized.";
-"Verlauf leeren" = "Clear History";
+"Möchtest du den Verlauf wirklich löschen?" = "Are you sure you want to clear the history?";
 "Hinter Live" = "Behind Live";
 "Gepuffert" = "Buffered";
 "Übersprungen" = "Skipped";
@@ -176,10 +176,14 @@
 "Markiere den laufenden Sender mit dem Stern in der Player-Leiste." = "Mark the playing station with the star in the player bar.";
 "Filter" = "Filter";
 "Alle Sender" = "All Stations";
-"Zuletzt hinzugefügt" = "Recently Added";
+"Sortieren nach" = "Sort By";
+"Künstler:in" = "Artist";
+"Favorisierungsdatum" = "Date Favorited";
+"Neuestes zuerst" = "Newest First";
+"Hinzugefügt am" = "Date Added";
+"Letztes Abspieldatum" = "Last Played";
 "Eigene Reihenfolge" = "Custom Order";
 "Alle Songs" = "All Songs";
-"Zuletzt gespielt" = "Recently Played";
 "AirPlay und Audioausgabe" = "AirPlay and Audio Output";
 "Audioausgabe" = "Audio Output";
 "AirPlay-fähig" = "AirPlay-capable";
@@ -268,7 +272,6 @@
 "Datenschutz" = "Privacy Policy";
 
 /* Playlist in Apple Music */
-"Songs zur Playlist hinzufügen" = "Add Songs to Playlist";
 "Zur Playlist hinzufügen" = "Add to Playlist";
 "Song hinzugefügt" = "Song Added";
 "%lld Songs hinzufügen?" = "Add %lld Songs?";

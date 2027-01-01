@@ -30,4 +30,4 @@ Songs are identified with ShazamKit from the buffered stream. The microphone is 
 
 ## Apple Music (optional)
 
-Open History, tap the menu at the top right and choose Add Songs to Playlist (iPad: the button next to Played). Only then does the app ask for access to Apple Music. It adds the songs recognized in the history to one playlist in the user's library, as catalog entries, not as audio from the radio. This needs an Apple Music subscription with library syncing. Everything else works without it.
+Open History, tap the menu at the top right and choose Add to Playlist (iPad: the button next to Played). Only then does the app ask for access to Apple Music. It adds the songs recognized in the history to one playlist in the user's library, as catalog entries, not as audio from the radio. This needs an Apple Music subscription with library syncing. Everything else works without it.

@@ -109,6 +109,8 @@ enum SettingsKey {
     static let demoArtwork = "demoArtwork"
     static let historyFilter = "historyFilter"
     static let historySort = "historySort"
+    static let favoriteSongsSort = "favoriteSongsSort"
+    static let dislikedSongsSort = "dislikedSongsSort"
     static let appearance = "appearance"
     static let language = "language"
     static let hideDockIcon = "hideDockIcon"

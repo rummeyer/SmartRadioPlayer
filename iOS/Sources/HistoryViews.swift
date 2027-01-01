@@ -7,6 +7,7 @@ struct PhoneHistoryView: View {
     @ObservedObject private var export = PlaylistExport.shared
     @AppStorage(SettingsKey.songLinkTarget) private var songLink: SongLinkTarget = .appleMusic
     @State private var showsStatistics = LaunchOption.value("screenshotStats") == "1"
+    @State private var asksToClear = false
     @AppStorage(SettingsKey.historyFilter) private var filter: HistoryFilter = .all
     @AppStorage(SettingsKey.historySort) private var sort: HistorySort = .time
     @Environment(\.dynamicTypeSize) private var typeSize
@@ -79,6 +80,7 @@ struct PhoneHistoryView: View {
                 ToolbarItemGroup(placement: .topBarTrailing) {
                     SteadyView(key: [filter.rawValue]) { filterMenu }
                     SteadyView(key: [songLink, export.running, !PlaylistExport.hasSongs(radio.playlistSongs(filter)), sort.rawValue, filter.rawValue]) { moreMenu }
+                        .asksToClearHistory($asksToClear, radio: radio)
                 }
             }
         }
@@ -92,7 +94,8 @@ struct PhoneHistoryView: View {
 
     private var moreMenu: some View {
         Menu {
-            HistoryMoreItems(radio: radio, filter: filter, hasSongs: PlaylistExport.hasSongs(radio.playlistSongs(filter)), export: export, sort: $sort, showsStatistics: $showsStatistics)
+            HistoryMoreItems(radio: radio, filter: filter, hasSongs: PlaylistExport.hasSongs(radio.playlistSongs(filter)), export: export, sort: $sort, showsStatistics: $showsStatistics,
+                             asksToClear: $asksToClear)
         } label: { Image(systemName: "ellipsis").accessibilityLabel(Text("Weitere")) }
     }
 

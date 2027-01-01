@@ -179,8 +179,18 @@ final class PadTests: ClickTest {
     }
 
     func testHistoryAndStatistics() {
-        launch("-screenshotTab", "history")
+        launch("-screenshotTab", "history", "-demoAlbum", "Papier und Wind")
         tap(text("Zwischen den Wellen"))
+        see(text("Ostwindquartett — Papier und Wind"))      // hier ist Platz für das Album
+        picture("Album im Verlauf")
+        tap(button("Weitere"))
+        tap(button("Verlauf löschen"))
+        let question = text("Möchtest du den Verlauf wirklich löschen?")
+        see(question)
+        sleep(1)
+        picture("Verlauf löschen")
+        app.windows.firstMatch.coordinate(withNormalizedOffset: CGVector(dx: 0.3, dy: 0.7)).tap()
+        gone(question)
         tap(button("Weitere"))
         picture("Weitere")
         tap(button("Statistik"))
