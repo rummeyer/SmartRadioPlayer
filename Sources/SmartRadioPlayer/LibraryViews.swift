@@ -174,12 +174,10 @@ struct LibraryView: View {
         RoundMenuButton(icon: "ellipsis", help: "Weitere") {
             LibraryLayoutItems(layout: $layout)
             Divider()
-            SortMenu {
-                Toggle("Eigene Reihenfolge", isOn: $sort.chosen(.custom))
-                Toggle("Name", isOn: $sort.chosen(.name))
-                Toggle("Hinzugefügt am", isOn: $sort.chosen(.added))
-                Toggle("Letztes Abspieldatum", isOn: $sort.chosen(.lastPlayed))
-            }
+            Toggle("Eigene Reihenfolge", isOn: $sort.chosen(.custom))
+            Toggle("Name", isOn: $sort.chosen(.name))
+            Toggle("Hinzugefügt am", isOn: $sort.chosen(.added))
+            Toggle("Letztes Abspieldatum", isOn: $sort.chosen(.lastPlayed))
         }
     }
 
@@ -683,6 +681,8 @@ struct AddStationView: View {
                 }
                 #if os(macOS)
                 .frame(maxWidth: 260)
+                #else
+                .tint(.primary)      // wie die Knöpfe daneben
                 #endif
                 Spacer(minLength: 8)
                 PillGroup {
@@ -958,15 +958,6 @@ extension Binding where Value: Equatable {
     /// Für einen Menüeintrag mit Haken, solange `value` gewählt ist.
     func chosen(_ value: Value) -> Binding<Bool> {
         Binding<Bool>(get: { wrappedValue == value }, set: { _ in wrappedValue = value })
-    }
-}
-
-/// „Sortieren nach“ als Untermenü, wie in Apple Music.
-struct SortMenu<Orders: View>: View {
-    @ViewBuilder let orders: Orders
-
-    var body: some View {
-        Menu { orders } label: { Label("Sortieren nach", systemImage: "arrow.up.arrow.down") }
     }
 }
 

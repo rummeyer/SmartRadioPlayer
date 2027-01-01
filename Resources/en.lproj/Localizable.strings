@@ -156,7 +156,6 @@
 "Alle Sender aus der Datei sind schon in deiner Senderliste." = "All stations in the file are already in your station list.";
 "Die Datei enthält keine Senderliste." = "The file doesn’t contain a station list.";
 "Protokolle" = "Logs";
-"Wiedergabeverlauf löschen?" = "Clear playback history?";
 "Version %@" = "Version %@";
 "Radio, das bei\nder **Musik** bleibt." = "Radio that stays\nwith the **music.**";
 "Vorlauf · Überspringen · Shazam" = "Head start · Skipping · Shazam";
@@ -205,7 +204,6 @@
 "Hierhin springen" = "Jump here";
 "Nicht mehr im Puffer" = "No longer buffered";
 "in %@" = "in %@";
-"wird gepuffert" = "buffering";
 "Sprache" = "Speech";
 "Sprache: %@" = "Speech: %@";
 "Puffer zu Ende – angehalten, weil das Puffern aus ist" = "End of the buffer – paused because buffering is off";
@@ -428,7 +426,6 @@
 "Allgemein" = "General";
 "App" = "App";
 "Start" = "Launch";
-"Ohne Musik" = "Without Music";
 "Songs" = "Songs";
 "Erkennung" = "Recognition";
 "Klang" = "Sound";

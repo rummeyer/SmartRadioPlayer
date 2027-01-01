@@ -182,16 +182,17 @@ final class LiveStationTests: ClickTest {
         wait("dieselbe Folge", timeout: 15) { songs().played == [first + 2, first + 1, first] }
         picture("Reihenfolge")
         // Alle 40 s beginnt ein neuer Song; fällt das gerade dazwischen, zum nächsten springen.
-        let buffering = app.descendants(matching: .any).matching(NSPredicate(format: "label CONTAINS 'wird gepuffert'")).firstMatch
-        for _ in 0 ..< 3 where !buffering.exists {
-            if let live = songs().ahead.max() { jump(live) }
-            _ = buffering.waitForExistence(timeout: 5)
+        for _ in 0 ..< 3 {
+            let (ahead, played) = songs()
+            guard let live = ahead.max(), !played.contains(live) else { break }
+            jump(live)
+            sleep(3)
         }
         // Was läuft und noch gepuffert wird, steht in beiden Listen, alles andere Gespielte nur unter „Gespielt“.
         wait("in beiden Listen", timeout: 25) {      // beginnt gerade ein neuer Song, dauert es bis Live
             let (ahead, played) = songs()
             if let live = ahead.max(), !played.contains(live) { jump(live); return false }      // inzwischen begann der nächste
-            return buffering.exists && ahead.last == played.first && played == played.sorted(by: >) && Set(ahead).intersection(played).count == 1
+            return ahead.last == played.first && played == played.sorted(by: >) && Set(ahead).intersection(played).count == 1
         }
         picture("In beiden Listen")
         tap(isPad ? button("Startseite") : app.tabBars.buttons["Sender"])

@@ -248,11 +248,9 @@ struct HistoryMoreItems: View {
         }
         Button { showsStatistics = true } label: { Label("Statistik", systemImage: "chart.bar") }
         Divider()
-        SortMenu {
-            Toggle("Name", isOn: $sort.chosen(.title))
-            Toggle("Künstler:in", isOn: $sort.chosen(.artist))
-            Toggle("Letztes Abspieldatum", isOn: $sort.chosen(.time))
-        }
+        Toggle("Name", isOn: $sort.chosen(.title))
+        Toggle("Künstler:in", isOn: $sort.chosen(.artist))
+        Toggle("Letztes Abspieldatum", isOn: $sort.chosen(.time))
         Divider()
         Button(role: .destructive) { asksToClear = true } label: { Label("Verlauf löschen", systemImage: "trash") }
     }
@@ -278,7 +276,8 @@ extension View {
         #endif
     }
 
-    private func clearHistoryDialog(_ isPresented: Binding<Bool>, radio: RadioController) -> some View {
+    /// Auch in den Einstellungen am Mac.
+    func clearHistoryDialog(_ isPresented: Binding<Bool>, radio: RadioController) -> some View {
         confirmationDialog("Möchtest du den Verlauf wirklich löschen?", isPresented: isPresented, titleVisibility: .visible) {
             Button("Verlauf löschen", role: .destructive) { radio.clearHistory() }
         }
@@ -416,11 +415,10 @@ private struct StationColumn: View {
     }
 }
 
-/// Wann der Titel drankommt; liegt sein Anfang hinter der Wiedergabe, läuft er schon und wird noch gepuffert.
-func upcomingLabel(_ event: TitleInfo, playTime: Double, skipped: Bool = false) -> String {
+/// Wann der Titel drankommt; `nil`, wenn er schon läuft und nur sein Ende noch fehlt. Das zeigt der rote Punkt.
+func upcomingLabel(_ event: TitleInfo, playTime: Double, skipped: Bool = false) -> String? {
     if skipped { return String(localized: "wird übersprungen") }
-    if event.time > playTime { return String(localized: "in \(formatDuration(event.time - playTime))") }
-    return String(localized: "wird gepuffert")
+    return event.time > playTime ? String(localized: "in \(formatDuration(event.time - playTime))") : nil
 }
 
 private struct UpcomingRow: View {
@@ -464,7 +462,7 @@ private struct UpcomingRow: View {
             Spacer(minLength: 0)
             if showsStation { StationColumn(station: station) }
             RowEnd(menu: menu) {
-                Text(upcomingLabel(event, playTime: playTime, skipped: skipped))
+                if let label = upcomingLabel(event, playTime: playTime, skipped: skipped) { Text(label) }
                 DurationLabel(seconds: duration)
             }
         }
@@ -491,6 +489,8 @@ struct BufferingDot: View {
             .frame(width: pt(7), height: pt(7))
             .modifier(Pulsing())
             .tip("Wird gerade gepuffert")
+            .accessibilityElement()
+            .accessibilityLabel(Text("Wird gerade gepuffert"))
     }
 }
 

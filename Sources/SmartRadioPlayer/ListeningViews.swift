@@ -380,7 +380,7 @@ private struct RatedSongsList<Song: Identifiable, Actions: View>: View {
             Toggle("Name", isOn: $sort.chosen(.title))
             Toggle("Künstler:in", isOn: $sort.chosen(.artist))
             Toggle("Letztes Abspieldatum", isOn: $sort.chosen(.lastPlayed))
-        } label: { Image(systemName: "ellipsis").accessibilityLabel(Text("Weitere")) }
+        } label: { Image(systemName: "line.3.horizontal.decrease").accessibilityLabel(Text("Sortieren nach")) }
             .menuIndicator(.hidden)
     }
 }

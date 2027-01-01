@@ -83,7 +83,7 @@ private struct SkipSettings: View {
 
     var body: some View {
         SettingsPage("Überspringen", close: close) {
-            Section("Ohne Musik") {
+            Section("Sprache") {
                 SettingPicker("Sprache:", "megaphone", selection: $radio.mode) {
                     ForEach(SkipMode.allCases) { Text(LocalizedStringKey($0.label)).tag($0) }
                 }
@@ -151,8 +151,10 @@ private struct DataSettings: View {
             Section("Verlauf") {
                 Toggle(isOn: $clearHistoryOnLaunch) { SettingLabel("Verlauf beim Start leeren", "clock.badge.xmark") }
                 Button { confirmClearHistory = true } label: { SettingLabel("Verlauf löschen", "trash").foregroundStyle(.red) }
-                    .confirmationDialog("Wiedergabeverlauf löschen?", isPresented: $confirmClearHistory, titleVisibility: .visible) {
-                        Button("Löschen", role: .destructive) { radio.clearHistory() }
+                    // In der Mitte: Als Blase an der Zeile verdeckte die Frage die halbe Seite.
+                    .alert("Möchtest du den Verlauf wirklich löschen?", isPresented: $confirmClearHistory) {
+                        Button("Verlauf löschen", role: .destructive) { radio.clearHistory() }
+                        Button("Abbrechen", role: .cancel) {}
                     }
             }
             Section("Senderliste") {

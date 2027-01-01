@@ -177,7 +177,7 @@ private struct SkipSettings: View {
 
     var body: some View {
         Form {
-            Section("Ohne Musik") {
+            Section("Sprache") {
                 Picker(selection: $radio.mode) {
                     ForEach(SkipMode.allCases) { Text(LocalizedStringKey($0.label)).tag($0) }
                 } label: {
@@ -317,9 +317,7 @@ private struct DataSettings: View {
             }
         }
         .formStyle(.grouped)
-        .confirmationDialog("Wiedergabeverlauf löschen?", isPresented: $confirmClearHistory) {
-            Button("Löschen", role: .destructive) { radio.clearHistory() }
-        }
+        .clearHistoryDialog($confirmClearHistory, radio: radio)
         .alert(stationsHeading, isPresented: $showsStationsResult) { Button("OK") {} } message: { Text(stationsResult) }
     }
 

@@ -28,7 +28,7 @@ struct PhoneHistoryView: View {
                                         .ratingInMargin(event.isAd ? .none : radio.rating(event)).padding(.leading, 6).accessibilityHidden(true)
                                     VStack(alignment: .leading, spacing: 2) {
                                         HStack(alignment: .firstTextBaseline, spacing: 4) {
-                                            if radio.isBuffering(event) { BeforeTitle { BufferingDot() } }
+                                            if radio.isBuffering(event) { BeforeTitle { BufferingDot() }.accessibilityHidden(true) }
                                             FullName(name: song?.title ?? event.title, shortened: !large)
                                             if radio.canRate(event) { ShazamMark().font(.footnote) }
                                         }
@@ -37,8 +37,7 @@ struct PhoneHistoryView: View {
                                     }
                                     .frame(maxWidth: .infinity, alignment: .leading)
                                     RowTimes(large: large) {
-                                        Text(upcomingLabel(event, playTime: radio.snapshot.playTime ?? 0,
-                                                          skipped: radio.willSkip(event)))
+                                        if let label = upcomingLabel(event, playTime: radio.snapshot.playTime ?? 0, skipped: radio.willSkip(event)) { Text(label) }
                                     }
                                     SongMenuPlace()
                                 }
@@ -46,7 +45,7 @@ struct PhoneHistoryView: View {
                                 .contentShape(Rectangle())
                             }
                             .buttonStyle(.plain)
-                            .accessibilityValue(spokenState(playing: false, rating: event.isAd ? .none : radio.rating(event)))
+                            .accessibilityValue(spokenState(radio.isBuffering(event) ? String(localized: "Wird gerade gepuffert") : nil, rating: event.isAd ? .none : radio.rating(event)))
                             .songMenuButton(menu)
                             .songMenu(menu)
                         }
@@ -106,13 +105,13 @@ struct PhoneHistoryView: View {
     private var filtered: [HistoryItem] { radio.history(filter) }
 
     /// VoiceOver nennt erst den Titel, dann das hier; der Daumen vor dem Cover stünde sonst vor dem Titel.
-    private func spokenState(playing: Bool, rating: SongRating) -> Text {
+    private func spokenState(_ state: String?, rating: SongRating) -> Text {
         let liked: String? = switch rating {
         case .none: nil
         case .liked: String(localized: "Gefällt mir")
         case .disliked: String(localized: "Gefällt mir nicht")
         }
-        return Text(verbatim: [playing ? String(localized: "Läuft") : nil, liked].compactMap(\.self).joined(separator: ", "))
+        return Text(verbatim: [state, liked].compactMap(\.self).joined(separator: ", "))
     }
 
     private func historyRow(_ item: HistoryItem) -> some View {
@@ -144,7 +143,7 @@ struct PhoneHistoryView: View {
             .contentShape(Rectangle())
         }
         .buttonStyle(.plain)
-        .accessibilityValue(spokenState(playing: playing, rating: radio.rating(item)))
+        .accessibilityValue(spokenState(playing ? String(localized: "Läuft") : nil, rating: radio.rating(item)))
         .songMenuButton(menu)
         .songMenu(menu)
     }

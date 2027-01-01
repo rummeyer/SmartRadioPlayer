@@ -62,7 +62,8 @@ final class SettingsTests: ClickTest {
         picture("Lieblingssongs")
         // Wie in Apple Music sortieren.
         let (paper, coffee) = (app.cells.staticTexts["Papierflieger"].firstMatch, app.cells.staticTexts["Kaffee um drei"].firstMatch)
-        let more = app.navigationBars["Lieblingssongs"].buttons["Weitere"].firstMatch
+        picture("Liste")
+        let more = app.navigationBars["Lieblingssongs"].buttons["Sortieren nach"].firstMatch
         tap(more)
         tap(button("Künstler:in"))      // „Titel“ heißt auf dem iPad auch das Cover im Player
         wait("nach Künstler:in") { coffee.frame.minY < paper.frame.minY }
@@ -98,14 +99,12 @@ final class SettingsTests: ClickTest {
         open("Daten")
         flip("Verlauf beim Start leeren")
         tap(button("Verlauf löschen"))
-        see(button("Löschen"))
-        // Ab iOS 26 eine Tafel ohne „Abbrechen“: daneben tippen.
-        if button("Abbrechen").exists {
-            button("Abbrechen").tap()
-        } else {
-            app.windows.firstMatch.coordinate(withNormalizedOffset: CGVector(dx: 0.5, dy: 0.95)).tap()
-        }
-        gone(button("Löschen"))
+        let question = text("Möchtest du den Verlauf wirklich löschen?")
+        see(question)
+        sleep(1)
+        picture("Verlauf löschen")
+        tap(button("Abbrechen"))
+        gone(question)
         for name in ["Exportieren …", "Importieren …"] {
             tap(button(name))
             // Die Dateiauswahl gehört dem System: „Abbrechen“ steht auf dem iPad in der Seitenleiste, auf dem iPhone je
