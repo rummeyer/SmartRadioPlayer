@@ -277,10 +277,7 @@ struct FavoriteSongsView: View {
                     }
                     Button(role: .destructive) { radio.unlike(favorite.song) } label: { Label("Entfernen", systemImage: "trash") }
                 } label: { RowSymbol(name: "ellipsis", label: "Weitere") }
-                    .menuStyle(.button)
-                    .buttonStyle(.borderless)
-                    .menuIndicator(.hidden)
-                    .fixedSize()
+                    .rowMenuStyle()
             }
         }
         .navigationTitle("Lieblingssongs")
@@ -288,7 +285,7 @@ struct FavoriteSongsView: View {
 }
 
 /// Das Zeichen am Ende der Zeile; größer als zu sehen, damit man es trifft.
-private struct RowSymbol: View {
+struct RowSymbol: View {
     let name: String
     let label: LocalizedStringKey
 
@@ -300,6 +297,20 @@ private struct RowSymbol: View {
             .contentShape(Rectangle())
             .padding(.horizontal, -10)
             .padding(.vertical, -8)
+    }
+}
+
+extension View {
+    /// Für ein Menü am Ende einer Zeile, das nur aus seinem Zeichen besteht.
+    func rowMenuStyle() -> some View {
+        menuStyle(.button)
+            #if os(macOS)
+            .buttonStyle(.plain)          // sonst gelten weder Farbe noch Größe des Zeichens
+            #else
+            .buttonStyle(.borderless)     // sonst löst auf dem iPad die ganze Zeile das Menü aus
+            #endif
+            .menuIndicator(.hidden)
+            .fixedSize()
     }
 }
 

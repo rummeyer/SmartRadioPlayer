@@ -183,6 +183,16 @@ final class PadTests: ClickTest {
         tap(text("Zwischen den Wellen"))
         see(text("Ostwindquartett — Papier und Wind"))      // hier ist Platz für das Album
         picture("Album im Verlauf")
+        // Jede Zeile hat ihr Menü, auch im Vorlauf.
+        for dots in [app.buttons.matching(NSPredicate(format: "label == 'Song-Menü'")).firstMatch,
+                     app.buttons.matching(NSPredicate(format: "label == 'Song-Menü'")).element(boundBy: 2)] {
+            tap(dots)
+            see(button("Hierhin springen"))      // „In Apple Music öffnen“ heißt auch ein Knopf im Player
+            sleep(1)
+            picture("Song-Menü")
+            app.windows.firstMatch.coordinate(withNormalizedOffset: CGVector(dx: 0.3, dy: 0.8)).tap()
+            gone(button("Hierhin springen"))
+        }
         tap(button("Weitere"))
         tap(button("Verlauf löschen"))
         let question = text("Möchtest du den Verlauf wirklich löschen?")

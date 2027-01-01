@@ -69,12 +69,13 @@ struct HistoryView: View {
                                         ?? (radio.snapshot.liveTime - event.time),
                                     buffering: radio.isBuffering(event),
                                     skipped: radio.willSkip(event), recognized: radio.canRate(event),
-                                    link: radio.recognized[event.time].flatMap(songLink.link), rating: event.isAd ? .none : radio.rating(event),
+                                    menu: SongMenu(.upcoming(event), radio: radio, songLink: songLink, export: export),
+                                    rating: event.isAd ? .none : radio.rating(event),
                                     station: radio.station.name, showsStation: !layoutWidth.isCompact)
                             .contentShape(Rectangle())
                             .onTapGesture { radio.jump(to: event.time) }
                             .tip("Hierhin springen")
-                            .songMenu(event, radio: radio, songLink: songLink, export: export)
+                            .songMenu(SongMenu(.upcoming(event), radio: radio, songLink: songLink, export: export))
                     }
                 } header: {
                     Text("Im Vorlauf")
@@ -114,41 +115,97 @@ struct HistoryView: View {
 
     private func playedRows(_ items: [HistoryItem]) -> some View {
         ForEach(sort.sorted(items)) { item in
-            HistoryRow(item: item, jumpable: radio.canJump(to: item), current: radio.isCurrent(item), playing: radio.isPlayingSong(item),
+            let menu = SongMenu(.played(item), radio: radio, songLink: songLink, export: export)
+            HistoryRow(item: item, menu: menu, jumpable: radio.canJump(to: item), current: radio.isCurrent(item), playing: radio.isPlayingSong(item),
                        rating: radio.rating(item), showsStation: !layoutWidth.isCompact)
                 .contentShape(Rectangle())
                 .onTapGesture { if radio.canJump(to: item) { radio.jump(to: item.eventTime) } }
                 .tip(radio.canJump(to: item) ? Text("Hierhin springen") : Text("Nicht mehr im Puffer"))
-                .songMenu(item, radio: radio, songLink: songLink, export: export)
+                .songMenu(menu)
+        }
+    }
+}
+
+/// Das Menü eines Songs im Verlauf, überall gleich: am ⋯ der Zeile und beim Gedrückthalten.
+struct SongMenu: View {
+    enum Song: Hashable { case upcoming(TitleInfo), played(HistoryItem) }
+
+    private let song: Song
+    /// Nicht beobachtet, siehe `key`.
+    private let radio: RadioController
+    private let songLink: SongLinkTarget
+    private let export: PlaylistExport
+    private let track: RecognizedTrack?
+    private let jumpable: Bool
+
+    init(_ song: Song, radio: RadioController, songLink: SongLinkTarget, export: PlaylistExport) {
+        self.song = song
+        self.radio = radio
+        self.songLink = songLink
+        self.export = export
+        switch song {
+        case .upcoming(let event):
+            track = radio.recognized[event.time]
+            jumpable = true
+        case .played(let item):
+            track = item.track
+            jumpable = radio.canJump(to: item)
+        }
+    }
+
+    /// Nur wenn sich hiervon etwas ändert, baut sich das Menü neu auf, nicht mit jedem Takt des Players.
+    var key: [AnyHashable?] {
+        let rating: [AnyHashable?] = switch song {
+        case .upcoming(let event): [radio.canRate(event), radio.isFavorite(event), radio.isDisliked(event)]
+        case .played(let item): [radio.canRate(item), radio.isFavorite(item), radio.isDisliked(item)]
+        }
+        return [song, track, jumpable, songLink, export.running, radio.skipsDisliked] + rating
+    }
+
+    var body: some View {
+        JumpItem {
+            switch song {
+            case .upcoming(let event): radio.jump(to: event.time)
+            case .played(let item): radio.jump(to: item.eventTime)
+            }
+        }
+        .disabled(!jumpable)
+        if let link = track.flatMap(songLink.link) {
+            Link(destination: link.url) { Label(link.label, systemImage: "music.note.list") }
+        }
+        AddToPlaylistItem(track: track, songLink: songLink, export: export)
+        switch song {
+        case .upcoming(let event): radio.ratingItems(event)
+        case .played(let item): radio.ratingItems(item)
+        }
+    }
+}
+
+/// Die drei Punkte am Ende der Zeile.
+private struct SongMenuButton: View {
+    let menu: SongMenu
+
+    var body: some View {
+        SteadyView(key: menu.key) {
+            Menu { menu } label: {
+                Image(systemName: "ellipsis")
+                    .foregroundStyle(Color.secondary)
+                    .accessibilityLabel(Text("Song-Menü"))
+                    // Größer als das Zeichen: Daneben getippt spränge der Player zum Song.
+                    .frame(width: 40, height: 44)
+                    .contentShape(Rectangle())
+            }
+            .rowMenuStyle()
+            // Außen am Menü, nicht im Label: Sonst reagierte nur der kleine Rest.
+            .padding(.horizontal, -10)
+            .padding(.vertical, -12)
         }
     }
 }
 
 extension View {
-    /// Kontextmenü eines Songs im Vorlauf, überall gleich.
-    func songMenu(_ event: TitleInfo, radio: RadioController, songLink: SongLinkTarget, export: PlaylistExport) -> some View {
-        let track = radio.recognized[event.time]
-        return steadyContextMenu([event, track?.appleMusicURL, songLink, export.running,
-                                  radio.canRate(event), radio.isFavorite(event), radio.skipsDisliked, radio.isDisliked(event)]) {
-            JumpItem { radio.jump(to: event.time) }
-            AddToPlaylistItem(track: track, songLink: songLink, export: export)
-            radio.ratingItems(event)
-        }
-    }
-
-    /// Kontextmenü eines gespielten Songs, überall gleich.
-    func songMenu(_ item: HistoryItem, radio: RadioController, songLink: SongLinkTarget, export: PlaylistExport) -> some View {
-        let jumpable = radio.canJump(to: item)
-        return steadyContextMenu([item, jumpable, songLink, export.running,
-                                  radio.canRate(item), radio.isFavorite(item), radio.skipsDisliked, radio.isDisliked(item)]) {
-            JumpItem { radio.jump(to: item.eventTime) }.disabled(!jumpable)
-            if let link = item.track.flatMap(songLink.link) {
-                Link(destination: link.url) { Label(link.label, systemImage: "music.note") }
-            }
-            AddToPlaylistItem(track: item.track, songLink: songLink, export: export)
-            radio.ratingItems(item)
-        }
-    }
+    /// Das Menü auch beim Gedrückthalten der Zeile.
+    func songMenu(_ menu: SongMenu) -> some View { steadyContextMenu(menu.key) { menu } }
 }
 
 private struct JumpItem: View {
@@ -262,16 +319,14 @@ private struct ClearHistoryQuestion: View {
 /// Cover in „Im Vorlauf“ und „Gespielt“; das Symbol für „Sprache“ ist gleich breit, damit die Titel bündig stehen.
 private let historyCoverSize: CGFloat = pt(60)
 
-/// Rechts in der Zeile: die Zeit über der Länge, daneben die Zeichen des Songs, in schmalen Fenstern wie auf dem iPhone
-/// darunter. Feste Breiten, damit alles in „Im Vorlauf“ und „Gespielt“ genau untereinander steht.
+/// Rechts in der Zeile: die Zeit über der Länge, dahinter die drei Punkte. Feste Breiten, damit alles in „Im Vorlauf“
+/// und „Gespielt“ genau untereinander steht.
 private struct RowEnd<Times: View>: View {
-    let icons: SongIcons
-    let wide: Bool
+    let menu: SongMenu
     @ViewBuilder let times: Times
 
     var body: some View {
-        let layout = wide ? AnyLayout(HStackLayout(spacing: 10)) : AnyLayout(VStackLayout(alignment: .trailing, spacing: 6))
-        layout {
+        HStack(spacing: 12) {
             VStack(alignment: .trailing, spacing: 2) { times }
                 .font(.system(size: pt(11)).monospacedDigit())
                 .foregroundStyle(.secondary)
@@ -279,81 +334,40 @@ private struct RowEnd<Times: View>: View {
                 .multilineTextAlignment(.trailing)
                 .lineLimit(2)
                 .frame(width: pt(70), alignment: .trailing)
-            icons.font(.system(size: pt(13)))
+            SongMenuButton(menu: menu).font(.system(size: pt(13))).frame(width: pt(18))
         }
     }
 }
 
-/// Die Zeichen eines Songs nebeneinander, überall gleich: Daumen, Shazam und die Note, die ihn in der Musik-App öffnet.
-/// Schriftgröße von außen.
-struct SongIcons: View {
-    let rating: SongRating
-    let recognized: Bool
-    let link: SongLink?
-    /// Jedes Zeichen behält seinen Platz, auch wenn es fehlt: So stehen die Zeiten daneben untereinander.
-    var keepsPlaces = false
-    /// Hält der Note nur den Platz frei; sie liegt mit `songNote` über der Zeile.
-    var linkOnTop = false
-    @ScaledMetric(relativeTo: .caption) private var width = pt(18)
+extension View {
+    /// Der Daumen im Rand vor dem Cover, wie der Stern in Apple Music: So stehen alle Cover und Titel untereinander.
+    func ratingInMargin(_ rating: SongRating) -> some View {
+        overlay(alignment: .leading) {
+            SongRatingMark(rating: rating).font(.system(size: 11)).frame(width: 14).offset(x: -17)
+        }
+    }
+}
 
+/// Hält den drei Punkten auf dem iPhone den Platz frei; sie liegen mit `songMenuButton` über der Zeile.
+struct SongMenuPlace: View {
     var body: some View {
-        if keepsPlaces || rating != .none || recognized {
-            HStack(spacing: linkOnTop ? 0 : 6) {      // auf dem iPhone enger: Der Platz fehlt sonst dem Titel
-                if keepsPlaces || rating != .none { place { SongRatingMark(rating: rating) } }
-                if keepsPlaces || recognized {
-                    // Auf Bildern fehlt das Zeichen, dann auch sein Platz.
-                    if !RadioController.isDemo { place { if recognized { ShazamMark() } } }
-                    place {
-                        if let link {
-                            if linkOnTop {
-                                Image(systemName: "music.note.list").hidden().anchorPreference(key: NotePlace.self, value: .bounds) { $0 }
-                            } else {
-                                SongNote(link: link)
-                            }
-                        }
-                    }
-                }
-            }
-        }
-    }
-
-    private func place(@ViewBuilder _ icon: () -> some View) -> some View {
-        ZStack { icon() }.frame(width: width)      // `Group` fiele leer samt Breite weg
+        RowSymbol(name: "ellipsis", label: "Song-Menü").hidden().anchorPreference(key: MenuPlace.self, value: .bounds) { $0 }
     }
 }
 
-/// Die Note, wie im Player: öffnet den Song in der Musik-App.
-private struct SongNote: View {
-    let link: SongLink
-
-    var body: some View {
-        Link(destination: link.url) {
-            Image(systemName: "music.note.list")
-                .foregroundStyle(Color.secondary)     // `.secondary` allein wäre im Link ein blasses Blau
-                .accessibilityLabel(Text(link.label))
-                // Größer als das Zeichen: Daneben getippt spränge der Player zum Song.
-                .padding(10)
-                .contentShape(Rectangle())
-        }
-        .buttonStyle(.borderless)     // sonst löst auf dem iPad die ganze Zeile den Link aus
-        .padding(-10)
-        .tip(link.label)
-    }
-}
-
-private struct NotePlace: PreferenceKey {
+private struct MenuPlace: PreferenceKey {
     static var defaultValue: Anchor<CGRect>? { nil }
     static func reduce(value: inout Anchor<CGRect>?, nextValue: () -> Anchor<CGRect>?) { value = value ?? nextValue() }
 }
 
 extension View {
-    /// Legt die Note über eine Zeile, die selbst ein Knopf ist: In ihm bekäme sie keinen Tipp ab.
-    func songNote(_ link: SongLink?) -> some View {
-        overlayPreferenceValue(NotePlace.self) { place in
-            if let link, let place {
+    /// Legt die drei Punkte über eine Zeile, die selbst ein Knopf ist: In ihm bekämen sie keinen Tipp ab.
+    func songMenuButton(_ menu: SongMenu) -> some View {
+        overlayPreferenceValue(MenuPlace.self) { place in
+            if let place {
                 GeometryReader { geo in
                     let frame = geo[place]
-                    SongNote(link: link).font(.footnote).position(x: frame.midX, y: frame.midY)
+                    SongMenuButton(menu: menu).position(x: frame.midX, y: frame.midY)
                 }
             }
         }
@@ -373,9 +387,10 @@ struct BeforeTitle<Symbol: View>: View {
 struct ArtistLine: View {
     let artist: String
     var font: Font = .caption
+    var shortened = false
 
     var body: some View {
-        FullName(name: artist).font(font).foregroundStyle(.secondary)
+        FullName(name: artist, shortened: shortened).font(font).foregroundStyle(.secondary)
     }
 }
 
@@ -420,7 +435,7 @@ private struct UpcomingRow: View {
     /// Auf „Gefällt mir nicht“.
     var skipped = false
     var recognized = false
-    var link: SongLink?
+    let menu: SongMenu
     var rating: SongRating = .none
     let station: String
     /// Wie bei `HistoryRow`.
@@ -429,7 +444,7 @@ private struct UpcomingRow: View {
     var body: some View {
         HStack(spacing: 12) {
             if let song {
-                ArtworkView(url: song.artworkURL, size: historyCoverSize)
+                ArtworkView(url: song.artworkURL, size: historyCoverSize).ratingInMargin(rating)
             } else {
                 Image(systemName: "play.circle")
                     .font(.system(size: pt(22)))
@@ -440,6 +455,7 @@ private struct UpcomingRow: View {
                 HStack(alignment: .firstTextBaseline, spacing: 4) {
                     if buffering { BeforeTitle { BufferingDot() } }
                     FullName(name: song?.title ?? String(localized: "Sprache")).font(.system(size: pt(13), weight: .medium))
+                    if recognized { ShazamMark().font(.system(size: pt(11))) }
                 }
                 ArtistLine(artist: (showsStation ? song?.subtitleWithAlbum : song?.subtitle) ?? event.title, font: artistFont)
                 if !showsStation, song?.subtitle != station { StationLine(station: station, font: artistFont) }
@@ -447,9 +463,9 @@ private struct UpcomingRow: View {
             .layoutPriority(1)
             Spacer(minLength: 0)
             if showsStation { StationColumn(station: station) }
-            RowEnd(icons: SongIcons(rating: rating, recognized: recognized, link: link, keepsPlaces: showsStation), wide: showsStation) {
+            RowEnd(menu: menu) {
                 Text(upcomingLabel(event, playTime: playTime, skipped: skipped))
-                DurationLabel(seconds: duration, running: buffering)
+                DurationLabel(seconds: duration)
             }
         }
         .opacity(skipped ? 0.5 : 1)
@@ -458,15 +474,12 @@ private struct UpcomingRow: View {
     }
 }
 
-/// Titellänge unter der Zeit; „…“ hinter noch laufenden Titeln.
+/// Titellänge unter der Zeit.
 private struct DurationLabel: View {
     let seconds: Double?
-    var running = false
 
     var body: some View {
-        if seconds != nil || running {
-            Text([seconds.map(formatDuration), running ? "…" : nil].compactMap(\.self).joined(separator: " ")).lineLimit(1)
-        }
+        if let seconds { Text(formatDuration(seconds)).lineLimit(1) }
     }
 }
 
@@ -520,6 +533,7 @@ struct ShazamMark: View {
 
 private struct HistoryRow: View {
     let item: HistoryItem
+    let menu: SongMenu
     let jumpable: Bool
     let current: Bool
     /// Ist jetzt zu hören, also nicht angehalten.
@@ -527,15 +541,15 @@ private struct HistoryRow: View {
     var rating: SongRating = .none
     /// Eigene Spalte für den Sender und das Album hinter dem Interpreten; in schmalen Fenstern steht der Sender unter ihm.
     var showsStation = true
-    @AppStorage(SettingsKey.songLinkTarget) private var songLink: SongLinkTarget = .appleMusic
 
     var body: some View {
         HStack(spacing: 12) {
-            ArtworkView(url: item.track?.artworkURL, size: historyCoverSize)
+            ArtworkView(url: item.track?.artworkURL, size: historyCoverSize).ratingInMargin(rating)
             VStack(alignment: .leading, spacing: 2) {
                 HStack(alignment: .firstTextBaseline, spacing: 4) {
                     if playing { BeforeTitle { PlayingSymbol() } }
                     FullName(name: item.title).font(.system(size: pt(13), weight: current ? .semibold : .medium))
+                    if item.track != nil { ShazamMark().font(.system(size: pt(11))) }
                 }
                 ArtistLine(artist: showsStation ? item.subtitleWithAlbum : item.subtitle, font: artistFont)
                 if !showsStation, let station = item.stationLine { StationLine(station: station, font: artistFont) }
@@ -543,8 +557,7 @@ private struct HistoryRow: View {
             .layoutPriority(1)
             Spacer(minLength: 0)
             if showsStation { StationColumn(station: item.stationName) }
-            RowEnd(icons: SongIcons(rating: rating, recognized: item.track != nil, link: item.track.flatMap(songLink.link), keepsPlaces: showsStation),
-                   wide: showsStation) {
+            RowEnd(menu: menu) {
                 Text(item.date.formatted(date: .omitted, time: .shortened))
                 DurationLabel(seconds: item.duration)
             }

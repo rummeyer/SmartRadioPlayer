@@ -310,7 +310,7 @@ final class PhoneTests: ClickTest {
         }
     }
 
-    /// Die Note rechts in der Zeile öffnet den Song, auch knapp daneben getippt; der Rest der Zeile springt zu ihm.
+    /// Die drei Punkte rechts in der Zeile öffnen das Menü, auch knapp daneben getippt; der Rest der Zeile springt zum Song.
     func testHistoryOpensSong() {
         launch("-screenshotTab", "history")
         let row = app.cells.buttons.matching(NSPredicate(format: "label BEGINSWITH 'Zwischen den Wellen'")).firstMatch
@@ -318,9 +318,13 @@ final class PhoneTests: ClickTest {
         let safari = XCUIApplication(bundleIdentifier: "com.apple.mobilesafari")      // Apple Music fehlt im Simulator
         for offset in [CGVector.zero, CGVector(dx: 6, dy: 14)] {
             see(row)
-            let notes = app.cells.buttons.matching(identifier: "music.note.list").allElementsBoundByIndex
-            guard let note = notes.first(where: { row.frame.contains(CGPoint(x: $0.frame.midX, y: $0.frame.midY)) }) else { return XCTFail("Keine Note") }
-            app.coordinate(withNormalizedOffset: .zero).withOffset(CGVector(dx: note.frame.midX + offset.dx, dy: note.frame.midY + offset.dy)).tap()
+            let menus = app.cells.buttons.matching(NSPredicate(format: "label == 'Song-Menü'")).allElementsBoundByIndex
+            guard let dots = menus.first(where: { row.frame.contains(CGPoint(x: $0.frame.midX, y: $0.frame.midY)) }) else { return XCTFail("Kein Menü") }
+            app.coordinate(withNormalizedOffset: .zero).withOffset(CGVector(dx: dots.frame.midX + offset.dx, dy: dots.frame.midY + offset.dy)).tap()
+            see(button("In Apple Music öffnen"))
+            sleep(1)
+            picture("Song-Menü")
+            tap(button("In Apple Music öffnen"))
             let opened = safari.wait(for: .runningForeground, timeout: 40)
             picture("Song geöffnet")
             XCTAssertTrue(opened, "Öffnet den Song nicht")

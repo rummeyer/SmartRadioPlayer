@@ -824,14 +824,20 @@ struct SearchResultRow: View {
 /// bricht er an einer passenden Stelle um (siehe `nameInTwoLines`), sonst zwischen Wörtern.
 struct FullName: View {
     let name: String
+    /// Doch nur eine Zeile, mit „…“ gekürzt.
+    var shortened = false
 
     var body: some View {
-        ViewThatFits(in: .horizontal) {
+        if shortened {
             Text(name).lineLimit(1)
-            if let lines = nameInTwoLines(name) { Text(lines).lineLimit(2) }
-            Text(name).fixedSize(horizontal: false, vertical: true)
+        } else {
+            ViewThatFits(in: .horizontal) {
+                Text(name).lineLimit(1)
+                if let lines = nameInTwoLines(name) { Text(lines).lineLimit(2) }
+                Text(name).fixedSize(horizontal: false, vertical: true)
+            }
+            .accessibilityLabel(Text(name))
         }
-        .accessibilityLabel(Text(name))
     }
 }
 
