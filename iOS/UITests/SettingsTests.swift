@@ -60,10 +60,14 @@ final class SettingsTests: ClickTest {
         tap(button("Musik"))
         tap(button(startingWith: "Lieblingssongs, "))
         picture("Lieblingssongs")
+        see(app.descendants(matching: .any).matching(NSPredicate(format: "label == 'In Apple Music öffnen'")).firstMatch)
         let remove = app.buttons.matching(NSPredicate(format: "label == 'Entfernen'"))
         see(remove.firstMatch)
         let before = remove.count
-        for left in (0..<before).reversed() {
+        app.cells.containing(.button, identifier: "xmark").firstMatch.swipeLeft()
+        tap(button("Löschen"))
+        wait("weggewischt") { remove.count == before - 1 }
+        for left in (0..<(before - 1)).reversed() {
             remove.firstMatch.tap()
             wait("entfernt") { remove.count == left }
         }
@@ -129,7 +133,8 @@ final class SettingsTests: ClickTest {
         tap(button("Überspringen"))
         tap(button(startingWith: "Unbeliebte Songs, 1"))
         see(text("Papierflieger"))
-        tap(button("Wieder spielen"))
+        picture("Unbeliebte Songs")
+        tap(button("Entfernen"))
         see(text("Keine Songs"))
     }
 }

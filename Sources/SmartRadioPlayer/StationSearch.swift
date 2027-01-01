@@ -53,6 +53,8 @@ final class StationSearch: ObservableObject {
 
     func clearRecent() { recent = [] }
 
+    func forget(_ term: String) { recent.removeAll { $0 == term } }
+
     private func searchWhileTyping() {
         let term = query.trimmingCharacters(in: .whitespaces)
         if term == searched { return }
@@ -108,6 +110,9 @@ struct RecentSearchesSection: View {
                 }
                 .buttonStyle(.plain)
                 .accessibilityLabel(Text(term))
+                .swipeActions(edge: .trailing) {
+                    Button("Löschen", role: .destructive) { search.forget(term) }
+                }
             }
         } header: {
             HStack {

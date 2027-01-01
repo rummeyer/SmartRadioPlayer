@@ -219,48 +219,70 @@ extension RadioController {
     }
 }
 
-/// Songs, die übersprungen werden, mit der Möglichkeit, sie zurückzuholen.
+/// Songs, die übersprungen werden. Wer einen entfernt, hört ihn wieder.
 struct DislikedSongsView: View {
     @EnvironmentObject private var radio: RadioController
 
     var body: some View {
-        RatedSongsList(songs: radio.skipList.blocked.map(\.song), emptyText: "Keine Songs", emptyIcon: "hand.thumbsdown",
-                       actionTitle: "Wieder spielen", action: radio.forgetDislike)
+        RatedSongsList(songs: radio.skipList.blocked, name: \.song, emptyText: "Keine Songs", emptyIcon: "hand.thumbsdown",
+                       remove: radio.forgetDislike) { _ in }
             .navigationTitle("Unbeliebte Songs")
     }
 }
 
-/// Alle Songs mit Daumen hoch, neueste zuerst, auch solche, die nicht mehr im Verlauf stehen.
+/// Alle Songs mit Daumen hoch, neueste zuerst, auch solche, die nicht mehr im Verlauf stehen: mit der Note, die sie in der
+/// Musik-App öffnet.
 struct FavoriteSongsView: View {
     @EnvironmentObject private var radio: RadioController
+    @AppStorage(SettingsKey.songLinkTarget) private var songLink: SongLinkTarget = .appleMusic
 
     var body: some View {
-        RatedSongsList(songs: radio.favoriteSongs.songs.map(\.song), emptyText: "Noch keine Lieblingssongs", emptyIcon: "hand.thumbsup",
-                       actionTitle: "Entfernen", action: radio.unlike)
-            .navigationTitle("Lieblingssongs")
+        RatedSongsList(songs: radio.favoriteSongs.songs, name: \.song, emptyText: "Noch keine Lieblingssongs", emptyIcon: "hand.thumbsup",
+                       remove: radio.unlike) { favorite in
+            // Die Note behält ihren Platz, auch wenn Shazam den Song nicht kennt: So steht sie in einer Spalte.
+            ZStack { if let link = favorite.track.flatMap(songLink.link) { SongNote(link: link) } }
+                .frame(width: 22)
+        }
+        .navigationTitle("Lieblingssongs")
     }
 }
 
-private struct RatedSongsList: View {
-    let songs: [SongName]
+/// Songs mit einem X zum Entfernen; nach links wischen geht auch.
+private struct RatedSongsList<Song: Identifiable, Extra: View>: View {
+    let songs: [Song]
+    let name: KeyPath<Song, SongName>
     let emptyText: LocalizedStringKey
     let emptyIcon: String
-    let actionTitle: LocalizedStringKey
-    let action: (SongName) -> Void
+    let remove: (SongName) -> Void
+    /// Steht vor dem X.
+    @ViewBuilder let extra: (Song) -> Extra
 
     var body: some View {
         if songs.isEmpty {
             ContentUnavailableView(emptyText, systemImage: emptyIcon)
         } else {
-            List(songs, id: \.self) { song in
-                HStack {
+            List(songs) { song in
+                let name = song[keyPath: name]
+                HStack(spacing: 22) {
                     VStack(alignment: .leading, spacing: 2) {
-                        Text(song.title).lineLimit(1)
-                        Text(song.artist ?? "").font(.caption).foregroundStyle(.secondary).lineLimit(1)
+                        Text(name.title).lineLimit(1)
+                        Text(name.artist ?? "").font(.caption).foregroundStyle(.secondary).lineLimit(1)
                     }
-                    Spacer()
-                    Button(actionTitle) { action(song) }
-                        .buttonStyle(.borderless)
+                    .frame(maxWidth: .infinity, alignment: .leading)
+                    extra(song)
+                    Button { remove(name) } label: {
+                        Image(systemName: "xmark")
+                            .foregroundStyle(Color.secondary)
+                            .accessibilityLabel(Text("Entfernen"))
+                            .padding(10)
+                            .contentShape(Rectangle())
+                    }
+                    .buttonStyle(.borderless)
+                    .padding(-10)
+                    .tip("Entfernen")
+                }
+                .swipeActions(edge: .trailing) {
+                    Button("Löschen", role: .destructive) { remove(name) }
                 }
             }
         }

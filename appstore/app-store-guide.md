@@ -1,16 +1,16 @@
 # App Store release, step by step
 
-For **Smart Radio Player on iPhone and iPad**, version 1.3.1 (142), as a paid app, one-time purchase. Checked against Apple's help pages on December 18, 2026.
+For **Smart Radio Player on iPhone and iPad**, version 1.3.1 (143), as a paid app, one-time purchase. Checked against Apple's help pages on December 18, 2026.
 
 ## Updating from 1.3.0 to 1.3.1
 
 App Store Connect offers the **+** for a new version only once 1.3.0 is released.
 
-1. Try build **142 (1.3.1)** from TestFlight on a real iPhone first, also with the screen locked.
+1. Try build **143 (1.3.1)** from TestFlight on a real iPhone first, also with the screen locked.
 2. Click the **+** next to *iOS App* and enter `1.3.1`.
 3. **What's New**: paste the texts below, one per language.
 4. **Description** in both languages: paste again from step 9 (the start after 30 seconds is gone).
-5. **Build**: add **142 (1.3.1)**.
+5. **Build**: add **143 (1.3.1)**.
 6. **App Review Information → Notes**: paste again from step 10, for the same reason.
 7. **Save → Add for Review → Draft Submissions → Submit for Review**. Pictures stay as they are.
 
@@ -424,7 +424,7 @@ https://rummeyer.github.io/SmartRadioPlayer/
 
 ### Build
 
-**Build → Add Build → 142 (1.3.1)**. If Apple asks about encryption: the app only uses the standard encryption built into iOS (HTTPS). The build already declares this, so the question normally does not appear.
+**Build → Add Build → 143 (1.3.1)**. If Apple asks about encryption: the app only uses the standard encryption built into iOS (HTTPS). The build already declares this, so the question normally does not appear.
 
 ## Step 10: App Review Information
 

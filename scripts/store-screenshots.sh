@@ -33,7 +33,7 @@ shoot() {
   sips -s format jpeg -s formatOptions 100 "$ROOT/build/shot.png" --out "$ROOT/appstore/screenshots/$lang$SUB/$name.jpg" >/dev/null
 }
 for lang in de en; do
-  shoot $lang 1-player -screenshotPlayer 1
+  shoot $lang 1-player -screenshotPlayer 1 -demoAlbum "$([ $lang = de ] && echo Papier und Wind || echo Paper and Wind)"
   shoot $lang 2-stations -screenshotTab stations -stationSort lastPlayed -libraryLayout grid      # laufender Sender oben
   shoot $lang 3-history -screenshotTab history
   shoot $lang 4-no-music -screenshotTab noMusic

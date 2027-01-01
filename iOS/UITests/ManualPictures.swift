@@ -113,7 +113,7 @@ final class ManualPictures: ClickTest {
             picture("screenshot-ipad-history")
             start()
             picture("screenshot-ipad-home")
-            start("-screenshotPlayer", "1")
+            start("-screenshotPlayer", "1", "-demoAlbum", t("Papier und Wind", "Paper and Wind"))
             picture("screenshot-ipad-player")
             start("-screenshotTab", "noMusic")
             picture("screenshot-ipad-no-music")

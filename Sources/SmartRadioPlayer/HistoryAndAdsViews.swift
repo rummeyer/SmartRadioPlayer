@@ -257,7 +257,7 @@ struct SongIcons: View {
 }
 
 /// Die Note, wie im Player: öffnet den Song in der Musik-App.
-private struct SongNote: View {
+struct SongNote: View {
     let link: SongLink
 
     var body: some View {
