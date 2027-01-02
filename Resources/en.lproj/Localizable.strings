@@ -366,7 +366,6 @@
 "%@ · weiter mit %@" = "%@ · then %@";
 "Gefällt mir" = "Like";
 "Gefällt mir nicht mehr" = "Remove Like";
-"Entfernen" = "Remove";
 "Lieblingssongs" = "Favorite Songs";
 "Mitteilung senden" = "Send Notification";
 "Mitteilung für Lieblingssong: %@" = "Notification for favorite song: %@";

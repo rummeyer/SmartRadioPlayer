@@ -2687,6 +2687,43 @@ final class SkipListTests: XCTestCase {
         XCTAssertFalse(list.blocks(song))
     }
 
+    /// Länge und Links stehen nur bei unbeliebten Songs in der Liste und überstehen den Abgleich, auch mit älteren Versionen.
+    func testDislikedSongsKeepLengthAndLinks() throws {
+        func track(_ duration: Double) -> RecognizedTrack {
+            RecognizedTrack(title: "Halo", artist: "Beyoncé", artworkURL: URL(string: "https://x/a.jpg"), appleMusicURL: URL(string: "https://x/halo"),
+                            webURL: nil, shazamID: "1", duration: duration, album: "I Am")
+        }
+        func length(_ list: SkipList) -> Double? { list.entries.first?.track?.duration }
+        let song = SongName(track(261))
+        var list = SkipList()
+        list.skipped(song, track: track(261)); list.skipped(song, track: track(261))
+        XCTAssertNil(list.entries.first?.track)                 // noch nicht unbeliebt
+        list.skipped(song, track: track(261))
+        XCTAssertEqual(list.blocked.first?.track?.appleMusicURL, URL(string: "https://x/halo"))
+        XCTAssertNil(list.blocked.first?.track?.artworkURL)
+        XCTAssertEqual(SkipList(entries: try JSONDecoder().decode([SkipList.Entry].self, from: JSONEncoder().encode(list.entries))), list)
+
+        // Ein Gerät mit älterer Version hat den Song ohne sie zurückgeschrieben, gleich alt oder neuer.
+        var old = list
+        old.entries[0].track = nil
+        for changed in [0, 5] {
+            old.entries[0].changed += changed
+            XCTAssertEqual(length(list.merged(with: old)), 261)
+            XCTAssertEqual(old.merged(with: list), list.merged(with: old))
+        }
+
+        // Nachgetragen wird nur, was fehlt; zwei Geräte einigen sich auf dasselbe.
+        var (mac, phone) = (old, old)
+        XCTAssertTrue(mac.learn(track(261)))
+        XCTAssertFalse(mac.learn(track(100)))
+        XCTAssertTrue(phone.learn(track(262)))
+        XCTAssertEqual(mac.entries[0].changed, old.entries[0].changed)
+        XCTAssertEqual(mac.merged(with: phone), phone.merged(with: mac))
+
+        list.forget(song)
+        XCTAssertNil(list.entries.first?.track)
+    }
+
     func testEngineJumpsOverBlockedSong() throws {
         let d = loudFrame().duration
         let engine = TimeShiftEngine(profile: klassikRadio, mode: .off)      // unabhängig von „Keine Musik“

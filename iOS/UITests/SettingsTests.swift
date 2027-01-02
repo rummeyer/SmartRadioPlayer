@@ -88,7 +88,7 @@ final class SettingsTests: ClickTest {
         see(button("In Apple Music öffnen"))
         sleep(1)
         picture("Songmenü")
-        tap(button("Entfernen"))
+        tap(button("Löschen"))
         wait("entfernt") { menus.count == before - 1 }
         for left in (0..<(before - 1)).reversed() {
             app.cells.containing(NSPredicate(format: "label == 'Weitere'")).firstMatch.swipeLeft()
@@ -156,8 +156,13 @@ final class SettingsTests: ClickTest {
         tap(button("Überspringen"))
         tap(button(startingWith: "Unbeliebte Songs, 1"))
         see(text("Papierflieger"))
+        see(app.cells.staticTexts["3:18"].firstMatch)
         picture("Unbeliebte Songs")
-        tap(button("Entfernen"))
+        tap(app.cells.buttons["Weitere"].firstMatch)
+        see(button("In Apple Music öffnen"))
+        sleep(1)
+        picture("Unbeliebte Songs, Menü")
+        tap(button("Löschen"))
         see(text("Keine Songs"))
     }
 }

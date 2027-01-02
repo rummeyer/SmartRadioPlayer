@@ -368,6 +368,7 @@ final class RadioController: ObservableObject {
             ?? Dictionary(history.map { ($0.stationID, $0.date) }, uniquingKeysWith: max)
         func load<T: Decodable>(_ url: URL) -> T? { (try? Data(contentsOf: url)).flatMap { try? JSONDecoder().decode(T.self, from: $0) } }
         skipList = SkipList(entries: load(Self.skipListURL) ?? [])
+        for track in Set(history.compactMap(\.track)) { _ = skipList.learn(track) }
         stats = load(Self.statsURL) ?? ListeningStats()
         favoriteSongs = load(Self.favoritesURL) ?? FavoriteSongs()
         #if DEBUG
@@ -833,10 +834,10 @@ final class RadioController: ObservableObject {
     /// Wird im Vorlauf übersprungen.
     func willSkip(_ event: TitleInfo) -> Bool { blockedSongs.contains { $0.start == event.time } }
 
-    func toggleDislike(_ event: TitleInfo) { if let song = songName(event) { toggleDislike(song) } }
-    func toggleDislike(_ item: HistoryItem) { toggleDislike(songName(item)) }
+    func toggleDislike(_ event: TitleInfo) { if let song = songName(event) { toggleDislike(song, track: recognized[event.time]) } }
+    func toggleDislike(_ item: HistoryItem) { toggleDislike(songName(item), track: item.track) }
 
-    private func toggleDislike(_ song: SongName) {
+    private func toggleDislike(_ song: SongName, track: RecognizedTrack?) {
         if isBlocked(song) {
             changeSkipList { $0.forget(song) }
         } else {
@@ -844,7 +845,7 @@ final class RadioController: ObservableObject {
             sessionState.allowedTimes.removeAll { time in
                 snapshot.titleEvents.last { $0.time <= time }.flatMap(songName).map { $0.isSameSong(as: song) } ?? false
             }
-            changeSkipList { $0.mark(song) }
+            changeSkipList { $0.mark(song, track: track) }
         }
     }
 
@@ -997,7 +998,7 @@ final class RadioController: ObservableObject {
         let talk = snapshot.segments.reduce(0) { $0 + max(0, min(next, $1.end ?? .infinity) - max(now, $1.start)) }
         guard next - now - talk > Self.skipCountsBefore else { return }
         sessionState.countedSkips.insert(event.time)
-        changeSkipList { $0.skipped(song) }
+        changeSkipList { $0.skipped(song, track: recognized[event.time]) }
     }
 
     // MARK: Gleichmäßige Lautstärke
@@ -1773,6 +1774,8 @@ final class RadioController: ObservableObject {
         if favoriteSongs.learn(track, streamTitle: SongName(streamTitle: event.title)) {
             save(favoriteSongs, to: Self.favoritesURL)
         }
+        var disliked = skipList
+        if disliked.learn(track) { adoptSkipList(disliked) }
         engine.note(String(localized: "Shazam: \(track.title) – \(track.artist ?? "?") (\(event.title))"))
     }
 

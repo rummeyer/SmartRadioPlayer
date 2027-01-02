@@ -66,6 +66,8 @@ public struct SkipList: Equatable, Sendable {
         public var marked = false
         /// So oft weggedrückt.
         public var skips = 0
+        /// Für Länge und Links in der Liste, sofern Shazam den Song erkannt hat; nur, solange er unbeliebt ist.
+        public internal(set) var track: RecognizedTrack?
         /// Letzte Änderung auf irgendeinem Gerät, in Millisekunden seit 1970; 0: aus der Zeit vor dem Abgleich.
         var changed = 0
         public var id: SongName { song }
@@ -79,6 +81,7 @@ public struct SkipList: Equatable, Sendable {
             marked = try values.decode(Bool.self, forKey: .marked)
             skips = try values.decode(Int.self, forKey: .skips)
             changed = try values.decodeIfPresent(Int.self, forKey: .changed) ?? 0
+            track = try values.decodeIfPresent(RecognizedTrack.self, forKey: .track)
         }
     }
 
@@ -87,7 +90,7 @@ public struct SkipList: Equatable, Sendable {
     private static let maximum = 1000
 
     /// Neueste zuerst. Ein zurückgeholter Song bleibt als leerer Eintrag stehen: Nur so erfahren es die anderen Geräte.
-    public private(set) var entries: [Entry]
+    public internal(set) var entries: [Entry]
 
     public init(entries: [Entry] = []) { self.entries = entries }
 
@@ -95,9 +98,36 @@ public struct SkipList: Equatable, Sendable {
 
     public func blocks(_ song: SongName) -> Bool { entries.contains { $0.isBlocked && $0.song.isSameSong(as: song) } }
 
-    public mutating func mark(_ song: SongName, now: Date = Date()) { change(song, now: now) { $0.marked = true } }
+    public mutating func mark(_ song: SongName, track: RecognizedTrack? = nil, now: Date = Date()) {
+        change(song, now: now) {
+            $0.marked = true
+            $0.track = track.map(Self.slim) ?? $0.track
+        }
+    }
 
-    public mutating func skipped(_ song: SongName, now: Date = Date()) { change(song, now: now) { $0.skips += 1 } }
+    public mutating func skipped(_ song: SongName, track: RecognizedTrack? = nil, now: Date = Date()) {
+        change(song, now: now) {
+            $0.skips += 1
+            $0.track = track.map(Self.slim) ?? $0.track
+        }
+    }
+
+    /// Trägt Länge und Links nach, bei Songs aus der Zeit, als die Liste nur die Namen kannte. Ergebnis: ob etwas dazukam.
+    /// `changed` bleibt: Das hat niemand gewählt.
+    public mutating func learn(_ track: RecognizedTrack) -> Bool {
+        let name = SongName(track)
+        guard let i = entries.firstIndex(where: { $0.isBlocked && $0.track == nil && $0.song.isSameSong(as: name) }) else { return false }
+        entries[i].track = Self.slim(track)
+        return true
+    }
+
+    /// Ohne das, was die Liste nicht zeigt: In der iCloud ist wenig Platz.
+    private static func slim(_ track: RecognizedTrack) -> RecognizedTrack {
+        var track = track
+        track.artworkURL = nil
+        track.album = nil
+        return track
+    }
 
     public mutating func forget(_ song: SongName, now: Date = Date()) {
         change(song, now: now, addsNew: false) {
@@ -112,6 +142,7 @@ public struct SkipList: Equatable, Sendable {
         guard addsNew || !known.isEmpty else { return }
         var entry = known.dropFirst().reduce(known.first ?? Entry(song: song)) { Self.newer($0, $1) }
         edit(&entry)
+        if !entry.isBlocked { entry.track = nil }
         // Immer später als bisher: Sonst gewänne beim Abgleich der alte Stand eines Geräts, dessen Uhr vorgeht.
         entry.changed = max(Int(now.timeIntervalSince1970 * 1000), entry.changed + 1)
         entries = [entry] + zip(entries, same).filter { !$0.1 }.map(\.0)
@@ -148,10 +179,18 @@ public struct SkipList: Equatable, Sendable {
 
     /// Gleich alt, also meist beide aus der Zeit vor dem Abgleich: Was auf einem der Geräte galt, gilt weiter.
     private static func newer(_ a: Entry, _ b: Entry) -> Entry {
-        if a.changed != b.changed { return a.changed > b.changed ? a : b }
-        var entry = a.song.sortKey <= b.song.sortKey ? a : b
-        entry.marked = a.marked || b.marked
-        entry.skips = max(a.skips, b.skips)
+        var entry: Entry
+        if a.changed != b.changed {
+            entry = a.changed > b.changed ? a : b
+        } else {
+            entry = a.song.sortKey <= b.song.sortKey ? a : b
+            entry.marked = a.marked || b.marked
+            entry.skips = max(a.skips, b.skips)
+            // Haben beide Geräte sie selbst nachgetragen: auf beiden dieselbe Wahl, wie bei der Folge in `merged`.
+            entry.track = [a.track, b.track].compactMap { $0 }.min { String(describing: $0) < String(describing: $1) }
+        }
+        // Ältere Versionen der App lassen sie beim Ändern weg.
+        entry.track = entry.isBlocked ? entry.track ?? a.track ?? b.track : nil
         return entry
     }
 }

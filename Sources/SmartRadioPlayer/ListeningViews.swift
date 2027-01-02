@@ -236,49 +236,25 @@ extension RadioController {
     }
 }
 
-/// Songs, die übersprungen werden. Wer einen entfernt, hört ihn wieder.
+/// Songs, die übersprungen werden. Wer einen löscht, hört ihn wieder.
 struct DislikedSongsView: View {
     @EnvironmentObject private var radio: RadioController
 
     var body: some View {
-        RatedSongsList(songs: radio.skipList.blocked, name: \.song, sortKey: SettingsKey.dislikedSongsSort, addedTitle: "Hinzugefügt am", emptyText: "Keine Songs", emptyIcon: "hand.thumbsdown",
-                       remove: radio.forgetDislike) { entry in
-            Button { radio.forgetDislike(entry.song) } label: { RowSymbol(name: "xmark", label: "Entfernen") }
-                .buttonStyle(.borderless)
-                .tip("Entfernen")
-                .rowSymbolPlace()
-        }
+        RatedSongsList(songs: radio.skipList.blocked, sortKey: SettingsKey.dislikedSongsSort, addedTitle: "Hinzugefügt am",
+                       emptyText: "Keine Songs", emptyIcon: "hand.thumbsdown", remove: radio.forgetDislike)
             .navigationTitle("Unbeliebte Songs")
     }
 }
 
-/// Alle Songs mit Daumen hoch, neueste zuerst, auch solche, die nicht mehr im Verlauf stehen. Im Menü jeder Zeile: in der
-/// Musik-App öffnen und entfernen.
+/// Alle Songs mit Daumen hoch, neueste zuerst, auch solche, die nicht mehr im Verlauf stehen.
 struct FavoriteSongsView: View {
     @EnvironmentObject private var radio: RadioController
-    @AppStorage(SettingsKey.songLinkTarget) private var songLink: SongLinkTarget = .appleMusic
 
     var body: some View {
-        RatedSongsList(songs: radio.favoriteSongs.songs, name: \.song, sortKey: SettingsKey.favoriteSongsSort, addedTitle: "Favorisierungsdatum", emptyText: "Noch keine Lieblingssongs", emptyIcon: "hand.thumbsup",
-                       remove: radio.unlike) { favorite in
-            let link = favorite.track.flatMap(songLink.link)
-            if let length = favorite.track?.duration {
-                Text(formatDuration(length)).font(.callout.monospacedDigit()).foregroundStyle(.secondary).fixedSize()
-            }
-            SteadyView(key: [favorite.song, link?.url]) {
-                Menu {
-                    // Fehlt, wenn Shazam den Song nicht kennt.
-                    if let link {
-                        Link(destination: link.url) { Label(link.label, systemImage: "music.note.list") }
-                        Divider()
-                    }
-                    Button(role: .destructive) { radio.unlike(favorite.song) } label: { Label("Entfernen", systemImage: "trash") }
-                } label: { RowSymbol(name: "ellipsis", label: "Weitere") }
-                    .rowMenuStyle()
-                    .rowSymbolPlace()
-            }
-        }
-        .navigationTitle("Lieblingssongs")
+        RatedSongsList(songs: radio.favoriteSongs.songs, sortKey: SettingsKey.favoriteSongsSort, addedTitle: "Favorisierungsdatum",
+                       emptyText: "Noch keine Lieblingssongs", emptyIcon: "hand.thumbsup", remove: radio.unlike)
+            .navigationTitle("Lieblingssongs")
     }
 }
 
@@ -314,52 +290,76 @@ extension View {
     }
 }
 
-/// Songs, die man durch Wischen nach links entfernt oder mit dem, was `actions` ans Ende der Zeile setzt. Sortieren wie in Apple Music, im Menü oben.
-private struct RatedSongsList<Song: Identifiable, Actions: View>: View {
+/// Ein Song mit Daumen; Länge und Links hat er nur, wenn Shazam ihn erkannt hat.
+private protocol RatedSong: Identifiable {
+    var song: SongName { get }
+    var track: RecognizedTrack? { get }
+}
+extension FavoriteSong: RatedSong {}
+extension SkipList.Entry: RatedSong {}
+
+/// Songs mit ihrer Länge und einem eigenen Menü: in der Musik-App öffnen und löschen, auch durch Wischen nach links.
+/// Sortieren wie in Apple Music, im Menü oben.
+private struct RatedSongsList<Song: RatedSong>: View {
     @EnvironmentObject private var radio: RadioController
     @AppStorage private var sort: SongSort
+    @AppStorage(SettingsKey.songLinkTarget) private var songLink: SongLinkTarget = .appleMusic
     let songs: [Song]
-    let name: KeyPath<Song, SongName>
     /// So heißt im Menü die Reihenfolge nach dem Datum, an dem der Song in die Liste kam.
     let addedTitle: LocalizedStringKey
     let emptyText: LocalizedStringKey
     let emptyIcon: String
     let remove: (SongName) -> Void
-    @ViewBuilder let actions: (Song) -> Actions
 
-    init(songs: [Song], name: KeyPath<Song, SongName>, sortKey: String, addedTitle: LocalizedStringKey, emptyText: LocalizedStringKey, emptyIcon: String,
-         remove: @escaping (SongName) -> Void, @ViewBuilder actions: @escaping (Song) -> Actions) {
+    init(songs: [Song], sortKey: String, addedTitle: LocalizedStringKey, emptyText: LocalizedStringKey, emptyIcon: String,
+         remove: @escaping (SongName) -> Void) {
         _sort = AppStorage(wrappedValue: .added, sortKey)
         self.songs = songs
-        self.name = name
         self.addedTitle = addedTitle
         self.emptyText = emptyText
         self.emptyIcon = emptyIcon
         self.remove = remove
-        self.actions = actions
     }
 
     var body: some View {
         if songs.isEmpty {
             ContentUnavailableView(emptyText, systemImage: emptyIcon)
         } else {
-            List(sort.sorted(songs, name: { $0[keyPath: name] }, played: radio.playedSongs)) { song in
-                let name = song[keyPath: name]
+            List(sort.sorted(songs, name: { $0.song }, played: radio.playedSongs)) { entry in
                 HStack {
                     VStack(alignment: .leading, spacing: 2) {
-                        Text(name.title).lineLimit(1)
-                        Text(name.artist ?? "").font(.caption).foregroundStyle(.secondary).lineLimit(1)
+                        Text(entry.song.title).lineLimit(1)
+                        Text(entry.song.artist ?? "").font(.caption).foregroundStyle(.secondary).lineLimit(1)
                     }
                     .frame(maxWidth: .infinity, alignment: .leading)
-                    actions(song)
+                    if let length = entry.track?.duration {
+                        Text(formatDuration(length)).font(.callout.monospacedDigit()).foregroundStyle(.secondary).fixedSize()
+                    }
+                    songMenu(entry)
                 }
                 .swipeActions(edge: .trailing) {
-                    SwipeDeleteButton { remove(name) }
+                    SwipeDeleteButton { remove(entry.song) }
                 }
             }
             .toolbar {
                 ToolbarItem(placement: sortPlacement) { SteadyView(key: [sort]) { sortMenu } }
             }
+        }
+    }
+
+    private func songMenu(_ entry: Song) -> some View {
+        let link = entry.track.flatMap(songLink.link)
+        return SteadyView(key: [entry.song, link?.url]) {
+            Menu {
+                // Fehlt, wenn Shazam den Song nicht kennt.
+                if let link {
+                    Link(destination: link.url) { Label(link.label, systemImage: "music.note.list") }
+                    Divider()
+                }
+                Button(role: .destructive) { remove(entry.song) } label: { Label("Löschen", systemImage: "trash") }
+            } label: { RowSymbol(name: "ellipsis", label: "Weitere") }
+                .rowMenuStyle()
+                .rowSymbolPlace()
         }
     }
 
