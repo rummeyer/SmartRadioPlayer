@@ -9,7 +9,8 @@ final class StationSearch: ObservableObject {
         didSet { if query != oldValue { searchWhileTyping() } }
     }
     @Published private(set) var results: [RadioBrowserStation] = []
-    @Published private(set) var message: String?
+    enum Problem { case nothingFound, failed(String) }
+    @Published private(set) var problem: Problem?
     /// Die letzten Suchanfragen, neueste zuerst.
     @Published private(set) var recent: [String] {
         didSet { UserDefaults.standard.set(recent.joined(separator: "\n"), forKey: Self.recentKey) }
@@ -63,7 +64,7 @@ final class StationSearch: ObservableObject {
 
     private func search(_ term: String, after pause: Duration = .zero) {
         running?.cancel()
-        message = nil
+        problem = nil
         searched = term
         running = Task {
             try? await Task.sleep(for: pause)
@@ -74,10 +75,10 @@ final class StationSearch: ObservableObject {
             switch found {
             case .success(let stations):
                 results = stations
-                if stations.isEmpty { message = String(localized: "Keine Sender gefunden.") }
+                if stations.isEmpty { problem = .nothingFound }
             case .failure(let error):
                 results = []
-                message = String(localized: "Suche fehlgeschlagen: \(error.localizedDescription)")
+                problem = .failed(error.localizedDescription)
             }
         }
     }
@@ -88,7 +89,7 @@ final class StationSearch: ObservableObject {
         running = nil
         searched = ""
         results = []
-        message = nil
+        problem = nil
     }
 }
 

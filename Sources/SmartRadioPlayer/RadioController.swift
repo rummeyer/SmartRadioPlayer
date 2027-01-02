@@ -304,7 +304,10 @@ final class RadioController: ObservableObject {
     init(inBackground: Bool = false) {
         let defaults = UserDefaults.standard
         // Neue Installationen beginnen leer; Sender kommen über „Sender hinzufügen“.
-        let library = StationProfile.loadLibrary()
+        var library = StationProfile.loadLibrary()
+        #if DEBUG
+        if defaults.bool(forKey: "testEmptyLibrary") { (library.stations, library.folders) = ([], []) }      // für die Klicktests
+        #endif
         let stations = library.stations.datingAdded()
         // Nur lokal: Es ist keine Änderung, die andere Geräte überschreiben dürfte.
         if stations != library.stations { StationProfile.saveLibrary(stations: stations, folders: library.folders) }

@@ -21,6 +21,16 @@ final class PadTests: ClickTest {
         try XCTSkipUnless(UIDevice.current.userInterfaceIdiom == .pad, "nur iPad")
     }
 
+    /// Leere Listen sehen überall gleich aus, auch in den Ansichten des Macs.
+    func testEmptyLists() {
+        for (tab, expected) in [("stations", "Noch keine Sender"), ("history", "Noch nichts gespielt"), ("noMusic", nil), ("add", "Sender suchen")] {
+            launch(demo: false, "-testEmptyLibrary", "<true/>", "-clearHistoryOnLaunch", "<true/>", "-playOnLaunch", "<false/>", "-recentSearches", "", "-screenshotTab", tab)
+            if let expected { see(text(expected)) }
+            sleep(1)
+            picture("Leer, \(tab)")
+        }
+    }
+
     func testTabs() {
         launch()
         tap(button("Sender hinzufügen"))

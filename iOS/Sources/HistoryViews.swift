@@ -55,23 +55,20 @@ struct PhoneHistoryView: View {
                     }
                 }
                 let (here, elsewhere) = radio.bySelectedStation(filtered)
-                if !here.isEmpty || elsewhere.isEmpty && (filter == .all || upcoming.isEmpty) {
-                    Section {
-                        if radio.history.isEmpty {
-                            Text("Gespielte Titel erscheinen hier – mit Shazam-Infos, sobald erkannt.")
-                                .foregroundStyle(.secondary)
-                        } else if here.isEmpty {
-                            Text("Noch keine Lieblingssongs").foregroundStyle(.secondary)
-                        }
+                if !here.isEmpty {
+                    Section("Gespielt") {
                         ForEach(sort.sorted(here)) { historyRow($0) }
-                    } header: {
-                        Text("Gespielt")
                     }
                 }
                 if !elsewhere.isEmpty {
                     Section("Andere Sender") {
                         ForEach(sort.sorted(elsewhere)) { historyRow($0) }
                     }
+                }
+            }
+            .overlay {
+                if filtered.isEmpty && radio.upcoming(filter).isEmpty {
+                    if radio.history.isEmpty { EmptyList.history } else { EmptyList.favoriteSongs }
                 }
             }
             .navigationTitle("Verlauf")
@@ -185,35 +182,41 @@ struct NoMusicView: View {
                         stat("Übersprungen", "\(radio.snapshot.skips.count)× · \(formatDuration(radio.snapshot.skipsDuration))")
                     }
                 }
-                Section("Übersprungen (\(radio.snapshot.skips.count))") {
-                    if radio.snapshot.skips.isEmpty { Text("Noch nichts").foregroundStyle(.secondary) }
-                    ForEach(radio.snapshot.skips.reversed(), id: \.lowerBound) { skip in
-                        AdaptiveRow(large: large, spacing: 8) {
-                            HStack {
-                                Image(systemName: "waveform")
-                                    .foregroundStyle(.red)
-                                    .accessibilityHidden(true)
-                                Text("Sprache erkannt").lineLimit(large ? 3 : 1)
-                            }
-                            Spacer()
-                            Text(formatDuration(skip.upperBound - skip.lowerBound))
-                                .monospacedDigit().foregroundStyle(.secondary)
-                        }
-                    }
-                }
-                Section("Ereignisse") {
-                    ForEach(radio.recentEvents.prefix(100)) { entry in
-                        VStack(alignment: .leading, spacing: 2) {
-                            HStack {
-                                Text(entry.event.displayKind).font(.caption.bold())
+                if !radio.snapshot.skips.isEmpty {
+                    Section("Übersprungen (\(radio.snapshot.skips.count))") {
+                        ForEach(radio.snapshot.skips.reversed(), id: \.lowerBound) { skip in
+                            AdaptiveRow(large: large, spacing: 8) {
+                                HStack {
+                                    Image(systemName: "waveform")
+                                        .foregroundStyle(.red)
+                                        .accessibilityHidden(true)
+                                    Text("Sprache erkannt").lineLimit(large ? 3 : 1)
+                                }
                                 Spacer()
-                                Text(entry.date.formatted(date: .omitted, time: .standard))
-                                    .font(.caption.monospacedDigit()).foregroundStyle(.secondary)
+                                Text(formatDuration(skip.upperBound - skip.lowerBound))
+                                    .monospacedDigit().foregroundStyle(.secondary)
                             }
-                            Text(entry.event.displayDetail).font(.subheadline).lineLimit(2)
                         }
                     }
                 }
+                if !radio.recentEvents.isEmpty {
+                    Section("Ereignisse") {
+                        ForEach(radio.recentEvents.prefix(100)) { entry in
+                            VStack(alignment: .leading, spacing: 2) {
+                                HStack {
+                                    Text(entry.event.displayKind).font(.caption.bold())
+                                    Spacer()
+                                    Text(entry.date.formatted(date: .omitted, time: .standard))
+                                        .font(.caption.monospacedDigit()).foregroundStyle(.secondary)
+                                }
+                                Text(entry.event.displayDetail).font(.subheadline).lineLimit(2)
+                            }
+                        }
+                    }
+                }
+            }
+            .overlay {
+                if radio.snapshot.skips.isEmpty && radio.recentEvents.isEmpty { EmptyList.speech }
             }
             .navigationTitle("Sprache")
         }

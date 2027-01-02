@@ -73,15 +73,15 @@ struct HistoryView: View {
             }
             if layoutWidth.isFlat {
                 // Flaches Fenster: ohne Überschrift, nur die Titel.
-                if filtered.isEmpty { emptyText } else { playedRows(filtered) }
+                if filtered.isEmpty {
+                    Text(radio.history.isEmpty ? "Noch nichts gespielt" : "Noch keine Lieblingssongs").foregroundStyle(.secondary)
+                } else {
+                    playedRows(filtered)
+                }
             } else {
                 let (here, elsewhere) = radio.bySelectedStation(filtered)
-                if !here.isEmpty || elsewhere.isEmpty && (filter == .all || upcoming.isEmpty) {
-                    Section {
-                        if here.isEmpty { emptyText } else { playedRows(here) }
-                    } header: {
-                        Text("Gespielt")
-                    }
+                if !here.isEmpty {
+                    Section("Gespielt") { playedRows(here) }
                 }
                 if !elsewhere.isEmpty {
                     Section("Andere Sender") { playedRows(elsewhere) }
@@ -90,17 +90,17 @@ struct HistoryView: View {
         }
         .libraryListStyle()
         .scrollContentBackground(.hidden)
+        .overlay {
+            if !layoutWidth.isFlat && upcoming.isEmpty && filtered.isEmpty {
+                if radio.history.isEmpty { EmptyList.history } else { EmptyList.favoriteSongs }
+            }
+        }
         // Überschrift und Listen bündig; die Liste rückt auf dem iPad weiter ein.
         #if os(macOS)
         .padding(.horizontal, 7)
         #else
         .padding(.horizontal, 2)
         #endif
-    }
-
-    private var emptyText: some View {
-        Text(radio.history.isEmpty ? "Gespielte Titel erscheinen hier – mit Shazam-Infos, sobald erkannt." : "Noch keine Lieblingssongs")
-            .foregroundStyle(.secondary)
     }
 
     private func playedRows(_ items: [HistoryItem]) -> some View {
@@ -579,31 +579,35 @@ struct AdsView: View {
             .padding(.top, 16)
 
             List {
-                Section("Übersprungen (\(radio.snapshot.skips.count))") {
-                    if radio.snapshot.skips.isEmpty {
-                        Text("Noch nichts").foregroundStyle(.secondary)
-                    }
-                    ForEach(radio.snapshot.skips.reversed(), id: \.lowerBound) { skip in
-                        SkipRow(skip: skip, snapshot: radio.snapshot)
+                if !radio.snapshot.skips.isEmpty {
+                    Section("Übersprungen (\(radio.snapshot.skips.count))") {
+                        ForEach(radio.snapshot.skips.reversed(), id: \.lowerBound) { skip in
+                            SkipRow(skip: skip, snapshot: radio.snapshot)
+                        }
                     }
                 }
-                Section("Ereignisse") {
-                    ForEach(radio.recentEvents.prefix(100)) { entry in
-                        // Gleicher Abstand zwischen den Spalten: Jede ist so breit wie ihr längster Eintrag.
-                        HStack(alignment: .firstTextBaseline, spacing: pt(18)) {
-                            Text(entry.date.formatted(date: .omitted, time: .standard))
-                                .foregroundStyle(.secondary)
-                                .column(asWideAs: Self.widestTime)
-                                .monospacedDigit()
-                            Text(entry.event.displayKind).fontWeight(.medium)
-                                .column(asWideAs: String(localized: "Übersprungen"))
-                            Text(entry.event.displayDetail).lineLimit(1)
+                if !radio.recentEvents.isEmpty {
+                    Section("Ereignisse") {
+                        ForEach(radio.recentEvents.prefix(100)) { entry in
+                            // Gleicher Abstand zwischen den Spalten: Jede ist so breit wie ihr längster Eintrag.
+                            HStack(alignment: .firstTextBaseline, spacing: pt(18)) {
+                                Text(entry.date.formatted(date: .omitted, time: .standard))
+                                    .foregroundStyle(.secondary)
+                                    .column(asWideAs: Self.widestTime)
+                                    .monospacedDigit()
+                                Text(entry.event.displayKind).fontWeight(.medium)
+                                    .column(asWideAs: String(localized: "Übersprungen"))
+                                Text(entry.event.displayDetail).lineLimit(1)
+                            }
                         }
                     }
                 }
             }
             .libraryListStyle()
             .scrollContentBackground(.hidden)
+            .overlay {
+                if radio.snapshot.skips.isEmpty && radio.recentEvents.isEmpty { EmptyList.speech }
+            }
             .padding(.horizontal, 10)
         }
     }

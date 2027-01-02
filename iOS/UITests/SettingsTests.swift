@@ -97,6 +97,7 @@ final class SettingsTests: ClickTest {
             wait("weggewischt") { menus.count == left }
         }
         see(text("Noch keine Lieblingssongs"))
+        picture("Lieblingssongs, leer")
     }
 
     func testDataExportImportAndHistory() {
@@ -163,6 +164,7 @@ final class SettingsTests: ClickTest {
         sleep(1)
         picture("Unbeliebte Songs, Menü")
         tap(button("Löschen"))
-        see(text("Keine Songs"))
+        see(text("Noch keine Songs"))
+        picture("Unbeliebte Songs, leer")
     }
 }

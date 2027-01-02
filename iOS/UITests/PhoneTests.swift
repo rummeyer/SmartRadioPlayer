@@ -97,13 +97,39 @@ final class PhoneTests: ClickTest {
         gone(button("Klavier, 1"))
     }
 
+    /// Leere Listen sehen überall gleich aus.
+    func testEmptyLists() {
+        launch(demo: false, "-testEmptyLibrary", "<true/>", "-clearHistoryOnLaunch", "<true/>", "-playOnLaunch", "<false/>", "-recentSearches", "")
+        see(text("Noch keine Sender"))
+        picture("Leer, Sender")
+        tap(app.tabBars.buttons["Verlauf"])
+        see(text("Noch nichts gespielt"))
+        gone(text("Gespielt"))
+        picture("Leer, Verlauf")
+        tap(app.tabBars.buttons["Sprache"])
+        sleep(1)
+        picture("Leer, Sprache")
+        tap(app.tabBars.buttons["Hinzufügen"])
+        see(text("Sender suchen"))
+        tap(app.searchFields.firstMatch)
+        app.searchFields.firstMatch.typeText("qzxjwvkqqq\n")      // fragt das echte Verzeichnis
+        see(text("Keine Sender gefunden"), timeout: 20)
+        picture("Leer, Suche")
+    }
+
     func testDeleteStation() {
         launch()
         see(button("Funkelfunk"))
         button("Funkelfunk").swipeLeft()
         picture("Wischen, Sender")
+        // iOS 18 zeigte nach dem Löschen falsche Zeilen: eine doppelt, eine fehlte.
+        let others = app.cells.buttons.allElementsBoundByIndex.map(\.label).filter { !$0.hasPrefix("Funkelfunk") && $0 != "Löschen" }
         tap(button("Löschen"))
         gone(button("Funkelfunk"))
+        sleep(1)
+        let left = app.cells.buttons.allElementsBoundByIndex.map(\.label)
+        for name in others { XCTAssertEqual(left.filter { $0 == name }.count, others.filter { $0 == name }.count, name) }
+        picture("Nach dem Löschen")
     }
 
     /// Kacheln, nach Name sortiert und wieder zurück; über „+“ ein neuer Ordner.
@@ -200,7 +226,7 @@ final class PhoneTests: ClickTest {
 
     /// Ein hinzugefügter Treffer merkt sich die Suche; sie lässt sich wieder aufrufen und löschen.
     func testRecentSearches() {
-        launch("-screenshotTab", "add")
+        launch("-screenshotTab", "add", "-recentSearches", "jazz")
         tap(app.cells.buttons.matching(NSPredicate(format: "label == 'Hinzufügen'")).firstMatch)
         see(button("Aus deiner Liste entfernen"))
         let clear = app.searchFields.firstMatch.buttons.firstMatch
@@ -224,6 +250,7 @@ final class PhoneTests: ClickTest {
         tap(app.buttons.matching(NSPredicate(format: "label == 'Löschen'")).firstMatch)
         gone(app.cells.buttons["x"].firstMatch)
         see(term)
+        see(app.cells.buttons["jazz"].firstMatch)
         tap(button("Letzte Suchanfragen löschen"))
         gone(term)
         see(text("Sender suchen"))

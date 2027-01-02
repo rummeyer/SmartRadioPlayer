@@ -29,6 +29,45 @@ extension RadioController {
     }
 }
 
+/// Leere Listen sehen überall gleich aus: Symbol, kurze Überschrift und höchstens ein Satz, wie in Apples Apps.
+enum EmptyList {
+    static var favorites: some View {
+        ContentUnavailableView("Noch keine Favoriten", systemImage: "star", description: Text("Deine Favoriten werden hier angezeigt."))
+    }
+
+    static var folder: some View {
+        ContentUnavailableView("Noch keine Sender", systemImage: "folder", description: Text("Sender in diesem Ordner werden hier angezeigt."))
+    }
+
+    static var history: some View {
+        ContentUnavailableView("Noch nichts gespielt", systemImage: "clock", description: Text("Gespielte Songs werden hier angezeigt."))
+    }
+
+    static var favoriteSongs: some View {
+        ContentUnavailableView("Noch keine Lieblingssongs", systemImage: "hand.thumbsup", description: Text("Lieblingssongs werden hier angezeigt."))
+    }
+
+    static var dislikedSongs: some View {
+        ContentUnavailableView("Noch keine Songs", systemImage: "hand.thumbsdown", description: Text("Unbeliebte Songs werden hier angezeigt."))
+    }
+
+    static var speech: some View {
+        ContentUnavailableView("Noch nichts übersprungen", systemImage: "megaphone", description: Text("Übersprungene Sprache wird hier angezeigt."))
+    }
+
+    static var searchStart: some View {
+        ContentUnavailableView("Sender suchen", systemImage: "magnifyingglass")
+    }
+
+    @ViewBuilder
+    static func search(_ problem: StationSearch.Problem) -> some View {
+        switch problem {
+        case .nothingFound: ContentUnavailableView("Keine Sender gefunden", systemImage: "magnifyingglass")
+        case .failed(let reason): ContentUnavailableView("Suche fehlgeschlagen", systemImage: "wifi.slash", description: Text(reason))
+        }
+    }
+}
+
 struct NoStationsView: View {
     let onAdd: () -> Void
 
@@ -36,7 +75,7 @@ struct NoStationsView: View {
         ContentUnavailableView {
             Label("Noch keine Sender", systemImage: "radio")
         } description: {
-            Text("Suche Sender im freien Verzeichnis radio-browser.info oder füge eine Stream-URL von Hand hinzu.")
+            Text("Deine Sender werden hier angezeigt.")
         } actions: {
             Button("Sender hinzufügen", action: onAdd).buttonStyle(.borderedProminent)
         }
@@ -232,13 +271,11 @@ struct LibraryView: View {
         }
 
         if favoritesOnly && items.isEmpty {
-            ContentUnavailableView("Keine Favoriten", systemImage: "star",
-                                   description: Text("Markiere den laufenden Sender mit dem Stern in der Player-Leiste."))
+            EmptyList.favorites
                 .frame(maxWidth: .infinity)
                 .padding(.top, 40)
         } else if folders.isEmpty && items.isEmpty {
-            ContentUnavailableView("Ordner ist leer", systemImage: "folder",
-                                   description: Text("Ziehe Sender auf „Startseite“ zurück oder sortiere sie über „Bearbeiten“ ein."))
+            EmptyList.folder
                 .frame(maxWidth: .infinity)
                 .padding(.top, 40)
         } else if layout == .grid {
@@ -743,15 +780,15 @@ struct AddStationView: View {
             .background(Capsule().fill(Color.barSurface))
             .frame(maxWidth: pt(480))
 
-            if let message = search.message {
-                Text(message).font(.caption).foregroundStyle(.red)
-            }
-
             if search.results.isEmpty {
-                if !search.recent.isEmpty {
+                if let problem = search.problem {
+                    EmptyList.search(problem).frame(maxHeight: .infinity)
+                } else if !search.recent.isEmpty {
                     List { RecentSearchesSection(search: search) }
                         .libraryListStyle()
                         .scrollContentBackground(.hidden)
+                } else if !search.isRunning {
+                    EmptyList.searchStart.frame(maxHeight: .infinity)
                 }
                 Spacer(minLength: 0)
             } else {

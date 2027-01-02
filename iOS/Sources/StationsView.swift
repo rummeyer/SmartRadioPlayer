@@ -27,13 +27,14 @@ struct StationsView: View {
                     if isEmpty {
                         NoStationsView(onAdd: onAdd)
                     } else if filter == .favorites && radio.favoriteStations.isEmpty {
-                        ContentUnavailableView("Keine Favoriten", systemImage: "star",
-                                               description: Text("Wische einen Sender nach rechts oder tippe im Player auf den Stern."))
+                        EmptyList.favorites
                     }
                 }
                 .navigationTitle("Sender")
                 .navigationDestination(for: String.self) { folder in
-                    stationList(radio.stations(in: folder)).navigationTitle(folder)
+                    stationList(radio.stations(in: folder))
+                        .overlay { if radio.stations(in: folder).isEmpty { EmptyList.folder } }
+                        .navigationTitle(folder)
                 }
                 .toolbar {
                     ToolbarItem(placement: .topBarLeading) {
@@ -165,7 +166,7 @@ struct StationsView: View {
         .listRowBackground(CurrentRowBackground(current: playsFrom(folder)))
         .swipeActions {
             // Ohne `.destructive`: Sonst verschwindet die Zeile schon vor der Rückfrage.
-            SwipeDeleteButton(title: "Ordner löschen", role: nil) { folderToDelete = folder }
+            SwipeDeleteButton(title: "Ordner löschen") { folderToDelete = folder }
         }
         .steadyContextMenu([folder]) { folderMenu(folder) }
     }
@@ -315,7 +316,6 @@ struct SearchStationsView: View {
     var body: some View {
         NavigationStack {
             List {
-                if let message = search.message { Text(message).foregroundStyle(.secondary) }
                 if isIdle && !search.recent.isEmpty { RecentSearchesSection(search: search) }
                 ForEach(search.results) { result in
                     HStack(spacing: 12) {
@@ -333,8 +333,10 @@ struct SearchStationsView: View {
             .overlay {
                 if search.isRunning && search.results.isEmpty {
                     ProgressView()
+                } else if let problem = search.problem {
+                    EmptyList.search(problem)
                 } else if isIdle && search.recent.isEmpty {
-                    ContentUnavailableView("Sender suchen", systemImage: "magnifyingglass")
+                    EmptyList.searchStart
                 }
             }
             .navigationTitle("Hinzufügen")
@@ -350,7 +352,7 @@ struct SearchStationsView: View {
     }
 
     /// Nichts gesucht: Platz für die letzten Suchanfragen.
-    private var isIdle: Bool { search.results.isEmpty && !search.isRunning && search.message == nil }
+    private var isIdle: Bool { search.results.isEmpty && !search.isRunning && search.problem == nil }
 }
 
 private struct ManualAddView: View {

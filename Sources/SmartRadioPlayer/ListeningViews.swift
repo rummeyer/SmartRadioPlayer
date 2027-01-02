@@ -242,7 +242,7 @@ struct DislikedSongsView: View {
 
     var body: some View {
         RatedSongsList(songs: radio.skipList.blocked, sortKey: SettingsKey.dislikedSongsSort, addedTitle: "Hinzugefügt am",
-                       emptyText: "Keine Songs", emptyIcon: "hand.thumbsdown", remove: radio.forgetDislike)
+                       empty: EmptyList.dislikedSongs, remove: radio.forgetDislike)
             .navigationTitle("Unbeliebte Songs")
     }
 }
@@ -253,7 +253,7 @@ struct FavoriteSongsView: View {
 
     var body: some View {
         RatedSongsList(songs: radio.favoriteSongs.songs, sortKey: SettingsKey.favoriteSongsSort, addedTitle: "Favorisierungsdatum",
-                       emptyText: "Noch keine Lieblingssongs", emptyIcon: "hand.thumbsup", remove: radio.unlike)
+                       empty: EmptyList.favoriteSongs, remove: radio.unlike)
             .navigationTitle("Lieblingssongs")
     }
 }
@@ -300,30 +300,28 @@ extension SkipList.Entry: RatedSong {}
 
 /// Songs mit ihrer Länge und einem eigenen Menü: in der Musik-App öffnen und löschen, auch durch Wischen nach links.
 /// Sortieren wie in Apple Music, im Menü oben.
-private struct RatedSongsList<Song: RatedSong>: View {
+private struct RatedSongsList<Song: RatedSong, Empty: View>: View {
     @EnvironmentObject private var radio: RadioController
     @AppStorage private var sort: SongSort
     @AppStorage(SettingsKey.songLinkTarget) private var songLink: SongLinkTarget = .appleMusic
     let songs: [Song]
     /// So heißt im Menü die Reihenfolge nach dem Datum, an dem der Song in die Liste kam.
     let addedTitle: LocalizedStringKey
-    let emptyText: LocalizedStringKey
-    let emptyIcon: String
+    let empty: Empty
     let remove: (SongName) -> Void
 
-    init(songs: [Song], sortKey: String, addedTitle: LocalizedStringKey, emptyText: LocalizedStringKey, emptyIcon: String,
+    init(songs: [Song], sortKey: String, addedTitle: LocalizedStringKey, empty: Empty,
          remove: @escaping (SongName) -> Void) {
         _sort = AppStorage(wrappedValue: .added, sortKey)
         self.songs = songs
         self.addedTitle = addedTitle
-        self.emptyText = emptyText
-        self.emptyIcon = emptyIcon
+        self.empty = empty
         self.remove = remove
     }
 
     var body: some View {
         if songs.isEmpty {
-            ContentUnavailableView(emptyText, systemImage: emptyIcon)
+            empty
         } else {
             List(sort.sorted(songs, name: { $0.song }, played: radio.playedSongs)) { entry in
                 HStack {
@@ -570,13 +568,13 @@ private func listeningTime(_ seconds: Double) -> String {
 }
 
 /// Löschen beim Wischen nach links, wie in Mail: der Papierkorb auf Rot.
+/// Ohne die Rolle `.destructive`: Damit zeigte iOS 18 nach dem Löschen falsche Zeilen, eine doppelt und eine gar nicht.
 struct SwipeDeleteButton: View {
     var title: LocalizedStringKey = "Löschen"
-    var role: ButtonRole? = .destructive
     let action: () -> Void
 
     var body: some View {
-        Button(role: role, action: action) { Label(title, systemImage: "trash") }.tint(.red)
+        Button { withAnimation { action() } } label: { Label(title, systemImage: "trash") }.tint(.red)
     }
 }
 

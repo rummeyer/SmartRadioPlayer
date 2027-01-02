@@ -21,8 +21,8 @@
 "%@ hören" = "Listen to %@";
 "Wiedergabe starten/pausieren" = "Play/pause";
 "Ordner „%@“ öffnen – Sender hierher ziehen zum Einsortieren" = "Open folder “%@” – drop stations here to file them";
-"Ordner ist leer" = "Folder is empty";
-"Ziehe Sender auf „Startseite“ zurück oder sortiere sie über „Bearbeiten“ ein." = "Drag stations back to “Home” or file them via “Edit”.";
+"Sender in diesem Ordner werden hier angezeigt." = "Stations in this folder appear here.";
+"Übersprungene Sprache wird hier angezeigt." = "Skipped speech appears here.";
 "Öffnen" = "Open";
 "Abspielen" = "Play";
 "Spielen" = "Play";
@@ -60,8 +60,8 @@
 "Zuletzt gesucht" = "Recently Searched";
 "Suchanfragen löschen" = "Clear";
 "Letzte Suchanfragen löschen" = "Clear Recent Searches";
-"Keine Sender gefunden." = "No stations found.";
-"Suche fehlgeschlagen: %@" = "Search failed: %@";
+"Keine Sender gefunden" = "No Stations Found";
+"Suche fehlgeschlagen" = "Search Failed";
 "nicht unterstützt" = "not supported";
 "Aus deiner Liste entfernen" = "Remove from your list";
 "In „%@“ hinzufügen" = "Add to “%@”";
@@ -96,7 +96,7 @@
 "Einstellungen …" = "Settings…";
 
 /* Verlauf & Werbung */
-"Gespielte Titel erscheinen hier – mit Shazam-Infos, sobald erkannt." = "Played tracks appear here – with Shazam info once recognized.";
+"Noch nichts gespielt" = "Nothing Played Yet";
 "Möchtest du den Verlauf wirklich löschen?" = "Are you sure you want to clear the history?";
 "Hinter Live" = "Behind Live";
 "Gepuffert" = "Buffered";
@@ -171,8 +171,8 @@
 "Als Favorit markieren" = "Add to Favorites";
 "Aus Favoriten entfernen" = "Remove from Favorites";
 "Favoriten" = "Favorites";
-"Keine Favoriten" = "No Favorites";
-"Markiere den laufenden Sender mit dem Stern in der Player-Leiste." = "Mark the playing station with the star in the player bar.";
+"Noch keine Favoriten" = "No Favorites Yet";
+"Deine Favoriten werden hier angezeigt." = "Your favorites appear here.";
 "Filter" = "Filter";
 "Alle Sender" = "All Stations";
 "Sortieren nach" = "Sort By";
@@ -242,9 +242,9 @@
 "Sound" = "Sound";
 "Schneidet um Werbung und Moderation etwas mehr weg." = "Cuts a little more around ads and talk.";
 "Noch keine Sender" = "No Stations Yet";
-"Suche Sender im freien Verzeichnis radio-browser.info oder füge eine Stream-URL von Hand hinzu." = "Search the open directory radio-browser.info or add a stream URL by hand.";
+"Deine Sender werden hier angezeigt." = "Your stations appear here.";
 "Weitere" = "More";
-"Wische einen Sender nach rechts oder tippe im Player auf den Stern." = "Swipe a station to the right or tap the star in the player.";
+"Gespielte Songs werden hier angezeigt." = "Songs you’ve played appear here.";
 
 /* Updates */
 "Nach Updates suchen …" = "Check for Updates…";
@@ -305,7 +305,7 @@
 "Sleep-Timer: Wiedergabe angehalten" = "Sleep timer: playback paused";
 "Wieder spielen" = "Play Again";
 "wird übersprungen" = "will be skipped";
-"Keine Songs" = "No Songs";
+"Noch keine Songs" = "No Songs Yet";
 "Unbeliebte Songs" = "Disliked Songs";
 "Unbeliebte Songs überspringen" = "Skip disliked songs";
 "Gleichmäßige Lautstärke" = "Even volume";
@@ -362,7 +362,7 @@
 "Sleep-Timer: ${duration}" = "Sleep timer: ${duration}";
 "Puffern geht weiter – davor fehlt ein Stück" = "Buffering resumed – a piece is missing before this";
 "Übersprungen (%lld)" = "Skipped (%lld)";
-"Noch nichts" = "Nothing yet";
+"Noch nichts übersprungen" = "Nothing Skipped Yet";
 "%@ · weiter mit %@" = "%@ · then %@";
 "Gefällt mir" = "Like";
 "Gefällt mir nicht mehr" = "Remove Like";
@@ -431,3 +431,5 @@
 "Klang" = "Sound";
 "Dateien" = "Files";
 "event.station" = "Station";
+"Lieblingssongs werden hier angezeigt." = "Favorite songs appear here.";
+"Unbeliebte Songs werden hier angezeigt." = "Disliked songs appear here.";
