@@ -115,6 +115,10 @@ final class PhoneTests: ClickTest {
         chooseOrder("Darstellung", "Hinzugefügt am")
         wait("Ordner nach Datum") { evening.frame.minY < quiet.frame.minY }
         wait("Sender nach Datum") { button("Honigwabe").exists && button("Honigwabe").frame.minY < button("Glühwürmchen").frame.minY }
+        // In der Statistik der Vorführung steht Papiermond vorn, obwohl Kupferwelle zuletzt lief.
+        chooseOrder("Darstellung", "Am meisten gehört")
+        wait("meistgehörte zuerst") { button("Papiermond").exists && button("Kupferwelle").exists && button("Papiermond").frame.minY < button("Kupferwelle").frame.minY }
+        picture("Am meisten gehört")
         chooseOrder("Darstellung", "Name")
         wait("nach Name") { button("Blaue Stunde").exists && button("Blaue Stunde").frame.minY < button("Discokugel").frame.minY }
         choose("Darstellung", "Kacheln")

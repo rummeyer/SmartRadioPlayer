@@ -14,18 +14,8 @@ struct HistoryView: View {
     /// Gespielte Songs mit dem gewählten Filter, in zeitlicher Folge (so kommen sie auch in die Playlist).
     private var filtered: [HistoryItem] { radio.history(filter) }
 
-    /// Titel im Vorlauf; läuft am Live-Ende gerade keine Musik, trotzdem zeigen, wo gepuffert wird.
-    private var upcomingWithBuffering: [TitleInfo] {
-        var upcoming = radio.upcoming(filter)
-        if filter == .all, let live = radio.snapshot.titleEvents.last, live.isAd, let play = radio.snapshot.playTime,
-           live.time > play + 0.5 {
-            upcoming.insert(live, at: 0)
-        }
-        return upcoming
-    }
-
     var body: some View {
-        let upcoming = upcomingWithBuffering
+        let upcoming = radio.upcoming(filter)
         let filtered = filtered      // einmal je Takt: Der Filter geht durch den ganzen Verlauf
         VStack(spacing: 0) {
             if !layoutWidth.isFlat { header(filtered) }
@@ -446,7 +436,7 @@ private struct UpcomingRow: View {
                     FullName(name: song?.title ?? String(localized: "Sprache")).font(.system(size: pt(13), weight: .medium))
                     if recognized { ShazamMark().font(.system(size: pt(11))) }
                 }
-                ArtistLine(artist: (showsStation ? song?.subtitleWithAlbum : song?.subtitle) ?? event.title, font: artistFont)
+                ArtistLine(artist: song?.subtitle ?? event.title, font: artistFont)
                 if !showsStation, song?.subtitle != station { StationLine(station: station, font: artistFont) }
             }
             .layoutPriority(1)
@@ -530,7 +520,7 @@ private struct HistoryRow: View {
     /// Ist jetzt zu hören, also nicht angehalten.
     var playing = false
     var rating: SongRating = .none
-    /// Eigene Spalte für den Sender und das Album hinter dem Interpreten; in schmalen Fenstern steht der Sender unter ihm.
+    /// Eigene Spalte für den Sender; in schmalen Fenstern steht der Sender unter ihm.
     var showsStation = true
 
     var body: some View {
@@ -542,7 +532,7 @@ private struct HistoryRow: View {
                     FullName(name: item.title).font(.system(size: pt(13), weight: current ? .semibold : .medium))
                     if item.track != nil { ShazamMark().font(.system(size: pt(11))) }
                 }
-                ArtistLine(artist: showsStation ? item.subtitleWithAlbum : item.subtitle, font: artistFont)
+                ArtistLine(artist: item.subtitle, font: artistFont)
                 if !showsStation, let station = item.stationLine { StationLine(station: station, font: artistFont) }
             }
             .layoutPriority(1)

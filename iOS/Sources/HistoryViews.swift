@@ -24,16 +24,17 @@ struct PhoneHistoryView: View {
                             let menu = SongMenu(.upcoming(event), radio: radio, songLink: songLink, export: export)
                             Button { radio.jump(to: event.time) } label: {
                                 AdaptiveRow(large: large) {
-                                    Artwork(url: song?.artworkURL, size: 66, corner: 9)
+                                    Artwork(url: song?.artworkURL, size: 66, placeholder: event.isAd ? "megaphone" : "music.note", corner: 9)
                                         .ratingInMargin(event.isAd ? .none : radio.rating(event)).padding(.leading, 6).accessibilityHidden(true)
                                     VStack(alignment: .leading, spacing: 2) {
                                         HStack(alignment: .firstTextBaseline, spacing: 4) {
                                             if radio.isBuffering(event) { BeforeTitle { BufferingDot() }.accessibilityHidden(true) }
-                                            FullName(name: song?.title ?? event.title, shortened: !large)
+                                            FullName(name: song?.title ?? String(localized: "Sprache"), shortened: !large)
                                             if radio.canRate(event) { ShazamMark().font(.footnote) }
                                         }
-                                        ArtistLine(artist: song?.subtitle ?? "", shortened: !large)
-                                        if song?.subtitle != radio.station.name { StationLine(station: radio.station.name, large: large) }
+                                        let subtitle = song?.subtitle ?? event.title
+                                        if !subtitle.isEmpty { ArtistLine(artist: subtitle, shortened: !large) }
+                                        if subtitle != radio.station.name { StationLine(station: radio.station.name, large: large) }
                                     }
                                     .frame(maxWidth: .infinity, alignment: .leading)
                                     RowTimes(large: large) {

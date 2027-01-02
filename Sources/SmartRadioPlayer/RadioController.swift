@@ -28,13 +28,9 @@ struct HistoryItem: Codable, Identifiable, Hashable {
         if let artist = track?.artist { return artist }
         return splitStreamTitle(streamTitle).secondary ?? stationName
     }
-    /// „Interpret — Album“, wo Platz dafür ist.
-    var subtitleWithAlbum: String { withAlbum(subtitle, track?.shownAlbum) }
     /// Der Sender als eigene Zeile; nil, wenn er mangels Interpret schon in `subtitle` steht.
     var stationLine: String? { subtitle == stationName ? nil : stationName }
 }
-
-private func withAlbum(_ artist: String, _ album: String?) -> String { album.map { "\(artist) — \($0)" } ?? artist }
 
 struct NowPlaying {
     var title: String
@@ -46,7 +42,7 @@ struct NowPlaying {
     var album: String?
 
     /// Für den großen Player: „Interpret — Album“ wie bei Apple Music.
-    var subtitleWithAlbum: String { withAlbum(subtitle, album) }
+    var subtitleWithAlbum: String { album.map { "\(subtitle) — \($0)" } ?? subtitle }
 }
 
 @MainActor

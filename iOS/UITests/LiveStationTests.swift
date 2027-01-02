@@ -199,6 +199,27 @@ final class LiveStationTests: ClickTest {
         deleteTestStation()      // sonst fände der nächste Test zwei
     }
 
+    /// Der allererste Song: Solange er noch gepuffert wird, steht er unter „Im Vorlauf“ und „Gespielt“. Kommen danach
+    /// Nachrichten, steht er nur noch unter „Gespielt“, und im Vorlauf steht „Sprache“.
+    func testFirstSongIsInBothListsWhileBuffering() throws {
+        try XCTSkipIf(isPad, "nur iPhone")
+        station.newsAfter = 200
+        _ = playTestStation()
+        swipeSheetAway()
+        tap(app.tabBars.buttons["Verlauf"])
+        let rows = app.cells.containing(NSPredicate(format: "label BEGINSWITH 'Song 1'"))
+        see(text("Im Vorlauf"), timeout: 20)
+        wait("in beiden Listen") { rows.count == 2 }
+        picture("Erster Song wird gepuffert")
+        // „Sprache“ heißt auch der Tab: nur in der Liste suchen.
+        see(app.cells.containing(NSPredicate(format: "label BEGINSWITH 'Sprache'")).firstMatch, timeout: 90)
+        see(text("Im Vorlauf"))
+        XCTAssertEqual(rows.count, 1)
+        picture("Erster Song fertig gepuffert")
+        tap(app.tabBars.buttons["Sender"])
+        deleteTestStation()
+    }
+
     /// Die Zeit in der Mitteilung zählt herunter, ohne neues Banner; eine weggewischte Mitteilung kommt nicht wieder.
     func testNotificationCountsDownSilently() throws {
         try XCTSkipIf(isPad, "nur iPhone")
@@ -474,6 +495,8 @@ private final class SilentStation: @unchecked Sendable {
     private var connections: [NWConnection] = []
     private var requested: [String] = []
     private var closed: [String] = []
+    /// Nur ein einziger Song, und nach so vielen Sekunden Nachrichten; `nil`: alle 40 s ein neuer Song.
+    var newsAfter: Int?
     private static let block = 417 * 38      // knapp 1 s Audio zwischen zwei Titelblöcken
     private static let blockDuration = 38 * 1152 / 44100.0
 
@@ -519,7 +542,8 @@ private final class SilentStation: @unchecked Sendable {
         let due = Int((Date().timeIntervalSince(start) + 140) / Self.blockDuration)
         var data = Data()
         for i in index ..< max(index, due) {
-            var title = Data("StreamTitle='Testband - Song \(i / 40 + 1)';".utf8)
+            let name = newsAfter.map { i < $0 ? "Testband - Song 1" : "Nachrichten" } ?? "Testband - Song \(i / 40 + 1)"
+            var title = Data("StreamTitle='\(name)';".utf8)
             title += Data(count: (16 - title.count % 16) % 16)
             data += audio + Data([UInt8(title.count / 16)]) + title
         }

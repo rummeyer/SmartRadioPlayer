@@ -92,6 +92,7 @@ struct StationsView: View {
                 Toggle("Name", isOn: $sort.chosen(.name))
                 Toggle("Hinzugefügt am", isOn: $sort.chosen(.added))
                 Toggle("Letztes Abspieldatum", isOn: $sort.chosen(.lastPlayed))
+                Toggle("Am meisten gehört", isOn: $sort.chosen(.mostPlayed))
             }
         } label: { Image(systemName: "ellipsis").accessibilityLabel(Text("Darstellung")) }
     }
@@ -109,7 +110,7 @@ struct StationsView: View {
         if filter == .favorites {
             stationList(radio.favoriteStations)
         } else {
-            let folders = sort.sorted(folders: radio.folders, stations: radio.stations, lastPlayed: radio.lastPlayed)
+            let folders = radio.sortedFolders(by: sort)
             let stations = radio.stations(in: nil)
             if layout == .grid {
                 grid {
@@ -141,7 +142,7 @@ struct StationsView: View {
     }
 
     private func sorted(_ stations: [StationProfile]) -> [StationProfile] {
-        sort.sorted(stations, lastPlayed: radio.lastPlayed)
+        radio.sorted(stations, by: sort)
     }
 
     private func playsFrom(_ folder: String) -> Bool {

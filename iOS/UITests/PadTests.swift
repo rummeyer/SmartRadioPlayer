@@ -89,6 +89,15 @@ final class PadTests: ClickTest {
             tap(button(layout))
             see(button(startingWith: "Funkelfunk"))
         }
+        for order in ["Am meisten gehört", "Eigene Reihenfolge"] {
+            tap(button("Weitere"))
+            tap(button("Sortieren nach"))
+            sleep(1)
+            picture("Sortieren nach")
+            tap(button(order))
+            sleep(1)
+            picture(order)
+        }
         tap(button("Hinzufügen"))
         // So heißt auch der Reiter.
         tap(app.buttons.matching(NSPredicate(format: "label == 'Sender hinzufügen'")).allElementsBoundByIndex.last!)
@@ -181,8 +190,10 @@ final class PadTests: ClickTest {
     func testHistoryAndStatistics() {
         launch("-screenshotTab", "history", "-demoAlbum", "Papier und Wind")
         tap(text("Zwischen den Wellen"))
-        see(text("Ostwindquartett — Papier und Wind"))      // hier ist Platz für das Album
-        picture("Album im Verlauf")
+        // Das Album steht nur im großen Player, wie in Apple Music.
+        see(text("Ostwindquartett"))
+        XCTAssertFalse(text("Ostwindquartett — Papier und Wind").exists)
+        picture("Verlauf ohne Album")
         // Jede Zeile hat ihr Menü, auch im Vorlauf.
         for dots in [app.buttons.matching(NSPredicate(format: "label == 'Song-Menü'")).firstMatch,
                      app.buttons.matching(NSPredicate(format: "label == 'Song-Menü'")).element(boundBy: 2)] {

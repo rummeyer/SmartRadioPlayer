@@ -228,9 +228,11 @@ extension RadioController {
         }
     }
 
-    /// „Im Vorlauf“ mit diesem Filter.
+    /// „Im Vorlauf“ mit diesem Filter; läuft am Live-Ende gerade keine Musik, steht trotzdem da, was gepuffert wird.
     func upcoming(_ filter: HistoryFilter) -> [TitleInfo] {
-        filter == .all ? upcomingTitles : upcomingTitles.filter { isFavorite($0) }
+        guard filter == .all else { return upcomingTitles.filter { isFavorite($0) } }
+        guard let live = snapshot.titleEvents.last, live.isAd, let now = snapshot.playTime, live.time > now + 0.5 else { return upcomingTitles }
+        return [live] + upcomingTitles
     }
 }
 

@@ -10,10 +10,23 @@ enum LibraryFilter: String {
 }
 
 enum LibrarySort: String {
-    case custom, name, added, lastPlayed
+    case custom, name, added, lastPlayed, mostPlayed
 
     /// Dieselben Regeln wie auf dem iPhone; `nil` in eigener Reihenfolge.
     var automatic: StationSort? { StationSort(rawValue: rawValue) }
+}
+
+extension RadioController {
+    func sorted(_ stations: [StationProfile], by sort: StationSort) -> [StationProfile] {
+        sort.sorted(stations, lastPlayed: lastPlayed, listened: listened(for: sort))
+    }
+    func sortedFolders(by sort: StationSort) -> [String] {
+        sort.sorted(folders: folders, stations: stations, lastPlayed: lastPlayed, listened: listened(for: sort))
+    }
+    /// Gehörte Zeit der letzten 30 Tage, auf allen Geräten wie in der Statistik.
+    private func listened(for sort: StationSort) -> [String: Double] {
+        sort == .mostPlayed ? allStats.total(days: ListeningStats.days).stations : [:]
+    }
 }
 
 struct NoStationsView: View {
@@ -179,6 +192,7 @@ struct LibraryView: View {
                 Toggle("Name", isOn: $sort.chosen(.name))
                 Toggle("Hinzugefügt am", isOn: $sort.chosen(.added))
                 Toggle("Letztes Abspieldatum", isOn: $sort.chosen(.lastPlayed))
+                Toggle("Am meisten gehört", isOn: $sort.chosen(.mostPlayed))
             }
         }
     }
@@ -189,11 +203,11 @@ struct LibraryView: View {
     private var content: some View {
         let favoritesOnly = filter == .favorites
         let folders = (openFolder == nil && !favoritesOnly)
-            ? (sort.automatic?.sorted(folders: radio.folders, stations: radio.stations, lastPlayed: radio.lastPlayed) ?? radio.folders) : []
+            ? (sort.automatic.map(radio.sortedFolders) ?? radio.folders) : []
         let base = favoritesOnly
             ? (openFolder == nil ? radio.favoriteStations : radio.stations(in: openFolder).filter(\.isFavorite))
             : radio.stations(in: openFolder)
-        let items = sort.automatic?.sorted(base, lastPlayed: radio.lastPlayed) ?? base
+        let items = sort.automatic.map { radio.sorted(base, by: $0) } ?? base
         let actions = StationActions(
             edit: { editing = $0 },
             delete: { deleting = $0 },

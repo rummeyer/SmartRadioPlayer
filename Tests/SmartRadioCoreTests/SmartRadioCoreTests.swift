@@ -2106,14 +2106,17 @@ final class StationListTests: XCTestCase {
     func testSortsStationsAndFolders() {
         let all = [dated("c", added: 5), dated("a", folder: "X", added: 9), dated("b", added: 7), dated("d", folder: "Y", added: 1), dated("e", added: 5)]
         let played = ["d": 3.0, "a": 2, "e": 4].mapValues { Date(timeIntervalSince1970: $0) }
-        func order(_ sort: StationSort) -> String { sort.sorted(all, lastPlayed: played).map(\.id).joined() }
+        let listened = ["b": 60.0, "d": 600, "a": 300, "e": 60]
+        func order(_ sort: StationSort) -> String { sort.sorted(all, lastPlayed: played, listened: listened).map(\.id).joined() }
         XCTAssertEqual(order(.name), "abcde")
         XCTAssertEqual(order(.added), "abced")            // gleiches Datum: nach Name
         XCTAssertEqual(order(.lastPlayed), "edabc")       // nie gespielte zuletzt
-        func folders(_ sort: StationSort) -> [String] { sort.sorted(folders: ["Y", "Leer", "X"], stations: all, lastPlayed: played) }
+        XCTAssertEqual(order(.mostPlayed), "dabec")       // gleich lange: nach Name; nie gehörte zuletzt
+        func folders(_ sort: StationSort) -> [String] { sort.sorted(folders: ["Y", "Leer", "X"], stations: all, lastPlayed: played, listened: listened) }
         XCTAssertEqual(folders(.name), ["Leer", "X", "Y"])
         XCTAssertEqual(folders(.added), ["X", "Y", "Leer"])
         XCTAssertEqual(folders(.lastPlayed), ["Y", "X", "Leer"])
+        XCTAssertEqual(folders(.mostPlayed), ["Y", "X", "Leer"])
     }
 
     func testAddedDateIsFilledInAndRoundTrips() throws {
