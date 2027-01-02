@@ -354,7 +354,7 @@ private struct RatedSongsList<Song: Identifiable, Actions: View>: View {
                     actions(song)
                 }
                 .swipeActions(edge: .trailing) {
-                    Button("Löschen", role: .destructive) { remove(name) }
+                    SwipeDeleteButton { remove(name) }
                 }
             }
             .toolbar {
@@ -567,6 +567,17 @@ private func listeningTime(_ seconds: Double) -> String {
     formatter.unitsStyle = .abbreviated
     formatter.calendar?.locale = Locale(identifier: Bundle.main.preferredLocalizations.first ?? "de")
     return formatter.string(from: max(0, seconds)) ?? ""
+}
+
+/// Löschen beim Wischen nach links, wie in Mail: der Papierkorb auf Rot.
+struct SwipeDeleteButton: View {
+    var title: LocalizedStringKey = "Löschen"
+    var role: ButtonRole? = .destructive
+    let action: () -> Void
+
+    var body: some View {
+        Button(role: role, action: action) { Label(title, systemImage: "trash") }.tint(.red)
+    }
 }
 
 /// Das X, das ein Blatt schließt.

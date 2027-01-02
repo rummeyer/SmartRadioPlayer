@@ -87,6 +87,7 @@ final class PhoneTests: ClickTest {
         tap(app.alerts.buttons["Anlegen"])
         see(button("Klavier, 1"))
         button("Klavier, 1").swipeLeft()
+        picture("Wischen, Ordner")
         tap(button("Ordner löschen"))
         tap(app.alerts.buttons["Abbrechen"])
         see(button("Klavier, 1"))
@@ -100,6 +101,7 @@ final class PhoneTests: ClickTest {
         launch()
         see(button("Funkelfunk"))
         button("Funkelfunk").swipeLeft()
+        picture("Wischen, Sender")
         tap(button("Löschen"))
         gone(button("Funkelfunk"))
     }
@@ -218,6 +220,7 @@ final class PhoneTests: ClickTest {
         XCTAssertTrue(app.cells.buttons["Hinzufügen"].firstMatch.waitForExistence(timeout: 20))
         tap(clear)
         app.cells.buttons["x"].firstMatch.swipeLeft()
+        picture("Wischen, Suchanfrage")
         tap(app.buttons.matching(NSPredicate(format: "label == 'Löschen'")).firstMatch)
         gone(app.cells.buttons["x"].firstMatch)
         see(term)

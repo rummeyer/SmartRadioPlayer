@@ -92,6 +92,7 @@ final class SettingsTests: ClickTest {
         wait("entfernt") { menus.count == before - 1 }
         for left in (0..<(before - 1)).reversed() {
             app.cells.containing(NSPredicate(format: "label == 'Weitere'")).firstMatch.swipeLeft()
+            picture("Wischen, Song")
             tap(button("Löschen"))
             wait("weggewischt") { menus.count == left }
         }

@@ -111,7 +111,7 @@ struct RecentSearchesSection: View {
                 .buttonStyle(.plain)
                 .accessibilityLabel(Text(term))
                 .swipeActions(edge: .trailing) {
-                    Button("Löschen", role: .destructive) { search.forget(term) }
+                    SwipeDeleteButton { search.forget(term) }
                 }
             }
         } header: {

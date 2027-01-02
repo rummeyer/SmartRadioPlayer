@@ -165,7 +165,7 @@ struct StationsView: View {
         .listRowBackground(CurrentRowBackground(current: playsFrom(folder)))
         .swipeActions {
             // Ohne `.destructive`: Sonst verschwindet die Zeile schon vor der Rückfrage.
-            Button("Ordner löschen") { folderToDelete = folder }.tint(.red)
+            SwipeDeleteButton(title: "Ordner löschen", role: nil) { folderToDelete = folder }
         }
         .steadyContextMenu([folder]) { folderMenu(folder) }
     }
@@ -193,7 +193,7 @@ struct StationsView: View {
             .tint(.yellow)
         }
         .swipeActions(edge: .trailing) {
-            Button("Löschen", role: .destructive) { radio.deleteStation(station.id) }
+            SwipeDeleteButton { radio.deleteStation(station.id) }
         }
         .steadyContextMenu([station, radio.folders]) { stationMenu(station) }
     }
