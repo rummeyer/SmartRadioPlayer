@@ -244,6 +244,7 @@ struct DislikedSongsView: View {
             Button { radio.forgetDislike(entry.song) } label: { RowSymbol(name: "xmark", label: "Entfernen") }
                 .buttonStyle(.borderless)
                 .tip("Entfernen")
+                .rowSymbolPlace()
         }
             .navigationTitle("Unbeliebte Songs")
     }
@@ -272,13 +273,14 @@ struct FavoriteSongsView: View {
                     Button(role: .destructive) { radio.unlike(favorite.song) } label: { Label("Entfernen", systemImage: "trash") }
                 } label: { RowSymbol(name: "ellipsis", label: "Weitere") }
                     .rowMenuStyle()
+                    .rowSymbolPlace()
             }
         }
         .navigationTitle("Lieblingssongs")
     }
 }
 
-/// Das Zeichen am Ende der Zeile; größer als zu sehen, damit man es trifft.
+/// Das Zeichen am Ende der Zeile; größer als zu sehen, damit man es trifft. Mit `rowSymbolPlace` außen am Knopf.
 struct RowSymbol: View {
     let name: String
     let label: LocalizedStringKey
@@ -287,14 +289,16 @@ struct RowSymbol: View {
         Image(systemName: name)
             .foregroundStyle(Color.secondary)
             .accessibilityLabel(Text(label))
-            .frame(width: 40, height: 36)
+            .frame(width: 40, height: 44)
             .contentShape(Rectangle())
-            .padding(.horizontal, -10)
-            .padding(.vertical, -8)
     }
 }
 
 extension View {
+    /// In der Zeile nimmt das Zeichen nur so viel Platz ein, wie man sieht. Außen am Knopf oder Menü, nicht in seinem
+    /// Label: Sonst reagierte nur der kleine Rest.
+    func rowSymbolPlace() -> some View { padding(.horizontal, -10).padding(.vertical, -12) }
+
     /// Für ein Menü am Ende einer Zeile, das nur aus seinem Zeichen besteht.
     func rowMenuStyle() -> some View {
         menuStyle(.button)

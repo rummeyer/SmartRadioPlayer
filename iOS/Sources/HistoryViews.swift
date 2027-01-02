@@ -82,7 +82,7 @@ struct PhoneHistoryView: View {
                 ToolbarItemGroup(placement: .topBarTrailing) {
                     SteadyView(key: [filter.rawValue]) { filterMenu }
                     SteadyView(key: [songLink, export.running, !PlaylistExport.hasSongs(radio.playlistSongs(filter)), sort.rawValue, filter.rawValue]) { moreMenu }
-                        .asksToClearHistory($asksToClear, radio: radio)
+                        .clearHistoryDialog($asksToClear, radio: radio)
                 }
             }
         }

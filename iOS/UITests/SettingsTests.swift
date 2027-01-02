@@ -82,7 +82,9 @@ final class SettingsTests: ClickTest {
         // Jeder Song hat sein eigenes Menü.
         let menus = app.cells.buttons.matching(NSPredicate(format: "label == 'Weitere'"))
         let before = menus.count
-        tap(menus.firstMatch)
+        see(menus.firstMatch)
+        // Auch knapp neben die drei Punkte getippt.
+        menus.firstMatch.coordinate(withNormalizedOffset: CGVector(dx: 0.5, dy: 0.5)).withOffset(CGVector(dx: 6, dy: 14)).tap()
         see(button("In Apple Music öffnen"))
         sleep(1)
         picture("Songmenü")

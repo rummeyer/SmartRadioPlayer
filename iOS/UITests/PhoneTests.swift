@@ -108,14 +108,14 @@ final class PhoneTests: ClickTest {
     func testTilesSortAndNewFolder() {
         launch(sorts: true)
         let quiet = button("Zum Arbeiten, 2"), evening = button("Abends, 1")
-        choose("Darstellung", "Letztes Abspieldatum")
+        chooseOrder("Darstellung", "Letztes Abspieldatum")
         // „Zum Arbeiten“ enthält einen gespielten Sender, „Abends“ keinen.
         wait("Ordner nach Abspieldatum") { quiet.frame.minY < evening.frame.minY }
         wait("Sender nach Abspieldatum") { button("Kupferwelle").exists && button("Kupferwelle").frame.minY < button("Funkelfunk").frame.minY }
-        choose("Darstellung", "Hinzugefügt am")
+        chooseOrder("Darstellung", "Hinzugefügt am")
         wait("Ordner nach Datum") { evening.frame.minY < quiet.frame.minY }
         wait("Sender nach Datum") { button("Honigwabe").exists && button("Honigwabe").frame.minY < button("Glühwürmchen").frame.minY }
-        choose("Darstellung", "Name")
+        chooseOrder("Darstellung", "Name")
         wait("nach Name") { button("Blaue Stunde").exists && button("Blaue Stunde").frame.minY < button("Discokugel").frame.minY }
         choose("Darstellung", "Kacheln")
         wait("nebeneinander") { button("Funkelfunk").frame.width < 200 }
@@ -139,6 +139,14 @@ final class PhoneTests: ClickTest {
     }
 
     /// Menü oben in der Leiste öffnen und einen Eintrag wählen.
+    /// Im Untermenü „Sortieren nach“.
+    private func chooseOrder(_ name: String, _ order: String) {
+        choose(name, "Sortieren nach")
+        sleep(1)
+        picture("Sortieren nach")
+        tap(button(order))
+    }
+
     private func choose(_ name: String, _ entry: String) {
         tap(app.navigationBars.buttons[name].firstMatch)
         picture(name)
@@ -253,13 +261,13 @@ final class PhoneTests: ClickTest {
         picture("Andere Sender")
         app.swipeDown(velocity: .fast)
         see(first)
-        choose("Weitere", "Name")
+        chooseOrder("Weitere", "Name")
         wait("nach Titel") { later.frame.minY < first.frame.minY }
-        choose("Weitere", "Künstler:in")
+        chooseOrder("Weitere", "Künstler:in")
         wait("nach Künstler:in") { first.frame.minY < later.frame.minY }
-        choose("Weitere", "Name")
+        chooseOrder("Weitere", "Name")
         wait("wieder nach Titel") { later.frame.minY < first.frame.minY }
-        choose("Weitere", "Letztes Abspieldatum")
+        chooseOrder("Weitere", "Letztes Abspieldatum")
         wait("wieder nach Zeit") { first.frame.minY < later.frame.minY }
         tap(button(startingWith: "Zwischen den Wellen"))
         wait("springt hin") { button("Zwischen den Wellen, Arvid Moosgrün").exists }

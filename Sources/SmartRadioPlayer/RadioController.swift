@@ -566,7 +566,7 @@ final class RadioController: ObservableObject {
         if let track = recognized[current.time] {
             return NowPlaying(title: track.title, subtitle: track.artist ?? station.name,
                               artworkURL: track.artworkURL, link: SongLinkTarget.current.link(to: track),
-                              isAd: false, recognized: true, album: track.artist == nil ? nil : track.shownAlbum)
+                              isAd: false, recognized: true, album: track.shownAlbum)
         }
         let parts = splitStreamTitle(current.title)
         return NowPlaying(title: parts.main, subtitle: parts.secondary ?? station.name,

@@ -2500,6 +2500,9 @@ final class SongStartTests: XCTestCase {
         XCTAssertEqual(track("Blue Rooms").shownAlbum, "Blue Rooms")
         XCTAssertEqual(track("Single Life").shownAlbum, "Single Life")
         for album in [nil, "", "go easy", "Go Easy - Single", "Go Easy (feat. Someone) - Single"] { XCTAssertNil(track(album).shownAlbum) }
+        var nameless = track("Blue Rooms")
+        nameless.artist = nil
+        XCTAssertNil(nameless.shownAlbum, "ohne Interpret stünde der Sender davor")
         XCTAssertNil(track("Blue Rooms").asSuite(named: "Band - Suite").album)
         XCTAssertNil(track("夜に駆ける").readable(for: "Band - Go Easy").album)
         XCTAssertEqual(track("Blue Rooms").readable(for: "Band - Go Easy").album, "Blue Rooms")

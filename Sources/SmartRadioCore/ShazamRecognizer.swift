@@ -28,8 +28,9 @@ public struct RecognizedTrack: Codable, Hashable, Sendable {
     }
 
     /// Das Album, wenn es mehr sagt als der Titel: nicht bei Singles („Song - Single“) und nicht, wenn es heißt wie der Song.
+    /// Ohne Interpret auch nicht: An seiner Stelle steht dann der Sender.
     public var shownAlbum: String? {
-        guard let album, !album.isEmpty, !album.lowercased().hasSuffix(" - single"),
+        guard artist != nil, let album, !album.isEmpty, !album.lowercased().hasSuffix(" - single"),
               album.caseInsensitiveCompare(title) != .orderedSame else { return nil }
         return album
     }

@@ -188,17 +188,10 @@ private struct SongMenuButton: View {
     var body: some View {
         SteadyView(key: menu.key) {
             Menu { menu } label: {
-                Image(systemName: "ellipsis")
-                    .foregroundStyle(Color.secondary)
-                    .accessibilityLabel(Text("Song-Menü"))
-                    // Größer als das Zeichen: Daneben getippt spränge der Player zum Song.
-                    .frame(width: 40, height: 44)
-                    .contentShape(Rectangle())
+                RowSymbol(name: "ellipsis", label: "Song-Menü")
             }
             .rowMenuStyle()
-            // Außen am Menü, nicht im Label: Sonst reagierte nur der kleine Rest.
-            .padding(.horizontal, -10)
-            .padding(.vertical, -12)
+            .rowSymbolPlace()
         }
     }
 }
@@ -248,35 +241,33 @@ struct HistoryMoreItems: View {
         }
         Button { showsStatistics = true } label: { Label("Statistik", systemImage: "chart.bar") }
         Divider()
-        Toggle("Name", isOn: $sort.chosen(.title))
-        Toggle("Künstler:in", isOn: $sort.chosen(.artist))
-        Toggle("Letztes Abspieldatum", isOn: $sort.chosen(.time))
+        SortMenu {
+            Toggle("Name", isOn: $sort.chosen(.title))
+            Toggle("Künstler:in", isOn: $sort.chosen(.artist))
+            Toggle("Letztes Abspieldatum", isOn: $sort.chosen(.time))
+        }
         Divider()
         Button(role: .destructive) { asksToClear = true } label: { Label("Verlauf löschen", systemImage: "trash") }
     }
 }
 
 extension View {
-    /// Die Rückfrage zu „Verlauf löschen“, am Menüknopf: So erscheint sie ab iOS 26 wie in Apple Music als Blase darüber,
-    /// daneben tippen schließt sie.
+    /// Die Rückfrage zu „Verlauf löschen“ in der Oberfläche von iPad und Mac, am Menüknopf.
     @ViewBuilder
-    func asksToClearHistory(_ isPresented: Binding<Bool>, radio: RadioController) -> some View {
+    fileprivate func asksToClearHistory(_ isPresented: Binding<Bool>, radio: RadioController) -> some View {
         #if os(iOS)
-        if UIDevice.current.userInterfaceIdiom == .pad {
-            // Der Knopf liegt hier nicht in der Leiste des Systems, die Rückfrage erschiene daneben. Von knapp
-            // über dem Knopf aus nach unten geöffnet, verdeckt sie ihn.
-            popover(isPresented: isPresented, attachmentAnchor: .point(UnitPoint(x: 0.5, y: -0.35)), arrowEdge: .top) {
-                ClearHistoryQuestion { radio.clearHistory() }
-            }
-        } else {
-            clearHistoryDialog(isPresented, radio: radio)
+        // Der Knopf liegt hier nicht in der Leiste des Systems, die Rückfrage erschiene daneben. Von knapp
+        // über dem Knopf aus nach unten geöffnet, verdeckt sie ihn.
+        popover(isPresented: isPresented, attachmentAnchor: .point(UnitPoint(x: 0.5, y: -0.35)), arrowEdge: .top) {
+            ClearHistoryQuestion { radio.clearHistory() }
         }
         #else
         clearHistoryDialog(isPresented, radio: radio)
         #endif
     }
 
-    /// Auch in den Einstellungen am Mac.
+    /// Die Rückfrage des Systems. In der Leiste des iPhones (und schmaler iPad-Fenster) erscheint sie ab iOS 26 wie in
+    /// Apple Music als Blase über dem Menüknopf, daneben tippen schließt sie. Auch in den Einstellungen am Mac.
     func clearHistoryDialog(_ isPresented: Binding<Bool>, radio: RadioController) -> some View {
         confirmationDialog("Möchtest du den Verlauf wirklich löschen?", isPresented: isPresented, titleVisibility: .visible) {
             Button("Verlauf löschen", role: .destructive) { radio.clearHistory() }
@@ -350,7 +341,7 @@ extension View {
 /// Hält den drei Punkten auf dem iPhone den Platz frei; sie liegen mit `songMenuButton` über der Zeile.
 struct SongMenuPlace: View {
     var body: some View {
-        RowSymbol(name: "ellipsis", label: "Song-Menü").hidden().anchorPreference(key: MenuPlace.self, value: .bounds) { $0 }
+        RowSymbol(name: "ellipsis", label: "Song-Menü").rowSymbolPlace().hidden().anchorPreference(key: MenuPlace.self, value: .bounds) { $0 }
     }
 }
 
