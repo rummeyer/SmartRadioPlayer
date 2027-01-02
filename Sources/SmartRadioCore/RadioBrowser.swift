@@ -1,4 +1,5 @@
 import Foundation
+import os
 
 /// Ein Treffer aus der offenen Senderdatenbank radio-browser.info (die nutzt auch Eter).
 public struct RadioBrowserStation: Decodable, Identifiable, Hashable, Sendable {
@@ -47,8 +48,16 @@ public struct RadioBrowserStation: Decodable, Identifiable, Hashable, Sendable {
 }
 
 public enum RadioBrowser {
-    static func searchURL(_ query: String, limit: Int) -> URL {
-        var components = URLComponents(string: "https://de1.api.radio-browser.info/json/stations/search")!
+    /// Der Server, der zuletzt geantwortet hat; mit ihm beginnt die nächste Suche.
+    static let server = OSAllocatedUnfairLock(initialState: "de1.api.radio-browser.info")
+    /// Falls auch die Serverliste nicht zu bekommen ist.
+    private static let knownServers = ["de1", "fi1", "at1"].map { $0 + domain }
+    private static let domain = ".api.radio-browser.info"
+    /// So lange darf ein Server schweigen, bevor der nächste dran ist.
+    private static let patience: TimeInterval = 8
+
+    static func searchURL(_ query: String, limit: Int, server: String) -> URL {
+        var components = URLComponents(string: "https://\(server)/json/stations/search")!
         components.queryItems = [
             URLQueryItem(name: "name", value: query),
             URLQueryItem(name: "limit", value: String(limit)),
@@ -61,11 +70,43 @@ public enum RadioBrowser {
         return components.url!
     }
 
+    /// Antwortet ein Server nicht, fragt die Suche die anderen, bis einer antwortet.
     public static func search(_ query: String, limit: Int = 60, session: URLSession = .shared) async throws -> [RadioBrowserStation] {
-        var request = URLRequest(url: searchURL(query, limit: limit))
+        func ask(_ server: String) async throws -> [RadioBrowserStation] {
+            try await load(searchURL(query, limit: limit, server: server), session: session)
+        }
+        let first = server.withLock { $0 }
+        do {
+            return try await ask(first)
+        } catch {
+            // Ohne Internet oder nach dem Weitertippen hilft auch kein anderer Server.
+            if Task.isCancelled || (error as? URLError)?.code == .notConnectedToInternet { throw error }
+            for other in await servers(session: session) where other != first {
+                try Task.checkCancellation()
+                if let found = try? await ask(other) {
+                    server.withLock { $0 = other }
+                    return found
+                }
+            }
+            throw error
+        }
+    }
+
+    /// Alle Server des Verzeichnisses in zufälliger Reihenfolge, damit sich die Last verteilt.
+    private static func servers(session: URLSession) async -> [String] {
+        struct Server: Decodable { let name: String }
+        let listed: [Server]? = try? await load(URL(string: "https://all\(domain)/json/servers")!, session: session)
+        // Jeder Server steht für IPv4 und IPv6 einzeln darin.
+        let names = Set((listed ?? []).map(\.name).filter { $0.hasSuffix(domain) })
+        return (names.isEmpty ? knownServers : Array(names)).shuffled()
+    }
+
+    private static func load<Answer: Decodable>(_ url: URL, session: URLSession) async throws -> Answer {
+        var request = URLRequest(url: url, timeoutInterval: patience)
         request.setValue("SmartRadioPlayer/0.3", forHTTPHeaderField: "User-Agent")
-        let (data, _) = try await session.data(for: request)
-        return try JSONDecoder().decode([RadioBrowserStation].self, from: data)
+        let (data, response) = try await session.data(for: request)
+        guard (response as? HTTPURLResponse)?.statusCode == 200 else { throw URLError(.badServerResponse) }
+        return try JSONDecoder().decode(Answer.self, from: data)
     }
 }
 

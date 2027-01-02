@@ -577,3 +577,18 @@ struct CloseButton: View {
         Button(action: action) { Image(systemName: "xmark").accessibilityLabel(Text("Schließen")) }
     }
 }
+
+#if os(iOS)
+extension View {
+    /// Ein Blatt zum Ausfüllen, wie bei Apple: links das X zum Verwerfen, rechts der Haken. `title` liest VoiceOver vor.
+    func formButtons(_ title: LocalizedStringKey, isValid: Bool, close: @escaping () -> Void, confirm: @escaping () -> Void) -> some View {
+        toolbar {
+            ToolbarItem(placement: .cancellationAction) { CloseButton(action: close) }
+            ToolbarItem(placement: .confirmationAction) {
+                Button(action: confirm) { Image(systemName: "checkmark").accessibilityLabel(Text(title)) }
+                    .disabled(!isValid)
+            }
+        }
+    }
+}
+#endif

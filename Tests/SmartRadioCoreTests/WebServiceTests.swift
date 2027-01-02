@@ -13,6 +13,8 @@ final class WebServiceTests: XCTestCase {
         override func startLoading() {
             Self.requests.append(request)
             let (status, body) = Self.answer(request)
+            // Negativ: keine Antwort, sondern dieser `URLError`.
+            if status < 0 { return client!.urlProtocol(self, didFailWithError: URLError(.init(rawValue: status))) }
             client?.urlProtocol(self, didReceive: HTTPURLResponse(url: request.url!, statusCode: status, httpVersion: nil, headerFields: nil)!,
                                 cacheStoragePolicy: .notAllowed)
             client?.urlProtocol(self, didLoad: body)
@@ -42,6 +44,40 @@ final class WebServiceTests: XCTestCase {
         XCTAssertEqual(profile?.name, "Test FM")
         XCTAssertEqual(profile?.artworkURL?.absoluteString, "https://example.com/a.png")
         XCTAssertEqual(profile?.folder, "F")
+    }
+
+    /// Ist ein Server des Verzeichnisses nicht erreichbar, springt ein anderer ein und bleibt es für die nächste Suche.
+    func testStationSearchFallsBackToAnotherServer() async throws {
+        let all = "all.api.radio-browser.info", a = "a.api.radio-browser.info", b = "b.api.radio-browser.info"
+        let list = Data(#"[{"name":"\#(a)"},{"name":"\#(b)"},{"name":"\#(b)"},{"name":"example.com"}]"#.utf8)
+        func start(with name: String) { RadioBrowser.server.withLock { $0 = name } }
+        defer { start(with: "de1.api.radio-browser.info") }
+        func hosts() -> [String?] { Stub.requests.map { $0.url?.host } }
+
+        for failure in [500, URLError.Code.timedOut.rawValue, URLError.Code.cannotFindHost.rawValue] {
+            start(with: a)
+            let web = session { $0.url?.host == all ? (200, list) : $0.url?.host == a ? (failure, Data()) : (200, Data("[]".utf8)) }
+            _ = try await RadioBrowser.search("Jazz", session: web)
+            XCTAssertEqual(hosts(), [a, all, b])
+            _ = try await RadioBrowser.search("Soul", session: web)
+            XCTAssertEqual(hosts(), [a, all, b, b])
+        }
+
+        // Ohne Serverliste die bekannten Server.
+        start(with: a)
+        _ = try await RadioBrowser.search("Jazz", session: session { [a, all].contains($0.url?.host) ? (500, Data()) : (200, Data("[]".utf8)) })
+        XCTAssertEqual(hosts().count, 3)
+        XCTAssertTrue(["de1", "fi1", "at1"].contains { hosts().last == "\($0).api.radio-browser.info" })
+
+        // Antwortet keiner, kommt der Fehler an; ohne Internet sofort.
+        for (failure, expected) in [(URLError.Code.timedOut, [a, all, b]), (.notConnectedToInternet, [a])] {
+            start(with: a)
+            do {
+                _ = try await RadioBrowser.search("Jazz", session: session { $0.url?.host == all ? (200, list) : (failure.rawValue, Data()) })
+                XCTFail("kein Fehler")
+            } catch { XCTAssertEqual((error as? URLError)?.code, failure) }
+            XCTAssertEqual(hosts(), expected)
+        }
     }
 
     // MARK: Updates
@@ -243,7 +279,7 @@ final class WebServiceTests: XCTestCase {
     }
 
     func testSearchKeepsSpecialCharacters() {
-        let url = RadioBrowser.searchURL("Radio+ R&B 90s", limit: 60).absoluteString
+        let url = RadioBrowser.searchURL("Radio+ R&B 90s", limit: 60, server: "de1.api.radio-browser.info").absoluteString
         XCTAssertTrue(url.contains("name=Radio%2B%20R%26B%2090s&"), url)
     }
 

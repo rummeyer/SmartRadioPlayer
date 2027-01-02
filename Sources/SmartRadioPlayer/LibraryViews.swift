@@ -628,12 +628,7 @@ struct StationEditor: View {
             }
             .navigationTitle("Sender bearbeiten")
             .navigationBarTitleDisplayMode(.inline)
-            .toolbar {
-                ToolbarItem(placement: .cancellationAction) { Button("Abbrechen") { dismiss() } }
-                ToolbarItem(placement: .confirmationAction) {
-                    Button("Sichern", action: save).disabled(input == nil)
-                }
-            }
+            .formButtons("Sichern", isValid: input != nil, close: { dismiss() }, confirm: save)
         }
     }
     #else

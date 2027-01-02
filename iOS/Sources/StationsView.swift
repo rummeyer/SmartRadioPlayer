@@ -370,15 +370,9 @@ private struct ManualAddView: View {
             }
             .navigationTitle("Manuell hinzufügen")
             .navigationBarTitleDisplayMode(.inline)
-            .toolbar {
-                ToolbarItem(placement: .cancellationAction) { Button("Abbrechen") { dismiss() } }
-                ToolbarItem(placement: .confirmationAction) {
-                    Button("Hinzufügen") {
-                        if let input { radio.addStation(input) }
-                        dismiss()
-                    }
-                    .disabled(input == nil)
-                }
+            .formButtons("Hinzufügen", isValid: input != nil, close: { dismiss() }) {
+                if let input { radio.addStation(input) }
+                dismiss()
             }
         }
     }
